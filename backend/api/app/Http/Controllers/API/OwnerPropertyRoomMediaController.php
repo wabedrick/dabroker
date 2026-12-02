@@ -27,9 +27,10 @@ class OwnerPropertyRoomMediaController extends Controller
         ]);
 
         try {
+            $extension = $request->file('file')->extension() ?: 'jpg';
             $media = $room
                 ->addMediaFromRequest('file')
-                ->usingFileName(Str::uuid() . '.' . $request->file('file')->getClientOriginalExtension())
+                ->usingFileName(Str::uuid() . '.' . $extension)
                 ->withCustomProperties([
                     'caption' => $request->input('caption'),
                 ])
@@ -44,8 +45,9 @@ class OwnerPropertyRoomMediaController extends Controller
                 ]
             ], 201);
         } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Room media upload failed: ' . $e->getMessage(), ['exception' => $e]);
             return response()->json([
-                'message' => 'Upload failed: ' . $e->getMessage()
+                'message' => 'Upload failed. Please try again later.'
             ], 500);
         }
     }

@@ -40,7 +40,7 @@ class PropertyListState {
     this.hasMore = true,
     this.currentPage = 1,
     this.error,
-    this.params = const PropertyQueryParams(category: 'rent'),
+    this.params = const PropertyQueryParams(),
   });
 
   PropertyListState copyWith({

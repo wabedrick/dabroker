@@ -59,7 +59,7 @@ class PropertySearchTest extends TestCase
             'type' => 'land',
         ]);
 
-        $response = $this->getJson('/api/v1/properties?q=villa&city=Kampala&price_max=300000&type=house');
+        $response = $this->getJson('/api/v1/properties?q=villa&city=Kampala&price_max=300000&type=house&currency=USD');
 
         $response->assertOk()
             ->assertJsonCount(1, 'data')

@@ -33,6 +33,7 @@ class User extends Authenticatable implements HasMedia
         'country_code',
         'password',
         'status',
+        'device_token',
         'preferred_role',
         'bio',
         'metadata',
@@ -49,6 +50,9 @@ class User extends Authenticatable implements HasMedia
     protected $hidden = [
         'password',
         'remember_token',
+        'marketplace_phone_proof',
+        'marketplace_email_proof',
+        'device_token',
     ];
 
     /**
@@ -66,6 +70,18 @@ class User extends Authenticatable implements HasMedia
             'metadata' => 'array',
             'notification_preferences' => 'array',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(function (User $user): void {
+            foreach (['phone', 'email'] as $channel) {
+                if ($user->isDirty($channel)) {
+                    $user->{$channel.'_verified_at'} = null;
+                    $user->{'marketplace_'.$channel.'_proof'} = null;
+                }
+            }
+        });
     }
 
     public function notificationPreferences(): array

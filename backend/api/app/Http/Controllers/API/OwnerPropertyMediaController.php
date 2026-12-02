@@ -16,9 +16,10 @@ class OwnerPropertyMediaController extends Controller
         $this->authorize('update', $property);
 
         try {
+            $extension = $request->file('file')->extension() ?: 'jpg';
             $media = $property
                 ->addMediaFromRequest('file')
-                ->usingFileName(Str::uuid() . '.' . $request->file('file')->getClientOriginalExtension())
+                ->usingFileName(Str::uuid() . '.' . $extension)
                 ->withCustomProperties([
                     'caption' => $request->input('caption'),
                 ])
@@ -29,9 +30,9 @@ class OwnerPropertyMediaController extends Controller
                 'data' => $this->formatMedia($media),
             ], 201);
         } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Property media upload failed: ' . $e->getMessage(), ['exception' => $e]);
             return response()->json([
-                'message' => 'Upload failed: ' . $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
+                'message' => 'Upload failed. Please try again later.',
             ], 500);
         }
     }

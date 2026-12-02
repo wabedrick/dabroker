@@ -169,7 +169,7 @@ class PriceHistorySection extends StatelessWidget {
     final totalDiff = (latestNew ?? 0) - (firstOld ?? 0);
     final totalIsUp = totalDiff > 0;
 
-    final number = NumberFormat('#,##0', 'en_US');
+    final number = NumberFormat.compact();
     String fmtMoney(double? value) {
       if (value == null) return '-';
       final formatted = number.format(value);

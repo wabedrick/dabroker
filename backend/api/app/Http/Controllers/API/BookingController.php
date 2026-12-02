@@ -5,6 +5,9 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Lodging;
+use App\Services\BookingStatusService;
+use App\Services\BookingInventory;
+use App\Services\BookingQuoteService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -34,7 +37,7 @@ class BookingController extends Controller
         return \App\Http\Resources\BookingResource::collection($bookings);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, BookingInventory $inventory, BookingQuoteService $quotes)
     {
         $validated = $request->validate([
             'lodging_id' => 'required|exists:lodgings,public_id',
@@ -61,30 +64,10 @@ class BookingController extends Controller
             ], 400);
         }
 
-        $checkIn = Carbon::parse($validated['check_in']);
-        $checkOut = Carbon::parse($validated['check_out']);
+        $checkIn = Carbon::parse($validated['check_in'])->startOfDay();
+        $checkOut = Carbon::parse($validated['check_out'])->startOfDay();
 
-        $bookedRoomsQuery = Booking::where('lodging_id', $lodging->id)
-            ->where('status', 'confirmed');
-            
-        if ($lodgingRoom) {
-            $bookedRoomsQuery->where('lodging_room_id', $lodgingRoom->id);
-        } else {
-            $bookedRoomsQuery->whereNull('lodging_room_id');
-        }
-
-        $bookedRooms = $bookedRoomsQuery->where(function ($query) use ($checkIn, $checkOut) {
-                $query->whereBetween('check_in', [$checkIn, $checkOut])
-                    ->orWhereBetween('check_out', [$checkIn, $checkOut])
-                    ->orWhere(function ($q) use ($checkIn, $checkOut) {
-                        $q->where('check_in', '<=', $checkIn)
-                            ->where('check_out', '>=', $checkOut);
-                    });
-            })
-            ->sum('rooms_count');
-
-        $totalRooms = $lodgingRoom ? $lodgingRoom->quantity : $lodging->total_rooms;
-        $availableRooms = $totalRooms - $bookedRooms;
+        $availableRooms = $inventory->availableRooms($lodging, $lodgingRoom, $checkIn->toDateString(), $checkOut->toDateString());
 
         if ($availableRooms < $validated['rooms_count']) {
             return response()->json([
@@ -92,10 +75,7 @@ class BookingController extends Controller
             ], 400);
         }
 
-        // Calculate total price
-        $nights = $checkIn->diffInDays($checkOut);
-        $pricePerNight = $lodgingRoom ? $lodgingRoom->price : $lodging->price_per_night;
-        $totalPrice = $pricePerNight * $nights * $validated['rooms_count'];
+        $quote = $quotes->quote($lodging, $lodgingRoom, (int) $checkIn->diffInDays($checkOut), $validated['rooms_count']);
 
         $booking = Booking::create([
             'user_id' => Auth::id(),
@@ -105,7 +85,7 @@ class BookingController extends Controller
             'check_out' => $checkOut,
             'guests_count' => $validated['guests_count'],
             'rooms_count' => $validated['rooms_count'],
-            'total_price' => $totalPrice,
+            ...$quote,
             'status' => 'pending',
             'notes' => $validated['notes'] ?? null,
         ]);
@@ -140,33 +120,13 @@ class BookingController extends Controller
         return response()->json(['data' => new \App\Http\Resources\BookingResource($booking)]);
     }
 
-    public function update(Request $request, Booking $booking)
+    public function update(Request $request, Booking $booking, BookingStatusService $statuses)
     {
         $validated = $request->validate([
             'status' => 'required|in:confirmed,cancelled,completed',
         ]);
 
-        // Only host can confirm or complete
-        if (in_array($validated['status'], ['confirmed', 'completed']) && $booking->lodging->host_id !== Auth::id()) {
-            abort(403, 'Only the host can confirm or complete bookings');
-        }
-
-        // Cancel can be performed by the booking user OR the lodging host (as a rejection)
-        if ($validated['status'] === 'cancelled' && $booking->user_id !== Auth::id() && $booking->lodging->host_id !== Auth::id()) {
-            abort(403, 'Only the user or the lodging host can cancel/reject this booking');
-        }
-
-        $booking->status = $validated['status'];
-
-        if ($validated['status'] === 'confirmed') {
-            $booking->confirmed_at = now();
-        }
-
-        if ($validated['status'] === 'cancelled') {
-            $booking->cancelled_at = now();
-        }
-
-        $booking->save();
+        $booking = $statuses->change($booking, $validated['status'], (int) Auth::id());
 
         // Notify the user if status changed
         if ($booking->wasChanged('status')) {

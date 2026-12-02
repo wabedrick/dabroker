@@ -39,6 +39,9 @@ class _SalePropertyCard extends StatelessWidget {
 
     return Card(
       clipBehavior: Clip.hardEdge,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      margin: const EdgeInsets.only(bottom: 24),
       child: InkWell(
         onTap: onTap,
         child: Column(
@@ -106,8 +109,10 @@ class _SalePropertyCard extends StatelessWidget {
                       type: MaterialType.transparency,
                       child: Text(
                         property.title,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
                             ),
                       ),
                     ),
@@ -211,9 +216,9 @@ class _RentPropertyCard extends StatelessWidget {
 
     return Card(
       clipBehavior: Clip.hardEdge,
-      elevation: 2,
+      elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 24),
       child: InkWell(
         onTap: onTap,
         child: Column(
@@ -442,12 +447,11 @@ class _PropertyImage extends StatefulWidget {
   const _PropertyImage({
     required this.images,
     required this.propertyId,
-    this.aspectRatio = 16 / 9,
   });
   
   final List<String> images;
   final String propertyId;
-  final double aspectRatio;
+  static const double _aspectRatio = 4 / 3;
 
   @override
   State<_PropertyImage> createState() => _PropertyImageState();
@@ -461,7 +465,7 @@ class _PropertyImageState extends State<_PropertyImage> {
     final colorScheme = Theme.of(context).colorScheme;
     if (widget.images.isEmpty) {
       return AspectRatio(
-        aspectRatio: widget.aspectRatio,
+        aspectRatio: _PropertyImage._aspectRatio,
         child: Container(
           color: colorScheme.surfaceContainerHighest,
           child: Center(
@@ -476,7 +480,7 @@ class _PropertyImageState extends State<_PropertyImage> {
     }
 
     return AspectRatio(
-      aspectRatio: widget.aspectRatio,
+      aspectRatio: _PropertyImage._aspectRatio,
       child: Stack(
         children: [
           PageView.builder(
@@ -520,6 +524,34 @@ class _PropertyImageState extends State<_PropertyImage> {
                       ),
                     ),
                   ),
+                  // Glassmorphism photo count
+                  if (widget.images.length > 1)
+                    Positioned(
+                      bottom: 12,
+                      right: 12,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          color: Colors.black.withAlpha(150),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.photo_library, size: 12, color: Colors.white),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${index + 1}/${widget.images.length}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               );
             },

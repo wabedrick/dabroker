@@ -1,0 +1,43 @@
+name: dabroker
+
+x-api: &api
+  image: ${BROKER_API_IMAGE:?Set BROKER_API_IMAGE to a released image}
+  env_file: ${BROKER_API_ENV_FILE:?Set BROKER_API_ENV_FILE to the runtime environment file}
+  restart: unless-stopped
+  init: true
+
+services:
+  api:
+    <<: *api
+    environment:
+      HEALTHCHECK_PATH: /ready
+
+  worker:
+    <<: *api
+    healthcheck:
+      disable: true
+    entrypoint: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--timeout=90"]
+    stop_grace_period: 100s
+
+  scheduler:
+    <<: *api
+    healthcheck:
+      disable: true
+    entrypoint: ["php", "artisan", "schedule:work"]
+
+  release:
+    <<: *api
+    healthcheck:
+      disable: true
+    profiles: ["release"]
+    restart: "no"
+    entrypoint: ["sh", "-ec", "php artisan migrate --force && php artisan db:seed --class=BasePermissionsSeeder --force"]
+
+  web:
+    image: ${BROKER_WEB_IMAGE:?Set BROKER_WEB_IMAGE to a released image}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${BROKER_WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy

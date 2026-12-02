@@ -7,7 +7,7 @@ import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/data/models/lodging_room.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_management_provider.dart';
-import 'package:broker_app/features/lodgings/repositories/lodging_repository.dart';
+import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
 
 class HostLodgingRoomListScreen extends ConsumerStatefulWidget {
@@ -180,7 +180,7 @@ class _HostLodgingRoomListScreenState extends ConsumerState<HostLodgingRoomListS
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  'Price: ${room.price} ${room.currency} / night',
+                                  'Price: ${formatMoney(room.price, room.currency)} / night',
                                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                         color: Theme.of(context).colorScheme.primary,
                                         fontWeight: FontWeight.bold,

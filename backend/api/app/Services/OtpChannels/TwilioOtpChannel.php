@@ -36,10 +36,13 @@ class TwilioOtpChannel implements OtpChannel
             $payload['From'] = $from;
         }
 
-        Http::withBasicAuth($sid, $token)
+        $response = Http::withBasicAuth($sid, $token)
             ->asForm()
-            ->post($endpoint, $payload)
-            ->throw();
+            ->connectTimeout(3)->timeout(10)
+            ->post($endpoint, $payload);
+        if (! $response->successful()) {
+            throw new RuntimeException('SMS delivery failed.');
+        }
 
         Log::info('OTP sent via Twilio', [
             'to' => Str::mask($identifier, '*', 3),

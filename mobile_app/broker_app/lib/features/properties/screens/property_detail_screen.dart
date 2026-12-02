@@ -1,3 +1,4 @@
+import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
@@ -17,6 +18,7 @@ import 'package:broker_app/features/auth/screens/login_screen.dart';
 import 'package:broker_app/features/properties/screens/add_property_screen.dart';
 import 'package:broker_app/features/properties/screens/compare_properties_screen.dart';
 import 'package:broker_app/features/properties/widgets/property_detail_widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class PropertyDetailScreen extends ConsumerStatefulWidget {
   const PropertyDetailScreen({
@@ -64,6 +66,49 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     final page = _pageController.page?.round() ?? 0;
     if (page != _currentPage) {
       setState(() => _currentPage = page);
+    }
+  }
+
+  Future<void> _reportMarketplaceProperty(String propertyId, bool signedIn) async {
+    if (!signedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sign in to submit a free property report.')),
+      );
+      return;
+    }
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Report property'),
+        children: [
+          for (final entry in const {
+            'ownership': 'Suspected ownership fraud',
+            'duplicate': 'Duplicate property',
+            'misleading': 'Misleading listing',
+            'other': 'Other concern',
+          }.entries)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop(entry.key),
+              child: Text(entry.value),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || reason == null) return;
+    try {
+      await ref.read(dioClientProvider).dio.post(
+        '/properties/$propertyId/reports',
+        data: {'reason': reason},
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Report received for review.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not submit the report. Please retry.')),
+      );
     }
   }
 
@@ -115,10 +160,22 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
           tag: 'property_title_${property.id}',
           child: Material(
             type: MaterialType.transparency,
-            child: Text(property.title),
+            child: Text(
+              property.title,
+              style: const TextStyle(
+                fontFamily: 'DM Serif Display',
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ),
         actions: [
+          if (!isOwner)
+            IconButton(
+              tooltip: 'Report property',
+              icon: const Icon(Icons.flag_outlined),
+              onPressed: () => _reportMarketplaceProperty(property.id, user != null),
+            ),
           if (isOwner) ...[
             Switch(
               value: property.isAvailable ?? true,
@@ -176,7 +233,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                         children: [
                           if (property.verifiedAt != null)
                             const Chip(
-                              label: Text('Verified'),
+                              label: Text('Ownership evidence reviewed'),
                               visualDensity: VisualDensity.compact,
                             ),
                           if (property.updatedAt != null)
@@ -272,7 +329,8 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                               value:
                                   '${formatNumber(property.size, fractionDigits: 0)} ${property.sizeUnit}',
                             ),
-                          if (property.houseAge != null)
+                          if (property.type?.toLowerCase() != 'land' &&
+                              property.houseAge != null)
                             _InfoChip(
                               label: 'Built',
                               value: '${property.houseAge} yrs',
@@ -283,7 +341,11 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                       ),
                       const SizedBox(height: 24),
                       if (property.owner != null)
-                        _OwnerCard(owner: property.owner!),
+                        _OwnerCard(
+                          owner: property.owner!,
+                          onContact: _handleContactOwner,
+                          onWhatsApp: _handleWhatsAppConnect,
+                        ),
                       if (property.description?.isNotEmpty ?? false) ...[
                         const SizedBox(height: 32),
                         Text(
@@ -433,52 +495,140 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
             ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          border: Border(
+            top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant.withAlpha((0.5 * 255).round())),
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16).copyWith(
+          bottom: 16 + MediaQuery.of(context).padding.bottom,
+        ),
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            SizedBox(
-              width: 52,
-              height: 52,
-              child: OutlinedButton(
-                onPressed: _isFavoriteUpdating ? null : _handleToggleFavorite,
-                style: OutlinedButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  price,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                ),
+                InkWell(
+                  onTap: () {},
+                  child: Text(
+                    'Total price',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          decoration: TextDecoration.underline,
+                        ),
                   ),
                 ),
-                child: _isFavoriteUpdating
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(
-                        property.isFavorited == true
-                            ? Icons.favorite
-                            : Icons.favorite_border,
-                        color: property.isFavorited == true
-                            ? colorScheme.error
-                            : null,
-                      ),
-              ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: SizedBox(
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: _isContacting ? null : _handleContactOwner,
-                  child: _isContacting
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('Contact Owner'),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 44,
+                  height: 48,
+                  child: OutlinedButton(
+                    onPressed: _isFavoriteUpdating ? null : _handleToggleFavorite,
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: _isFavoriteUpdating
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            property.isFavorited == true
+                                ? Icons.favorite
+                                : Icons.favorite_border,
+                            color: property.isFavorited == true
+                                ? colorScheme.error
+                                : colorScheme.onSurface,
+                          ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                Tooltip(
+                  message: 'WhatsApp Inquiry',
+                  child: SizedBox(
+                    width: 44,
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: _handleWhatsAppConnect,
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        side: const BorderSide(color: Color(0xFF25D366)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        color: Color(0xFF25D366),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: _isContacting ? null : _handleScheduleSiteVisit,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colorScheme.primary,
+                      foregroundColor: colorScheme.onPrimary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    ),
+                    icon: _isContacting
+                        ? SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: colorScheme.onPrimary,
+                            ),
+                          )
+                        : const Icon(Icons.calendar_month_outlined, size: 18),
+                    label: const Text(
+                      'Visit',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                SizedBox(
+                  height: 48,
+                  child: OutlinedButton(
+                    onPressed: _isContacting ? null : _handleContactOwner,
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    child: const Text('Contact', style: TextStyle(fontSize: 14)),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -674,6 +824,137 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     }
   }
 
+  Future<void> _handleScheduleSiteVisit() async {
+    final property = _property;
+    if (property == null) return;
+
+    final authState = ref.read(authStateProvider);
+    if (!authState.isAuthenticated) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Please sign in to schedule an on-site visit'),
+          action: SnackBarAction(
+            label: 'Sign in',
+            onPressed: () {
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+            },
+          ),
+        ),
+      );
+      return;
+    }
+
+    final message = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ScheduleSiteVisitSheet(property: property),
+    );
+
+    if (message == null || message.trim().isEmpty) return;
+
+    setState(() {
+      _isContacting = true;
+    });
+
+    try {
+      final inquiries = await ref
+          .read(inquiryRepositoryProvider)
+          .getOwnerInquiries();
+      final matching = inquiries
+          .where((i) => i.property?.id == property.id)
+          .toList();
+      final existing = matching.isEmpty ? null : matching.first;
+
+      if (existing != null) {
+        await ref
+            .read(inquiryRepositoryProvider)
+            .sendMessage(existing.publicId, message);
+        if (!mounted) return;
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ChatScreen(
+              inquiryId: existing.publicId,
+              title: 'Chat: ${property.title}',
+            ),
+          ),
+        );
+      } else {
+        await ref
+            .read(propertyRepositoryProvider)
+            .contactOwner(propertyId: property.id, message: message);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Site inspection request sent to owner!'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isContacting = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _handleWhatsAppConnect() async {
+    final property = _property;
+    if (property == null) return;
+
+    HapticFeedback.selectionClick();
+
+    String? phone = property.metadata?['whatsapp']?.toString() ??
+        property.metadata?['phone']?.toString() ??
+        property.metadata?['contact_phone']?.toString();
+
+    // Default broker hotline if owner has no explicit phone
+    phone ??= '256700000000';
+    phone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+
+    final priceStr = property.price != null
+        ? formatMoney(property.price, property.currency, fractionDigits: 0)
+        : '';
+    final text =
+        'Hello! I am inquiring about "${property.title}" (Ref: ${property.id}) listed on DaBroker${priceStr.isNotEmpty ? ' for $priceStr' : ''}. Is this property available for a physical site inspection?';
+
+    final uri = Uri.parse(
+      'https://wa.me/$phone?text=${Uri.encodeComponent(text)}',
+    );
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Unable to open WhatsApp on this device.'),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not launch WhatsApp: $e')),
+        );
+      }
+    }
+  }
+
   Future<void> _toggleAvailability(bool value) async {
     if (_property == null) return;
 
@@ -765,7 +1046,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
   String _formatPrice(double? price, String? currency) {
     if (price == null) return 'Contact for price';
     final code = (currency ?? 'USD').toUpperCase();
-    final number = NumberFormat('#,##0', 'en_US');
+    final number = NumberFormat.compact();
     return '$code ${number.format(price)}';
   }
 
@@ -1119,44 +1400,28 @@ class _GallerySection extends StatelessWidget {
         ),
         if (images.length > 1)
           Positioned(
-            bottom: 12,
-            child: Row(
-              children: List.generate(
-                images.length,
-                (index) => AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  width: currentIndex == index ? 20 : 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: currentIndex == index
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(
-                            context,
-                          ).colorScheme.surface.withAlpha((0.7 * 255).round()),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        if (images.length > 1)
-          Positioned(
-            right: 12,
-            top: 12,
+            right: 16,
+            bottom: 16,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Theme.of(
-                  context,
-                ).colorScheme.scrim.withAlpha((0.55 * 255).round()),
-                borderRadius: BorderRadius.circular(999),
+                color: Colors.black.withAlpha(150),
+                borderRadius: BorderRadius.circular(8),
               ),
-              child: Text(
-                '${currentIndex + 1}/${images.length}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onPrimary,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.grid_view, size: 14, color: Colors.white),
+                  const SizedBox(width: 6),
+                  Text(
+                    '1/${images.length}', // Display all photos count
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -1178,7 +1443,7 @@ class _DecisionSnapshotCard extends StatelessWidget {
     final size = property.size;
     final unit = property.sizeUnit ?? 'unit';
     final currency = (property.currency ?? 'USD').toUpperCase();
-    final number = NumberFormat('#,##0', 'en_US');
+    final number = NumberFormat.compact();
 
     String fmtMoney(double? value) {
       if (value == null) return '-';
@@ -1459,10 +1724,301 @@ class _ContactOwnerSheetState extends State<_ContactOwnerSheet> {
   }
 }
 
+class _ScheduleSiteVisitSheet extends StatefulWidget {
+  final Property property;
+
+  const _ScheduleSiteVisitSheet({required this.property});
+
+  @override
+  State<_ScheduleSiteVisitSheet> createState() =>
+      _ScheduleSiteVisitSheetState();
+}
+
+class _ScheduleSiteVisitSheetState extends State<_ScheduleSiteVisitSheet> {
+  late DateTime _selectedDate;
+  String _selectedSlot = 'Morning (09:00 AM - 12:00 PM)';
+  final _noteController = TextEditingController();
+
+  final List<String> _slots = const [
+    'Morning (09:00 AM - 12:00 PM)',
+    'Afternoon (12:00 PM - 04:00 PM)',
+    'Evening (04:00 PM - 07:00 PM)',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedDate = DateTime.now().add(const Duration(days: 1));
+  }
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 60)),
+    );
+    if (picked != null) {
+      setState(() {
+        _selectedDate = picked;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final dateStr = DateFormat('EEEE, MMM d, yyyy').format(_selectedDate);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Schedule Inspection',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Select a date and time to physically inspect "${widget.property.title}"',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Date Selection Card
+            Text(
+              'Preferred Inspection Date',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            InkWell(
+              onTap: _pickDate,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  border: Border.all(color: colorScheme.outlineVariant),
+                  borderRadius: BorderRadius.circular(12),
+                  color: colorScheme.surfaceContainerHighest.withAlpha(50),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_month_rounded,
+                          color: colorScheme.primary,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          dateStr,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      'Change',
+                      style: TextStyle(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Time Slot
+            Text(
+              'Preferred Time Slot',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Column(
+              children: _slots.map((slot) {
+                final isSelected = _selectedSlot == slot;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    onTap: () {
+                      setState(() {
+                        _selectedSlot = slot;
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? colorScheme.primaryContainer.withAlpha(100)
+                            : colorScheme.surface,
+                        border: Border.all(
+                          color: isSelected
+                              ? colorScheme.primary
+                              : colorScheme.outlineVariant,
+                          width: isSelected ? 1.5 : 1.0,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            isSelected
+                                ? Icons.check_circle_rounded
+                                : Icons.radio_button_unchecked,
+                            color: isSelected
+                                ? colorScheme.primary
+                                : colorScheme.outline,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              slot,
+                              style: TextStyle(
+                                fontWeight: isSelected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                color: isSelected
+                                    ? colorScheme.onSurface
+                                    : colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+
+            const SizedBox(height: 16),
+
+            // Notes field
+            Text(
+              'Special Requests / Notes (Optional)',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _noteController,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText:
+                    'e.g. Would like to verify boundary beacons and land title copy...',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 24),
+
+            // Submit Button
+            SizedBox(
+              height: 52,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  HapticFeedback.mediumImpact();
+                  final noteText = _noteController.text.trim();
+                  final notePart = noteText.isNotEmpty ? '\nNote: $noteText' : '';
+                  final message =
+                      '📅 [SITE VISIT REQUEST]\nProperty: ${widget.property.title}\nDate: $dateStr\nTime: $_selectedSlot$notePart\nStatus: Pending Confirmation';
+                  Navigator.of(context).pop(message);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: colorScheme.primary,
+                  foregroundColor: colorScheme.onPrimary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.send_rounded, size: 18),
+                label: const Text(
+                  'Send Inspection Request',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _OwnerCard extends StatelessWidget {
-  const _OwnerCard({required this.owner});
+  const _OwnerCard({
+    required this.owner,
+    this.onContact,
+    this.onWhatsApp,
+  });
 
   final PropertyUserSummary owner;
+  final VoidCallback? onContact;
+  final VoidCallback? onWhatsApp;
 
   @override
   Widget build(BuildContext context) {
@@ -1506,12 +2062,21 @@ class _OwnerCard extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
-            onPressed: () {
-              // Navigate to owner profile once available.
-            },
-            icon: const Icon(Icons.chat_bubble_outline),
-          ),
+          if (onWhatsApp != null)
+            IconButton(
+              tooltip: 'Chat on WhatsApp',
+              onPressed: onWhatsApp,
+              icon: const Icon(
+                Icons.chat_bubble_outline_rounded,
+                color: Color(0xFF25D366),
+              ),
+            ),
+          if (onContact != null)
+            IconButton(
+              tooltip: 'Message in App',
+              onPressed: onContact,
+              icon: const Icon(Icons.chat_bubble_outline),
+            ),
         ],
       ),
     );
@@ -1556,7 +2121,7 @@ class _RoomsSection extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     Text(
-                      '$currency ${room.price}',
+                      '$currency ${NumberFormat.compact().format(room.price)}',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: Theme.of(context).colorScheme.primary,
                         fontWeight: FontWeight.bold,
@@ -1603,7 +2168,7 @@ class _RoomsSection extends StatelessWidget {
               ],
             ),
           ),
-        )).toList(),
+        )),
       ],
     );
   }

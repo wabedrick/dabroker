@@ -4,7 +4,8 @@ namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
-use Illuminate\Http\Request;
+use App\Http\Resources\BookingResource;
+use App\Services\BookingStatusService;
 use Illuminate\Support\Facades\Auth;
 
 class HostBookingController extends Controller
@@ -21,39 +22,13 @@ class HostBookingController extends Controller
         return \App\Http\Resources\BookingResource::collection($bookings);
     }
 
-    public function approve(Booking $booking)
+    public function approve(Booking $booking, BookingStatusService $statuses): BookingResource
     {
-        if ($booking->lodging->host_id !== Auth::id()) {
-            abort(403, 'Unauthorized');
-        }
-
-        if ($booking->status !== 'pending') {
-            return response()->json(['message' => 'Booking is not pending'], 400);
-        }
-
-        $booking->update([
-            'status' => 'confirmed',
-            'confirmed_at' => now(),
-        ]);
-
-        return new \App\Http\Resources\BookingResource($booking);
+        return new BookingResource($statuses->change($booking, 'confirmed', (int) Auth::id(), hostDecision: true));
     }
 
-    public function reject(Booking $booking)
+    public function reject(Booking $booking, BookingStatusService $statuses): BookingResource
     {
-        if ($booking->lodging->host_id !== Auth::id()) {
-            abort(403, 'Unauthorized');
-        }
-
-        if ($booking->status !== 'pending') {
-            return response()->json(['message' => 'Booking is not pending'], 400);
-        }
-
-        $booking->update([
-            'status' => 'cancelled',
-            'cancelled_at' => now(),
-        ]);
-
-        return new \App\Http\Resources\BookingResource($booking);
+        return new BookingResource($statuses->change($booking, 'cancelled', (int) Auth::id(), hostDecision: true));
     }
 }

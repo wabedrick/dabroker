@@ -19,14 +19,15 @@ class HostLodgingMediaController extends Controller
         }
 
         $request->validate([
-            'file' => ['required', 'file', 'image', 'max:10240'],
+            'file' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'caption' => ['nullable', 'string', 'max:120'],
         ]);
 
         try {
+            $extension = $request->file('file')->extension() ?: 'jpg';
             $media = $lodging
                 ->addMediaFromRequest('file')
-                ->usingFileName(Str::uuid() . '.' . $request->file('file')->getClientOriginalExtension())
+                ->usingFileName(Str::uuid() . '.' . $extension)
                 ->withCustomProperties([
                     'caption' => $request->input('caption'),
                 ])
@@ -37,9 +38,9 @@ class HostLodgingMediaController extends Controller
                 'data' => $this->formatMedia($media),
             ], 201);
         } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Lodging media upload failed: ' . $e->getMessage(), ['exception' => $e]);
             return response()->json([
-                'message' => 'Upload failed: ' . $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
+                'message' => 'Upload failed. Please try again later.',
             ], 500);
         }
     }

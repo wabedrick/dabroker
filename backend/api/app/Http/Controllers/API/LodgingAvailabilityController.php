@@ -3,14 +3,14 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
-use App\Models\Booking;
 use App\Models\Lodging;
+use App\Services\BookingInventory;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class LodgingAvailabilityController extends Controller
 {
-    public function index(Request $request, Lodging $lodging)
+    public function index(Request $request, Lodging $lodging, BookingInventory $inventory)
     {
         $validated = $request->validate([
             'check_in' => 'required|date',
@@ -20,21 +20,8 @@ class LodgingAvailabilityController extends Controller
         $checkIn = Carbon::parse($validated['check_in']);
         $checkOut = Carbon::parse($validated['check_out']);
 
-        $bookedRooms = Booking::where('lodging_id', $lodging->id)
-            ->where('status', 'confirmed')
-            ->where(function ($query) use ($checkIn, $checkOut) {
-                $query->whereBetween('check_in', [$checkIn, $checkOut])
-                    ->orWhereBetween('check_out', [$checkIn, $checkOut])
-                    ->orWhere(function ($q) use ($checkIn, $checkOut) {
-                        $q->where('check_in', '<=', $checkIn)
-                            ->where('check_out', '>=', $checkOut);
-                    });
-            })
-            ->sum('rooms_count');
+        $availableRooms = $inventory->availableRooms($lodging, null, $checkIn->toDateString(), $checkOut->toDateString());
 
-        $totalRooms = $lodging->total_rooms ?? 0;
-        $availableRooms = max(0, $totalRooms - $bookedRooms);
-
-        return response()->json(['available_rooms' => (int) $availableRooms]);
+        return response()->json(['available_rooms' => $availableRooms]);
     }
 }

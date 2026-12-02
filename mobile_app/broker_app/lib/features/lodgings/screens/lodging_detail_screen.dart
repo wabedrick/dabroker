@@ -40,6 +40,7 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
   int? _availableTonight;
   bool _loadingAvailability = false;
   int _currentImageIndex = 0;
+  bool _isDescriptionExpanded = false;
 
   @override
   void initState() {
@@ -459,7 +460,30 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                     const Divider(),
                   ],
                   Padding(
-                    padding: const EdgeInsets.only(top: 8, bottom: 16),
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Service fee (10%)',
+                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                        Text(
+                          formatMoney(
+                            totalPrice * 0.10,
+                            lodging.currency,
+                            fractionDigits: 0,
+                          ),
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, bottom: 8),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -471,7 +495,7 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                         ),
                         Text(
                           formatMoney(
-                            totalPrice,
+                            totalPrice * 1.10,
                             lodging.currency,
                             fractionDigits: 0,
                           ),
@@ -482,6 +506,17 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                               ),
                         ),
                       ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Center(
+                      child: Text(
+                        "You won't be charged yet",
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -663,6 +698,39 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                                 colors: [
                                   Colors.black.withAlpha(150),
                                   Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 16,
+                          left: 16,
+                          child: InkWell(
+                            onTap: () {
+                              // Could open full-screen gallery, but keeping simple for now
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.surface,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.black12),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.grid_view, size: 16),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Show all photos',
+                                    style: TextStyle(
+                                      color: Theme.of(context).colorScheme.onSurface,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -858,41 +926,36 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                   _SectionTitle(title: 'Description'),
                   const SizedBox(height: 8),
                   if (lodging.description != null && lodging.description!.isNotEmpty)
-                    StatefulBuilder(
-                      builder: (context, setState) {
-                        bool isExpanded = false;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              lodging.description!,
-                              style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5),
-                              maxLines: isExpanded ? null : 4,
-                              overflow: isExpanded ? null : TextOverflow.fade,
-                            ),
-                            if (!isExpanded && lodging.description!.length > 150)
-                              InkWell(
-                                onTap: () => setState(() => isExpanded = true),
-                                child: Padding(
-                                  padding: const EdgeInsets.only(top: 8.0),
-                                  child: Row(
-                                    children: [
-                                      Text(
-                                        'Show more',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          decoration: TextDecoration.underline,
-                                          color: colorScheme.primary,
-                                        ),
-                                      ),
-                                      Icon(Icons.keyboard_arrow_down, size: 18, color: colorScheme.primary),
-                                    ],
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          lodging.description!,
+                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5),
+                          maxLines: _isDescriptionExpanded ? null : 4,
+                          overflow: _isDescriptionExpanded ? TextOverflow.visible : TextOverflow.fade,
+                        ),
+                        if (!_isDescriptionExpanded && lodging.description!.length > 150)
+                          InkWell(
+                            onTap: () => setState(() => _isDescriptionExpanded = true),
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 8.0),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    'Show more',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      decoration: TextDecoration.underline,
+                                      color: colorScheme.primary,
+                                    ),
                                   ),
-                                ),
+                                  Icon(Icons.keyboard_arrow_down, size: 18, color: colorScheme.primary),
+                                ],
                               ),
-                          ],
-                        );
-                      }
+                            ),
+                          ),
+                      ],
                     )
                   else
                     Text(
@@ -1314,73 +1377,85 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
       ),
       bottomSheet: !isHost
           ? Container(
-              margin: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface.withAlpha(220),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: colorScheme.outlineVariant.withAlpha(50)),
+                color: Theme.of(context).colorScheme.surface,
+                border: Border(
+                  top: BorderSide(color: colorScheme.outlineVariant.withAlpha(50)),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withAlpha(20),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
+                    color: Colors.black.withAlpha(10),
+                    blurRadius: 10,
+                    offset: const Offset(0, -5),
                   ),
                 ],
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(24),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: Row(
-                      children: [
-                        if (lodging.pricePerNight != null) ...[
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                formatMoney(
-                                  lodging.pricePerNight,
-                                  lodging.currency,
-                                  fractionDigits: 0,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (lodging.pricePerNight != null) ...[
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Text(
+                                  formatMoney(
+                                    lodging.pricePerNight,
+                                    lodging.currency,
+                                    fractionDigits: 0,
+                                  ),
+                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                  color: colorScheme.primary,
-                                  fontWeight: FontWeight.bold,
+                                const SizedBox(width: 4),
+                                Text(
+                                  'night',
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                'per night',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(width: 16),
-                        ],
-                        Expanded(
-                          child: SizedBox(
-                            height: 54,
-                            child: FilledButton(
-                              onPressed: () => _showBookingDialog(context, lodging),
-                              style: FilledButton.styleFrom(
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                              ),
-                              child: const Text(
-                                'Check Availability',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
+                              ],
                             ),
+                            if (lodging.averageRating > 0)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  '★ ${lodging.averageRating.toStringAsFixed(2)}',
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                ),
+                              ),
+                          ] else
+                            Text(
+                              'Price unavailable',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                        ],
+                      ),
+                      FilledButton(
+                        onPressed: () => _showBookingDialog(context, lodging),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
                           ),
                         ),
-                      ],
-                    ),
+                        child: const Text(
+                          'Reserve',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

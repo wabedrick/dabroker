@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
-import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/data/models/property_list_response.dart';
 
 part 'property_api_client.g.dart';

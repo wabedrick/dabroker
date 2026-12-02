@@ -11,7 +11,7 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class BidPlaced implements ShouldBroadcast
+class BidPlaced implements ShouldBroadcast, \Illuminate\Contracts\Events\ShouldDispatchAfterCommit
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
@@ -40,7 +40,7 @@ class BidPlaced implements ShouldBroadcast
     public function broadcastWith(): array
     {
         return [
-            'bid' => $this->bid->load('user'),
+            'bid' => (new \App\Http\Resources\BidResource($this->bid))->resolve(),
             'current_price' => $this->bid->amount,
             'auction_id' => $this->bid->auction->public_id,
         ];

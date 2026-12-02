@@ -15,7 +15,7 @@ class LodgingBrowseController extends Controller
         $query = Lodging::query()
             ->approved()
             ->where('is_available', true)
-            ->with(['host.roles', 'host.permissions', 'media'])
+            ->with(['propertyOrganization', 'host.roles', 'host.permissions', 'media'])
             ->withAvg('ratings as average_rating', 'rating')
             ->withCount('ratings');
 

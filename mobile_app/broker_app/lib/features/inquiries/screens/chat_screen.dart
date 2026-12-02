@@ -1,7 +1,7 @@
 import 'package:broker_app/data/models/inquiry.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
-
 import 'package:broker_app/features/inquiries/repositories/inquiry_repository.dart';
+import 'package:broker_app/features/inquiries/widgets/site_visit_card.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,7 +26,7 @@ class ChatScreen extends ConsumerStatefulWidget {
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends ConsumerState<ChatScreen> {
+class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObserver {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
   Timer? _pollingTimer;
@@ -38,7 +38,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadInquiry();
+    _startPolling();
+  }
+
+  void _startPolling() {
+    _pollingTimer?.cancel();
     _pollingTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (!_isSending && mounted) {
         _loadInquiry(isPolling: true);
@@ -46,9 +52,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     });
   }
 
+  void _stopPolling() {
+    _pollingTimer?.cancel();
+    _pollingTimer = null;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadInquiry(isPolling: true);
+      _startPolling();
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+      _stopPolling();
+    }
+  }
+
   @override
   void dispose() {
-    _pollingTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _stopPolling();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -75,7 +97,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       }
 
       if (mounted) {
-        final shouldScroll = _inquiry == null || inquiry.messages.length > _inquiry!.messages.length;
+        final existingCount = _inquiry?.messages.length ?? 0;
+        final newCount = inquiry.messages.length;
+        final shouldScroll = existingCount != newCount;
         setState(() {
           _inquiry = inquiry;
           _isLoading = false;
@@ -121,7 +145,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
       if (mounted) {
         setState(() {
-          _inquiry!.messages.add(newMessage);
+          if (!_inquiry!.messages.any((m) => m.publicId == newMessage.publicId)) {
+            _inquiry!.messages.add(newMessage);
+          }
           _messageController.clear();
           _isSending = false;
         });
@@ -171,6 +197,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       // Check if the message is from the current user
                       final currentUser = ref.read(authStateProvider).user;
                       final isMe = message.senderId == currentUser?.id;
+
+                      final siteVisit = SiteVisitData.tryParse(message.message);
+                      if (siteVisit != null) {
+                        return Align(
+                          alignment: isMe
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: MediaQuery.of(context).size.width * 0.85,
+                            ),
+                            child: SiteVisitCard(
+                              data: siteVisit,
+                              isSender: isMe,
+                            ),
+                          ),
+                        );
+                      }
+
                       final bubbleColor = isMe
                           ? colorScheme.primary
                           : colorScheme.surfaceContainerHighest;

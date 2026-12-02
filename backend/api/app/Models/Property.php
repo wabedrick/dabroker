@@ -23,6 +23,7 @@ class Property extends Model implements HasMedia
     use SoftDeletes;
 
     protected $fillable = [
+        'property_organization_id',
         'public_id',
         'owner_id',
         'title',
@@ -91,6 +92,11 @@ class Property extends Model implements HasMedia
                 ]);
             }
         });
+    }
+
+    public function propertyOrganization()
+    {
+        return $this->belongsTo(PropertyOrganization::class);
     }
 
     public function owner()

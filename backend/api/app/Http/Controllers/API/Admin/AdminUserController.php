@@ -43,6 +43,8 @@ class AdminUserController extends Controller
         $originalStatus = $user->status;
         $originalRoles = $user->getRoleNames()->values()->all();
 
+        $this->authorizePrivilegedTarget($user);
+
         if (array_key_exists('roles', $data)) {
             $restrictedRoles = ['admin', 'super_admin'];
             $targetHasRestrictedRole = !empty(array_intersect($originalRoles, $restrictedRoles));
@@ -74,6 +76,9 @@ class AdminUserController extends Controller
             if (! empty($allowed)) {
                 $user->fill(Arr::only($data, $allowed));
                 $user->save();
+                if ($user->wasChanged('status') && $user->status !== 'active') {
+                    $user->tokens()->delete();
+                }
             }
 
             if (array_key_exists('roles', $data)) {
@@ -109,6 +114,8 @@ class AdminUserController extends Controller
 
     public function ban(User $user): UserResource
     {
+        $this->authorizePrivilegedTarget($user);
+
         $previousStatus = $user->status;
 
         $user->update(['status' => 'banned']);
@@ -127,6 +134,8 @@ class AdminUserController extends Controller
 
     public function activate(User $user): UserResource
     {
+        $this->authorizePrivilegedTarget($user);
+
         $previousStatus = $user->status;
 
         $user->update(['status' => 'active']);
@@ -158,6 +167,15 @@ class AdminUserController extends Controller
         $user->delete();
 
         return response()->json(['message' => 'User deleted successfully.']);
+    }
+
+    private function authorizePrivilegedTarget(User $user): void
+    {
+        abort_if(
+            $user->hasAnyRole(['admin', 'super_admin']) && ! Auth::user()->can('admin.manage_admins'),
+            403,
+            'You do not have permission to manage this account.',
+        );
     }
 
     private function logUserModeration(

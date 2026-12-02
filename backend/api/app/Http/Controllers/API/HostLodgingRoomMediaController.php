@@ -17,7 +17,7 @@ class HostLodgingRoomMediaController extends Controller
         }
 
         $request->validate([
-            'file' => 'required|file|image|max:10240',
+            'file' => 'required|file|mimes:jpg,jpeg,png,webp|max:10240',
             'caption' => 'nullable|string|max:255',
         ]);
 

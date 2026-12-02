@@ -21,8 +21,6 @@ class AddPropertyScreen extends ConsumerStatefulWidget {
 }
 
 class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
-  final _formKey = GlobalKey<FormState>();
-
   // Controllers
   final _titleController = TextEditingController();
   final _priceController = TextEditingController();
@@ -166,6 +164,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
     _sizeController.dispose();
     _houseAgeController.dispose();
     _minLeaseController.dispose();
+    _pageController.dispose();
     super.dispose();
   }
 
@@ -248,7 +247,9 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
   }
 
   int _currentStep = 0;
+  final PageController _pageController = PageController();
   final List<GlobalKey<FormState>> _formKeys = [
+    GlobalKey<FormState>(),
     GlobalKey<FormState>(),
     GlobalKey<FormState>(),
     GlobalKey<FormState>(),
@@ -331,462 +332,523 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(propertyManagementProvider);
     final isLoading = state.isLoading;
+    final colorScheme = Theme.of(context).colorScheme;
+    final steps = _getSteps();
+    final isLastStep = _currentStep == steps.length - 1;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.property != null ? 'Edit Property' : 'Add Property'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(4),
+          child: LinearProgressIndicator(
+            value: (_currentStep + 1) / steps.length,
+            backgroundColor: colorScheme.surfaceContainerHighest,
+            valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
+          ),
+        ),
       ),
-      body: Stepper(
-        type: StepperType.vertical,
-        currentStep: _currentStep,
-        onStepCancel: () {
-          if (_currentStep > 0) {
-            setState(() => _currentStep -= 1);
-          } else {
-            Navigator.pop(context);
-          }
-        },
-        onStepContinue: () {
-          final isLastStep = _currentStep == _getSteps().length - 1;
-          if (_formKeys[_currentStep].currentState!.validate()) {
-            if (isLastStep) {
-              _submit();
-            } else {
-              setState(() => _currentStep += 1);
-            }
-          }
-        },
-        onStepTapped: (step) {
-          if (_formKeys[_currentStep].currentState!.validate()) {
-            setState(() => _currentStep = step);
-          }
-        },
-        controlsBuilder: (context, details) {
-          final isLastStep = _currentStep == _getSteps().length - 1;
-          return Padding(
-            padding: const EdgeInsets.only(top: 16.0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: FilledButton(
-                    onPressed: isLoading ? null : details.onStepContinue,
-                    child: isLoading && isLastStep
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : Text(isLastStep ? (widget.property != null ? 'Update' : 'Submit') : 'Next'),
-                  ),
-                ),
-                if (_currentStep > 0) ...[
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: isLoading ? null : details.onStepCancel,
-                      child: const Text('Back'),
+      body: PageView(
+        controller: _pageController,
+        physics: const NeverScrollableScrollPhysics(),
+        children: steps,
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            border: Border(
+              top: BorderSide(color: colorScheme.outlineVariant.withAlpha((0.5 * 255).round())),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              if (_currentStep > 0)
+                TextButton(
+                  onPressed: isLoading
+                      ? null
+                      : () {
+                          _pageController.previousPage(
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOut,
+                          );
+                          setState(() => _currentStep--);
+                        },
+                  child: const Text('Back'),
+                )
+              else
+                const SizedBox.shrink(),
+              Row(
+                children: List.generate(
+                  steps.length,
+                  (index) => Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    width: _currentStep == index ? 16 : 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: _currentStep == index
+                          ? colorScheme.primary
+                          : colorScheme.onSurfaceVariant.withAlpha((0.3 * 255).round()),
+                      borderRadius: BorderRadius.circular(3),
                     ),
                   ),
-                ],
-              ],
-            ),
-          );
-        },
-        steps: _getSteps(),
+                ),
+              ),
+              FilledButton(
+                onPressed: isLoading
+                    ? null
+                    : () {
+                        if (!_formKeys[_currentStep].currentState!.validate()) return;
+                        if (isLastStep) {
+                          _submit();
+                        } else {
+                          _pageController.nextPage(
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOut,
+                          );
+                          setState(() => _currentStep++);
+                        }
+                      },
+                child: isLoading && isLastStep
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : Text(isLastStep ? (widget.property != null ? 'Update' : 'Publish') : 'Next'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  List<Step> _getSteps() {
+  List<Widget> _getSteps() {
     return [
-      Step(
-        title: const Text('Basic Details'),
-        isActive: _currentStep >= 0,
-        state: _currentStep > 0 ? StepState.complete : StepState.indexed,
-        content: Form(
-          key: _formKeys[0],
-          child: Column(
+      // Step 1: Type
+      _buildStepWrapper(
+        title: 'Property Type',
+        subtitle: 'What kind of property are you listing?',
+        formKey: _formKeys[0],
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: _type,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Property Type *'),
+            items: const [
+              DropdownMenuItem(value: 'house', child: Text('House')),
+              DropdownMenuItem(value: 'land', child: Text('Land')),
+              DropdownMenuItem(value: 'apartment', child: Text('Apartment')),
+              DropdownMenuItem(value: 'commercial', child: Text('Commercial')),
+              DropdownMenuItem(value: 'rental', child: Text('Rental')),
+              DropdownMenuItem(value: 'hostel', child: Text('Hostel')),
+              DropdownMenuItem(value: 'bank_property', child: Text('Bank Property')),
+            ],
+            onChanged: (v) => setState(() => _type = v!),
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            initialValue: _category,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Listing Type *'),
+            items: const [
+              DropdownMenuItem(value: 'sale', child: Text('For Sale')),
+              DropdownMenuItem(value: 'rent', child: Text('For Rent')),
+            ],
+            onChanged: (v) => setState(() => _category = v!),
+          ),
+        ],
+      ),
+      // Step 2: Location
+      _buildStepWrapper(
+        title: 'Location',
+        subtitle: 'Where is your property located?',
+        formKey: _formKeys[1],
+        children: [
+          TextFormField(
+            controller: _cityController,
+            decoration: const InputDecoration(labelText: 'City *'),
+            validator: (v) => v?.isEmpty == true ? 'Required' : null,
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _countryController,
+            decoration: const InputDecoration(labelText: 'Country *'),
+            validator: (v) => v?.isEmpty == true ? 'Required' : null,
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _addressController,
+            decoration: const InputDecoration(labelText: 'Address'),
+          ),
+          const SizedBox(height: 16),
+          Row(
             children: [
-              TextFormField(
-                controller: _titleController,
-                decoration: const InputDecoration(labelText: 'Title *'),
-                validator: (v) => v?.isEmpty == true ? 'Required' : null,
+              Expanded(
+                child: TextFormField(
+                  controller: _latitudeController,
+                  decoration: const InputDecoration(labelText: 'Latitude'),
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                ),
               ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                value: _type,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Property Type *'),
-                items: const [
-                  DropdownMenuItem(value: 'house', child: Text('House')),
-                  DropdownMenuItem(value: 'land', child: Text('Land')),
-                  DropdownMenuItem(value: 'apartment', child: Text('Apartment')),
-                  DropdownMenuItem(value: 'commercial', child: Text('Commercial')),
-                  DropdownMenuItem(value: 'rental', child: Text('Rental')),
-                  DropdownMenuItem(value: 'hostel', child: Text('Hostel')),
-                  DropdownMenuItem(value: 'bank_property', child: Text('Bank Property')),
-                ],
-                onChanged: (v) => setState(() => _type = v!),
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                value: _category,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Listing Type *'),
-                items: const [
-                  DropdownMenuItem(value: 'sale', child: Text('For Sale')),
-                  DropdownMenuItem(value: 'rent', child: Text('For Rent')),
-                ],
-                onChanged: (v) => setState(() => _category = v!),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: DropdownButtonFormField<String>(
-                      value: _currency,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Currency *', contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 12)),
-                      iconSize: 20,
-                      items: const [
-                        DropdownMenuItem(value: 'USD', child: Text('USD')),
-                        DropdownMenuItem(value: 'UGX', child: Text('UGX')),
-                      ],
-                      onChanged: (v) => setState(() => _currency = v!),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    flex: 3,
-                    child: TextFormField(
-                      controller: _priceController,
-                      decoration: InputDecoration(
-                        labelText: 'Price ($_currency) ${(_type == 'apartment' || _category == 'rent') ? '(Optional if rooms have individual prices)' : '*'}',
-                      ),
-                      keyboardType: TextInputType.text,
-                      validator: (v) {
-                        if (_type == 'apartment' || _category == 'rent') {
-                          if (v?.isNotEmpty == true && _parsePrice(v!) == null) {
-                            return 'Invalid format';
-                          }
-                          return null;
-                        }
-                        if (v == null || v.isEmpty) return 'Required';
-                        if (_parsePrice(v) == null) return 'Use format 500K, 1M';
-                        return null;
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _descriptionController,
-                decoration: const InputDecoration(labelText: 'Description'),
-                maxLines: 3,
+              const SizedBox(width: 16),
+              Expanded(
+                child: TextFormField(
+                  controller: _longitudeController,
+                  decoration: const InputDecoration(labelText: 'Longitude'),
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                ),
               ),
             ],
           ),
-        ),
-      ),
-      Step(
-        title: const Text('Features & Amenities'),
-        isActive: _currentStep >= 1,
-        state: _currentStep > 1 ? StepState.complete : StepState.indexed,
-        content: Form(
-          key: _formKeys[1],
-          child: Column(
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
             children: [
-              if (_type != 'land') ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _bedroomsController,
-                        decoration: const InputDecoration(labelText: 'Bedrooms'),
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _bathroomsController,
-                        decoration: const InputDecoration(labelText: 'Bathrooms'),
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.my_location),
+                onPressed: _getCurrentLocation,
+                label: const Text('Current Location'),
+              ),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.map),
+                onPressed: _pickLocationOnMap,
+                label: const Text('Pick on Map'),
+              ),
+            ],
+          ),
+        ],
+      ),
+      // Step 3: Basics
+      _buildStepWrapper(
+        title: 'Basics',
+        subtitle: 'Tell us a bit about the property.',
+        formKey: _formKeys[2],
+        children: [
+          if (_type != 'land') ...[
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _bedroomsController,
+                    decoration: const InputDecoration(labelText: 'Bedrooms'),
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: TextFormField(
+                    controller: _bathroomsController,
+                    decoration: const InputDecoration(labelText: 'Bathrooms'),
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
+          Row(
+            children: [
+              Expanded(
+                flex: 1,
+                child: TextFormField(
+                  controller: _sizeController,
+                  decoration: const InputDecoration(labelText: 'Size *'),
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  validator: (v) {
+                    if (v == null || v.trim().isEmpty) return 'Required';
+                    if (double.tryParse(v) == null) return 'Invalid size';
+                    return null;
+                  },
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                flex: 1,
+                child: DropdownButtonFormField<String>(
+                  initialValue: _sizeUnit,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Unit', contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 12)),
+                  iconSize: 20,
+                  items: const [
+                    DropdownMenuItem(value: 'sqft', child: Text('sqft')),
+                    DropdownMenuItem(value: 'sqm', child: Text('sqm')),
+                    DropdownMenuItem(value: 'acres', child: Text('acres')),
                   ],
+                  onChanged: (v) => setState(() => _sizeUnit = v!),
                 ),
-                const SizedBox(height: 16),
-              ],
-              Row(
-                children: [
-                  Expanded(
-                    flex: 1,
-                    child: TextFormField(
-                      controller: _sizeController,
-                      decoration: const InputDecoration(labelText: 'Size'),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    flex: 1,
-                    child: DropdownButtonFormField<String>(
-                      value: _sizeUnit,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Unit', contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 12)),
-                      iconSize: 20,
-                      items: const [
-                        DropdownMenuItem(value: 'sqft', child: Text('sqft')),
-                        DropdownMenuItem(value: 'sqm', child: Text('sqm')),
-                        DropdownMenuItem(value: 'acres', child: Text('acres')),
-                      ],
-                      onChanged: (v) => setState(() => _sizeUnit = v!),
-                    ),
-                  ),
-                ],
               ),
-              if (_type != 'land') ...[
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _houseAgeController,
-                  decoration: const InputDecoration(labelText: 'House Age (Years)'),
-                  keyboardType: TextInputType.number,
+            ],
+          ),
+          if (_type != 'land') ...[
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _houseAgeController,
+              decoration: const InputDecoration(labelText: 'House Age (Years)'),
+              keyboardType: TextInputType.number,
+            ),
+          ],
+          if (_category == 'rent') ...[
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 8),
+            const Text('Rental Specifics', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _minLeaseController,
+                    decoration: const InputDecoration(labelText: 'Min Lease (Months)'),
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: InkWell(
+                    onTap: () async {
+                      final date = await showDatePicker(
+                        context: context,
+                        initialDate: _availableFrom ?? DateTime.now(),
+                        firstDate: DateTime.now(),
+                        lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+                      );
+                      if (date != null) {
+                        setState(() => _availableFrom = date);
+                      }
+                    },
+                    child: InputDecorator(
+                      decoration: const InputDecoration(labelText: 'Available From'),
+                      child: Text(
+                        _availableFrom != null
+                            ? '${_availableFrom!.year}-${_availableFrom!.month.toString().padLeft(2, '0')}-${_availableFrom!.day.toString().padLeft(2, '0')}'
+                            : 'Select Date',
+                      ),
+                    ),
+                  ),
                 ),
               ],
-              if (_category == 'rent') ...[
-                const SizedBox(height: 16),
-                const Divider(),
-                const SizedBox(height: 8),
-                const Text('Rental Specifics', style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 16),
-                Row(
+            ),
+          ],
+          if (_type == 'apartment' || _category == 'rent') ...[
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 8),
+            const Text('Amenities', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _availableAmenities.map((amenity) {
+                final isSelected = _selectedAmenities.contains(amenity);
+                return FilterChip(
+                  label: Text(amenity),
+                  selected: isSelected,
+                  onSelected: (selected) {
+                    setState(() {
+                      if (selected) {
+                        _selectedAmenities.add(amenity);
+                      } else {
+                        _selectedAmenities.remove(amenity);
+                      }
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+          ],
+        ],
+      ),
+      // Step 4: Gallery
+      _buildStepWrapper(
+        title: 'Photos',
+        subtitle: 'Show off your property.',
+        formKey: _formKeys[3],
+        children: [
+          const Text('Upload photos of the property. The first photo will be the cover image.', style: TextStyle(color: Colors.grey)),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ..._existingImages.asMap().entries.map((entry) {
+                final index = entry.key;
+                final image = entry.value;
+                return Stack(
                   children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _minLeaseController,
-                        decoration: const InputDecoration(labelText: 'Min Lease (Months)'),
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: InkWell(
-                        onTap: () async {
-                          final date = await showDatePicker(
-                            context: context,
-                            initialDate: _availableFrom ?? DateTime.now(),
-                            firstDate: DateTime.now(),
-                            lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
-                          );
-                          if (date != null) {
-                            setState(() => _availableFrom = date);
-                          }
-                        },
-                        child: InputDecorator(
-                          decoration: const InputDecoration(labelText: 'Available From'),
-                          child: Text(
-                            _availableFrom != null
-                                ? '${_availableFrom!.year}-${_availableFrom!.month.toString().padLeft(2, '0')}-${_availableFrom!.day.toString().padLeft(2, '0')}'
-                                : 'Select Date',
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              if (_type == 'apartment' || _category == 'rent') ...[
-                const SizedBox(height: 16),
-                const Divider(),
-                const SizedBox(height: 8),
-                const Text('Amenities', style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _availableAmenities.map((amenity) {
-                    final isSelected = _selectedAmenities.contains(amenity);
-                    return FilterChip(
-                      label: Text(amenity),
-                      selected: isSelected,
-                      onSelected: (selected) {
-                        setState(() {
-                          if (selected) {
-                            _selectedAmenities.add(amenity);
-                          } else {
-                            _selectedAmenities.remove(amenity);
-                          }
-                        });
-                      },
-                    );
-                  }).toList(),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-      Step(
-        title: const Text('Location'),
-        isActive: _currentStep >= 2,
-        state: _currentStep > 2 ? StepState.complete : StepState.indexed,
-        content: Form(
-          key: _formKeys[2],
-          child: Column(
-            children: [
-              TextFormField(
-                controller: _cityController,
-                decoration: const InputDecoration(labelText: 'City *'),
-                validator: (v) => v?.isEmpty == true ? 'Required' : null,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _countryController,
-                decoration: const InputDecoration(labelText: 'Country *'),
-                validator: (v) => v?.isEmpty == true ? 'Required' : null,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _addressController,
-                decoration: const InputDecoration(labelText: 'Address'),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _latitudeController,
-                      decoration: const InputDecoration(labelText: 'Latitude'),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _longitudeController,
-                      decoration: const InputDecoration(labelText: 'Longitude'),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  ElevatedButton.icon(
-                    icon: const Icon(Icons.my_location),
-                    onPressed: _getCurrentLocation,
-                    label: const Text('Current Location'),
-                  ),
-                  ElevatedButton.icon(
-                    icon: const Icon(Icons.map),
-                    onPressed: _pickLocationOnMap,
-                    label: const Text('Pick on Map'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-      Step(
-        title: const Text('Media Gallery'),
-        isActive: _currentStep >= 3,
-        state: _currentStep == 3 ? StepState.indexed : StepState.complete,
-        content: Form(
-          key: _formKeys[3],
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Upload photos of the property. The first photo will be the cover image.', style: TextStyle(color: Colors.grey)),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  ..._existingImages.asMap().entries.map((entry) {
-                    final index = entry.key;
-                    final image = entry.value;
-                    return Stack(
-                      children: [
-                        Image.network(
-                          ImageHelper.fixUrl(image.thumbnailUrl ?? image.url ?? ''),
-                          width: 100,
-                          height: 100,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            width: 100,
-                            height: 100,
-                            color: Colors.grey[300],
-                            child: const Icon(Icons.broken_image),
-                          ),
-                        ),
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          child: GestureDetector(
-                            onTap: () => _removeExistingImage(index),
-                            child: Container(
-                              color: Colors.black54,
-                              child: const Icon(Icons.close, color: Colors.white, size: 20),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  }),
-                  ..._selectedImages.asMap().entries.map((entry) {
-                    final index = entry.key;
-                    final file = entry.value;
-                    return Stack(
-                      children: [
-                        Image.file(
-                          file,
-                          width: 100,
-                          height: 100,
-                          fit: BoxFit.cover,
-                        ),
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          child: GestureDetector(
-                            onTap: () => _removeImage(index),
-                            child: Container(
-                              color: Colors.black54,
-                              child: const Icon(Icons.close, color: Colors.white, size: 20),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  }),
-                  InkWell(
-                    onTap: _pickImages,
-                    child: Container(
+                    Image.network(
+                      ImageHelper.fixUrl(image.thumbnailUrl ?? image.url ?? ''),
                       width: 100,
                       height: 100,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.add_a_photo, color: Colors.grey, size: 32),
-                          SizedBox(height: 8),
-                          Text('Add Photo', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                        ],
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        width: 100,
+                        height: 100,
+                        color: Colors.grey[300],
+                        child: const Icon(Icons.broken_image),
                       ),
                     ),
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      child: GestureDetector(
+                        onTap: () => _removeExistingImage(index),
+                        child: Container(
+                          color: Colors.black54,
+                          child: const Icon(Icons.close, color: Colors.white, size: 20),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }),
+              ..._selectedImages.asMap().entries.map((entry) {
+                final index = entry.key;
+                final file = entry.value;
+                return Stack(
+                  children: [
+                    Image.file(
+                      file,
+                      width: 100,
+                      height: 100,
+                      fit: BoxFit.cover,
+                    ),
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      child: GestureDetector(
+                        onTap: () => _removeImage(index),
+                        child: Container(
+                          color: Colors.black54,
+                          child: const Icon(Icons.close, color: Colors.white, size: 20),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }),
+              InkWell(
+                onTap: _pickImages,
+                child: Container(
+                  width: 100,
+                  height: 100,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                ],
+                  child: const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.add_a_photo, color: Colors.grey, size: 32),
+                      SizedBox(height: 8),
+                      Text('Add Photo', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
-        ),
+        ],
+      ),
+      // Step 5: Price & Title
+      _buildStepWrapper(
+        title: 'Title & Price',
+        subtitle: 'Final touches for your property.',
+        formKey: _formKeys[4],
+        children: [
+          TextFormField(
+            controller: _titleController,
+            decoration: const InputDecoration(labelText: 'Title *'),
+            validator: (v) => v?.isEmpty == true ? 'Required' : null,
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: DropdownButtonFormField<String>(
+                  initialValue: _currency,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Currency *', contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 12)),
+                  iconSize: 20,
+                  items: const [
+                    DropdownMenuItem(value: 'USD', child: Text('USD')),
+                    DropdownMenuItem(value: 'UGX', child: Text('UGX')),
+                  ],
+                  onChanged: (v) => setState(() => _currency = v!),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                flex: 3,
+                child: TextFormField(
+                  controller: _priceController,
+                  decoration: InputDecoration(
+                    labelText: 'Price ($_currency) ${(_type == 'apartment' || _type == 'rental' || _category == 'rent') ? '(Optional)' : '*'}',
+                  ),
+                  keyboardType: TextInputType.text,
+                  validator: (v) {
+                    if (_type == 'apartment' || _type == 'rental' || _category == 'rent') {
+                      if (v?.isNotEmpty == true && _parsePrice(v!) == null) {
+                        return 'Invalid format';
+                      }
+                      return null;
+                    }
+                    if (v == null || v.isEmpty) return 'Required';
+                    if (_parsePrice(v) == null) return 'Use format 500K, 1M';
+                    return null;
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _descriptionController,
+            decoration: const InputDecoration(labelText: 'Description'),
+            maxLines: 3,
+          ),
+        ],
       ),
     ];
+  }
+
+  Widget _buildStepWrapper({
+    required String title,
+    required String subtitle,
+    required GlobalKey<FormState> formKey,
+    required List<Widget> children,
+  }) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Form(
+        key: formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              subtitle,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+            const SizedBox(height: 32),
+            ...children,
+          ],
+        ),
+      ),
+    );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/properties/providers/owner_property_provider.dart';
@@ -243,6 +244,7 @@ class _OwnerPropertyTile extends ConsumerWidget {
           onSelected: (value) => _handleAction(context, ref, value),
           itemBuilder: (context) {
             final items = <PopupMenuEntry<String>>[
+              const PopupMenuItem(value: 'verify_ownership', child: Text('Submit ownership evidence')),
               const PopupMenuItem(
                 value: 'edit',
                 child: Row(
@@ -299,6 +301,12 @@ class _OwnerPropertyTile extends ConsumerWidget {
   }
 
   Future<void> _handleAction(BuildContext context, WidgetRef ref, String action) async {
+    if (action == 'verify_ownership') {
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => MarketplaceVerificationScreen(kind: 'property', subject: property.id),
+      ));
+      return;
+    }
     switch (action) {
       case 'edit':
         await Navigator.push(

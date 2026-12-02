@@ -146,3 +146,16 @@ This document captures the initial technical design for the combined Real Estate
 - Choice between WebSockets self-hosting vs managed Pusher/Ably.
 - Need for multi-language from day one or later release.
 - Payment gateway priorities for premium listings vs booking deposits.
+## Marketplace rollout schema
+
+- `marketplace_countries` defines active markets and currency denomination.
+- `marketplace_offers` stores country-scoped price and plan terms.
+- `marketplace_feature_flags` has one override per scope and feature.
+  Laravel resolves country, global and default values in that order.
+- `marketplace_listing_allowances` belongs to exactly one owner or
+  organization through the grant API. It stores a country, a total limit,
+  a validity window and a revocation timestamp. Owner row locks coordinate
+  grants and listing activations.
+- `moderation_logs` records configuration changes and grant transitions
+  with the actor and before/after values. The rollout tables have no payment,
+  subscription, or settlement side effects.

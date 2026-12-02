@@ -9,6 +9,8 @@ import 'package:broker_app/features/properties/models/property_query_params.dart
 import 'package:broker_app/features/properties/providers/property_list_provider.dart';
 import 'package:broker_app/features/properties/screens/add_property_screen.dart';
 import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
+import 'package:broker_app/features/properties/screens/property_map_screen.dart';
+import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
 import 'package:broker_app/features/properties/widgets/property_card.dart';
 import 'package:broker_app/features/properties/widgets/property_card_skeleton.dart';
 import 'package:broker_app/core/providers/location_provider.dart';
@@ -29,6 +31,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     with WidgetsBindingObserver {
   final _scrollController = ScrollController();
   final _searchController = TextEditingController();
+  bool _isMapView = false;
 
   @override
   void initState() {
@@ -97,6 +100,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: RefreshIndicator(
+        notificationPredicate: _isMapView ? (_) => false : defaultScrollNotificationPredicate,
         onRefresh: () async {
           await Future.wait([
             ref
@@ -107,7 +111,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         },
         child: CustomScrollView(
           controller: _scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
+          physics: _isMapView
+              ? const NeverScrollableScrollPhysics()
+              : const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverAppBar(
               toolbarHeight: 64,
@@ -144,30 +150,57 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                     const SizedBox(height: 12),
                     SizedBox(
-                      height: 48,
+                      height: 80,
                       child: ListView(
                         scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         children: [
-                          _QuickFilterPill(
+                          _QuickFilterTab(
                             label: 'Filters',
-                            icon: Icons.tune,
+                            emoji: '🎛️',
                             isSelected: state.params.amenities?.isNotEmpty ?? false,
                             onTap: () => _showFiltersBottomSheet(context, state.params),
                           ),
-                          const SizedBox(width: 8),
-                          _QuickFilterPill(
+                          const SizedBox(width: 16),
+                          _QuickFilterTab(
+                            label: 'Auctions',
+                            emoji: '🔨',
+                            isSelected: false,
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const AuctionListScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(width: 16),
+                          _QuickFilterTab(
+                            label: 'All',
+                            emoji: '🌍',
+                            isSelected: state.params.category == null,
+                            onTap: () => _applyFilters(state.params.copyWith(category: null)),
+                          ),
+                          const SizedBox(width: 16),
+                          _QuickFilterTab(
                             label: 'For rent',
-                            icon: Icons.key,
+                            emoji: '🔑',
                             isSelected: state.params.category == 'rent',
                             onTap: () => _applyFilters(state.params.copyWith(category: 'rent')),
                           ),
-                          const SizedBox(width: 8),
-                          _QuickFilterPill(
+                          const SizedBox(width: 16),
+                          _QuickFilterTab(
                             label: 'For sale',
-                            icon: Icons.sell,
+                            emoji: '🏡',
                             isSelected: state.params.category == 'sale',
                             onTap: () => _applyFilters(state.params.copyWith(category: 'sale')),
+                          ),
+                          const SizedBox(width: 16),
+                          _QuickFilterTab(
+                            label: 'Commercial',
+                            emoji: '🏢',
+                            isSelected: state.params.type == 'commercial',
+                            onTap: () => _applyFilters(state.params.copyWith(type: 'commercial')),
                           ),
                         ],
                       ),
@@ -182,40 +215,108 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 ),
               ),
             ),
-            // The Property Feed
-            SliverPadding(
-              padding: EdgeInsets.zero,
-              sliver: _PropertyFeedSliver(state: state),
-            ),
+            // The Property Feed or Interactive Map View
+            if (_isMapView)
+              SliverFillRemaining(
+                hasScrollBody: true,
+                child: PropertyMapScreen(properties: state.items),
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.zero,
+                sliver: _PropertyFeedSliver(state: state),
+              ),
           ],
         ),
       ),
-      floatingActionButton: _buildFab(context, authState.user),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: _buildFloatingActions(context, authState.user),
     );
   }
 
-  Widget? _buildFab(BuildContext context, User? user) {
-    if (user == null) return null;
-    // Check permissions if available, or fallback to roles
-    final canCreate =
-        user.permissions.contains('properties.create') ||
-        user.roles.contains('seller') ||
-        user.roles.contains('owner') ||
-        user.roles.contains('host') ||
-        user.roles.contains('admin') ||
-        user.roles.contains('super_admin');
+  Widget _buildFloatingActions(BuildContext context, User? user) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
-    if (!canCreate) return null;
+    final canCreate = user != null &&
+        (user.permissions.contains('properties.create') ||
+            user.roles.contains('seller') ||
+            user.roles.contains('owner') ||
+            user.roles.contains('host') ||
+            user.roles.contains('admin') ||
+            user.roles.contains('super_admin'));
 
-    return FloatingActionButton.extended(
-      heroTag: 'add_property_fab',
-      onPressed: () {
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const AddPropertyScreen()));
-      },
-      label: const Text('List Property'),
-      icon: const Icon(Icons.add),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Map / List Floating Pill
+        Container(
+          decoration: BoxDecoration(
+            color: colorScheme.surface.withAlpha(245),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: colorScheme.outlineVariant),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withAlpha(50),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () {
+                HapticFeedback.mediumImpact();
+                setState(() {
+                  _isMapView = !_isMapView;
+                });
+              },
+              borderRadius: BorderRadius.circular(30),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _isMapView
+                          ? Icons.format_list_bulleted_rounded
+                          : Icons.map_rounded,
+                      size: 20,
+                      color: colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _isMapView ? 'List View' : 'Map View',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: colorScheme.onSurface,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+
+        // If user can create, show List Property button alongside
+        if (canCreate) ...[
+          const SizedBox(width: 12),
+          FloatingActionButton.extended(
+            heroTag: 'add_property_fab',
+            elevation: 4,
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AddPropertyScreen()),
+              );
+            },
+            label: const Text('List Property'),
+            icon: const Icon(Icons.add),
+          ),
+        ],
+      ],
     );
   }
 
@@ -1015,50 +1116,61 @@ class _PropertyFeedSkeletonSliver extends StatelessWidget {
   }
 }
 
-class _QuickFilterPill extends StatelessWidget {
-  const _QuickFilterPill({
+class _QuickFilterTab extends StatelessWidget {
+  const _QuickFilterTab({
     required this.label,
-    required this.icon,
+    required this.emoji,
     required this.isSelected,
     required this.onTap,
   });
 
   final String label;
-  final IconData icon;
+  final String emoji;
   final bool isSelected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final backgroundColor = isSelected ? colorScheme.primary : colorScheme.surfaceContainerHighest.withAlpha((0.6 * 255).round());
-    final foregroundColor = isSelected ? colorScheme.onPrimary : colorScheme.onSurfaceVariant;
     
-    return Material(
-      color: backgroundColor,
-      borderRadius: BorderRadius.circular(24),
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        borderRadius: BorderRadius.circular(24),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: foregroundColor),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: foregroundColor,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                ),
+    return InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              emoji,
+              style: const TextStyle(fontSize: 22, height: 1.2),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: isSelected ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                fontSize: 10,
+                height: 1.2,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 2),
+            Container(
+              height: 2,
+              width: 24,
+              decoration: BoxDecoration(
+                color: isSelected ? colorScheme.onSurface : Colors.transparent,
+                borderRadius: BorderRadius.circular(1),
+              ),
+            ),
+          ],
         ),
       ),
     );

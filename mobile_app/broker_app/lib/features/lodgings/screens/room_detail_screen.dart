@@ -87,7 +87,7 @@ class _RoomDetailScreenState extends ConsumerState<RoomDetailScreen> {
                               shape: BoxShape.circle,
                               color: _currentImageIndex == entry.key
                                   ? Colors.white
-                                  : Colors.white.withOpacity(0.4),
+                              : Colors.white.withValues(alpha: 0.4),
                             ),
                           );
                         }).toList(),
@@ -187,7 +187,7 @@ class _RoomDetailScreenState extends ConsumerState<RoomDetailScreen> {
                       widget.room.description!,
                       style: textTheme.bodyLarge?.copyWith(
                         height: 1.5,
-                        color: colorScheme.onSurface.withOpacity(0.8),
+                        color: colorScheme.onSurface.withValues(alpha: 0.8),
                       ),
                     ),
                     const SizedBox(height: 32),

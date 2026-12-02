@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
+import 'package:broker_app/core/widgets/country_code_picker.dart';
 import 'otp_verification_screen.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -21,7 +22,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   String _selectedRole = 'buyer';
-  final String _countryCode = '+256'; // Default to Uganda
+  CountryCodeItem _selectedCountry = CountryCodes.defaultCountry;
 
   @override
   void dispose() {
@@ -40,13 +41,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     FocusScope.of(context).unfocus();
 
     // Combine country code and phone for E.164 format
-    final fullPhone = '$_countryCode${_phoneController.text.trim()}';
+    final fullPhone = '${_selectedCountry.dialCode}${_phoneController.text.trim()}';
 
     ref.read(authStateProvider.notifier).register(
           name: _nameController.text.trim(),
           email: _emailController.text.trim(),
           phone: fullPhone,
-          countryCode: _countryCode,
+          countryCode: _selectedCountry.dialCode,
           password: _passwordController.text,
           passwordConfirmation: _confirmPasswordController.text,
           preferredRole: _selectedRole,
@@ -58,7 +59,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     ref.listen(authStateProvider, (previous, next) {
       if (previous?.isLoading == true && !next.isLoading) {
         if (next.isAuthenticated || next.user != null) {
-          final fullPhone = '$_countryCode${_phoneController.text.trim()}';
+          final fullPhone = '${_selectedCountry.dialCode}${_phoneController.text.trim()}';
           Navigator.push(
             context,
             MaterialPageRoute(
@@ -99,12 +100,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     children: [
                       const SizedBox(height: 16),
                       // Back Button
-                      IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.arrow_back),
-                        padding: EdgeInsets.zero,
-                        alignment: Alignment.centerLeft,
-                      ),
+                      if (Navigator.canPop(context))
+                        IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.arrow_back),
+                          padding: EdgeInsets.zero,
+                          alignment: Alignment.centerLeft,
+                        )
+                      else
+                        const SizedBox(height: 16),
                       const SizedBox(height: 16),
                       // Title
                       Text(
@@ -161,9 +165,38 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         controller: _phoneController,
                         decoration: InputDecoration(
                           labelText: 'Phone Number',
-                          hintText: 'Enter your phone number',
-                          prefixIcon: const Icon(Icons.phone_outlined),
-                          prefixText: '$_countryCode ',
+                          hintText: 'Enter phone number',
+                          prefixIcon: InkWell(
+                            onTap: () async {
+                              final picked = await CountryCodes.showPicker(context);
+                              if (picked != null) {
+                                setState(() => _selectedCountry = picked);
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(12),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _selectedCountry.flag,
+                                    style: const TextStyle(fontSize: 20),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    _selectedCountry.dialCode,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  const Icon(Icons.arrow_drop_down, size: 20),
+                                  const SizedBox(width: 4),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                         keyboardType: TextInputType.phone,
                         textInputAction: TextInputAction.next,
@@ -171,8 +204,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           if (value == null || value.isEmpty) {
                             return 'Please enter your phone number';
                           }
-                          if (!RegExp(r'^\d{7,15}$').hasMatch(value)) {
-                            return 'Please enter a valid phone number (7-15 digits)';
+                          if (!RegExp(r'^\d{6,15}$').hasMatch(value)) {
+                            return 'Please enter a valid phone number (6-15 digits)';
                           }
                           return null;
                         },

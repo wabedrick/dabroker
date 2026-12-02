@@ -10,3 +10,8 @@ storage/framework/sessions/*
 storage/framework/views/*
 tests/
 public/storage
+
+.env.*
+storage/media-library/temp/
+test_*.php
+tmp_props.json

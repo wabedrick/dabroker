@@ -19,6 +19,7 @@ class Lodging extends Model implements HasMedia
     use HasFactory, InteractsWithMedia, Searchable, SoftDeletes, Rateable;
 
     protected $fillable = [
+        'property_organization_id',
         'public_id',
         'host_id',
         'title',
@@ -66,6 +67,11 @@ class Lodging extends Model implements HasMedia
             $lodging->public_id ??= (string) Str::uuid();
             $lodging->slug ??= Str::slug(Str::limit($lodging->title, 60) . '-' . Str::random(6));
         });
+    }
+
+    public function propertyOrganization()
+    {
+        return $this->belongsTo(PropertyOrganization::class);
     }
 
     public function getRouteKeyName(): string

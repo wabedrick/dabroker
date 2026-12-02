@@ -42,6 +42,9 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
   final List<String> _deletedImageIds = [];
   final ImagePicker _picker = ImagePicker();
 
+  final PageController _pageController = PageController();
+  int _currentStep = 0;
+
   @override
   void initState() {
     super.initState();
@@ -93,6 +96,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
 
   @override
   void dispose() {
+    _pageController.dispose();
     _titleController.dispose();
     _priceController.dispose();
     _descriptionController.dispose();
@@ -243,262 +247,390 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
     final isEditing = widget.lodging != null;
     final colorScheme = Theme.of(context).colorScheme;
 
+    final steps = [
+      _buildStep1Type(),
+      _buildStep2Location(),
+      _buildStep3Details(),
+      _buildStep4Photos(),
+      _buildStep5NamePrice(),
+    ];
+
     return Scaffold(
-      appBar: AppBar(title: Text(isEditing ? 'Edit Lodging' : 'Add Lodging')),
+      appBar: AppBar(
+        title: Text(isEditing ? 'Edit Lodging' : 'Add Lodging'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(4),
+          child: LinearProgressIndicator(
+            value: (_currentStep + 1) / steps.length,
+            backgroundColor: colorScheme.surfaceContainerHighest,
+            valueColor: AlwaysStoppedAnimation(colorScheme.primary),
+          ),
+        ),
+      ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
+        child: Column(
           children: [
-            TextFormField(
-              controller: _titleController,
-              decoration: const InputDecoration(labelText: 'Title *'),
-              validator: (v) => v?.isEmpty == true ? 'Required' : null,
+            Expanded(
+              child: PageView(
+                controller: _pageController,
+                physics: const NeverScrollableScrollPhysics(),
+                children: steps,
+              ),
             ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _type,
-              decoration: const InputDecoration(labelText: 'Type *'),
-              items: const [
-                DropdownMenuItem(value: 'hotel', child: Text('Hotel')),
-                DropdownMenuItem(
-                  value: 'guest_house',
-                  child: Text('Guest House'),
+            SafeArea(
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: colorScheme.surface,
+                  border: Border(top: BorderSide(color: colorScheme.outlineVariant.withAlpha(50))),
                 ),
-                DropdownMenuItem(value: 'lodge', child: Text('Lodge')),
-                DropdownMenuItem(value: 'apartment', child: Text('Apartment')),
-                DropdownMenuItem(value: 'resort', child: Text('Resort')),
-              ],
-              onChanged: (v) => setState(() => _type = v!),
-            ),
-            const SizedBox(height: 16),
-
-            // Image Picker Section
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Images',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    ..._existingImages.asMap().entries.map((entry) {
-                      final index = entry.key;
-                      final image = entry.value;
-                      return Stack(
-                        children: [
-                          Image.network(
-                            ImageHelper.fixUrl(image.thumbUrl ?? image.url ?? ''),
-                            width: 100,
-                            height: 100,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Container(
-                                width: 100,
-                                height: 100,
-                                color: Colors.grey[300],
-                                child: const Icon(Icons.broken_image),
-                              );
-                            },
+                    if (_currentStep > 0)
+                      TextButton(
+                        onPressed: isLoading
+                            ? null
+                            : () {
+                                setState(() => _currentStep--);
+                                _pageController.previousPage(
+                                  duration: const Duration(milliseconds: 300),
+                                  curve: Curves.easeInOut,
+                                );
+                              },
+                        child: const Text('Back'),
+                      )
+                    else
+                      const SizedBox(width: 64),
+                    Row(
+                      children: List.generate(
+                        steps.length,
+                        (index) => Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _currentStep == index
+                                ? colorScheme.primary
+                                : colorScheme.surfaceContainerHighest,
                           ),
-                          Positioned(
-                            right: 0,
-                            top: 0,
-                            child: GestureDetector(
-                              onTap: () => _removeExistingImage(index),
-                              child: Container(
-                                color: Colors.black54,
-                                child: const Icon(
-                                  Icons.close,
-                                  color: Colors.white,
-                                  size: 20,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    }),
-                    ..._selectedImages.asMap().entries.map((entry) {
-                      final index = entry.key;
-                      final file = entry.value;
-                      return Stack(
-                        children: [
-                          Image.file(
-                            file,
-                            width: 100,
-                            height: 100,
-                            fit: BoxFit.cover,
-                          ),
-                          Positioned(
-                            right: 0,
-                            top: 0,
-                            child: GestureDetector(
-                              onTap: () => _removeImage(index),
-                              child: Container(
-                                color: Colors.black54,
-                                child: const Icon(
-                                  Icons.close,
-                                  color: Colors.white,
-                                  size: 20,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    }),
-                    InkWell(
-                      onTap: _pickImages,
-                      child: Container(
-                        width: 100,
-                        height: 100,
-                        decoration: BoxDecoration(
-                          border: Border.all(color: colorScheme.outlineVariant),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Icon(
-                          Icons.add_a_photo,
-                          color: colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
+                    FilledButton(
+                      onPressed: isLoading
+                          ? null
+                          : () {
+                              if (_currentStep < steps.length - 1) {
+                                // Basic validation for current step could go here
+                                setState(() => _currentStep++);
+                                _pageController.nextPage(
+                                  duration: const Duration(milliseconds: 300),
+                                  curve: Curves.easeInOut,
+                                );
+                              } else {
+                                if (_formKey.currentState!.validate()) {
+                                  _submit();
+                                }
+                              }
+                            },
+                      child: isLoading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : Text(_currentStep < steps.length - 1 ? 'Next' : (isEditing ? 'Update' : 'Publish')),
+                    ),
                   ],
                 ),
-              ],
+              ),
             ),
-            const SizedBox(height: 16),
-
-            Row(
-              children: [
-                Expanded(
-                  flex: 1,
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _currency,
-                    decoration: const InputDecoration(labelText: 'Currency *'),
-                    items: const [
-                      DropdownMenuItem(value: 'USD', child: Text('USD')),
-                      DropdownMenuItem(value: 'UGX', child: Text('UGX')),
-                    ],
-                    onChanged: (v) => setState(() => _currency = v!),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  flex: 2,
-                  child: TextFormField(
-                    controller: _priceController,
-                    decoration: const InputDecoration(
-                      labelText: 'Price per Night',
-                      hintText: 'e.g. 100',
-                    ),
-                    keyboardType: TextInputType.number,
-                    validator: (v) => v?.isEmpty == true ? 'Required' : null,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _maxGuestsController,
-                    decoration: const InputDecoration(
-                      labelText: 'Max Guests (per room)',
-                    ),
-                    keyboardType: TextInputType.number,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: TextFormField(
-                    controller: _totalRoomsController,
-                    decoration: const InputDecoration(
-                      labelText: 'Number of Rooms *',
-                    ),
-                    keyboardType: TextInputType.number,
-                    validator: (v) => v?.isEmpty == true ? 'Required' : null,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _cityController,
-              decoration: const InputDecoration(labelText: 'City *'),
-              validator: (v) => v?.isEmpty == true ? 'Required' : null,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _countryController,
-              decoration: const InputDecoration(labelText: 'Country *'),
-              validator: (v) => v?.isEmpty == true ? 'Required' : null,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _addressController,
-              decoration: const InputDecoration(labelText: 'Address'),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _latitudeController,
-                    decoration: const InputDecoration(labelText: 'Latitude'),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: TextFormField(
-                    controller: _longitudeController,
-                    decoration: const InputDecoration(labelText: 'Longitude'),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.my_location),
-                  onPressed: _getCurrentLocation,
-                  tooltip: 'Use Current Location',
-                ),
-                IconButton(
-                  icon: const Icon(Icons.map),
-                  onPressed: _pickLocationOnMap,
-                  tooltip: 'Pick on Map',
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _descriptionController,
-              decoration: const InputDecoration(labelText: 'Description'),
-              maxLines: 3,
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: isLoading ? null : _submit,
-              child: isLoading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(isEditing ? 'Update Lodging' : 'Create Lodging'),
-            ),
-            const SizedBox(height: 40),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildStep1Type() {
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text('What kind of place will you host?', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 24),
+        DropdownButtonFormField<String>(
+          initialValue: _type,
+          decoration: const InputDecoration(
+            labelText: 'Property Type',
+            border: OutlineInputBorder(),
+          ),
+          items: const [
+            DropdownMenuItem(value: 'hotel', child: Text('Hotel 🏨')),
+            DropdownMenuItem(value: 'guest_house', child: Text('Guest House 🏠')),
+            DropdownMenuItem(value: 'lodge', child: Text('Lodge 🏕️')),
+            DropdownMenuItem(value: 'apartment', child: Text('Apartment 🏢')),
+            DropdownMenuItem(value: 'resort', child: Text('Resort 🌴')),
+            DropdownMenuItem(value: 'villa', child: Text('Villa 🏡')),
+          ],
+          onChanged: (v) => setState(() => _type = v!),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep2Location() {
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text('Where is your place located?', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 24),
+        TextFormField(
+          controller: _countryController,
+          decoration: const InputDecoration(labelText: 'Country', border: OutlineInputBorder()),
+          validator: (v) => v?.isEmpty == true ? 'Required' : null,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _cityController,
+          decoration: const InputDecoration(labelText: 'City', border: OutlineInputBorder()),
+          validator: (v) => v?.isEmpty == true ? 'Required' : null,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _addressController,
+          decoration: const InputDecoration(labelText: 'Street address', border: OutlineInputBorder()),
+        ),
+        const SizedBox(height: 24),
+        Text('Map Pin', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextFormField(
+                controller: _latitudeController,
+                decoration: const InputDecoration(labelText: 'Latitude', border: OutlineInputBorder()),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: TextFormField(
+                controller: _longitudeController,
+                decoration: const InputDecoration(labelText: 'Longitude', border: OutlineInputBorder()),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.my_location),
+                label: const Text('Current Location'),
+                onPressed: _getCurrentLocation,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.map),
+                label: const Text('Pick on Map'),
+                onPressed: _pickLocationOnMap,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep3Details() {
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text('Share some basics about your place', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Expanded(
+              child: TextFormField(
+                controller: _totalRoomsController,
+                decoration: const InputDecoration(labelText: 'Total Rooms', border: OutlineInputBorder()),
+                keyboardType: TextInputType.number,
+                validator: (v) => v?.isEmpty == true ? 'Required' : null,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: TextFormField(
+                controller: _maxGuestsController,
+                decoration: const InputDecoration(labelText: 'Guests per room', border: OutlineInputBorder()),
+                keyboardType: TextInputType.number,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Text('Describe your place', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _descriptionController,
+          decoration: const InputDecoration(
+            labelText: 'Description',
+            border: OutlineInputBorder(),
+            alignLabelWithHint: true,
+          ),
+          maxLines: 5,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep4Photos() {
+    final colorScheme = Theme.of(context).colorScheme;
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text('Add some photos of your place', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        Text('You can add more or make changes later.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 24),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            ..._existingImages.asMap().entries.map((entry) {
+              final index = entry.key;
+              final image = entry.value;
+              return Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      ImageHelper.fixUrl(image.thumbUrl ?? image.url),
+                      width: 100,
+                      height: 100,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(width: 100, height: 100, color: Colors.grey[300]),
+                    ),
+                  ),
+                  Positioned(
+                    right: 4,
+                    top: 4,
+                    child: GestureDetector(
+                      onTap: () => _removeExistingImage(index),
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                        child: const Icon(Icons.close, color: Colors.white, size: 16),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }),
+            ..._selectedImages.asMap().entries.map((entry) {
+              final index = entry.key;
+              final file = entry.value;
+              return Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.file(file, width: 100, height: 100, fit: BoxFit.cover),
+                  ),
+                  Positioned(
+                    right: 4,
+                    top: 4,
+                    child: GestureDetector(
+                      onTap: () => _removeImage(index),
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                        child: const Icon(Icons.close, color: Colors.white, size: 16),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }),
+            InkWell(
+              onTap: _pickImages,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 100,
+                height: 100,
+                decoration: BoxDecoration(
+                  border: Border.all(color: colorScheme.outlineVariant, style: BorderStyle.solid),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.add_photo_alternate_outlined, size: 32, color: colorScheme.primary),
+                    const SizedBox(height: 4),
+                    Text('Add', style: TextStyle(color: colorScheme.primary)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep5NamePrice() {
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text('Now, let\'s give your place a title', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        Text('Short titles work best. Have fun with it—you can always change it later.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 24),
+        TextFormField(
+          controller: _titleController,
+          decoration: const InputDecoration(labelText: 'Title', border: OutlineInputBorder()),
+          maxLength: 50,
+          validator: (v) => v?.isEmpty == true ? 'Required' : null,
+        ),
+        const SizedBox(height: 32),
+        Text('Now, set your price', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Expanded(
+              flex: 1,
+              child: DropdownButtonFormField<String>(
+                initialValue: _currency,
+                decoration: const InputDecoration(labelText: 'Currency', border: OutlineInputBorder()),
+                items: const [
+                  DropdownMenuItem(value: 'USD', child: Text('USD')),
+                  DropdownMenuItem(value: 'UGX', child: Text('UGX')),
+                ],
+                onChanged: (v) => setState(() => _currency = v!),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              flex: 2,
+              child: TextFormField(
+                controller: _priceController,
+                decoration: const InputDecoration(
+                  labelText: 'Price per night',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.payments_outlined),
+                ),
+                keyboardType: TextInputType.number,
+                validator: (v) => v?.isEmpty == true ? 'Required' : null,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -3,10 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/data/models/room.dart';
-import 'package:broker_app/features/properties/providers/property_management_provider.dart';
 import 'package:broker_app/features/properties/providers/property_list_provider.dart';
-import 'package:broker_app/features/properties/repositories/property_repository.dart';
-import 'package:broker_app/core/providers/app_providers.dart';
+import 'package:broker_app/core/utils/money_format.dart';
 
 class ManageRoomsScreen extends ConsumerStatefulWidget {
   final Property property;
@@ -115,7 +113,7 @@ class _ManageRoomsScreenState extends ConsumerState<ManageRoomsScreen> {
                       child: ListTile(
                         title: Text(room.name),
                         subtitle: Text(
-                            '${room.currency} ${room.price} ${room.isAvailable ? "(Available)" : "(Occupied)"}'),
+                            '${formatMoney(room.price, room.currency)} ${room.isAvailable ? "(Available)" : "(Occupied)"}'),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [

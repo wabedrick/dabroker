@@ -97,3 +97,14 @@ Trust boundaries exist between client devices, public APIs, internal services (q
 - [ ] Data retention + deletion policies documented per privacy laws.
 
 Keeping this threat model updated ensures security stays central throughout development.
+## Marketplace rollout controls
+
+- Flag updates and grant changes have separate Laravel permissions and
+  write-rate limits. Changes and revocations record the authenticated actor.
+- Entitlements are resolved in Laravel by active market and owner or
+  organization. The client never supplies its own effective limit.
+- Enablement and grants do not activate payments. Production checkout,
+  refunds, licensed services, rent collection and financial exports need
+  separate release gates. For every target country, obtain review of privacy
+  and evidence retention, consumer refund terms, provider onboarding and
+  settlement, local invoicing and tax, and applicable professional fee sharing.

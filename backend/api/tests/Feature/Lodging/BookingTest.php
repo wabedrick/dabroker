@@ -46,7 +46,7 @@ class BookingTest extends TestCase
     public function test_cannot_book_overlapping_dates()
     {
         $user = User::factory()->create();
-        $lodging = Lodging::factory()->create(['status' => 'approved']);
+        $lodging = Lodging::factory()->create(['status' => 'approved', 'max_guests' => 2]);
 
         $checkIn1 = now()->addDays(10)->format('Y-m-d');
         $checkOut1 = now()->addDays(15)->format('Y-m-d');
@@ -116,5 +116,42 @@ class BookingTest extends TestCase
 
         $response->assertStatus(200);
         $this->assertEquals('cancelled', $booking->fresh()->status);
+    }
+    public function test_both_approval_routes_share_the_same_inventory_limit(): void
+    {
+        $lodging = Lodging::factory()->create(['total_rooms' => 1, 'is_available' => true]);
+        $attributes = [
+            'lodging_id' => $lodging->id,
+            'check_in' => now()->addDay(),
+            'check_out' => now()->addDays(2),
+            'rooms_count' => 1,
+            'status' => 'pending',
+        ];
+        $first = Booking::factory()->create($attributes);
+        $second = Booking::factory()->create($attributes);
+
+        $this->actingAs($lodging->host)
+            ->postJson("/api/v1/host/bookings/{$first->public_id}/approve")->assertOk();
+        $this->putJson("/api/v1/bookings/{$second->public_id}", ['status' => 'confirmed'])->assertConflict();
+        $this->postJson("/api/v1/host/bookings/{$first->public_id}/approve")->assertOk();
+
+        $this->assertSame('pending', $second->fresh()->status);
+    }
+
+    public function test_blocked_nights_prevent_approval_but_checkout_date_does_not(): void
+    {
+        $lodging = Lodging::factory()->create(['total_rooms' => 1, 'is_available' => true]);
+        $booking = Booking::factory()->create([
+            'lodging_id' => $lodging->id, 'status' => 'pending', 'rooms_count' => 1,
+            'check_in' => now()->addDay(), 'check_out' => now()->addDays(2),
+        ]);
+        $blockedNight = $lodging->availability()->create([
+            'date' => $booking->check_in, 'is_available' => false,
+        ]);
+
+        $url = "/api/v1/host/bookings/{$booking->public_id}/approve";
+        $this->actingAs($lodging->host)->postJson($url)->assertConflict();
+        $blockedNight->update(['date' => $booking->check_out]);
+        $this->postJson($url)->assertOk();
     }
 }

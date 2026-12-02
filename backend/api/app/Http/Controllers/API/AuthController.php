@@ -43,7 +43,10 @@ class AuthController extends Controller
             ]);
 
             $role = $data['preferred_role'] ?? 'buyer';
-            $user->assignRole($role);
+            $user->assignRole('buyer');
+            if ($role !== 'buyer') {
+                $user->assignRole($role);
+            }
 
             return $user;
         });
@@ -58,8 +61,6 @@ class AuthController extends Controller
                     'data' => new UserResource($user),
                 ], 201);
             }
-        } else {
-            $this->activateUserWithoutOtp($user);
         }
 
         return response()->json([
@@ -77,11 +78,8 @@ class AuthController extends Controller
         $user = $this->findUserByIdentifier($data['identifier'], true);
 
         if (! $this->otpEnabled()) {
-            $this->activateUserWithoutOtp($user);
-
             return response()->json([
                 'message' => 'OTP verification is currently disabled.',
-                'data' => new UserResource($user->fresh()),
             ]);
         }
 
@@ -104,12 +102,8 @@ class AuthController extends Controller
         $data = $request->validated();
 
         if (! $this->otpEnabled()) {
-            $user = $this->findUserByIdentifier($data['identifier']);
-            $this->activateUserWithoutOtp($user);
-
             return response()->json([
-                'message' => 'OTP verified successfully.',
-                'data' => new UserResource($user->fresh()),
+                'message' => 'OTP verification is disabled.',
             ]);
         }
 
@@ -121,7 +115,7 @@ class AuthController extends Controller
 
         $user = $this->findUserByIdentifier($data['identifier']);
 
-        if ($data['purpose'] === 'registration') {
+        if ($data['purpose'] === 'registration' && $user->status === 'pending') {
             $user->update([
                 'status' => 'active',
                 'phone_verified_at' => filter_var($data['identifier'], FILTER_VALIDATE_EMAIL) ? $user->phone_verified_at : now(),
@@ -138,11 +132,14 @@ class AuthController extends Controller
     public function login(LoginRequest $request): JsonResponse
     {
         try {
-            $user = $this->findUserByIdentifier($request->identifier, true);
+            $user = User::query()
+                ->where('email', $request->identifier)
+                ->orWhere('phone', $request->identifier)
+                ->first();
 
-            if (! Hash::check($request->password, $user->password)) {
+            if (! $user || ! Hash::check($request->password, $user->password)) {
                 throw ValidationException::withMessages([
-                    'password' => __('auth.password'),
+                    'identifier' => [__('auth.failed')],
                 ]);
             }
 
@@ -162,33 +159,31 @@ class AuthController extends Controller
             }
 
             if (! $this->otpEnabled() && $user->status === 'pending') {
-                $user->update([
-                    'status' => 'active',
-                    'phone_verified_at' => filter_var($request->identifier, FILTER_VALIDATE_EMAIL) ? $user->phone_verified_at : now(),
-                    'email_verified_at' => filter_var($request->identifier, FILTER_VALIDATE_EMAIL) ? now() : $user->email_verified_at,
-                ]);
+                $user->update(['status' => 'active']);
             }
 
-            $token = $user->createToken($request->device_name ?? 'auth_token')->plainTextToken;
+            if ($user->status !== 'active') {
+                throw ValidationException::withMessages(['identifier' => [__('auth.failed')]]);
+            }
 
-            // Update last login
+            $data = ['user' => new UserResource($user)];
+            if ($request->hasSession()) {
+                \Illuminate\Support\Facades\Auth::guard('web')->login($user);
+                $request->session()->regenerate();
+            } else {
+                abort_if($request->header('X-Broker-Client') === 'web', 400, 'Browser session is unavailable.');
+                $data['token'] = $user->createToken($request->device_name ?? 'auth_token')->plainTextToken;
+            }
+
             $user->update(['last_login_at' => now()]);
 
-            return response()->json([
-                'message' => 'Login successful.',
-                'data' => [
-                    'user' => new UserResource($user),
-                    'token' => $token,
-                ],
-            ]);
-        } catch (ValidationException $e) {
+            return response()->json(['message' => 'Login successful.', 'data' => $data]);
+        } catch (ValidationException|\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             throw $e;
         } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Login error: ' . $e->getMessage(), ['exception' => $e]);
             return response()->json([
-                'message' => 'Server Error',
-                'debug_message' => $e->getMessage(),
-                'debug_file' => $e->getFile(),
-                'debug_line' => $e->getLine(),
+                'message' => 'An unexpected error occurred during login. Please try again later.',
             ], 500);
         }
     }
@@ -245,7 +240,15 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $request->user()?->currentAccessToken()?->delete();
+        $token = $request->user()?->currentAccessToken();
+        if ($token instanceof \Laravel\Sanctum\PersonalAccessToken) {
+            $token->delete();
+        }
+        if ($request->hasSession()) {
+            \Illuminate\Support\Facades\Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         return response()->json([
             'message' => 'Logged out successfully.',
@@ -259,8 +262,11 @@ class AuthController extends Controller
 
     public function updateProfile(\App\Http\Requests\Auth\UpdateProfileRequest $request): JsonResponse
     {
-        $user = $request->user();
-        $user->update($request->validated());
+        $user = DB::transaction(function () use ($request) {
+            $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+            $user->update($request->validated());
+            return $user;
+        });
 
         return response()->json([
             'message' => 'Profile updated successfully.',
@@ -273,21 +279,6 @@ class AuthController extends Controller
         return (bool) config('otp.enabled', true);
     }
 
-    private function activateUserWithoutOtp(User $user): void
-    {
-        $attributes = ['status' => 'active'];
-
-        if ($user->email && ! $user->email_verified_at) {
-            $attributes['email_verified_at'] = now();
-        }
-
-        if ($user->phone && ! $user->phone_verified_at) {
-            $attributes['phone_verified_at'] = now();
-        }
-
-        $user->forceFill($attributes)->save();
-    }
-
     private function findUserByIdentifier(string $identifier, bool $failWithValidationError = false): User
     {
         $user = User::query()
@@ -298,7 +289,7 @@ class AuthController extends Controller
         if (! $user) {
             if ($failWithValidationError) {
                 throw ValidationException::withMessages([
-                    'identifier' => __('No user matches the provided identifier.'),
+                    'identifier' => __('auth.failed'),
                 ]);
             }
 

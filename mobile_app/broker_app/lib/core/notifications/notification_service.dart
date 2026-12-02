@@ -100,6 +100,33 @@ class NotificationService {
     if (initialMessage != null) {
       _handleMessage(initialMessage);
     }
+
+    // Register FCM Token with backend
+    _registerDeviceToken();
+    FirebaseMessaging.instance.onTokenRefresh.listen((token) {
+      _sendTokenToBackend(token);
+    });
+  }
+
+  Future<void> _registerDeviceToken() async {
+    try {
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null) {
+        await _sendTokenToBackend(token);
+      }
+    } catch (e) {
+      debugPrint('Error getting device token: $e');
+    }
+  }
+
+  Future<void> _sendTokenToBackend(String token) async {
+    try {
+      final dio = _ref.read(dioClientProvider).dio;
+      await dio.post('/notifications/device-token', data: {'device_token': token});
+      debugPrint('FCM device token synced with backend.');
+    } catch (e) {
+      debugPrint('Unable to sync device token (guest or offline): $e');
+    }
   }
 
   void _handleMessage(RemoteMessage message) {

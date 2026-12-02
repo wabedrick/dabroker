@@ -43,6 +43,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: _screens),
       bottomNavigationBar: NavigationBar(
+        height: 80,
         selectedIndex: _currentIndex,
         onDestinationSelected: _onTabSelected,
         destinations: const [

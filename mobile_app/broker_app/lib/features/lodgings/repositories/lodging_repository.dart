@@ -28,6 +28,9 @@ class LodgingRepository {
     String? sortBy,
     double? minPrice,
     double? maxPrice,
+    String? checkIn,
+    String? checkOut,
+    int? guests,
   }) async {
     try {
       final queries = {
@@ -46,6 +49,9 @@ class LodgingRepository {
         if (minPrice != null) 'min_price': minPrice,
         if (maxPrice != null) 'max_price': maxPrice,
         if (currency != null) 'currency': currency,
+        if (checkIn != null) 'check_in': checkIn,
+        if (checkOut != null) 'check_out': checkOut,
+        if (guests != null) 'guests': guests,
       };
       return await _apiClient.fetchLodgings(queries);
     } catch (error) {

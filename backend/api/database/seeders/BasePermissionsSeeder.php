@@ -50,6 +50,8 @@ class BasePermissionsSeeder extends Seeder
             'admin.manage_users',
             'admin.view_reports',
             'admin.manage_settings',
+            'marketplace.manage_rollout',
+            'marketplace.manage_entitlements',
             'admin.manage_admins',
         ];
 
@@ -91,6 +93,7 @@ class BasePermissionsSeeder extends Seeder
                     'notifications.manage',
                 ],
 
+                'professional' => ['properties.view', 'messaging.initiate', 'messaging.respond', 'notifications.manage'],
                 'admin' => array_diff($permissions, ['admin.manage_admins']),
                 'super_admin' => $permissions,
             ];

@@ -1,9 +1,10 @@
+import 'package:broker_app/features/marketplace/screens/marketplace_catalog_screen.dart';
+import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
 import 'package:broker_app/core/theme/theme_provider.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
-import 'package:broker_app/features/auth/screens/login_screen.dart';
+import 'package:broker_app/features/auth/screens/welcome_screen.dart';
 import 'package:broker_app/features/bookings/screens/booking_list_screen.dart';
 import 'package:broker_app/features/bookings/screens/host_booking_list_screen.dart';
-
 import 'package:broker_app/features/inquiries/screens/owner_inquiry_list_screen.dart';
 import 'package:broker_app/features/lodgings/screens/host_lodging_list_screen.dart';
 import 'package:broker_app/features/profile/screens/edit_profile_screen.dart';
@@ -25,11 +26,11 @@ class ProfileScreen extends ConsumerWidget {
         body: Center(
           child: ElevatedButton(
             onPressed: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+              );
             },
-            child: const Text('Login'),
+            child: const Text('Sign In'),
           ),
         ),
       );
@@ -49,13 +50,14 @@ class ProfileScreen extends ConsumerWidget {
         user.roles.contains('admin') ||
         user.roles.contains('super_admin');
 
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profile'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.edit),
+            icon: const Icon(Icons.edit_outlined),
             tooltip: 'Edit Profile',
             onPressed: () {
               Navigator.of(context).push(
@@ -69,21 +71,100 @@ class ProfileScreen extends ConsumerWidget {
       ),
       body: ListView(
         children: [
-          UserAccountsDrawerHeader(
-            accountName: Text(user.name),
-            accountEmail: Text(user.email ?? user.phone ?? ''),
-            currentAccountPicture: CircleAvatar(
-              child: Text(
-                user.name[0].toUpperCase(),
-                style: const TextStyle(fontSize: 24),
+          // Custom Themed Profile Header
+          Container(
+            margin: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  colorScheme.primaryContainer,
+                  colorScheme.surfaceContainerHighest,
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+              ),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 36,
+                  backgroundColor: colorScheme.primary,
+                  foregroundColor: colorScheme.onPrimary,
+                  child: Text(
+                    user.name.isNotEmpty ? user.name[0].toUpperCase() : 'U',
+                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        user.name,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        user.email ?? user.phone ?? '',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (user.roles.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          children: user.roles.map((role) => Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primary.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              role.toUpperCase(),
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                          )).toList(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
 
           if (isHost) ...[
             ListTile(
-              leading: const Icon(Icons.hotel),
+            leading: const Icon(Icons.list_alt_outlined),
+            title: const Text('Owner plans and promotions'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => const MarketplaceCatalogScreen(),
+            )),
+          ),
+          ListTile(
+            leading: const Icon(Icons.verified_user_outlined),
+            title: const Text('Owner verification'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => const MarketplaceVerificationScreen(),
+            )),
+          ),
+          ListTile(
+              leading: const Icon(Icons.hotel_outlined),
               title: const Text('My Lodgings'),
+              trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
@@ -93,8 +174,9 @@ class ProfileScreen extends ConsumerWidget {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.book_online),
+              leading: const Icon(Icons.book_online_outlined),
               title: const Text('Reservations (Host)'),
+              trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
@@ -106,8 +188,9 @@ class ProfileScreen extends ConsumerWidget {
           ],
           if (isOwner) ...[
             ListTile(
-              leading: const Icon(Icons.home_work),
+              leading: const Icon(Icons.home_work_outlined),
               title: const Text('My Properties'),
+              trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
@@ -117,8 +200,9 @@ class ProfileScreen extends ConsumerWidget {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.question_answer),
+              leading: const Icon(Icons.question_answer_outlined),
               title: const Text('Inquiries & Messages'),
+              trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
@@ -129,48 +213,78 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ],
           ListTile(
-            leading: const Icon(Icons.history),
+            leading: const Icon(Icons.history_outlined),
             title: const Text('My Bookings'),
+            trailing: const Icon(Icons.chevron_right),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const BookingListScreen()),
               );
             },
           ),
+
+          const Divider(indent: 16, endIndent: 16),
+
+          // 3-Way Appearance / Theme Selector
           Consumer(
             builder: (context, ref, child) {
               final themeMode = ref.watch(themeModeProvider);
-              return ListTile(
-                leading: Icon(
-                  themeMode == ThemeMode.dark
-                      ? Icons.dark_mode
-                      : Icons.light_mode,
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Appearance',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<ThemeMode>(
+                        segments: const [
+                          ButtonSegment(
+                            value: ThemeMode.system,
+                            icon: Icon(Icons.brightness_auto_outlined),
+                            label: Text('System'),
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.light,
+                            icon: Icon(Icons.light_mode_outlined),
+                            label: Text('Light'),
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.dark,
+                            icon: Icon(Icons.dark_mode_outlined),
+                            label: Text('Dark'),
+                          ),
+                        ],
+                        selected: {themeMode},
+                        onSelectionChanged: (selected) {
+                          ref.read(themeModeProvider.notifier).setMode(selected.first);
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-                title: const Text('Theme'),
-                subtitle: Text(
-                  themeMode == ThemeMode.dark ? 'Dark Mode' : 'Light Mode',
-                ),
-                trailing: Switch(
-                  value: themeMode == ThemeMode.dark,
-                  onChanged: (value) {
-                    ref.read(themeModeProvider.notifier).toggle();
-                  },
-                ),
-                onTap: () {
-                  ref.read(themeModeProvider.notifier).toggle();
-                },
               );
             },
           ),
+
+          const Divider(indent: 16, endIndent: 16),
+
           ListTile(
             leading: Icon(
               Icons.power_settings_new_rounded,
-              color: Theme.of(context).colorScheme.error,
+              color: colorScheme.error,
             ),
             title: Text(
               'Logout',
               style: TextStyle(
-                color: Theme.of(context).colorScheme.error,
+                color: colorScheme.error,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -178,7 +292,7 @@ class ProfileScreen extends ConsumerWidget {
               await ref.read(authStateProvider.notifier).logout();
               if (context.mounted) {
                 Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  MaterialPageRoute(builder: (_) => const WelcomeScreen()),
                   (route) => false,
                 );
               }

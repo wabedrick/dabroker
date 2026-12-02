@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Services;
+
+use App\Contracts\MarketplacePaymentGateway;
+use App\Models\Booking;
+use App\Models\MarketplacePaymentIntent;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class MarketplacePaymentService
+{
+    public function prepareBooking(
+        Booking $booking,
+        User $customer,
+        string $idempotencyKey,
+        MarketplacePaymentGateway $gateway,
+    ): MarketplacePaymentIntent {
+        abort_unless((int) $booking->user_id === (int) $customer->id, 403);
+        abort_unless(Str::isUuid($idempotencyKey), 422, 'Invalid idempotency key.');
+
+        return DB::transaction(function () use ($booking, $customer, $idempotencyKey, $gateway) {
+            User::whereKey($customer->id)->lockForUpdate()->firstOrFail();
+            $current = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            $existing = MarketplacePaymentIntent::where('user_id', $customer->id)
+                ->where('idempotency_key', $idempotencyKey)->first();
+            abort_if($existing && (int) $existing->booking_id !== (int) $booking->id, 409, 'Idempotency key already in use.');
+            $existing ??= MarketplacePaymentIntent::where('booking_id', $booking->id)->first();
+            if ($existing) {
+                return $existing;
+            }
+
+            abort_unless($current->status === 'confirmed' && filled($current->price_currency), 409, 'Booking is not ready for payment.');
+            $decimals = DB::table('marketplace_countries')->where('currency', $current->price_currency)
+                ->where('active', true)->value('currency_decimals');
+            abort_if($decimals === null, 409, 'The booking currency is not enabled for payment.');
+            $scale = (int) $decimals;
+            $minorAmount = bcmul($current->total_price, bcpow('10', (string) $scale), 0);
+            abort_unless(bccomp($minorAmount, '0') === 1
+                && bccomp(bcdiv($minorAmount, bcpow('10', (string) $scale), 4), $current->total_price, 4) === 0,
+                409, 'The booking amount is incompatible with the currency.');
+
+            return MarketplacePaymentIntent::create([
+                'user_id' => $customer->id, 'booking_id' => $current->id, 'idempotency_key' => $idempotencyKey,
+                'provider' => $gateway->name(), 'amount_minor' => (int) $minorAmount,
+                'currency' => $current->price_currency, 'status' => 'pending',
+            ]);
+        }, 3);
+    }
+
+    public function reconcile(MarketplacePaymentIntent $intent, MarketplacePaymentGateway $gateway, string $reference): MarketplacePaymentIntent
+    {
+        abort_unless($intent->provider === $gateway->name(), 409, 'Incorrect payment provider.');
+        $verified = $gateway->verify($intent, $reference);
+        abort_unless($verified->merchantReference === $intent->public_id && $verified->providerReference === $reference
+            && $verified->amountMinor === $intent->amount_minor && $verified->currency === $intent->currency, 409, 'Payment verification mismatch.');
+        abort_unless(in_array($verified->status, ['pending', 'paid', 'failed', 'cancelled'], true), 409, 'Unknown payment status.');
+
+        return DB::transaction(function () use ($intent, $verified): MarketplacePaymentIntent {
+            $current = MarketplacePaymentIntent::whereKey($intent->id)->lockForUpdate()->firstOrFail();
+            abort_if($current->provider_reference !== null && $current->provider_reference !== $verified->providerReference,
+                409, 'Payment reference has already been established.');
+            if ($current->status === 'paid' || ($current->status !== 'pending' && $verified->status !== 'paid')) {
+                return $current;
+            }
+
+            $current->update([
+                'provider_reference' => $verified->providerReference, 'status' => $verified->status, 'verified_at' => now(),
+            ]);
+
+            return $current;
+        }, 3);
+    }
+}

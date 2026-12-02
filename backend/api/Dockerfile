@@ -1,20 +1,18 @@
-FROM serversideup/php:8.2-fpm-nginx
+FROM serversideup/php:8.3-fpm-nginx
 
 # Switch to root to install PHP extensions and set permissions
 USER root
-RUN install-php-extensions pdo_mysql zip bcmath exif
+RUN install-php-extensions pdo_mysql zip bcmath exif gd pcntl redis
 
 # Configure the web document root
-ENV WEB_DOCUMENT_ROOT=/var/www/html/public
+ENV NGINX_WEBROOT=/var/www/html/public
 ENV PHP_OPCACHE_ENABLE=1
 
 # Copy application files (as root so we can chmod next)
 COPY --chown=www-data:www-data . /var/www/html
 
-# Set serversideup autorun vars for migrations
-ENV AUTORUN_ENABLED=true
-ENV AUTORUN_LARAVEL_MIGRATION=true
-ENV AUTORUN_LARAVEL_MIGRATION_FORCE=true
+# Run database migrations once per release, before starting replicas.
+ENV AUTORUN_ENABLED=false
 
 # Switch back to www-data for security
 USER www-data

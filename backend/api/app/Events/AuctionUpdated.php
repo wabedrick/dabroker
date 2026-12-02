@@ -11,7 +11,7 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class AuctionUpdated implements ShouldBroadcast
+class AuctionUpdated implements ShouldBroadcast, \Illuminate\Contracts\Events\ShouldDispatchAfterCommit
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
@@ -41,7 +41,7 @@ class AuctionUpdated implements ShouldBroadcast
     public function broadcastWith(): array
     {
         return [
-            'auction' => $this->auction,
+            'auction' => (new \App\Http\Resources\AuctionResource($this->auction))->resolve(),
             'status' => $this->auction->status,
         ];
     }

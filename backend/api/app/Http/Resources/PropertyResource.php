@@ -15,7 +15,20 @@ class PropertyResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $organization = $this->resource->getAttribute('property_organization_id')
+            ? app(\App\Services\MarketplaceVerificationService::class)->publicOrganization($this->resource)
+            : null;
+        $owner = $this->formatUserSummary('owner');
+        if ($organization && $owner) {
+            $owner['name'] = $organization['legal_name'];
+        }
+        $verifiedAt = $this->verified_at;
+        if ($verifiedAt && $verifiedAt->lt(now()->subDays((int) config('marketplace.valid_days', 365)))) {
+            $verifiedAt = null;
+        }
+
         return [
+            'owning_organization' => $organization,
             'id' => $this->public_id,
             'title' => $this->title,
             'slug' => $this->slug,
@@ -27,7 +40,7 @@ class PropertyResource extends JsonResource
             'currency' => $this->currency,
             'size' => $this->size,
             'size_unit' => $this->size_unit,
-            'house_age' => $this->house_age,
+            'house_age' => strtolower((string) $this->type) === 'land' ? null : $this->house_age,
             'address' => $this->address,
             'city' => $this->city,
             'state' => $this->state,
@@ -46,11 +59,12 @@ class PropertyResource extends JsonResource
             'video_url' => $this->video_url,
             'virtual_tour_url' => $this->virtual_tour_url,
             'nearby_places' => $this->nearby_places ?? [],
-            'verified_at' => $this->verified_at,
-            'is_verified' => !is_null($this->verified_at),
+            'verified_at' => $verifiedAt,
+            'is_verified' => $verifiedAt !== null,
+            'ownership_evidence_reviewed' => $verifiedAt !== null,
             'price_history' => $this->whenLoaded('priceHistory'),
             'rooms' => RoomResource::collection($this->whenLoaded('rooms')),
-            'owner' => $this->formatUserSummary('owner'),
+            'owner' => $owner,
             'approver' => $this->formatUserSummary('approver'),
             'gallery' => $this->formatGallery(),
             'is_favorited' => $this->isFavorited($request),

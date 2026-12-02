@@ -47,6 +47,8 @@ class PropertyEnhancementTest extends TestCase
             'type' => 'house',
             'price' => 500000,
             'currency' => 'USD',
+            'size' => 250,
+            'size_unit' => 'sqm',
             'city' => 'New York',
             'country' => 'USA',
             'video_url' => 'https://youtube.com/watch?v=123',

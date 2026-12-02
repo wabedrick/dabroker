@@ -50,6 +50,15 @@ class BookingResource extends JsonResource
             'check_out' => $this->check_out?->toDateString(),
             'guests_count' => isset($this->guests_count) ? (int) $this->guests_count : null,
             'rooms_count' => isset($this->rooms_count) ? (int) $this->rooms_count : null,
+            'price_currency' => $this->resource->getAttribute('price_currency'),
+            'commission_basis_points' => $this->when(
+                $request->user()?->id === $this->lodging?->host_id,
+                fn () => $this->resource->getAttribute('commission_basis_points'),
+            ),
+            'commission_amount' => $this->when(
+                $request->user()?->id === $this->lodging?->host_id,
+                fn () => $this->resource->getAttribute('commission_amount'),
+            ),
             'total_price' => isset($this->total_price) ? (float) $this->total_price : null,
             'available_rooms' => isset($availableRooms) ? (int) $availableRooms : null,
             'status' => $this->status,

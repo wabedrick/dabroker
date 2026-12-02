@@ -19,5 +19,13 @@ final cacheDirectoryProvider = Provider<String>((ref) {
 
 final dioClientProvider = Provider<DioClient>((ref) {
   final cacheDir = ref.watch(cacheDirectoryProvider);
-  return DioClient(cacheDir: cacheDir);
+  final storage = ref.watch(storageServiceProvider);
+  return DioClient(
+    cacheDir: cacheDir,
+    tokenGetter: () => storage.getAuthToken(),
+    onSessionExpired: () {
+      storage.clearAuthToken();
+      storage.clearUser();
+    },
+  );
 });

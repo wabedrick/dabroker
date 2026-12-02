@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PropertyStatus;
+use App\Http\Resources\AuctionResource;
+use App\Http\Resources\BidResource;
 use App\Models\Auction;
 use App\Models\Bid;
 use App\Models\Property;
@@ -17,13 +20,14 @@ class AuctionController extends Controller
 {
     public function index(Request $request)
     {
-        $auctions = Auction::with(['property', 'highestBid'])
+        $auctions = Auction::with(['property.media', 'highestBid'])->withCount('bids')
+            ->whereHas('property', fn ($query) => $query->approved())
             ->where('status', 'active')
             ->where('end_time', '>', now())
             ->latest()
             ->paginate(20);
 
-        return response()->json($auctions);
+        return response()->json($auctions->through(fn (Auction $auction) => (new AuctionResource($auction))->resolve($request)));
     }
 
     public function store(Request $request)
@@ -42,6 +46,8 @@ class AuctionController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
+        abort_unless($property->status === PropertyStatus::Approved, 409, 'Only approved properties can be auctioned.');
+
         $auction = Auction::create([
             'public_id' => (string) Str::uuid(),
             'property_id' => $property->id,
@@ -49,23 +55,25 @@ class AuctionController extends Controller
             'start_time' => $validated['start_time'],
             'end_time' => $validated['end_time'],
             'starting_price' => $validated['starting_price'],
-            'reserve_price' => $validated['reserve_price'],
+            'reserve_price' => $validated['reserve_price'] ?? null,
             'status' => 'scheduled',
         ]);
 
-        return response()->json($auction, 201);
+        return response()->json((new AuctionResource($auction))->resolve($request), 201);
     }
 
-    public function show(Auction $auction)
+    public function show(Auction $auction, Request $request)
     {
-        $auction->load(['property', 'bids.user', 'highestBid']);
-        return response()->json($auction);
+        abort_unless($auction->property?->status === PropertyStatus::Approved, 404);
+        $auction->load(['property.media', 'highestBid', 'bids' => fn ($query) => $query->latest('id')->limit(50)])->loadCount('bids');
+
+        return response()->json((new AuctionResource($auction))->resolve($request));
     }
 
     public function placeBid(Request $request, Auction $auction)
     {
-        if ($auction->status !== 'active' || $auction->end_time < now() || $auction->start_time > now()) {
-            return response()->json(['message' => 'Auction is not active'], 400);
+        if ($auction->seller_id === Auth::id()) {
+            return response()->json(['message' => 'Sellers cannot bid on their own auctions.'], 422);
         }
 
         $validated = $request->validate([
@@ -74,30 +82,37 @@ class AuctionController extends Controller
 
         $amount = $validated['amount'];
 
-        $minBid = $auction->current_price ? $auction->current_price : $auction->starting_price;
+        return DB::transaction(function () use ($auction, $amount, $request) {
+            /** @var Auction $lockedAuction */
+            $lockedAuction = Auction::where('id', $auction->id)->lockForUpdate()->firstOrFail();
 
-        if ($amount <= $minBid) {
-            return response()->json(['message' => 'Bid must be higher than current price'], 400);
-        }
+            abort_unless($lockedAuction->property?->status === PropertyStatus::Approved, 404);
 
-        $bid = DB::transaction(function () use ($auction, $amount, $request) {
+            if ($lockedAuction->status !== 'active' || $lockedAuction->end_time <= now() || $lockedAuction->start_time > now()) {
+                return response()->json(['message' => 'Auction is not active'], 400);
+            }
+
+            $minBid = $lockedAuction->current_price ? $lockedAuction->current_price : $lockedAuction->starting_price;
+
+            if ($amount <= $minBid) {
+                return response()->json(['message' => 'Bid must be higher than current price'], 400);
+            }
+
             $bid = Bid::create([
                 'public_id' => (string) Str::uuid(),
-                'auction_id' => $auction->id,
+                'auction_id' => $lockedAuction->id,
                 'user_id' => Auth::id(),
                 'amount' => $amount,
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
             ]);
 
-            $auction->update(['current_price' => $amount]);
+            $lockedAuction->update(['current_price' => $amount]);
 
-            return $bid;
+            $bid->load('auction');
+            broadcast(new BidPlaced($bid))->toOthers();
+
+            return response()->json((new BidResource($bid))->resolve($request), 201);
         });
-
-        $bid->load('auction');
-        broadcast(new BidPlaced($bid))->toOthers();
-
-        return response()->json($bid, 201);
     }
 }

@@ -18,7 +18,7 @@ class AuctionTest extends TestCase
     public function test_user_can_create_auction()
     {
         $user = User::factory()->create();
-        $property = Property::factory()->create(['owner_id' => $user->id]);
+        $property = Property::factory()->create(['owner_id' => $user->id, 'status' => 'approved']);
 
         $response = $this->actingAs($user)->postJson('/api/v1/auctions', [
             'property_id' => $property->public_id,
@@ -42,7 +42,7 @@ class AuctionTest extends TestCase
 
         $seller = User::factory()->create();
         $buyer = User::factory()->create();
-        $property = Property::factory()->create(['owner_id' => $seller->id]);
+        $property = Property::factory()->create(['owner_id' => $seller->id, 'status' => 'approved']);
         
         $auction = Auction::create([
             'public_id' => \Illuminate\Support\Str::uuid(),
@@ -74,7 +74,7 @@ class AuctionTest extends TestCase
 
         $seller = User::factory()->create();
         $buyer = User::factory()->create();
-        $property = Property::factory()->create(['owner_id' => $seller->id]);
+        $property = Property::factory()->create(['owner_id' => $seller->id, 'status' => 'approved']);
         
         $auction = Auction::create([
             'public_id' => \Illuminate\Support\Str::uuid(),
@@ -102,5 +102,33 @@ class AuctionTest extends TestCase
         $this->assertNotNull($auction->winning_bid_id);
         
         Event::assertDispatched(AuctionUpdated::class);
+    }
+    public function test_auction_payloads_keep_bidders_and_reserve_private(): void
+    {
+        $seller = User::factory()->create();
+        $bidder = User::factory()->create();
+        $property = Property::factory()->create(['owner_id' => $seller->id, 'status' => 'approved']);
+        $auction = Auction::create([
+            'property_id' => $property->id, 'seller_id' => $seller->id,
+            'start_time' => now()->subMinute(), 'end_time' => now()->addHour(),
+            'starting_price' => 100, 'reserve_price' => 150, 'status' => 'scheduled',
+        ]);
+        $this->artisan('auction:close')->assertSuccessful();
+        $this->assertSame('active', $auction->fresh()->status);
+
+        $bid = $auction->bids()->create([
+            'user_id' => $bidder->id, 'amount' => 120, 'ip_address' => '192.0.2.10',
+            'user_agent' => 'private agent',
+        ]);
+        $this->getJson("/api/v1/auctions/{$auction->public_id}")->assertOk()
+            ->assertJsonPath('bids.0.public_id', $bid->public_id)
+            ->assertJsonMissingPath('reserve_price')
+            ->assertJsonMissingPath('bids.0.user')
+            ->assertJsonMissingPath('bids.0.user_id')
+            ->assertJsonMissingPath('bids.0.ip_address')
+            ->assertJsonMissingPath('highest_bid.user_agent');
+
+        $this->assertArrayNotHasKey('ip_address', (new BidPlaced($bid))->broadcastWith()['bid']);
+        $this->assertArrayNotHasKey('reserve_price', (new AuctionUpdated($auction))->broadcastWith()['auction']);
     }
 }

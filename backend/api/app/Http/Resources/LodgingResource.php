@@ -9,7 +9,12 @@ class LodgingResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $organization = $this->resource->getAttribute('property_organization_id')
+            ? app(\App\Services\MarketplaceVerificationService::class)->publicOrganization($this->resource)
+            : null;
+
         return [
+            'owning_organization' => $organization,
             'id' => $this->public_id,
             'host_id' => $this->host_id,
             'title' => $this->title,
@@ -33,7 +38,12 @@ class LodgingResource extends JsonResource
             'rules' => $this->rules,
             'published_at' => $this->published_at,
             'approved_at' => $this->approved_at,
-            'host' => new UserResource($this->whenLoaded('host')),
+            'host' => $this->whenLoaded('host', fn () => [
+                'id' => $this->host->id,
+                'name' => $organization['legal_name'] ?? $this->host->name,
+                'avatar' => $this->host->getFirstMediaUrl('avatar'),
+                'preferred_role' => $this->host->preferred_role,
+            ]),
             'approver' => new UserResource($this->whenLoaded('approver')),
             'rooms' => LodgingRoomResource::collection($this->whenLoaded('rooms')),
             'media' => $this->whenLoaded('media', function () {

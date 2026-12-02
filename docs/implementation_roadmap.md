@@ -68,3 +68,111 @@ The roadmap is organized into milestone waves spanning ~2-week sprints. Each mil
 | Messaging latency | Poor UX | Evaluate managed Pusher/Ably vs self-hosted WebSockets; include performance SLOs |
 
 Keep this roadmap updated at each sprint review, adjusting scope as dependencies close or new constraints emerge.
+# Owner-to-customer marketplace rollout
+
+## Business model
+
+DaBroker connects buyers and tenants to property owners, guests to hosts,
+and customers to qualified professionals. Account registration, search,
+ordinary viewing requests, direct contact, reporting, and basic verification
+remain free. Ownership review is independent of payment.
+
+Revenue comes from optional marketing and promotions, owner software,
+completed accommodation bookings, approved professional services, and
+clearly labelled advertising. Each market controls its own prices and
+currency. DaBroker will use approved third-party settlement arrangements
+for real-world payments, with independent approval for any proposed
+custody or rent collection.
+
+## Phase 1 operator workflow
+
+After applying additive migrations, provision the Uganda catalogue with
+`php artisan db:seed --class=UgandaMarketplaceSeeder` and grant the new
+permissions through the existing `BasePermissionsSeeder` release step.
+Open **Admin → Marketplace Rollout**. Rollout administrators can choose
+global settings or a country and set each feature to on, off or inherit.
+For active markets, country overrides take precedence over global values
+and repository defaults. Checkout remains unavailable even when a rollout
+flag is on. The booking commission flag controls quote snapshots only.
+
+During free growth, keep Subscription enforcement off, or turn it on for
+a pilot market and grant an owner or organization a time-bounded higher
+limit. The largest active grant wins and overlapping grants do not stack.
+When a grant expires or is revoked, the base plan applies to subsequent
+activations. Existing active listings stay published. Current grants cover
+listing capacity. Paid entitlements, renewal, upgrade and downgrade
+transitions belong to Phase 2.
+
+Audit entries for flags and allowances are in the existing moderation log.
+Dedicated permissions allow separate control of rollout and grants. Only
+existing catalogue administrators should manage country activation.
+
+For development verification, run `php artisan test --filter Marketplace`
+from `backend/api`, then the full Laravel suite against the test database.
+From `mobile_app/broker_app`, run `flutter analyze` and `flutter test`.
+Build the admin frontend using `npm run build` from `web_app`.
+
+## Financial reporting design for later phases
+
+Reconciled records will report gross transaction value, actual platform
+revenue, refunds, and outstanding provider obligations separately. Revenue
+by country and business category should preserve the original currency.
+The reporting layer must use booking and payment snapshots, earned
+commission events, refund reversals, and settlement records. Future CSV
+exports require a dedicated financial reporting permission and an audit
+record. Phase 1 flags and allowances do not post financial transactions.
+
+1. **Foundation and trust.** Reuse existing moderation, OTP, inquiries and
+   account roles. Stage evidence review, organization authorization, the
+   publication gate, country pricing, and rollout controls. Use
+   `php artisan marketplace:audit-legacy-brokers` to identify accounts for
+   manual review while preserving their records and approved listings.
+   Validate migrations and private storage in MySQL staging.
+2. **Core monetization.** Add the subscription lifecycle, grace periods,
+   listing selection, boosts and billing management. Extend the existing
+   provider-independent intent service with digital billing, independently
+   verified receipts, authenticated notifications and replay handling.
+   Test every entitlement state before enabling purchase entry points.
+3. **Accommodation monetization.** Exercise availability and commission
+   snapshots alongside an approved physical-services payment provider.
+   Add cancellation and refund state, earned commission events, settlement
+   reconciliation, and audited finance reports and exports.
+4. **Property management.** Add rental units, tenants, lease records, rent
+   tracking, maintenance and reminders. Test landlord and tenant isolation.
+   Keep in-app rent collection behind its own provider and compliance gate.
+5. **Additional revenue streams.** Add verified professional profiles,
+   service bookings, optional inspection, corporate advertising and
+   international expansion. A prior migration retired the professional
+   tables, so use additive migrations and assess historical recovery.
+   Build consolidated revenue analytics on reconciled records and review
+   professional fee sharing separately in each market.
+
+## Payment and store assessment
+
+- Flutterwave documents collections from Ugandan mobile money users.
+  Confirm marketplace settlement, onboarding, refund and reconciliation
+  capabilities with the intended merchant account before selection.
+  [Uganda mobile money](https://developer.flutterwave.com/api/charge/uganda-mobile-money)
+  [Flutterwave webhooks](https://developer.flutterwave.com/docs/webhooks)
+- Pesapal API 3.0 documents merchant references and server-side verification
+  after redirects and notifications. Confirm the actual account's country,
+  networks, refunds and settlement scope in its sandbox before integration.
+  [Pesapal transaction verification](https://developer.pesapal.com/how-to-integrate/e-commerce/api-30-json/gettransactionstatus)
+- Plan for platform billing and server-side purchase verification for
+  mobile digital subscriptions and boosts. Apple explicitly discusses
+  paid boosts shown in the same app. Accommodation and other physical
+  services delivered off app use a separate checkout path. Recheck both
+  policies for the published storefront and approved exceptions.
+  [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
+  [Google Play Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738)
+
+## Verification deployment
+
+Use a shared private storage disk across API replicas and scheduler. The
+default `private` disk is suitable for local work. Production needs shared
+storage and retained Laravel encryption keys for existing evidence. Configure
+a real OTP and email provider, schedule evidence maintenance, and rehearse
+review access and retention in staging. Publish evidence collection and
+retention terms before accepting real identity documents. Ownership evidence
+approval includes a location check and does not constitute a physical
+inspection or a guarantee of legal title.

@@ -1,0 +1,142 @@
+import React from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useMutation } from '@tanstack/react-query';
+import { Loader2, RefreshCw } from 'lucide-react';
+import { authApi } from '@/api/auth';
+import { extractApiError } from '@/lib/utils';
+import toast from 'react-hot-toast';
+
+export default function OtpPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { identifier = '', purpose = 'registration' } = (location.state as { identifier?: string; purpose?: string }) ?? {};
+
+  const [otp, setOtp] = React.useState(['', '', '', '', '', '']);
+  const inputsRef = React.useRef<(HTMLInputElement | null)[]>([]);
+
+  const code = otp.join('');
+
+  const { mutate: verify, isPending } = useMutation({
+    mutationFn: () =>
+      authApi.verifyOtp({ identifier, otp: code, purpose: purpose as 'registration' | 'login' }).then((r) => r.data),
+    onSuccess: () => {
+      toast.success('Verified. You can now sign in.');
+      navigate('/auth/login', { replace: true });
+    },
+    onError: (err) => toast.error(extractApiError(err)),
+  });
+
+  const { mutate: resend, isPending: isResending } = useMutation({
+    mutationFn: () => authApi.resendOtp(identifier).then((r) => r.data),
+    onSuccess: () => toast.success('OTP sent! Check your email or phone.'),
+    onError: (err) => toast.error(extractApiError(err)),
+  });
+
+  function handleChange(index: number, value: string) {
+    if (!/^\d?$/.test(value)) return;
+    const next = [...otp];
+    next[index] = value;
+    setOtp(next);
+    if (value && index < 5) inputsRef.current[index + 1]?.focus();
+  }
+
+  function handleKeyDown(index: number, e: React.KeyboardEvent) {
+    if (e.key === 'Backspace' && !otp[index] && index > 0) {
+      inputsRef.current[index - 1]?.focus();
+    }
+  }
+
+  function handlePaste(e: React.ClipboardEvent) {
+    e.preventDefault();
+    const text = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    const next = [...otp];
+    [...text].forEach((ch, i) => { next[i] = ch; });
+    setOtp(next);
+    inputsRef.current[Math.min(text.length, 5)]?.focus();
+  }
+
+  React.useEffect(() => {
+    if (code.length === 6) verify();
+  }, [code]);
+
+  return (
+    <div className="auth-layout">
+      <div className="auth-panel">
+        <div className="auth-card page-enter" style={{ textAlign: 'center' }}>
+          <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 40, fontSize: '1.3rem', fontWeight: 800, letterSpacing: '-0.04em', color: 'var(--color-text)' }}>
+            Da<span style={{ color: 'var(--color-primary)' }}>Broker</span>
+          </Link>
+
+          <div style={{ fontSize: '3rem', marginBottom: 16 }}>🔐</div>
+          <h1 style={{ fontSize: '1.8rem', marginBottom: 8 }}>Check your messages</h1>
+          <p style={{ marginBottom: 36 }}>
+            We sent a 6-digit code to <strong style={{ color: 'var(--color-text)' }}>{identifier || '...'}</strong>
+          </p>
+
+          {/* OTP boxes */}
+          <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginBottom: 32 }}>
+            {otp.map((digit, i) => (
+              <input
+                key={i}
+                ref={(el) => { inputsRef.current[i] = el; }}
+                id={`otp-${i}`}
+                type="text"
+                inputMode="numeric"
+                maxLength={1}
+                value={digit}
+                onChange={(e) => handleChange(i, e.target.value)}
+                onKeyDown={(e) => handleKeyDown(i, e)}
+                onPaste={handlePaste}
+                style={{
+                  width: 52, height: 60,
+                  textAlign: 'center',
+                  fontSize: '1.5rem',
+                  fontWeight: 700,
+                  background: 'var(--color-surface-2)',
+                  border: `2px solid ${digit ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                  borderRadius: 'var(--radius-md)',
+                  color: 'var(--color-text)',
+                  outline: 'none',
+                  transition: 'border-color 0.15s ease',
+                }}
+              />
+            ))}
+          </div>
+
+          <button
+            className="btn btn-primary w-full btn-lg"
+            onClick={() => verify()}
+            disabled={isPending || code.length < 6}
+            id="otp-verify"
+          >
+            {isPending ? <><Loader2 size={18} style={{ animation: 'spin 0.7s linear infinite' }} /> Verifying…</> : 'Verify Code'}
+          </button>
+
+          <button
+            className="btn btn-ghost w-full"
+            style={{ marginTop: 14 }}
+            onClick={() => resend()}
+            disabled={isResending}
+            id="otp-resend"
+          >
+            <RefreshCw size={16} /> {isResending ? 'Sending…' : 'Resend Code'}
+          </button>
+
+          <p style={{ marginTop: 24, fontSize: '0.85rem', color: 'var(--color-text-faint)' }}>
+            <Link to="/auth/login" style={{ color: 'var(--color-primary)' }}>← Back to sign in</Link>
+          </p>
+        </div>
+      </div>
+
+      <div className="auth-hero">
+        <div style={{ position: 'relative', zIndex: 1, textAlign: 'center', color: '#fff' }}>
+          <div style={{ fontSize: '4rem', marginBottom: 16 }}>🔒</div>
+          <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>Secure Verification</h2>
+          <p style={{ opacity: 0.8, maxWidth: 300, margin: '16px auto 0', lineHeight: 1.7, color: '#fff' }}>
+            We keep your account safe with two-step verification.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

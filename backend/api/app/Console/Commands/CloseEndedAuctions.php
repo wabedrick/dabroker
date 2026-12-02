@@ -21,39 +21,40 @@ class CloseEndedAuctions extends Command
      *
      * @var string
      */
-    protected $description = 'Close auctions that have ended';
+    protected $description = 'Activate due auctions and close ended auctions';
 
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(): int
     {
-        $auctions = Auction::where('status', 'active')
-            ->where('end_time', '<=', now())
-            ->get();
+        $now = now();
+        Auction::query()->where('status', 'scheduled')
+            ->where('start_time', '<=', $now)->where('end_time', '>', $now)
+            ->update(['status' => 'active']);
 
-        foreach ($auctions as $auction) {
-            DB::transaction(function () use ($auction) {
-                $highestBid = $auction->bids()->orderByDesc('amount')->first();
+        Auction::query()->whereIn('status', ['scheduled', 'active'])
+            ->where('end_time', '<=', $now)
+            ->chunkById(100, function ($auctions) use ($now): void {
+                foreach ($auctions as $candidate) {
+                    DB::transaction(function () use ($candidate, $now): void {
+                        $auction = Auction::query()->lockForUpdate()->find($candidate->id);
+                        if (! $auction || ! in_array($auction->status, ['scheduled', 'active'], true) || $auction->end_time > $now) {
+                            return;
+                        }
 
-                if ($highestBid) {
-                    if ($auction->reserve_price && $highestBid->amount < $auction->reserve_price) {
-                        $auction->update(['status' => 'unsold']);
-                        $this->info("Auction {$auction->id} ended without meeting reserve price.");
-                    } else {
+                        $highestBid = $auction->bids()->orderByDesc('amount')->orderBy('id')->first();
+                        $sold = $highestBid && ($auction->reserve_price === null || $highestBid->amount >= $auction->reserve_price);
                         $auction->update([
-                            'status' => 'completed',
-                            'winning_bid_id' => $highestBid->id,
+                            'status' => $sold ? 'completed' : 'unsold',
+                            'winning_bid_id' => $sold ? $highestBid->id : null,
                         ]);
-                        $this->info("Auction {$auction->id} won by user {$highestBid->user_id} for {$highestBid->amount}.");
-                    }
-                } else {
-                    $auction->update(['status' => 'unsold']);
-                    $this->info("Auction {$auction->id} ended with no bids.");
-                }
 
-                broadcast(new AuctionUpdated($auction));
+                        broadcast(new AuctionUpdated($auction));
+                    }, 3);
+                }
             });
-        }
+
+        return self::SUCCESS;
     }
 }

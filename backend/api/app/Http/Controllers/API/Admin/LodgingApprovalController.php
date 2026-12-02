@@ -8,28 +8,37 @@ use App\Models\Lodging;
 use App\Models\ModerationLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use App\Services\MarketplaceVerificationService;
 
 class LodgingApprovalController extends Controller
 {
-    public function approve(Lodging $lodging)
+    public function approve(Lodging $lodging, MarketplaceVerificationService $verification)
     {
-        $previousStatus = $lodging->status;
+        $lodging = DB::transaction(function () use ($lodging, $verification): Lodging {
+            $lodging = Lodging::query()->lockForUpdate()->findOrFail($lodging->id);
+            $verification->assertCanPublish($lodging);
 
-        $lodging->forceFill([
-            'status' => 'approved',
-            'approved_at' => now(),
-            'approved_by' => Auth::id(),
-            'rejection_reason' => null,
-            'published_at' => $lodging->published_at ?? now(),
-        ])->save();
+            $previousStatus = $lodging->status;
 
-        $this->logModeration(
-            $lodging,
-            'lodging_approved',
-            null,
-            ['status' => $previousStatus],
-            ['status' => 'approved'],
-        );
+            $lodging->forceFill([
+                'status' => 'approved',
+                'approved_at' => now(),
+                'approved_by' => Auth::id(),
+                'rejection_reason' => null,
+                'published_at' => $lodging->published_at ?? now(),
+            ])->save();
+
+            $this->logModeration(
+                $lodging,
+                'lodging_approved',
+                null,
+                ['status' => $previousStatus],
+                ['status' => 'approved'],
+            );
+
+            return $lodging;
+        }, 3);
 
         return new LodgingResource($lodging->fresh(['host', 'approver']));
     }

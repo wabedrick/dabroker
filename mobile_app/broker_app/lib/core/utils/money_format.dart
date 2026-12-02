@@ -18,7 +18,7 @@ String formatMoney(
       ? ''
       : currencyCode!.trim().toUpperCase();
 
-  final formatter = NumberFormat.decimalPattern()
+  final formatter = NumberFormat.compact()
     ..minimumFractionDigits = fractionDigits
     ..maximumFractionDigits = fractionDigits;
 

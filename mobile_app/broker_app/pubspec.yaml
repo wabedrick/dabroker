@@ -74,7 +74,6 @@ dependencies:
   flutter_animate: ^4.5.2
   shimmer: ^3.0.0
   dio_cache_interceptor: ^3.5.1
-  dio_cache_interceptor_hive_store: ^4.0.0
   path_provider: ^2.1.6
   local_auth: ^3.0.2
   freezed_annotation: ^3.1.0

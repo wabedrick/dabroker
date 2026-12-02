@@ -1,3 +1,4 @@
+
 # Broker Platform
 
 Unified real estate and lodging marketplace built with a Flutter mobile client and Laravel backend. This repository hosts documentation, mobile source, backend source, and operational assets.

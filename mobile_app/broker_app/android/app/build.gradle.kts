@@ -5,6 +5,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val releaseStoreFile = providers.environmentVariable("BROKER_ANDROID_KEYSTORE")
+val releaseStorePassword = providers.environmentVariable("BROKER_ANDROID_STORE_PASSWORD")
+val releaseAlias = providers.environmentVariable("BROKER_ANDROID_KEY_ALIAS")
+val releaseKeyPassword = providers.environmentVariable("BROKER_ANDROID_KEY_PASSWORD")
+val releaseSigningAvailable = listOf(releaseStoreFile, releaseStorePassword, releaseAlias, releaseKeyPassword)
+    .all { it.isPresent }
+
 android {
     namespace = "com.example.broker_app"
     compileSdk = flutter.compileSdkVersion
@@ -13,10 +20,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
     }
 
     defaultConfig {
@@ -30,12 +33,27 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseSigningAvailable) {
+            create("release") {
+                storeFile = file(releaseStoreFile.get())
+                storePassword = releaseStorePassword.get()
+                keyAlias = releaseAlias.get()
+                keyPassword = releaseKeyPassword.get()
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
     }
 }
 

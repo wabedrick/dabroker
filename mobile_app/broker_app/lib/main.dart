@@ -9,11 +9,6 @@ import 'core/notifications/notification_service.dart';
 import 'core/providers/app_providers.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
-import 'core/security/biometric_service.dart';
-import 'features/auth/screens/login_screen.dart';
-import 'features/auth/screens/register_screen.dart';
-import 'features/home/screens/main_screen.dart';
-
 import 'features/splash/screens/splash_screen.dart';
 
 void main() async {

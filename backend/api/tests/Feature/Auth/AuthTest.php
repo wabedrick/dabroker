@@ -6,7 +6,6 @@ use App\Models\User;
 use App\Services\OtpService;
 use Database\Seeders\BasePermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -19,12 +18,14 @@ class AuthTest extends TestCase
         parent::setUp();
 
         $this->seed(BasePermissionsSeeder::class);
+        $this->app->instance(
+            \Illuminate\Cache\RateLimiter::class,
+            new \Illuminate\Cache\RateLimiter($this->app->make('cache.store'))
+        );
     }
 
     public function test_user_can_register_and_receives_pending_status(): void
     {
-        Cache::spy();
-
         $payload = [
             'name' => 'Alice Agent',
             'email' => 'alice@example.com',
@@ -64,7 +65,9 @@ class AuthTest extends TestCase
         $response = $this->postJson('/api/v1/auth/register', $payload);
 
         $response->assertCreated()
-            ->assertJsonPath('data.status', 'active');
+            ->assertJsonPath('data.status', 'active')
+            ->assertJsonPath('data.phone_verified_at', null)
+            ->assertJsonPath('data.email_verified_at', null);
 
         $this->assertDatabaseHas('users', [
             'email' => 'bob@example.com',
@@ -136,7 +139,9 @@ class AuthTest extends TestCase
     public function test_user_can_resend_registration_otp(): void
     {
         config()->set('otp.enabled', true);
-        Cache::spy();
+        $channel = $this->mock(\App\Contracts\OtpChannel::class);
+        $channel->shouldReceive('send')->once()->with('pending@example.com', \Mockery::pattern('/^\d{6}$/'), 'registration');
+        config(['otp.driver' => 'log']);
 
         $user = User::factory()->create([
             'email' => 'pending@example.com',
@@ -152,7 +157,6 @@ class AuthTest extends TestCase
         $response->assertOk()
             ->assertJson(['message' => 'OTP resent successfully.']);
 
-        Cache::shouldHaveReceived('put')->once();
     }
 
     public function test_resend_otp_returns_noop_when_disabled(): void
@@ -173,7 +177,8 @@ class AuthTest extends TestCase
         $response->assertOk()
             ->assertJson(['message' => 'OTP verification is currently disabled.']);
 
-        $this->assertSame('active', $user->fresh()->status);
+        $response->assertJsonMissingPath('data');
+        $this->assertSame('pending', $user->fresh()->status);
     }
 
     public function test_resend_otp_requires_existing_user(): void
@@ -208,5 +213,21 @@ class AuthTest extends TestCase
             ->assertJson(['message' => 'Password reset successful.']);
 
         $this->assertTrue(Hash::check('NewPassword#456', $user->fresh()->password));
+    }
+    public function test_browser_sign_in_creates_a_session_without_issuing_a_token(): void
+    {
+        config(['sanctum.stateful' => ['localhost:5173']]);
+        $user = \App\Models\User::factory()->create([
+            'password' => \Illuminate\Support\Facades\Hash::make('valid-password'),
+        ]);
+
+        $this->withHeaders(['Origin' => 'http://localhost:5173', 'X-Broker-Client' => 'web'])
+            ->postJson('/api/v1/auth/login', ['identifier' => $user->email, 'password' => 'valid-password'])
+            ->assertOk()->assertCookie(config('session.cookie'))->assertJsonMissingPath('data.token');
+        $this->assertAuthenticatedAs($user, 'web');
+        $this->assertFalse($user->tokens()->exists());
+
+        $this->postJson('/api/v1/auth/logout')->assertOk();
+        $this->assertGuest('web');
     }
 }

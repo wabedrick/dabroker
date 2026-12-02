@@ -1,3 +1,4 @@
+import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/data/models/lodging.dart';
@@ -133,7 +134,7 @@ class _HostLodgingCard extends ConsumerWidget {
           children: [
             if (lodging.media?.isNotEmpty == true)
               LodgingImageCarousel(
-                images: lodging.media!.map((e) => ImageHelper.fixUrl(e.previewUrl ?? e.url ?? '')).toList(),
+                images: lodging.media!.map((e) => ImageHelper.fixUrl(e.previewUrl ?? e.url)).toList(),
                 lodgingId: lodging.id,
               ),
             Padding(
@@ -205,6 +206,13 @@ class _HostLodgingCard extends ConsumerWidget {
                         color: colorScheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 8),
+                      IconButton(
+                        tooltip: 'Submit ownership evidence',
+                        icon: const Icon(Icons.verified_user_outlined),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => MarketplaceVerificationScreen(kind: 'lodging', subject: lodging.id),
+                        )),
+                      ),
                       IconButton(
                         icon: const Icon(Icons.book_online),
                         tooltip: 'View bookings',

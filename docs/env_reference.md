@@ -73,3 +73,11 @@ Use this guide to populate `.env` files (local, staging, production) securely. N
 - Rotate OTP/map/storage keys on a schedule and update envs.
 
 Populate `.env`, run `php artisan config:clear && php artisan config:cache`, and verify `php artisan about` to ensure variables surfaced correctly.
+## Marketplace rollout configuration
+
+The rollout database flags require no new secrets. The
+`MARKETPLACE_OWNER_LIMITS_ENABLED` and
+`MARKETPLACE_BOOKING_COMMISSION_ENABLED` environment values default to
+false and serve as defaults when no database override applies. Configure
+evidence storage and OTP before accepting identity documents. Any future
+live checkout integration must require separately approved credentials.

@@ -45,6 +45,18 @@ return [
             'report' => false,
         ],
 
+        'evidence_s3' => [
+            'driver' => 's3',
+            'key' => env('EVIDENCE_S3_ACCESS_KEY_ID'),
+            'secret' => env('EVIDENCE_S3_SECRET_ACCESS_KEY'),
+            'region' => env('EVIDENCE_S3_REGION', 'auto'),
+            'bucket' => env('EVIDENCE_S3_BUCKET'),
+            'endpoint' => env('EVIDENCE_S3_ENDPOINT'),
+            'visibility' => 'private',
+            'use_path_style_endpoint' => env('EVIDENCE_S3_PATH_STYLE', true),
+            'throw' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

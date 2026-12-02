@@ -41,6 +41,8 @@ abstract class User with _$User {
         .join(' ');
   }
 
+  bool get isSuperhost => roles.contains('superhost');
+
   factory User.fromJson(Map<String, dynamic> json) => _$UserFromJson(json);
 }
 

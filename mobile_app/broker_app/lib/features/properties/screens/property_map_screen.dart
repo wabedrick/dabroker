@@ -21,7 +21,6 @@ class _PropertyMapScreenState extends State<PropertyMapScreen> {
 
   late List<Property> _validProperties;
   late LatLng _center;
-  late List<Marker> _markers;
 
   @override
   void initState() {
@@ -43,37 +42,56 @@ class _PropertyMapScreenState extends State<PropertyMapScreen> {
         .toList(growable: false);
 
     _center = _calculateCenter(_validProperties);
-    _markers = List<Marker>.unmodifiable(
-      _validProperties.map((property) {
-        final isSelected = _selectedProperty?.id == property.id;
-        return _buildMarker(property: property, isSelected: isSelected);
-      }),
-    );
   }
 
   static LatLng _calculateCenter(List<Property> validProperties) {
     if (validProperties.isEmpty) {
-      return const LatLng(40.7128, -74.0060);
+      return const LatLng(0.3476, 32.5825);
     }
 
     double latSum = 0;
     double longSum = 0;
+    int count = 0;
     for (final p in validProperties) {
-      latSum += p.latitude!;
-      longSum += p.longitude!;
+      final lat = p.latitude;
+      final lng = p.longitude;
+      if (lat != null && lng != null && !lat.isNaN && !lng.isNaN) {
+        latSum += lat;
+        longSum += lng;
+        count++;
+      }
     }
 
-    final avgLat = latSum / validProperties.length;
-    final avgLong = longSum / validProperties.length;
+    if (count == 0) {
+      return const LatLng(0.3476, 32.5825);
+    }
+
+    final avgLat = latSum / count;
+    final avgLong = longSum / count;
 
     if (avgLat == 0 && avgLong == 0) {
-      return const LatLng(40.7128, -74.0060);
+      return const LatLng(0.3476, 32.5825);
     }
 
     return LatLng(avgLat, avgLong);
   }
 
-  Marker _buildMarker({required Property property, required bool isSelected}) {
+  Marker _buildMarker({
+    required BuildContext context,
+    required Property property,
+    required bool isSelected,
+  }) {
+    final lat = property.latitude;
+    final lng = property.longitude;
+    if (lat == null || lng == null || lat.isNaN || lng.isNaN) {
+      return const Marker(
+        point: LatLng(0, 0),
+        width: 0,
+        height: 0,
+        child: SizedBox.shrink(),
+      );
+    }
+
     final colorScheme = Theme.of(context).colorScheme;
     final fillColor = isSelected
         ? colorScheme.primary
@@ -83,25 +101,16 @@ class _PropertyMapScreenState extends State<PropertyMapScreen> {
         : colorScheme.onPrimaryContainer;
 
     return Marker(
-      point: LatLng(property.latitude!, property.longitude!),
+      point: LatLng(lat, lng),
       width: 50,
       height: 50,
       child: GestureDetector(
         onTap: () {
           setState(() {
             _selectedProperty = property;
-            // Only recompose the marker widgets when selection changes.
-            _markers = List<Marker>.unmodifiable(
-              _validProperties.map((p) {
-                return _buildMarker(
-                  property: p,
-                  isSelected: p.id == property.id,
-                );
-              }),
-            );
           });
           _mapController.move(
-            LatLng(property.latitude!, property.longitude!),
+            LatLng(lat, lng),
             15.0,
           );
         },
@@ -133,58 +142,113 @@ class _PropertyMapScreenState extends State<PropertyMapScreen> {
   @override
   Widget build(BuildContext context) {
     if (_validProperties.isEmpty) {
-      return const Center(
-        child: Text('No properties with location data found.'),
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.location_off_outlined,
+                size: 56,
+                color: Theme.of(context).colorScheme.outline,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'No properties with GPS coordinates found',
+                style: Theme.of(context).textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Try clearing filters or switching back to the list view.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
       );
     }
 
+    final selected = _selectedProperty;
+
     return Stack(
+      fit: StackFit.expand,
       children: [
-        FlutterMap(
-          mapController: _mapController,
-          options: MapOptions(
-            initialCenter: _center,
-            initialZoom: 13.0,
-            // Ensure we don't go out of bounds
-            minZoom: 3.0,
-            maxZoom: 18.0,
-            onTap: (_, __) {
-              if (_selectedProperty != null) {
-                setState(() {
-                  _selectedProperty = null;
-                  _markers = List<Marker>.unmodifiable(
-                    _validProperties.map(
-                      (p) => _buildMarker(property: p, isSelected: false),
-                    ),
+        Positioned.fill(
+          child: FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: _center,
+              initialZoom: 11.5,
+              // Ensure we don't go out of bounds
+              minZoom: 3.0,
+              maxZoom: 19.0,
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.all,
+              ),
+              onTap: (_, __) {
+                if (_selectedProperty != null) {
+                  setState(() {
+                    _selectedProperty = null;
+                  });
+                }
+              },
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'broker.ug.dabroker',
+                maxZoom: 19,
+              ),
+              MarkerLayer(
+                markers: _validProperties.map((p) {
+                  return _buildMarker(
+                    context: context,
+                    property: p,
+                    isSelected: selected?.id == p.id,
                   );
-                });
-              }
-            },
+                }).toList(),
+              ),
+              const RichAttributionWidget(
+                attributions: [
+                  TextSourceAttribution('© OpenStreetMap contributors'),
+                ],
+              ),
+            ],
           ),
-          children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              // Keep this aligned with the actual app id to help OSM identify traffic.
-              userAgentPackageName: 'com.example.broker_app',
-              // Add a fallback for tile loading issues
-              errorImage: const NetworkImage(
-                'https://via.placeholder.com/256x256.png?text=Map+Error',
+        ),
+        // Recenter Button
+        Positioned(
+          top: 16,
+          right: 16,
+          child: Material(
+            elevation: 3,
+            shape: const CircleBorder(),
+            color: Theme.of(context).colorScheme.surface,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => _mapController.move(_center, 12.0),
+              child: Padding(
+                padding: const EdgeInsets.all(10.0),
+                child: Icon(
+                  Icons.my_location_rounded,
+                  color: Theme.of(context).colorScheme.primary,
+                  size: 22,
+                ),
               ),
             ),
-            MarkerLayer(markers: _markers),
-            RichAttributionWidget(
-              attributions: const [
-                TextSourceAttribution('© OpenStreetMap contributors'),
-              ],
-            ),
-          ],
+          ),
         ),
-        if (_selectedProperty != null)
+        if (selected != null)
           Positioned(
             left: 16,
             right: 16,
             bottom: 32,
-            child: _PropertyMapCard(property: _selectedProperty!),
+            child: _PropertyMapCard(property: selected),
           ),
       ],
     );

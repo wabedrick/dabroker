@@ -9,30 +9,42 @@ use App\Http\Resources\PropertyResource;
 use App\Models\ModerationLog;
 use App\Models\Property;
 use Illuminate\Support\Facades\Auth;
+use App\Services\MarketplaceVerificationService;
+use App\Services\OwnerListingLimit;
+use Illuminate\Support\Facades\DB;
 
 class PropertyApprovalController extends Controller
 {
-    public function approve(Property $property): PropertyResource
+    public function approve(Property $property, MarketplaceVerificationService $verification, OwnerListingLimit $listingLimit): PropertyResource
     {
         $this->authorize('approve', Property::class);
 
-        $previousStatus = $property->status;
+        $property = DB::transaction(function () use ($property, $verification, $listingLimit): Property {
+            $property = Property::query()->lockForUpdate()->findOrFail($property->id);
+            $listingLimit->assertCanPublish($property, $property->status === PropertyStatus::Approved);
+            $ownership = $verification->assertCanPublish($property);
 
-        $property->forceFill([
-            'status' => PropertyStatus::Approved,
-            'approved_at' => now(),
-            'approved_by' => Auth::id(),
-            'rejection_reason' => null,
-            'published_at' => $property->published_at ?? now(),
-        ])->save();
+            $previousStatus = $property->status;
 
-        $this->logModeration(
-            $property,
-            'property_approved',
-            null,
-            ['status' => $previousStatus?->value],
-            ['status' => PropertyStatus::Approved->value],
-        );
+            $property->forceFill([
+                'status' => PropertyStatus::Approved,
+                'approved_at' => now(),
+                'verified_at' => $ownership?->reviewed_at ?? $property->verified_at,
+                'approved_by' => Auth::id(),
+                'rejection_reason' => null,
+                'published_at' => $property->published_at ?? now(),
+            ])->save();
+
+            $this->logModeration(
+                $property,
+                'property_approved',
+                null,
+                ['status' => $previousStatus?->value],
+                ['status' => PropertyStatus::Approved->value],
+            );
+
+            return $property;
+        }, 3);
 
         return new PropertyResource($property->fresh(['owner', 'approver']));
     }

@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/app_error_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:broker_app/core/widgets/airbnb_search_bar.dart';
 
 /// Maps a lodging type key to a user-friendly plural label.
 String _formatTypeLabel(String type) {
@@ -185,6 +186,112 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
     );
   }
 
+  Future<void> _showDatePicker() async {
+    final currentState = ref.read(lodgingListProvider);
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      initialDateRange: currentState.checkIn != null && currentState.checkOut != null
+          ? DateTimeRange(start: currentState.checkIn!, end: currentState.checkOut!)
+          : null,
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            appBarTheme: AppBarTheme(
+              backgroundColor: Theme.of(context).colorScheme.surface,
+              iconTheme: IconThemeData(color: Theme.of(context).colorScheme.onSurface),
+              titleTextStyle: Theme.of(context).textTheme.titleLarge?.copyWith(color: Theme.of(context).colorScheme.onSurface),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      ref.read(lodgingListProvider.notifier).updateDateFilter(
+            picked.start,
+            picked.end,
+            currentState.guests,
+          );
+    }
+  }
+
+  void _showGuestPicker() {
+    final currentState = ref.read(lodgingListProvider);
+    int tempGuests = currentState.guests;
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Who\'s coming?', style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Guests', style: Theme.of(context).textTheme.titleMedium),
+                          Text('Ages 13 or above', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.remove_circle_outline),
+                            onPressed: tempGuests > 1 ? () => setState(() => tempGuests--) : null,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            iconSize: 32,
+                          ),
+                          const SizedBox(width: 8),
+                          Text('$tempGuests', style: Theme.of(context).textTheme.titleMedium),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            icon: const Icon(Icons.add_circle_outline),
+                            onPressed: () => setState(() => tempGuests++),
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            iconSize: 32,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 32),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () {
+                        ref.read(lodgingListProvider.notifier).updateDateFilter(
+                              currentState.checkIn,
+                              currentState.checkOut,
+                              tempGuests,
+                            );
+                        Navigator.pop(context);
+                      },
+                      child: const Text('Apply'),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(lodgingListProvider, (previous, next) {
@@ -341,16 +448,23 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
                 ),
               ),
               bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(140),
+                preferredSize: const Size.fromHeight(165),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _LodgingHeaderPanel(state: state, onTapSearch: _showLocationSearch),
-                    const SizedBox(height: 8),
-                    _LodgingFilterChips(
+                    AirbnbSearchBar(
+                      searchQuery: state.searchQuery,
+                      locationName: state.latitude != null ? 'Nearby' : null,
+                      checkIn: state.checkIn,
+                      checkOut: state.checkOut,
+                      guests: state.guests,
+                      onTapWhere: _showLocationSearch,
+                      onTapDates: _showDatePicker,
+                      onTapGuests: _showGuestPicker,
+                      onTapFilters: () => _showFiltersBottomSheet(context, state),
+                    ),
+                    _LodgingFilterTabs(
                       selectedType: state.typeFilter,
-                      hasActiveFilters: state.minPrice != null || state.maxPrice != null,
-                      onOpenFilters: () => _showFiltersBottomSheet(context, state),
                       onFilterSelected: (type) {
                         ref.read(lodgingListProvider.notifier).updateTypeFilter(type);
                       },
@@ -510,127 +624,75 @@ class _LodgingsHeaderTitle extends StatelessWidget {
   }
 }
 
-class _LodgingHeaderPanel extends StatelessWidget {
-  const _LodgingHeaderPanel({required this.state, required this.onTapSearch});
-
-  final LodgingListState state;
-  final VoidCallback onTapSearch;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final surface = colorScheme.surface;
-    final outline = colorScheme.outlineVariant;
-
-    final label = () {
-      final q = state.searchQuery?.trim();
-      if (q != null && q.isNotEmpty) return 'Search: "$q"';
-      if (state.latitude != null) {
-        return 'Showing nearby lodgings';
-      }
-      return 'Search destinations or properties...';
-    }();
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Container(
-        decoration: BoxDecoration(
-          color: surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: outline.withAlpha(100)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha(10),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTapSearch,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.search,
-                  size: 20,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Icon(Icons.tune, size: 18, color: colorScheme.onSurfaceVariant),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LodgingFilterChips extends StatelessWidget {
-  const _LodgingFilterChips({
+class _LodgingFilterTabs extends StatelessWidget {
+  const _LodgingFilterTabs({
     required this.selectedType,
     required this.onFilterSelected,
-    required this.onOpenFilters,
-    this.hasActiveFilters = false,
   });
 
   final String? selectedType;
   final ValueChanged<String?> onFilterSelected;
-  final VoidCallback onOpenFilters;
-  final bool hasActiveFilters;
 
-  static const _filters = [
-    (label: 'All', value: null),
-    (label: 'Hotel', value: 'hotel'),
-    (label: 'Guest House', value: 'guest_house'),
-    (label: 'Lodge', value: 'lodge'),
-    (label: 'Resort', value: 'resort'),
+  static const _tabs = [
+    (label: 'All', value: null, icon: '🌐'),
+    (label: 'Hotels', value: 'hotel', icon: '🏨'),
+    (label: 'Hostels', value: 'hostel', icon: '🛏️'),
+    (label: 'Resorts', value: 'resort', icon: '🌴'),
+    (label: 'Lodges', value: 'lodge', icon: '🏕️'),
+    (label: 'Apartments', value: 'apartment', icon: '🏢'),
+    (label: 'Villas', value: 'villa', icon: '🏡'),
+    (label: 'Guesthouses', value: 'guest_house', icon: '🏠'),
+    (label: 'Camping', value: 'campsite', icon: '⛺'),
+    (label: 'B&B', value: 'bnb', icon: '☕'),
   ];
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 48,
+      height: 72,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: _filters.length + 1,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemCount: _tabs.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 16),
         itemBuilder: (context, index) {
-          if (index == 0) {
-            return ActionChip(
-              avatar: const Icon(Icons.tune, size: 16),
-              label: const Text('Filters'),
-              backgroundColor: hasActiveFilters ? Theme.of(context).colorScheme.primaryContainer : null,
-              onPressed: onOpenFilters,
-            );
-          }
-          final filter = _filters[index - 1];
-          final isSelected = selectedType == filter.value;
-          return ChoiceChip(
-            label: Text(filter.label),
-            selected: isSelected,
-            onSelected: (selected) {
+          final tab = _tabs[index];
+          final isSelected = selectedType == tab.value;
+          final color = isSelected
+              ? Theme.of(context).colorScheme.onSurface
+              : Theme.of(context).colorScheme.onSurfaceVariant;
+
+          return InkWell(
+            onTap: () {
               HapticFeedback.selectionClick();
-              if (filter.value == null) {
-                onFilterSelected(null);
-                return;
-              }
-              onFilterSelected(selected && !isSelected ? filter.value : null);
+              onFilterSelected(tab.value);
             },
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: isSelected ? Theme.of(context).colorScheme.onSurface : Colors.transparent,
+                    width: 2,
+                  ),
+                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(tab.icon, style: const TextStyle(fontSize: 24)),
+                  const SizedBox(height: 4),
+                  Text(
+                    tab.label,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: color,
+                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                        ),
+                  ),
+                ],
+              ),
+            ),
           );
         },
       ),
@@ -848,7 +910,7 @@ class _LodgingCardState extends ConsumerState<_LodgingCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AspectRatio(
-              aspectRatio: 1 / 1, // Square images are popular on Airbnb
+              aspectRatio: 4 / 3,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
                 child: Stack(
@@ -856,47 +918,89 @@ class _LodgingCardState extends ConsumerState<_LodgingCard> {
                   children: [
                     Hero(
                       tag: 'lodging_image_${widget.lodging.id}',
-                      child: LodgingImageCarousel(images: images, lodgingId: widget.lodging.id, aspectRatio: 1.0),
+                      child: LodgingImageCarousel(images: images, lodgingId: widget.lodging.id, aspectRatio: 4 / 3),
                     ),
-                    if (widget.lodging.type != null)
+                    if (widget.lodging.host?.isSuperhost == true)
                       Positioned(
-                        top: 12,
+                        bottom: 12,
+                        right: 12,
+                        child: IgnorePointer(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withAlpha(200),
+                                ),
+                                child: Text(
+                                  'Superhost',
+                                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: Colors.black87,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (images.isNotEmpty)
+                      Positioned(
+                        bottom: 12,
                         left: 12,
                         child: IgnorePointer(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withAlpha(200),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              _formatTypeLabel(widget.lodging.type!),
-                              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                color: Colors.black,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.5,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withAlpha(100),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.photo_library, size: 12, color: Colors.white),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${images.length}',
+                                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
                     Positioned(
-                      top: 8,
-                      right: 8,
-                      child: IconButton(
-                        icon: Icon(
-                          _isFavorite ? Icons.favorite : Icons.favorite_border,
-                          color: _isFavorite ? colorScheme.primary : Colors.white,
-                          shadows: const [
-                            Shadow(color: Colors.black45, blurRadius: 4, offset: Offset(0, 1))
-                          ],
+                      top: 12,
+                      right: 12,
+                      child: ClipOval(
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
+                          child: Container(
+                            color: Colors.white.withAlpha(200),
+                            child: IconButton(
+                              icon: Icon(
+                                _isFavorite ? Icons.favorite : Icons.favorite_border,
+                                color: _isFavorite ? colorScheme.primary : Colors.black54,
+                                size: 20,
+                              ),
+                              padding: const EdgeInsets.all(6),
+                              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                              onPressed: () {
+                                setState(() {
+                                  _isFavorite = !_isFavorite;
+                                });
+                                HapticFeedback.lightImpact();
+                              },
+                            ),
+                          ),
                         ),
-                        onPressed: () {
-                          setState(() {
-                            _isFavorite = !_isFavorite;
-                          });
-                          HapticFeedback.lightImpact();
-                        },
                       ),
                     ),
                   ],
@@ -922,7 +1026,7 @@ class _LodgingCardState extends ConsumerState<_LodgingCard> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -935,8 +1039,8 @@ class _LodgingCardState extends ConsumerState<_LodgingCard> {
                             const Icon(Icons.star, size: 14, color: Colors.black87),
                             const SizedBox(width: 4),
                             Text(
-                              widget.lodging.averageRating.toStringAsFixed(1),
-                              style: const TextStyle(fontWeight: FontWeight.w400, fontSize: 14),
+                              widget.lodging.averageRating.toStringAsFixed(2),
+                              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
                             ),
                           ],
                         ),
@@ -952,7 +1056,7 @@ class _LodgingCardState extends ConsumerState<_LodgingCard> {
                       color: colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   RichText(
                     text: TextSpan(
                       children: [
@@ -965,7 +1069,7 @@ class _LodgingCardState extends ConsumerState<_LodgingCard> {
                         ),
                         if (widget.lodging.pricePerNight != null)
                           TextSpan(
-                            text: ' night',
+                            text: ' / night',
                             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: colorScheme.onSurface,
                             ),

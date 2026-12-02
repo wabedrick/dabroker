@@ -5,8 +5,11 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\LodgingResource;
 use App\Models\Lodging;
+use App\Models\PropertyOrganization;
+use App\Services\MarketplaceVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class HostLodgingController extends Controller
 {
@@ -24,7 +27,7 @@ class HostLodgingController extends Controller
         return LodgingResource::collection($lodgings);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, MarketplaceVerificationService $verification)
     {
         $validated = $request->validate([
             'title' => 'required|string|max:255',
@@ -45,6 +48,12 @@ class HostLodgingController extends Controller
             'rules' => 'nullable|array',
         ]);
 
+        $organizationId = $request->validate(['organization' => 'nullable|uuid'])['organization'] ?? null;
+        if ($organizationId) {
+            $organization = PropertyOrganization::where('public_id', $organizationId)->firstOrFail();
+            abort_unless($verification->organizationCanList($organization, $request->user()), 403);
+            $validated['property_organization_id'] = $organization->id;
+        }
         $validated['host_id'] = Auth::id();
         $validated['status'] = 'pending';
 
@@ -79,7 +88,15 @@ class HostLodgingController extends Controller
             'is_available' => 'sometimes|boolean',
         ]);
 
-        $lodging->update($validated);
+        DB::transaction(function () use ($lodging, $validated): void {
+            $current = Lodging::query()->lockForUpdate()->findOrFail($lodging->id);
+            $current->fill($validated);
+            if (config('marketplace.enforce_verification') && $current->status === 'approved'
+                && $current->isDirty(['country', 'city', 'address', 'latitude', 'longitude'])) {
+                $current->forceFill(['status' => 'pending', 'approved_at' => null, 'approved_by' => null]);
+            }
+            $current->save();
+        }, 3);
 
         return new LodgingResource($lodging->fresh());
     }

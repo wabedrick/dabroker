@@ -17,7 +17,7 @@ class UploadPropertyMediaRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'file' => ['required', 'file', 'image', 'max:10240'],
+            'file' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'caption' => ['nullable', 'string', 'max:120'],
         ];
     }

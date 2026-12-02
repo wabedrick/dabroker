@@ -3,6 +3,7 @@ import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/core/utils/status_badge.dart';
 import 'package:broker_app/features/bookings/providers/booking_provider.dart';
 import 'package:broker_app/features/inquiries/screens/chat_screen.dart';
+import 'package:broker_app/core/widgets/booking_timeline.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -33,12 +34,42 @@ class BookingDetailScreen extends ConsumerWidget {
           context,
         ).showSnackBar(SnackBar(content: Text('Booking $status successfully')));
         ref.invalidate(hostBookingsProvider);
+        ref.invalidate(myBookingsProvider);
         Navigator.pop(context);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Failed to update booking')),
         );
       }
+    }
+  }
+
+  Future<void> _confirmCancelBooking(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel Booking?'),
+        content: const Text(
+          'Are you sure you want to cancel this reservation? This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep Booking'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Yes, Cancel'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      await _updateStatus(context, ref, 'cancelled');
     }
   }
 
@@ -125,52 +156,103 @@ class BookingDetailScreen extends ConsumerWidget {
             // Status Banner
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: statusColors.background,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: statusColors.border),
+                color: statusColors.background.withAlpha(80),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: statusColors.border.withAlpha(50)),
               ),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    booking.status.toUpperCase(),
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: statusColors.foreground,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  Row(
+                    children: [
+                      Text(
+                        booking.status == 'cancelled' || booking.status == 'rejected' ? '❌' : '✨',
+                        style: const TextStyle(fontSize: 32),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              booking.status.toUpperCase(),
+                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                color: statusColors.foreground,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            if (booking.status == 'pending' && isHost)
+                              const Padding(
+                                padding: EdgeInsets.only(top: 4.0),
+                                child: Text('Action Required', style: TextStyle(fontWeight: FontWeight.bold)),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                   if (booking.createdAt != null) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 16),
                     Text(
                       'Booked on ${DateFormat('MMM d, y h:mm a').format(booking.createdAt!.toLocal())}',
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
-                  if (booking.status == 'pending' && isHost)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8.0),
-                      child: Text('Action Required'),
-                    ),
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+
+            // Timeline
+            BookingTimeline(status: booking.status),
+            const Divider(height: 32),
 
             // Property Info
             Text(
-              'Property',
+              'Your stay',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              booking.lodging?.title ?? 'Unknown Property',
-              style: Theme.of(context).textTheme.titleLarge,
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.hotel, size: 32),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        booking.lodging?.title ?? 'Unknown Property',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        booking.lodging?.address ?? '',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            Text(booking.lodging?.address ?? ''),
-            const Divider(height: 32),
+            const Divider(height: 48),
 
             // Dates & Guests
             Row(
@@ -265,26 +347,79 @@ class BookingDetailScreen extends ConsumerWidget {
             // Payment Info
             Text(
               'Payment Details',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Total Price'),
+                Text(
+                  'Base price',
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+                Text(
+                  formatMoney(
+                    booking.totalPrice / 1.10, // Assuming total includes 10% fee
+                    booking.lodging?.currency,
+                    fractionDigits: 2,
+                  ),
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Service fee (10%)',
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+                Text(
+                  formatMoney(
+                    (booking.totalPrice / 1.10) * 0.10,
+                    booking.lodging?.currency,
+                    fractionDigits: 2,
+                  ),
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+              ],
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Divider(),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Total (USD)',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 Text(
                   formatMoney(
                     booking.totalPrice,
                     booking.lodging?.currency,
                     fractionDigits: 2,
                   ),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                 ),
               ],
+            ),
+
+            const SizedBox(height: 24),
+            Center(
+              child: Text(
+                'Booking Reference: ${booking.publicId.toUpperCase()}',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  letterSpacing: 1,
+                ),
+              ),
             ),
 
             // Host Actions
@@ -316,6 +451,24 @@ class BookingDetailScreen extends ConsumerWidget {
                     ),
                   ),
                 ],
+              ),
+            ],
+
+            // Guest Cancel Action
+            if (!isHost && (booking.status == 'pending' || booking.status == 'confirmed')) ...[
+              const SizedBox(height: 32),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _confirmCancelBooking(context, ref),
+                  icon: const Icon(Icons.cancel_outlined),
+                  label: const Text('Cancel Booking'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colorScheme.error,
+                    side: BorderSide(color: colorScheme.error),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
               ),
             ],
           ],

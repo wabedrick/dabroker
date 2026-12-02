@@ -10,6 +10,7 @@ use App\Models\PropertyInquiry;
 use App\Notifications\PropertyInquiryReplyNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class PropertyInquiryMessageController extends Controller
@@ -22,26 +23,30 @@ class PropertyInquiryMessageController extends Controller
 
         $data = $request->validated();
 
-        $message = $inquiry->messages()->create([
-            'sender_id' => $user->id,
-            'message' => $data['message'],
-            'metadata' => $data['metadata'] ?? null,
-        ]);
+        $message = DB::transaction(function () use ($inquiry, $user, $data) {
+            $message = $inquiry->messages()->create([
+                'sender_id' => $user->id,
+                'message' => $data['message'],
+                'metadata' => $data['metadata'] ?? null,
+            ]);
 
-        if ($user->id === $inquiry->owner_id) {
-            $inquiry->forceFill([
-                'status' => PropertyInquiry::STATUS_RESPONDED,
-                'responded_at' => now(),
-                'read_at' => now(),
-                'buyer_read_at' => null,
-            ])->save();
-        } else {
-            $inquiry->forceFill([
-                'status' => PropertyInquiry::STATUS_OPEN,
-                'read_at' => null,
-                'buyer_read_at' => now(),
-            ])->save();
-        }
+            if ($user->id === $inquiry->owner_id) {
+                $inquiry->forceFill([
+                    'status' => PropertyInquiry::STATUS_RESPONDED,
+                    'responded_at' => now(),
+                    'read_at' => now(),
+                    'buyer_read_at' => null,
+                ])->save();
+            } else {
+                $inquiry->forceFill([
+                    'status' => PropertyInquiry::STATUS_OPEN,
+                    'read_at' => null,
+                    'buyer_read_at' => now(),
+                ])->save();
+            }
+
+            return $message;
+        });
 
         $recipient = $user->id === $inquiry->owner_id ? $inquiry->sender : $inquiry->owner;
 

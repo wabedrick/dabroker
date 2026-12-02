@@ -21,7 +21,8 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
     final saved = prefs.getString(_key);
     if (saved == 'dark') return ThemeMode.dark;
     if (saved == 'light') return ThemeMode.light;
-    return ThemeMode.light; // Default to light
+    if (saved == 'system') return ThemeMode.system;
+    return ThemeMode.system; // Default to system (2026 standard)
   }
 
   Future<void> setMode(ThemeMode mode) async {

@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\RequestId;
+use App\Http\Middleware\SecurityHeadersMiddleware;
 use App\Providers\AuthServiceProvider;
 use App\Providers\BroadcastServiceProvider;
 use Illuminate\Foundation\Application;
@@ -14,7 +16,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->statefulApi();
+        $middleware->prepend(RequestId::class);
+        $middleware->append(SecurityHeadersMiddleware::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

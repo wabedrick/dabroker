@@ -50,6 +50,9 @@ class LodgingListState {
   final double? minPrice;
   final double? maxPrice;
   final String? currency;
+  final DateTime? checkIn;
+  final DateTime? checkOut;
+  final int guests;
 
   const LodgingListState({
     this.items = const [],
@@ -72,6 +75,9 @@ class LodgingListState {
     this.minPrice,
     this.maxPrice,
     this.currency = 'UGX',
+    this.checkIn,
+    this.checkOut,
+    this.guests = 1,
   });
 
   LodgingListState copyWith({
@@ -95,6 +101,9 @@ class LodgingListState {
     double? minPrice,
     double? maxPrice,
     String? currency,
+    DateTime? checkIn,
+    DateTime? checkOut,
+    int? guests,
     // Explicit clear flags — set to true to force the field to null
     bool clearSearchQuery = false,
     bool clearLatLng = false,
@@ -103,6 +112,7 @@ class LodgingListState {
     bool clearTypeFilter = false,
     bool clearMinPrice = false,
     bool clearMaxPrice = false,
+    bool clearDates = false,
   }) {
     return LodgingListState(
       items: items ?? this.items,
@@ -125,6 +135,9 @@ class LodgingListState {
       minPrice: clearMinPrice ? null : (minPrice ?? this.minPrice),
       maxPrice: clearMaxPrice ? null : (maxPrice ?? this.maxPrice),
       currency: currency ?? this.currency,
+      checkIn: clearDates ? null : (checkIn ?? this.checkIn),
+      checkOut: clearDates ? null : (checkOut ?? this.checkOut),
+      guests: guests ?? this.guests,
     );
   }
 }
@@ -149,6 +162,9 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
     double? minPrice,
     double? maxPrice,
     String? currency,
+    DateTime? checkIn,
+    DateTime? checkOut,
+    int? guests,
     // Explicit clear flags mirrored from copyWith
     bool clearSearchQuery = false,
     bool clearLatLng = false,
@@ -157,6 +173,7 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
     bool clearTypeFilter = false,
     bool clearMinPrice = false,
     bool clearMaxPrice = false,
+    bool clearDates = false,
   }) async {
     state = state.copyWith(
       items: const [],
@@ -175,6 +192,9 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
       minPrice: minPrice,
       maxPrice: maxPrice,
       currency: currency,
+      checkIn: checkIn,
+      checkOut: checkOut,
+      guests: guests,
       hasMore: true,
       currentPage: 1,
       clearSearchQuery: clearSearchQuery,
@@ -184,6 +204,7 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
       clearTypeFilter: clearTypeFilter,
       clearMinPrice: clearMinPrice,
       clearMaxPrice: clearMaxPrice,
+      clearDates: clearDates,
     );
     // Re-read state after copyWith so we use the cleared/updated values
     final s = state;
@@ -204,6 +225,9 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
         minPrice: s.minPrice,
         maxPrice: s.maxPrice,
         currency: s.currency,
+        checkIn: s.checkIn?.toIso8601String().substring(0, 10),
+        checkOut: s.checkOut?.toIso8601String().substring(0, 10),
+        guests: s.guests > 1 ? s.guests : null,
       );
       state = state.copyWith(
         items: response.data,
@@ -381,6 +405,24 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
       // Explicitly clear all location/bounds fields
       clearLatLng: true,
       clearBounds: true,
+    );
+  }
+
+  void updateDateFilter(DateTime? checkIn, DateTime? checkOut, int guests) {
+    load(
+      type: state.typeFilter,
+      search: state.searchQuery,
+      latitude: state.latitude,
+      longitude: state.longitude,
+      radius: state.radius,
+      sortBy: state.sortBy,
+      minPrice: state.minPrice,
+      maxPrice: state.maxPrice,
+      currency: state.currency,
+      checkIn: checkIn,
+      checkOut: checkOut,
+      guests: guests,
+      clearDates: checkIn == null,
     );
   }
 

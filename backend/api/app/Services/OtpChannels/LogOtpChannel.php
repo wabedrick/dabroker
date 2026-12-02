@@ -13,7 +13,6 @@ class LogOtpChannel implements OtpChannel
         Log::info('OTP code dispatched', [
             'identifier' => Str::mask($identifier, '*', 3),
             'purpose' => $purpose,
-            'code' => app()->environment('testing') ? $code : 'hidden',
         ]);
     }
 }

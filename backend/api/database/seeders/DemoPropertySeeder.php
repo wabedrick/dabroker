@@ -41,7 +41,7 @@ class DemoPropertySeeder extends Seeder
                 [
                     'title' => 'Lakeside Executive Apartment',
                     'type' => 'house',
-                    'category' => 'apartment',
+                    'category' => 'sale',
                     'city' => 'Kampala',
                     'state' => 'Central Region',
                     'country' => 'Uganda',
@@ -49,11 +49,12 @@ class DemoPropertySeeder extends Seeder
                     'currency' => 'UGX',
                     'description' => 'Fully furnished three bedroom apartment overlooking Lake Victoria with premium amenities.',
                     'amenities' => ['wifi', 'parking', 'pool', 'security'],
+                    'metadata' => ['listing_source' => 'factory', 'subtype' => 'apartment'],
                 ],
                 [
                     'title' => 'Garden Estate Family Home',
                     'type' => 'house',
-                    'category' => 'estate',
+                    'category' => 'sale',
                     'city' => 'Entebbe',
                     'state' => 'Central Region',
                     'country' => 'Uganda',
@@ -61,11 +62,12 @@ class DemoPropertySeeder extends Seeder
                     'currency' => 'UGX',
                     'description' => 'Spacious standalone home with mature gardens, perfect for families and long stays.',
                     'amenities' => ['wifi', 'parking', 'water', 'solar'],
+                    'metadata' => ['listing_source' => 'factory', 'subtype' => 'estate'],
                 ],
                 [
                     'title' => 'Hilltop Serviced Plot',
                     'type' => 'land',
-                    'category' => 'bungalow',
+                    'category' => 'sale',
                     'city' => 'Jinja',
                     'state' => 'Eastern Region',
                     'country' => 'Uganda',
@@ -73,6 +75,8 @@ class DemoPropertySeeder extends Seeder
                     'currency' => 'UGX',
                     'description' => 'Serviced plot with panoramic views ideal for quick development projects.',
                     'amenities' => ['water', 'power', 'road_access'],
+                    'house_age' => null,
+                    'metadata' => ['listing_source' => 'factory', 'subtype' => 'plot'],
                 ],
             ))
             ->create([

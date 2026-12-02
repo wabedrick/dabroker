@@ -46,16 +46,16 @@ class PropertyBrowseController extends Controller
                     }
                 });
                 
-                $paginator = $query->with(['owner:id,name,preferred_role', 'media'])->paginate($perPage);
+                $paginator = $query->with(['propertyOrganization', 'owner:id,name,preferred_role', 'media'])->paginate($perPage);
             }
         } else {
             $query = Property::query()->approved();
             $this->applyFilters($query, $request);
             $this->applyFavoriteFlag($query, $userId);
-            $paginator = $query->with(['owner:id,name,preferred_role', 'media'])->paginate($perPage);
+            $paginator = $query->with(['propertyOrganization', 'owner:id,name,preferred_role', 'media'])->paginate($perPage);
         }
 
-        $paginator->getCollection()->loadMissing(['owner:id,name,preferred_role', 'media']);
+        $paginator->getCollection()->loadMissing(['propertyOrganization', 'owner:id,name,preferred_role', 'media']);
 
         return PropertyResource::collection($paginator);
     }
@@ -90,7 +90,7 @@ class PropertyBrowseController extends Controller
             ->get();
 
         return (new PropertyResource(
-            $property->loadMissing(['owner:id,name,preferred_role', 'media'])
+            $property->loadMissing(['propertyOrganization', 'owner:id,name,preferred_role', 'media'])
         ))->additional([
             'similar_properties' => PropertyResource::collection($similarProperties)
         ]);

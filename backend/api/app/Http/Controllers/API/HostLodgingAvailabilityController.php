@@ -8,6 +8,7 @@ use App\Models\LodgingAvailability;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class HostLodgingAvailabilityController extends Controller
 {
@@ -60,18 +61,21 @@ class HostLodgingAvailabilityController extends Controller
 
         $period = CarbonPeriod::create($validated['start_date'], $validated['end_date']);
 
-        foreach ($period as $date) {
-            LodgingAvailability::updateOrCreate(
-                [
-                    'lodging_id' => $lodging->id,
-                    'date' => $date->format('Y-m-d'),
-                ],
-                [
-                    'is_available' => $validated['is_available'],
-                    'price_override' => $validated['price_override'] ?? null,
-                ]
-            );
-        }
+        DB::transaction(function () use ($lodging, $period, $validated): void {
+            Lodging::query()->lockForUpdate()->findOrFail($lodging->id);
+            foreach ($period as $date) {
+                LodgingAvailability::updateOrCreate(
+                    [
+                        'lodging_id' => $lodging->id,
+                        'date' => $date->format('Y-m-d'),
+                    ],
+                    [
+                        'is_available' => $validated['is_available'],
+                        'price_override' => $validated['price_override'] ?? null,
+                    ]
+                );
+            }
+        }, 3);
 
         return response()->json(['message' => 'Availability updated successfully']);
     }

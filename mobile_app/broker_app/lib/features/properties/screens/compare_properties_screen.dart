@@ -49,8 +49,12 @@ class ComparePropertiesScreen extends StatelessWidget {
       ),
       _CompareRowData(
         label: 'Built',
-        left: left.houseAge != null ? '${left.houseAge} yrs' : '-',
-        right: right.houseAge != null ? '${right.houseAge} yrs' : '-',
+        left: (left.type?.toLowerCase() != 'land' && left.houseAge != null)
+            ? '${left.houseAge} yrs'
+            : '-',
+        right: (right.type?.toLowerCase() != 'land' && right.houseAge != null)
+            ? '${right.houseAge} yrs'
+            : '-',
       ),
       _CompareRowData(
         label: 'Verified',
@@ -256,7 +260,7 @@ class _CompareRowData {
 
 String _formatPrice(double? price, String? currency) {
   if (price == null) return '-';
-  final formatted = NumberFormat('#,##0', 'en_US').format(price);
+  final formatted = NumberFormat.compact().format(price);
   final code = (currency ?? '').trim();
   return code.isEmpty ? formatted : '$code $formatted';
 }
@@ -293,7 +297,7 @@ String _formatPricePerSize(Property property) {
   final size = property.size;
   if (price == null || size == null || size == 0) return '-';
   final value = price / size;
-  final formatted = NumberFormat('#,##0', 'en_US').format(value);
+  final formatted = NumberFormat.compact().format(value);
   final code = (property.currency ?? '').trim();
   final unit = (property.sizeUnit ?? '').trim();
   final unitLabel = unit.isEmpty ? 'unit' : unit;
@@ -325,7 +329,7 @@ String _formatLastPriceChange(Property property) {
   if (oldP == null || newP == null) return '-';
   final diff = newP - oldP;
   final sign = diff > 0 ? '+' : '';
-  final formatted = NumberFormat('#,##0', 'en_US').format(diff.abs());
+  final formatted = NumberFormat.compact().format(diff.abs());
   final code = (property.currency ?? '').trim();
   final amount = code.isEmpty ? formatted : '$code $formatted';
   final date = latest.changedAt != null
