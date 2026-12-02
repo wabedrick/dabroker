@@ -23,7 +23,7 @@ DaBroker is a real estate and accommodation marketplace.
 - Do not expose passwords, API keys or credentials.
 - Do not reset or delete databases.
 - Do not deploy to production without approval.
-- Do not push changes to GitHub without approval.
+- The owner has granted standing approval for ordinary pushes of completed task commits to this repository's GitHub origin. Request separate approval before force-pushing.
 - Request approval for major architectural changes.
 
 ## Workflow
@@ -35,4 +35,5 @@ DaBroker is a real estate and accommodation marketplace.
 6. Fix errors discovered during testing.
 7. Review the diff and stage only the files or hunks changed for the task. Preserve any unrelated staged or unstaged work.
 8. Commit each completed, tested change locally with a descriptive message before reporting completion.
-9. Report the commit hash, the checks run, and any remaining issues.
+9. Push the completed commits to the corresponding branch on `origin` and verify its remote commit hash.
+10. Report the commit hash, push status, checks run, and any remaining issues.
