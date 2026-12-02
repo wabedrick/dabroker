@@ -13,6 +13,7 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
+  static final _phonePattern = RegExp(r'^\+?[0-9]{7,15}$');
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameController;
   late TextEditingController _emailController;
@@ -20,6 +21,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late TextEditingController _bioController;
   
   bool _isLoading = false;
+
+  bool get _canEditEmail => widget.user.roles.contains('super_admin');
+
+  bool get _emailChanged =>
+      _canEditEmail &&
+      _emailController.text.trim() != (widget.user.email ?? '').trim();
+
+  bool get _phoneChanged =>
+      _phoneController.text.trim() != (widget.user.phone ?? '').trim();
 
   @override
   void initState() {
@@ -48,8 +58,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
     final data = {
       'name': _nameController.text.trim(),
-      'email': _emailController.text.trim(),
-      'phone': _phoneController.text.trim(),
+      if (_emailChanged) 'email': _emailController.text.trim(),
+      if (_phoneChanged) 'phone': _phoneController.text.trim(),
       'bio': _bioController.text.trim(),
     };
 
@@ -130,15 +140,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
-                      readOnly: !widget.user.roles.contains('super_admin'),
+                      readOnly: !_canEditEmail,
                       decoration: InputDecoration(
                         labelText: 'Email Address',
                         prefixIcon: const Icon(Icons.email_outlined),
-                        helperText: widget.user.roles.contains('super_admin')
+                        helperText: _canEditEmail
                             ? null
                             : 'Only the main admin can change emails.',
                       ),
                       validator: (value) {
+                        if (!_emailChanged) return null;
                         if (value == null || value.trim().isEmpty) {
                           return 'Please enter your email';
                         }
@@ -158,8 +169,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         prefixIcon: Icon(Icons.phone_outlined),
                       ),
                       validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Please enter your phone number';
+                        if (!_phoneChanged) return null;
+                        if (!_phonePattern.hasMatch(value?.trim() ?? '')) {
+                          return 'Enter 7 to 15 digits, optionally starting with +.';
                         }
                         return null;
                       },
