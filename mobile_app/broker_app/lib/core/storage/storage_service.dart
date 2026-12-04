@@ -6,53 +6,48 @@ class StorageService {
   final SharedPreferences _prefs;
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
 
+  late final Future<void> _tokenMigration;
+
   StorageService(this._prefs) {
-    _migrateLegacyToken();
+    _tokenMigration = _migrateLegacyToken();
   }
 
-  // Migrate token from SharedPreferences to SecureStorage if it exists
   Future<void> _migrateLegacyToken() async {
     final legacyToken = _prefs.getString('auth_token');
-    if (legacyToken != null) {
-      await saveAuthToken(legacyToken);
+    if (legacyToken == null) return;
+    try {
+      final current = await _secureStorage.read(key: 'auth_token');
+      if ((current == null || current.isEmpty) && legacyToken.isNotEmpty) {
+        await _secureStorage.write(key: 'auth_token', value: legacyToken);
+      }
       await _prefs.remove('auth_token');
+    } catch (_) {
+      // Keep the old token available for migration on the next launch.
     }
   }
 
-  // Auth Token
   Future<void> saveAuthToken(String token) async {
-    try {
-      await _secureStorage.write(key: 'auth_token', value: token).timeout(const Duration(seconds: 3));
-    } catch (e) {
-      try {
-        await _secureStorage.deleteAll().timeout(const Duration(seconds: 2));
-        await _secureStorage.write(key: 'auth_token', value: token).timeout(const Duration(seconds: 3));
-      } catch (_) {}
-    }
+    await _tokenMigration;
+    await _secureStorage.write(key: 'auth_token', value: token);
+    await _prefs.remove('auth_token');
   }
 
   Future<String?> getAuthToken() async {
     try {
+      await _tokenMigration.timeout(const Duration(seconds: 3));
       return await _secureStorage.read(key: 'auth_token').timeout(const Duration(seconds: 3));
-    } catch (e) {
-      try {
-        await _secureStorage.deleteAll().timeout(const Duration(seconds: 2));
-      } catch (_) {}
+    } catch (_) {
       return null;
     }
   }
 
   Future<void> clearAuthToken() async {
-    try {
-      await _secureStorage.delete(key: 'auth_token').timeout(const Duration(seconds: 3));
-    } catch (e) {
-      try {
-        await _secureStorage.deleteAll().timeout(const Duration(seconds: 2));
-      } catch (_) {}
-    }
+    await _tokenMigration;
+    await _prefs.remove('auth_token');
+    await _secureStorage.delete(key: 'auth_token');
   }
 
-  Future<bool> get isLoggedIn async => (await getAuthToken()) != null;
+  Future<bool> get isLoggedIn async => (await getAuthToken())?.isNotEmpty ?? false;
 
   // User Data
   Future<void> saveUser(Map<String, dynamic> user) async {

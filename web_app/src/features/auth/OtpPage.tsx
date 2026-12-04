@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { authApi } from '@/api/auth';
@@ -9,7 +9,7 @@ import toast from 'react-hot-toast';
 export default function OtpPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { identifier = '', purpose = 'registration' } = (location.state as { identifier?: string; purpose?: string }) ?? {};
+  const { identifier = '', purpose = 'registration' } = location.state ?? {};
 
   const [otp, setOtp] = React.useState(['', '', '', '', '', '']);
   const inputsRef = React.useRef<(HTMLInputElement | null)[]>([]);
@@ -18,7 +18,7 @@ export default function OtpPage() {
 
   const { mutate: verify, isPending } = useMutation({
     mutationFn: () =>
-      authApi.verifyOtp({ identifier, otp: code, purpose: purpose as 'registration' | 'login' }).then((r) => r.data),
+      authApi.verifyOtp({ identifier, otp: code, purpose }).then((r) => r.data),
     onSuccess: () => {
       toast.success('Verified. You can now sign in.');
       navigate('/auth/login', { replace: true });
@@ -27,8 +27,12 @@ export default function OtpPage() {
   });
 
   const { mutate: resend, isPending: isResending } = useMutation({
-    mutationFn: () => authApi.resendOtp(identifier).then((r) => r.data),
-    onSuccess: () => toast.success('OTP sent! Check your email or phone.'),
+    mutationFn: () => authApi.resendOtp(identifier, purpose).then((r) => r.data),
+    onSuccess: () => {
+      setOtp(['', '', '', '', '', '']);
+      inputsRef.current[0]?.focus();
+      toast.success('OTP sent! Check your email or phone.');
+    },
     onError: (err) => toast.error(extractApiError(err)),
   });
 
@@ -49,15 +53,16 @@ export default function OtpPage() {
   function handlePaste(e: React.ClipboardEvent) {
     e.preventDefault();
     const text = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
-    const next = [...otp];
-    [...text].forEach((ch, i) => { next[i] = ch; });
+    const next = Array.from({ length: 6 }, (_, i) => text[i] ?? '');
     setOtp(next);
     inputsRef.current[Math.min(text.length, 5)]?.focus();
   }
 
   React.useEffect(() => {
     if (code.length === 6) verify();
-  }, [code]);
+  }, [code, verify]);
+
+  if (!identifier || !['registration', 'login'].includes(purpose)) return <Navigate to="/auth/login" replace />;
 
   return (
     <div className="auth-layout">
@@ -82,6 +87,7 @@ export default function OtpPage() {
                 id={`otp-${i}`}
                 type="text"
                 inputMode="numeric"
+                readOnly={isPending || isResending}
                 maxLength={1}
                 value={digit}
                 onChange={(e) => handleChange(i, e.target.value)}
@@ -106,7 +112,7 @@ export default function OtpPage() {
           <button
             className="btn btn-primary w-full btn-lg"
             onClick={() => verify()}
-            disabled={isPending || code.length < 6}
+            disabled={isPending || isResending || code.length < 6}
             id="otp-verify"
           >
             {isPending ? <><Loader2 size={18} style={{ animation: 'spin 0.7s linear infinite' }} /> Verifying…</> : 'Verify Code'}
@@ -116,7 +122,7 @@ export default function OtpPage() {
             className="btn btn-ghost w-full"
             style={{ marginTop: 14 }}
             onClick={() => resend()}
-            disabled={isResending}
+            disabled={isPending || isResending}
             id="otp-resend"
           >
             <RefreshCw size={16} /> {isResending ? 'Sending…' : 'Resend Code'}

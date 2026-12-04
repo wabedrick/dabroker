@@ -28,51 +28,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  void _handleLogin() {
+  Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
     
     // Unfocus keyboard
     FocusScope.of(context).unfocus();
 
-    ref.read(authStateProvider.notifier).login(
-          identifier: _identifierController.text.trim(),
-          password: _passwordController.text,
-        );
+    final identifier = _identifierController.text.trim();
+    final success = await ref.read(authStateProvider.notifier).login(
+      identifier: identifier,
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
+    if (success) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const MainScreen()),
+        (route) => false,
+      );
+      return;
+    }
+    final message = ref.read(authStateProvider).error ?? 'Could not sign in.';
+    if (message.contains('OTP_VERIFICATION_REQUIRED')) {
+      Navigator.push(context, MaterialPageRoute(
+        builder: (_) => OtpVerificationScreen(identifier: identifier, purpose: 'registration'),
+      ));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(authStateProvider, (previous, next) {
-      if (previous?.isLoading == true && !next.isLoading) {
-        if (next.isAuthenticated) {
-          Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(builder: (_) => const MainScreen()),
-            (route) => false,
-          );
-        } else if (next.error != null) {
-          if (next.error == 'OTP_VERIFICATION_REQUIRED') {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => OtpVerificationScreen(
-                  identifier: _identifierController.text.trim(),
-                  purpose: 'registration',
-                ),
-              ),
-            );
-            return;
-          }
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(next.error!),
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-          );
-        }
-      }
-    });
-    
     final authState = ref.watch(authStateProvider);
     final colorScheme = Theme.of(context).colorScheme;
 

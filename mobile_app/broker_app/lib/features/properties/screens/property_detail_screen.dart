@@ -19,6 +19,7 @@ import 'package:broker_app/features/properties/screens/add_property_screen.dart'
 import 'package:broker_app/features/properties/screens/compare_properties_screen.dart';
 import 'package:broker_app/features/properties/widgets/property_detail_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:broker_app/features/marketplace/screens/property_boost_screen.dart';
 
 class PropertyDetailScreen extends ConsumerStatefulWidget {
   const PropertyDetailScreen({
@@ -177,6 +178,8 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
               onPressed: () => _reportMarketplaceProperty(property.id, user != null),
             ),
           if (isOwner) ...[
+            IconButton(tooltip: 'Included property boost', icon: const Icon(Icons.trending_up),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PropertyBoostScreen(propertyId: property.id)))),
             Switch(
               value: property.isAvailable ?? true,
               onChanged: _toggleAvailability,
@@ -231,6 +234,12 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
+                          if (property.identityChecks?.physicallyInspected == true)
+                            const Chip(label: Text('Physically inspected')),
+                          if (property.identityChecks?.identityVerified == true)
+                            const Chip(label: Text('Listing manager identity verified')),
+                          if (property.identityChecks?.organizationVerified == true)
+                            const Chip(label: Text('Owning organization verified')),
                           if (property.verifiedAt != null)
                             const Chip(
                               label: Text('Ownership evidence reviewed'),
@@ -344,7 +353,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                         _OwnerCard(
                           owner: property.owner!,
                           onContact: _handleContactOwner,
-                          onWhatsApp: _handleWhatsAppConnect,
+                          onWhatsApp: property.whatsAppNumber == null ? null : _handleWhatsAppConnect,
                         ),
                       if (property.description?.isNotEmpty ?? false) ...[
                         const SizedBox(height: 32),
@@ -561,8 +570,8 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Tooltip(
-                  message: 'WhatsApp Inquiry',
+                if (property.whatsAppNumber != null) Tooltip(
+                  message: 'Contact the owner on WhatsApp',
                   child: SizedBox(
                     width: 44,
                     height: 48,
@@ -889,7 +898,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Site inspection request sent to owner!'),
+            content: Text('Viewing request sent to the owner.'),
           ),
         );
       }
@@ -917,19 +926,14 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
 
     HapticFeedback.selectionClick();
 
-    String? phone = property.metadata?['whatsapp']?.toString() ??
-        property.metadata?['phone']?.toString() ??
-        property.metadata?['contact_phone']?.toString();
-
-    // Default broker hotline if owner has no explicit phone
-    phone ??= '256700000000';
-    phone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final phone = property.whatsAppNumber;
+    if (phone == null) return;
 
     final priceStr = property.price != null
         ? formatMoney(property.price, property.currency, fractionDigits: 0)
         : '';
     final text =
-        'Hello! I am inquiring about "${property.title}" (Ref: ${property.id}) listed on DaBroker${priceStr.isNotEmpty ? ' for $priceStr' : ''}. Is this property available for a physical site inspection?';
+        'Hello! I am interested in "${property.title}" (Ref: ${property.id}) on DaBroker${priceStr.isNotEmpty ? ' for $priceStr' : ''}. Is it available for a viewing?';
 
     final uri = Uri.parse(
       'https://wa.me/$phone?text=${Uri.encodeComponent(text)}',
@@ -1808,7 +1812,7 @@ class _ScheduleSiteVisitSheetState extends State<_ScheduleSiteVisitSheet> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Schedule Inspection',
+                  'Request a free viewing',
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -1821,7 +1825,7 @@ class _ScheduleSiteVisitSheetState extends State<_ScheduleSiteVisitSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Select a date and time to physically inspect "${widget.property.title}"',
+              'Choose a date and time to propose to the owner of "${widget.property.title}".',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -1830,7 +1834,7 @@ class _ScheduleSiteVisitSheetState extends State<_ScheduleSiteVisitSheet> {
 
             // Date Selection Card
             Text(
-              'Preferred Inspection Date',
+              'Preferred viewing date',
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -1997,7 +2001,7 @@ class _ScheduleSiteVisitSheetState extends State<_ScheduleSiteVisitSheet> {
                 ),
                 icon: const Icon(Icons.send_rounded, size: 18),
                 label: const Text(
-                  'Send Inspection Request',
+                  'Send viewing request',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
               ),

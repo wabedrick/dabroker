@@ -10,10 +10,12 @@ class MarketplaceVerificationScreen extends ConsumerStatefulWidget {
     super.key,
     this.kind = 'identity',
     this.subject,
+    this.employeeId,
   });
 
   final String kind;
   final String? subject;
+  final int? employeeId;
 
   @override
   ConsumerState<MarketplaceVerificationScreen> createState() =>
@@ -28,7 +30,13 @@ class _MarketplaceVerificationScreenState
   String _channel = 'phone';
   final Set<String> _verifiedContacts = {};
   bool _consent = false;
+  String? _consentVersion;
+  int? _retentionDays;
   bool _busy = false;
+  int? _minimumDocuments;
+  String? _instructions;
+  List<String> _acceptedEvidence = [];
+  bool _requirementsFailed = false;
 
   Dio get _dio => ref.read(dioClientProvider).dio;
 
@@ -36,6 +44,31 @@ class _MarketplaceVerificationScreenState
   void initState() {
     super.initState();
     _cases = _loadCases();
+    if (widget.kind == 'property' || widget.kind == 'lodging') {
+      _loadRequirements();
+    } else {
+      _minimumDocuments = 1;
+    }
+  }
+
+  Future<void> _loadRequirements() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/marketplace/ownership-requirements/${widget.kind}/${widget.subject}',
+      );
+      final rule = response.data!['data'] as Map;
+      final minimum = rule['minimum_documents'] as int;
+      final instructions = rule['instructions'] as String;
+      if (!mounted) return;
+      setState(() {
+        _minimumDocuments = minimum;
+        _instructions = instructions;
+        _acceptedEvidence = (rule['accepted_evidence'] as List? ?? []).cast<String>();
+        _requirementsFailed = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _requirementsFailed = true);
+    }
   }
 
   @override
@@ -49,6 +82,16 @@ class _MarketplaceVerificationScreenState
       '/marketplace/verifications',
     );
     final status = response.data?['contact_verified'];
+    final policy = response.data?['evidence_policy'];
+    if (mounted && policy is Map) {
+      setState(() {
+        if (_consentVersion != policy['version'] || _retentionDays != policy['retention_days']) {
+          _consent = false;
+        }
+        _consentVersion = policy['version'] as String?;
+        _retentionDays = policy['retention_days'] as int?;
+      });
+    }
     if (mounted && status is Map) {
       setState(() {
         _verifiedContacts.clear();
@@ -72,7 +115,9 @@ class _MarketplaceVerificationScreenState
       final form = FormData.fromMap({
         'kind': widget.kind,
         'consent': '1',
+        'consent_version': _consentVersion,
         if (widget.subject != null) 'subject': widget.subject,
+        if (widget.employeeId != null) 'employee_id': widget.employeeId,
       });
       form.files.addAll(documents);
       await _dio.post('/marketplace/verifications', data: form);
@@ -96,6 +141,15 @@ class _MarketplaceVerificationScreenState
       final response = error.response?.data;
       final message = response is Map ? response['message'] : null;
       if (!mounted) return;
+      if (response is Map && response['errors'] is Map &&
+          (response['errors'] as Map).containsKey('consent_version')) {
+        setState(() {
+          _consent = false;
+          _consentVersion = null;
+          _retentionDays = null;
+          _cases = _loadCases();
+        });
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message is String ? message : 'Request failed. Please retry.')),
       );
@@ -112,8 +166,14 @@ class _MarketplaceVerificationScreenState
   @override
   Widget build(BuildContext context) {
     final personal = widget.kind == 'identity';
+    final title = switch (widget.kind) {
+      'identity' => 'Owner verification',
+      'organization' => 'Organization verification',
+      'authorization' => 'Employee authorization',
+      _ => 'Ownership evidence',
+    };
     return Scaffold(
-      appBar: AppBar(title: Text(personal ? 'Owner verification' : 'Ownership evidence')),
+      appBar: AppBar(title: Text(title)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -168,9 +228,28 @@ class _MarketplaceVerificationScreenState
             ],
           ],
           const SizedBox(height: 16),
-          Text(personal ? 'Identity evidence' : 'Evidence of ownership and location',
+          Text(switch (widget.kind) {
+            'identity' => 'Identity evidence',
+            'organization' => 'Evidence of the organization and its representative',
+            'authorization' => 'Evidence of authority to manage organization listings',
+            _ => 'Evidence of ownership and location',
+          },
             style: Theme.of(context).textTheme.titleMedium),
-          const Text('Choose a clear photo of supporting evidence. Upload up to four photos.'),
+          if (_requirementsFailed)
+            TextButton(
+              onPressed: () {
+                setState(() => _requirementsFailed = false);
+                _loadRequirements();
+              },
+              child: const Text('Could not load evidence requirements. Retry'),
+            )
+          else if (_minimumDocuments == null)
+            const LinearProgressIndicator()
+          else ...[
+            if (_instructions != null) Text(_instructions!),
+            for (final option in _acceptedEvidence) Text('• $option'),
+            Text('Choose ${_minimumDocuments == 4 ? '4' : '$_minimumDocuments to 4'} clear photos of supporting evidence.'),
+          ],
           OutlinedButton(
             onPressed: _busy ? null : () async {
               try {
@@ -197,11 +276,13 @@ class _MarketplaceVerificationScreenState
               child: const Text('Clear selected photos')),
           CheckboxListTile(
             title: const Text('I agree to DaBroker storing these files privately for verification and review.'),
+            subtitle: _retentionDays == null ? const Text('Loading evidence storage policy…') : Text(
+              'Evidence is retained for $_retentionDays days from submission, then scheduled for deletion. Review records are retained for auditing.'),
             value: _consent,
             onChanged: _busy ? null : (value) => setState(() => _consent = value ?? false),
           ),
           FilledButton(
-            onPressed: _busy || !_consent || _documents.isEmpty ? null : _submit,
+            onPressed: _busy || !_consent || _consentVersion == null || _retentionDays == null || _minimumDocuments == null || _documents.length < _minimumDocuments! ? null : _submit,
             child: const Text('Submit evidence'),
           ),
           if (_busy) const LinearProgressIndicator(),
@@ -215,7 +296,7 @@ class _MarketplaceVerificationScreenState
               }
               if (snapshot.hasError) {
                 return TextButton(
-                  onPressed: () => setState(() => _cases = _loadCases()),
+                  onPressed: () => setState(() { _cases = _loadCases(); }),
                   child: const Text('Could not load requests. Retry'),
                 );
               }

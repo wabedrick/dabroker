@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
 class PropertyOrganization extends Model
@@ -19,5 +20,21 @@ class PropertyOrganization extends Model
     public function members()
     {
         return $this->hasMany(PropertyOrganizationMember::class);
+    }
+
+    public function latestReview()
+    {
+        return $this->hasOne(MarketplaceVerification::class, 'organization_id')
+            ->ofMany(['id' => 'max'], fn ($q) => $q->where('kind', 'organization'));
+    }
+
+    public function scopeAuthorizedFor(Builder $query, int $userId): Builder
+    {
+        $current = fn ($review) => $review->where('status', 'approved')
+            ->where('reviewed_at', '>', now()->subDays((int) config('marketplace.valid_days', 365)));
+        return $query->whereHas('latestReview', $current)->where(function ($managers) use ($userId, $current) {
+            $managers->where('representative_id', $userId)->orWhereHas('members', fn ($members) =>
+                $members->where('user_id', $userId)->whereNull('revoked_at')->whereHas('latestAuthorization', $current));
+        });
     }
 }

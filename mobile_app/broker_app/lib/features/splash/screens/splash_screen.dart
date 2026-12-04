@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
-import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/auth/screens/welcome_screen.dart';
 import 'package:broker_app/features/home/screens/main_screen.dart';
@@ -25,12 +24,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     await Future.delayed(const Duration(milliseconds: 2500));
     if (!mounted) return;
 
-    final authState = ref.read(authStateProvider);
-    final storage = ref.read(storageServiceProvider);
-    final hasToken = await storage.getAuthToken();
-    final isLoggedIn = authState.isAuthenticated || (hasToken != null && hasToken.isNotEmpty);
-
+    await ref.read(authStateProvider.notifier).sessionReady;
     if (!mounted) return;
+    final isLoggedIn = ref.read(authStateProvider).isAuthenticated;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (context) => isLoggedIn ? const MainScreen() : const WelcomeScreen(),

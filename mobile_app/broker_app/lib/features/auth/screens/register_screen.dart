@@ -4,6 +4,7 @@ import '../providers/auth_provider.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/core/widgets/country_code_picker.dart';
 import 'otp_verification_screen.dart';
+import 'login_screen.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -34,7 +35,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
-  void _handleRegister() {
+  Future<void> _handleRegister() async {
     if (!_formKey.currentState!.validate()) return;
     
     // Unfocus keyboard
@@ -43,7 +44,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     // Combine country code and phone for E.164 format
     final fullPhone = '${_selectedCountry.dialCode}${_phoneController.text.trim()}';
 
-    ref.read(authStateProvider.notifier).register(
+    final registered = await ref.read(authStateProvider.notifier).register(
           name: _nameController.text.trim(),
           email: _emailController.text.trim(),
           phone: fullPhone,
@@ -52,34 +53,32 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           passwordConfirmation: _confirmPasswordController.text,
           preferredRole: _selectedRole,
         );
+    if (!mounted) return;
+    final state = ref.read(authStateProvider);
+    if (!registered) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(state.error ?? 'Could not create your account.')),
+      );
+      return;
+    }
+    if (state.user?.status == 'active') {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => OtpVerificationScreen(
+        identifier: state.user?.phone ?? fullPhone,
+        purpose: 'registration',
+      )),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(authStateProvider, (previous, next) {
-      if (previous?.isLoading == true && !next.isLoading) {
-        if (next.isAuthenticated || next.user != null) {
-          final fullPhone = '${_selectedCountry.dialCode}${_phoneController.text.trim()}';
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => OtpVerificationScreen(
-                identifier: fullPhone,
-                purpose: 'registration',
-              ),
-            ),
-          );
-        } else if (next.error != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(next.error!),
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-          );
-        }
-      }
-    });
-    
     final authState = ref.watch(authStateProvider);
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -221,15 +220,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         items: const [
                           DropdownMenuItem(
                             value: 'buyer',
-                            child: Text('Buyer'),
+                            child: Text('Property seeker'),
                           ),
                           DropdownMenuItem(
                             value: 'seller',
-                            child: Text('Seller'),
+                            child: Text('Property owner or landlord'),
                           ),
                           DropdownMenuItem(
                             value: 'host',
-                            child: Text('Host'),
+                            child: Text('Accommodation owner'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'professional',
+                            child: Text('Professional service provider'),
                           ),
                         ],
                         onChanged: (value) {

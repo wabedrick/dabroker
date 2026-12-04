@@ -21,7 +21,7 @@ class AdminDashboardController extends Controller
             'users' => [
                 'total' => User::count(),
                 'new_today' => User::whereDate('created_at', today())->count(),
-                'brokers' => User::role('professional')->count(),
+                'brokers' => User::legacyBrokers()->count(),
             ],
             'properties' => [
                 'total' => Property::count(),

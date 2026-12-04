@@ -22,7 +22,7 @@ export default function LoginPage() {
   const setAuth = useAuthStore((s) => s.setAuth);
   const [showPwd, setShowPwd] = React.useState(false);
 
-  const { register, handleSubmit, formState: { errors }, getValues } = useForm<FormData>({
+  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
 
@@ -33,11 +33,11 @@ export default function LoginPage() {
       toast.success(`Welcome back, ${data.user.name.split(' ')[0]}!`);
       navigate('/');
     },
-    onError: (err) => {
+    onError: (err, submitted) => {
       const msg = extractApiError(err);
-      if (msg === 'OTP_VERIFICATION_REQUIRED') {
+      if (msg.includes('OTP_VERIFICATION_REQUIRED')) {
         navigate('/auth/otp', {
-          state: { identifier: getValues('identifier'), purpose: 'registration' },
+          state: { identifier: submitted.identifier, purpose: 'registration' },
         });
         return;
       }

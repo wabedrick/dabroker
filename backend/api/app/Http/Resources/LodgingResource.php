@@ -13,8 +13,12 @@ class LodgingResource extends JsonResource
             ? app(\App\Services\MarketplaceVerificationService::class)->publicOrganization($this->resource)
             : null;
 
+        $reviewedAt = app(\App\Services\MarketplaceVerificationService::class)->ownershipReviewDate($this->resource);
         return [
+            'verified_at' => $reviewedAt,
+            'ownership_evidence_reviewed' => $reviewedAt !== null,
             'owning_organization' => $organization,
+            'identity_checks' => $this->whenHas('identity_checks'),
             'id' => $this->public_id,
             'host_id' => $this->host_id,
             'title' => $this->title,
@@ -43,6 +47,7 @@ class LodgingResource extends JsonResource
                 'name' => $organization['legal_name'] ?? $this->host->name,
                 'avatar' => $this->host->getFirstMediaUrl('avatar'),
                 'preferred_role' => $this->host->preferred_role,
+                'is_superhost' => $organization === null && $this->host->hasRole('superhost'),
             ]),
             'approver' => new UserResource($this->whenLoaded('approver')),
             'rooms' => LodgingRoomResource::collection($this->whenLoaded('rooms')),

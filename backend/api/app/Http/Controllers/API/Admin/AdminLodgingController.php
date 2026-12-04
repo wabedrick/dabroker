@@ -18,6 +18,7 @@ class AdminLodgingController extends Controller
 
         $query = Lodging::query()
             ->with([
+                'ownershipReview', 'propertyOrganization',
                 'host.roles',
                 'host.permissions',
                 'approver.roles',

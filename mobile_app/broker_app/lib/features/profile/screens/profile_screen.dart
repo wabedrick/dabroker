@@ -1,4 +1,5 @@
 import 'package:broker_app/features/marketplace/screens/marketplace_catalog_screen.dart';
+import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
 import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
 import 'package:broker_app/core/theme/theme_provider.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
@@ -146,6 +147,34 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
 
+          if (!user.roles.contains('admin') && !user.roles.contains('super_admin'))
+            for (final capability in ['seller', 'host', 'professional'])
+              if (!user.roles.contains(capability))
+                ListTile(
+                  leading: Icon(switch (capability) {
+                    'seller' => Icons.home_work_outlined,
+                    'host' => Icons.hotel_outlined,
+                    _ => Icons.work_outline,
+                  }),
+                  title: Text(switch (capability) {
+                    'seller' => 'List my own property',
+                    'host' => 'List my accommodation',
+                    _ => 'Add professional service provider role',
+                  }),
+                  enabled: !authState.isLoading,
+                  onTap: () async {
+                    final enabled = await ref.read(authStateProvider.notifier).enableOwnerCapability(capability);
+                    if (!context.mounted) return;
+                    final message = enabled ? 'Account role added.' : ref.read(authStateProvider).error;
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message ?? 'Please try again.')));
+                  },
+                ),
+          ListTile(
+            leading: const Icon(Icons.business_outlined),
+            title: const Text('Property-owning organizations'),
+            subtitle: Text('My account ID: ${user.id}'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrganizationsScreen())),
+          ),
           if (isHost) ...[
             ListTile(
             leading: const Icon(Icons.list_alt_outlined),

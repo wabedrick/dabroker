@@ -15,7 +15,7 @@ class LodgingBrowseController extends Controller
         $query = Lodging::query()
             ->approved()
             ->where('is_available', true)
-            ->with(['propertyOrganization', 'host.roles', 'host.permissions', 'media'])
+            ->with(['propertyOrganization', 'ownershipReview', 'host.roles', 'media'])
             ->withAvg('ratings as average_rating', 'rating')
             ->withCount('ratings');
 
@@ -182,7 +182,9 @@ class LodgingBrowseController extends Controller
             }
         }
 
-        $lodging->load(['host.roles', 'host.permissions', 'media', 'rooms', 'rooms.media']);
+        $lodging->load(['propertyOrganization', 'ownershipReview', 'host.roles', 'media', 'rooms', 'rooms.media']);
+
+        $lodging->setAttribute('identity_checks', app(\App\Services\MarketplaceVerificationService::class)->publicIdentityChecks($lodging));
 
         return new \App\Http\Resources\LodgingResource($lodging);
     }

@@ -6,6 +6,7 @@ use App\Events\AuctionUpdated;
 use App\Events\BidPlaced;
 use App\Models\Auction;
 use App\Models\Property;
+use App\Models\PropertyOrganization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
@@ -14,6 +15,46 @@ use Tests\TestCase;
 class AuctionTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_pausing_a_property_hides_its_auction_and_prevents_new_bids_and_auctions(): void
+    {
+        $seller = User::factory()->create();
+        $property = Property::factory()->create(['owner_id' => $seller->id, 'is_available' => false]);
+        $auction = Auction::create([
+            'public_id' => \Illuminate\Support\Str::uuid(),
+            'property_id' => $property->id, 'seller_id' => $seller->id,
+            'start_time' => now()->subHour(), 'end_time' => now()->addHour(),
+            'starting_price' => 100000, 'status' => 'active',
+        ]);
+        $this->getJson('/api/v1/auctions')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("/api/v1/auctions/{$auction->public_id}")->assertNotFound();
+        $this->actingAs(User::factory()->create())->postJson("/api/v1/auctions/{$auction->public_id}/bid", [
+            'amount' => 110000,
+        ])->assertNotFound();
+        $this->actingAs($seller)->postJson('/api/v1/auctions', [
+            'property_id' => $property->public_id, 'start_time' => now()->addDay(),
+            'end_time' => now()->addDays(2), 'starting_price' => 100000,
+        ])->assertConflict();
+        $this->assertDatabaseCount('bids', 0);
+        $this->assertDatabaseCount('auctions', 1);
+        $auction->update(['status' => 'scheduled']);
+        $this->artisan('auction:close')->assertSuccessful();
+        $this->assertSame('scheduled', $auction->fresh()->status);
+    }
+
+    public function test_employee_without_current_authorization_cannot_auction_company_property(): void
+    {
+        $employee = User::factory()->create();
+        $organization = PropertyOrganization::create([
+            'legal_name' => 'Test Property Ltd', 'representative_id' => User::factory()->create()->id,
+        ]);
+        $property = Property::factory()->create(['owner_id' => $employee->id, 'property_organization_id' => $organization->id]);
+        $this->actingAs($employee)->postJson('/api/v1/auctions', [
+            'property_id' => $property->public_id, 'start_time' => now()->addDay(),
+            'end_time' => now()->addDays(2), 'starting_price' => 100000,
+        ])->assertForbidden();
+        $this->assertDatabaseCount('auctions', 0);
+    }
 
     public function test_user_can_create_auction()
     {

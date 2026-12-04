@@ -9,6 +9,9 @@ import { authApi } from '@/api/auth';
 import { extractApiError } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
+const registrationRoles = ['buyer', 'seller', 'host', 'professional'] as const;
+const roleLabels = { buyer: 'Property seeker', seller: 'Property owner or landlord', host: 'Accommodation owner', professional: 'Professional service provider' };
+
 const schema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   email: z.string().email('Invalid email').optional().or(z.literal('')),
@@ -16,7 +19,7 @@ const schema = z.object({
   country_code: z.string().regex(/^\+[0-9]{1,4}$/, 'Enter a dialing code such as +256'),
   password: z.string().min(10, 'Password must be at least 10 characters'),
   password_confirmation: z.string().min(1, 'Please confirm your password'),
-  preferred_role: z.enum(['buyer', 'seller', 'host']),
+  preferred_role: z.enum(registrationRoles),
 }).refine((d) => d.password === d.password_confirmation, {
   message: 'Passwords do not match',
   path: ['password_confirmation'],
@@ -99,8 +102,8 @@ export default function RegisterPage() {
             {/* Role */}
             <div className="form-group" style={{ marginBottom: 16 }}>
               <label className="form-label">I am a…</label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                {(['buyer', 'owner', 'host'] as const).map((role) => (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
+                {registrationRoles.map((role) => (
                   <label
                     key={role}
                     style={{
@@ -110,9 +113,8 @@ export default function RegisterPage() {
                       fontSize: '0.85rem', fontWeight: 500, transition: 'var(--transition-fast)',
                     }}
                   >
-                    <input type="radio" value={role} {...register('preferred_role')} style={{ display: 'none' }} />
-                    <span>{role === 'buyer' ? '🔍' : role === 'owner' ? '🏠' : '🏨'}</span>
-                    <span style={{ textTransform: 'capitalize' }}>{role}</span>
+                    <input type="radio" value={role} {...register('preferred_role')} />
+                    <span>{roleLabels[role]}</span>
                   </label>
                 ))}
               </div>

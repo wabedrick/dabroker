@@ -157,8 +157,10 @@ use App\Models\User;
 
 Route::prefix('v1')->group(function (): void {
     Route::get('marketplace/countries', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'countries']);
+    Route::post('marketplace/webhooks/mock', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'webhook'])->middleware('throttle:60,1');
     Route::get('marketplace/catalog/{country}', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'show']);
     Route::get('properties', [PropertyBrowseController::class, 'index']);
+    Route::get('properties/promoted', [PropertyBrowseController::class, 'promoted'])->middleware('throttle:60,1');
     Route::post('properties/ai-search', AiPropertySearchController::class)->middleware('throttle:10,1');
     Route::get('properties/{property:public_id}', [PropertyBrowseController::class, 'show']);
 
@@ -199,8 +201,22 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureActiveAccount::class])->group(function (): void {
 
         Route::prefix('marketplace')->group(function (): void {
+            Route::post('subscription-checkouts', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'prepare'])->middleware('throttle:10,1');
+            Route::post('properties/{property:public_id}/promotion-checkouts', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'preparePromotion'])->middleware('throttle:10,1');
+            Route::post('payments/{payment:public_id}/cancel', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'cancel'])->middleware('throttle:10,1');
+            Route::get('payments/{payment:public_id}', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'show']);
+            Route::get('promotions', [\App\Http\Controllers\API\ListingPromotionController::class, 'index']);
+            Route::get('properties/{property:public_id}/promotion-catalog', [\App\Http\Controllers\API\ListingPromotionController::class, 'catalog']);
+            Route::post('properties/{property:public_id}/included-boost', [\App\Http\Controllers\API\ListingPromotionController::class, 'store'])->middleware('throttle:10,1');
+            Route::get('subscriptions', [\App\Http\Controllers\API\MarketplaceSubscriptionController::class, 'index']);
+            Route::post('subscriptions/trial', [\App\Http\Controllers\API\MarketplaceSubscriptionController::class, 'trial'])->middleware('throttle:5,1');
+            Route::put('subscriptions/listing-selection', [\App\Http\Controllers\API\MarketplaceSubscriptionController::class, 'selectListings'])->middleware('throttle:10,1');
+            Route::get('subscriptions/listing-selection', [\App\Http\Controllers\API\MarketplaceSubscriptionController::class, 'listingOptions']);
+            Route::post('subscriptions/{subscription:public_id}/cancel', [\App\Http\Controllers\API\MarketplaceSubscriptionController::class, 'cancel'])->middleware('throttle:10,1');
             Route::get('payments', [\App\Http\Controllers\API\MarketplacePaymentController::class, 'index']);
             Route::get('verifications', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'index']);
+            Route::get('ownership-requirements/{kind}/{subject}', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'requirements'])
+                ->whereIn('kind', ['property', 'lodging'])->whereUuid('subject');
             Route::post('verifications', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'submit'])->middleware('throttle:6,1');
             Route::post('contact/send', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'sendContactCode'])->middleware('throttle:3,1,marketplace-contact-send');
             Route::post('contact/verify', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'verifyContact'])->middleware('throttle:6,1,marketplace-contact-verify');
@@ -208,6 +224,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('organizations', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'index']);
             Route::post('organizations', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'store'])->middleware('throttle:6,1');
             Route::post('organizations/{id}/members', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'addMember']);
+            Route::get('organizations/{id}/members', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'members']);
             Route::delete('organizations/{id}/members/{userId}', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'revokeMember'])->whereNumber('userId');
         });
 
@@ -220,9 +237,14 @@ Route::prefix('v1')->group(function (): void {
             Route::post('listing-allowances', [\App\Http\Controllers\API\MarketplaceRolloutController::class, 'grant']);
             Route::delete('listing-allowances/{id}', [\App\Http\Controllers\API\MarketplaceRolloutController::class, 'revoke'])->whereUuid('id');
         });
+        Route::post('admin/marketplace/payments/{payment:public_id}/refunds', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'refund'])
+            ->middleware(['can:marketplace.manage_billing', 'throttle:10,1']);
+        Route::get('admin/marketplace/payments', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'adminIndex'])
+            ->middleware(['can:marketplace.manage_billing', 'throttle:30,1']);
 
         Route::prefix('admin/marketplace')->middleware('can:admin.manage_settings')->group(function (): void {
             Route::get('catalog', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'adminIndex']);
+            Route::put('countries/{country}/ownership-requirements', [\App\Http\Controllers\API\MarketplaceEvidenceRequirementController::class, 'update']);
             Route::put('countries/{country}', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'updateCountry']);
             Route::put('countries/{country}/offers/{code}', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'updateOffer']);
         });
@@ -264,6 +286,7 @@ Route::prefix('v1')->group(function (): void {
 
         Route::prefix('host')->middleware(\App\Http\Middleware\RequireOrganizationListingAuthorization::class)->group(function (): void {
             Route::get('lodgings', [App\Http\Controllers\API\HostLodgingController::class, 'index']);
+            Route::get('lodgings/{lodging:public_id}', [App\Http\Controllers\API\HostLodgingController::class, 'show']);
             Route::post('lodgings', [App\Http\Controllers\API\HostLodgingController::class, 'store']);
             Route::match(['put', 'patch'], 'lodgings/{lodging:public_id}', [App\Http\Controllers\API\HostLodgingController::class, 'update']);
             Route::delete('lodgings/{lodging:public_id}', [App\Http\Controllers\API\HostLodgingController::class, 'destroy']);

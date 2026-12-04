@@ -1,15 +1,17 @@
 import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Loader2, Upload, X, Plus, Trash2 } from 'lucide-react';
 import { lodgingsApi } from '@/api/lodgings';
 import { extractApiError } from '@/lib/utils';
 import toast from 'react-hot-toast';
+import api from '@/lib/axios';
+import { saveLodging, type HostRoom, type SaveProgress } from './saveLodging';
 
 // ─── Step definitions ─────────────────────────────────────────────
 const STEPS = [
   { num: 1, title: "What kind of place?", sub: "Choose the category that best describes your property." },
-  { num: 2, title: "Where's it located?", sub: "Your exact address is only shared with guests after booking." },
+  { num: 2, title: "Where's it located?", sub: "Provide the location guests will see on your listing." },
   { num: 3, title: "What do you offer?", sub: "Let guests know what amenities are available." },
   { num: 4, title: "Add some photos", sub: "Great photos help guests imagine staying at your place. 5+ photos recommended." },
   { num: 5, title: "Finish up & set your price", sub: "Give your place a catchy name and set a competitive price." },
@@ -20,11 +22,12 @@ const LODGING_TYPES = [
   { id: 'hostel',      label: 'Hostel',      icon: '🛏️', desc: 'Shared or dorm rooms' },
   { id: 'resort',      label: 'Resort',      icon: '🌴', desc: 'Beach or mountain resort' },
   { id: 'lodge',       label: 'Lodge',       icon: '🏕️', desc: 'Nature or game lodge' },
+  { id: 'cabin',       label: 'Cabin',       icon: '🏡', desc: 'Private cabin' },
   { id: 'apartment',   label: 'Apartment',   icon: '🏢', desc: 'Entire apartment or flat' },
-  { id: 'villa',       label: 'Villa',       icon: '🏡', desc: 'Private villa or house' },
-  { id: 'guest_house', label: 'Guesthouse',  icon: '🏠', desc: 'Small guesthouse or B&B' },
   { id: 'campsite',    label: 'Camping',     icon: '⛺', desc: 'Tent or cabin camping' },
   { id: 'bnb',         label: 'B&B',         icon: '☕', desc: 'Bed and breakfast' },
+  { id: 'villa',       label: 'Villa',       icon: '🏡', desc: 'Private villa or house' },
+  { id: 'guest_house', label: 'Guesthouse',  icon: '🏠', desc: 'Small guesthouse or B&B' },
 ];
 
 const AMENITY_OPTIONS = [
@@ -49,6 +52,7 @@ const AMENITY_OPTIONS = [
 export default function AddLodgingPage() {
   const { id } = useParams<{ id?: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const isEdit = Boolean(id);
 
   // Wizard state
@@ -67,15 +71,36 @@ export default function AddLodgingPage() {
   const [name, setName] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [pricePerNight, setPricePerNight] = React.useState('');
-  const [rooms, setRooms] = React.useState<{ name: string; capacity: string; price: string }[]>([]);
+  const [rooms, setRooms] = React.useState<HostRoom[]>([]);
+  const [removedRooms, setRemovedRooms] = React.useState<string[]>([]);
+  const [currency, setCurrency] = React.useState('');
+  const [maxGuests, setMaxGuests] = React.useState('1');
+  const [totalRooms, setTotalRooms] = React.useState('1');
+  const progressRef = React.useRef<SaveProgress>({ id, uploaded: new Set(), roomIds: new Map(), removed: new Set() });
+  const savingRef = React.useRef(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   // Load existing for edit mode
-  const { data: existing } = useQuery({
-    queryKey: ['lodging', id],
-    queryFn: () => lodgingsApi.show(id!).then(r => r.data),
+  const { data: existing, isLoading, isError, refetch } = useQuery({
+    queryKey: ['host-lodging-edit', id],
+    queryFn: () => lodgingsApi.hostShow(id!).then(r => r.data.data),
     enabled: isEdit,
+    refetchOnWindowFocus: false,
   });
+
+  const { data: countries = [], isError: countriesFailed, refetch: retryCountries } = useQuery({
+    queryKey: ['marketplace-countries'],
+    queryFn: () => api.get<{ data: { code: string; name: string }[] }>('/marketplace/countries').then(r => r.data.data),
+  });
+  const marketCode = countries.find(c => c.name === country || c.code === country)?.code;
+  const { data: market, isError: marketFailed, refetch: retryMarket } = useQuery({
+    queryKey: ['lodging-market', marketCode],
+    queryFn: () => api.get(`/marketplace/catalog/${marketCode}`).then(r => r.data.data.country as { currency: string }),
+    enabled: Boolean(marketCode),
+  });
+  React.useEffect(() => { if (!isEdit && market) setCurrency(market.currency); }, [isEdit, market]);
+  const previews = React.useMemo(() => files.map(file => URL.createObjectURL(file)), [files]);
+  React.useEffect(() => () => previews.forEach(url => URL.revokeObjectURL(url)), [previews]);
 
   React.useEffect(() => {
     if (existing) {
@@ -88,31 +113,32 @@ export default function AddLodgingPage() {
       setExistingMedia((existing.media ?? []).filter((media): media is typeof media & { url: string } => Boolean(media.url)));
       setName(existing.title ?? '');
       setDescription(existing.description ?? '');
-      setPricePerNight(existing.price_per_night ? String(existing.price_per_night) : '');
-      setRooms((existing.rooms ?? []).map(r => ({ name: r.name, capacity: String(r.capacity ?? ''), price: String(r.price_per_night ?? '') })));
+      setPricePerNight(existing.price_per_night != null ? String(existing.price_per_night) : '');
+      setCurrency(existing.currency ?? '');
+      setMaxGuests(String(existing.max_guests));
+      setTotalRooms(String(existing.total_rooms));
+      setRooms((existing.rooms ?? []).map(r => ({ id: String(r.id), name: r.name, capacity: String(r.capacity ?? 1), price: String(r.price ?? '') })));
     }
   }, [existing]);
 
   const { mutate, isPending } = useMutation({
-    mutationFn: () => {
-      const form = new FormData();
-      form.append('name', name);
-      form.append('type', type);
-      if (description) form.append('description', description);
-      if (address) form.append('address', address);
-      if (city) form.append('city', city);
-      if (state) form.append('state', state);
-      if (country) form.append('country', country);
-      if (pricePerNight) form.append('price_per_night', pricePerNight);
-      amenities.forEach(a => form.append('amenities[]', a));
-      files.forEach(f => form.append('gallery[]', f));
-      form.append('rooms', JSON.stringify(rooms.map(r => ({ name: r.name, capacity: Number(r.capacity) || undefined, price_per_night: Number(r.price) || undefined, currency: 'USD' }))));
-      return isEdit
-        ? lodgingsApi.update(id!, form).then(r => r.data)
-        : lodgingsApi.create(form).then(r => r.data);
+    mutationFn: async () => {
+      if (savingRef.current) return;
+      savingRef.current = true;
+      try {
+        return await saveLodging({
+          save: (savedId, data) => lodgingsApi.saveHost(savedId, data).then(r => r.data.data.id),
+          upload: async (savedId, file) => { const form = new FormData(); form.append('file', file); await lodgingsApi.addMedia(savedId, form); },
+          room: (savedId, roomId, data) => (roomId ? lodgingsApi.updateRoom(savedId, roomId, data) : lodgingsApi.createRoom(savedId, data)).then(r => r.data.data.id),
+          removeRoom: async (savedId, roomId) => { await lodgingsApi.deleteRoom(savedId, roomId); },
+        }, progressRef.current, {
+          title: name.trim(), type, description, address, city, state, country,
+          currency, price_per_night: pricePerNight, max_guests: Number(maxGuests), total_rooms: Number(totalRooms), amenities,
+        }, files, rooms, removedRooms);
+      } finally { savingRef.current = false; }
     },
-    onSuccess: l => { toast.success(isEdit ? 'Lodging updated!' : 'Lodging listed! 🎉'); navigate(`/lodgings/${l.slug}`); },
-    onError: err => toast.error(extractApiError(err)),
+    onSuccess: savedId => { if (savedId) { queryClient.invalidateQueries({ queryKey: ['host-lodgings'] }); queryClient.invalidateQueries({ queryKey: ['host-lodging-edit', savedId] }); toast.success('Listing saved. Publication requires approval.'); navigate('/host/lodgings'); } },
+    onError: err => toast.error(`${extractApiError(err)}${progressRef.current.id ? ' Your listing is saved; retry to finish remaining changes.' : ''}`),
   });
 
   function toggleAmenity(a: string) {
@@ -121,20 +147,30 @@ export default function AddLodgingPage() {
 
   function handleFiles(fl: FileList | null) {
     if (!fl) return;
-    setFiles(prev => [...prev, ...Array.from(fl)]);
+    const incoming = Array.from(fl);
+    if (incoming.some(file => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024)) {
+      toast.error('Choose JPG, PNG or WebP photos up to 10MB each.');
+      return;
+    }
+    setFiles(prev => [...prev, ...incoming]);
   }
 
   function canGoNext(): boolean {
     if (step === 1) return Boolean(type);
-    if (step === 2) return Boolean(city.trim());
+    if (step === 2) return Boolean(city.trim()) && (isEdit || Boolean(marketCode && currency));
     if (step === 3) return true; // amenities optional
     if (step === 4) return files.length > 0 || existingMedia.length > 0;
-    if (step === 5) return Boolean(name.trim()) && Boolean(pricePerNight);
+    if (step === 5) return Boolean(name.trim() && description.trim() && currency && pricePerNight) && Number(pricePerNight) >= 0 &&
+      Number.isInteger(Number(maxGuests)) && Number(maxGuests) > 0 && Number.isInteger(Number(totalRooms)) && Number(totalRooms) > 0 &&
+      rooms.every(r => r.name.trim() && r.price !== '' && Number(r.price) >= 0 && Number.isInteger(Number(r.capacity)) && Number(r.capacity) > 0);
     return true;
   }
 
   const progress = (step / TOTAL_STEPS) * 100;
   const stepInfo = STEPS[step - 1];
+
+  if (isEdit && isLoading) return <p role="status">Loading your listing…</p>;
+  if (isEdit && isError) return <div role="alert">Could not load this listing. <button onClick={() => refetch()}>Retry</button></div>;
 
   return (
     <div className="page-content page-enter" style={{ paddingBottom: 80 }}>
@@ -143,6 +179,7 @@ export default function AddLodgingPage() {
         <div className="wizard-progress-bar-fill" style={{ width: `${progress}%` }} />
       </div>
 
+      <fieldset disabled={isPending} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <div className="container">
         <div className="wizard-container">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 32 }}>
@@ -195,10 +232,15 @@ export default function AddLodgingPage() {
                 </div>
                 <div className="form-group">
                   <label className="form-label">Country</label>
-                  <input className="form-control" placeholder="e.g. Uganda" value={country} onChange={e => setCountry(e.target.value)} />
+                  <select className="form-control" value={country} onChange={e => { setCountry(e.target.value); if (!isEdit) setCurrency(''); }}>
+                    {!countries.some(c => c.name === country) && <option value={country}>{country}</option>}
+                    {countries.map(c => <option key={c.code} value={c.name}>{c.name}</option>)}
+                  </select>
+                  {countriesFailed && <button onClick={() => retryCountries()}>Could not load countries. Retry</button>}
+                  {marketFailed && <button onClick={() => retryMarket()}>Could not load currency. Retry</button>}
                 </div>
                 <div style={{ padding: 16, background: 'var(--color-surface-2)', borderRadius: 'var(--radius-md)', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-                  🔒 Your exact address is only shared with guests after booking.
+                  Your address will appear on the listing. Do not include private access codes.
                 </div>
               </div>
             )}
@@ -257,9 +299,11 @@ export default function AddLodgingPage() {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: 8 }}>
                       {files.map((f, i) => (
                         <div key={i} style={{ position: 'relative', aspectRatio: '1', borderRadius: 8, overflow: 'hidden', background: 'var(--color-surface-2)' }}>
-                          <img src={URL.createObjectURL(f)} alt={f.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          <img src={previews[i]} alt={f.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                           <button
                             type="button"
+                            disabled={progressRef.current.uploaded.has(f)}
+                            title={progressRef.current.uploaded.has(f) ? 'This photo has already been saved' : 'Remove selected photo'}
                             style={{ position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: '50%', background: 'rgba(0,0,0,0.65)', border: 'none', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                             onClick={() => setFiles(prev => prev.filter((_, j) => j !== i))}
                           >
@@ -289,7 +333,7 @@ export default function AddLodgingPage() {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Description</label>
+                  <label className="form-label">Description *</label>
                   <textarea
                     className="form-control"
                     rows={4}
@@ -301,9 +345,8 @@ export default function AddLodgingPage() {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Base price per night (USD) *</label>
+                  <label className="form-label">Base price per night ({currency || 'loading currency'}) *</label>
                   <div className="input-wrapper">
-                    <span className="input-icon" style={{ fontWeight: 700, fontSize: '1rem' }}>$</span>
                     <input
                       type="number"
                       className="form-control"
@@ -317,6 +360,14 @@ export default function AddLodgingPage() {
                 </div>
 
                 {/* Rooms */}
+                <div className="form-group">
+                  <label className="form-label">Maximum guests *</label>
+                  <input type="number" min={1} step={1} className="form-control" value={maxGuests} onChange={e => setMaxGuests(e.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Total rooms *</label>
+                  <input type="number" min={1} step={1} className="form-control" value={totalRooms} onChange={e => setTotalRooms(e.target.value)} />
+                </div>
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                     <div style={{ fontWeight: 700 }}>Room types <span style={{ color: 'var(--color-text-muted)', fontWeight: 400, fontSize: '0.85rem' }}>(optional)</span></div>
@@ -336,7 +387,7 @@ export default function AddLodgingPage() {
                             type="button"
                             className="icon-btn"
                             style={{ position: 'absolute', top: 10, right: 10, color: 'var(--color-danger)' }}
-                            onClick={() => setRooms(prev => prev.filter((_, j) => j !== i))}
+                            onClick={() => { if (room.id) setRemovedRooms(prev => [...prev, room.id!]); setRooms(prev => prev.filter((_, j) => j !== i)); }}
                           >
                             <Trash2 size={15} />
                           </button>
@@ -397,12 +448,13 @@ export default function AddLodgingPage() {
             id="submit-lodging"
           >
             {isPending
-              ? <><Loader2 size={16} style={{ animation: 'spin 0.7s linear infinite' }} /> {isEdit ? 'Updating…' : 'Publishing…'}</>
-              : isEdit ? 'Update listing' : '🎉 Publish listing'
+              ? <><Loader2 size={16} style={{ animation: 'spin 0.7s linear infinite' }} /> Saving…</>
+              : isEdit ? 'Update listing' : 'Submit listing for review'
             }
           </button>
         )}
       </div>
+      </fieldset>
     </div>
   );
 }

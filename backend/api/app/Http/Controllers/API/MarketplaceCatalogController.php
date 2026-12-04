@@ -4,6 +4,7 @@ namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
 use App\Models\MarketplaceOffer;
+use App\Models\ModerationLog;
 use App\Services\MarketplaceRollout;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +26,8 @@ class MarketplaceCatalogController extends Controller
         $offers = MarketplaceOffer::query()->where('country_code', $market->code)->where('active', true)
             ->whereIn('kind', ['owner_plan', 'property_promotion', 'professional_plan'])->orderBy('price_minor')->get();
 
-        return response()->json(['data' => ['country' => $market, 'offers' => $offers, 'configured_features' => $rollout->forCountry($market->code), 'checkout_available' => false]]);
+        return response()->json(['data' => ['country' => $market, 'offers' => $offers, 'configured_features' => $rollout->forCountry($market->code), 'checkout_available' => false,
+            'sandbox_checkout_available' => app()->environment('local', 'testing') && (bool) config('marketplace.sandbox_billing')]]);
     }
 
     public function adminIndex()
@@ -35,6 +37,7 @@ class MarketplaceCatalogController extends Controller
                 'code', 'name', 'currency', 'currency_symbol', 'currency_decimals', 'active',
             ])->orderBy('name')->get(),
             'offers' => MarketplaceOffer::orderBy('country_code')->orderBy('kind')->orderBy('price_minor')->get(),
+            'evidence_requirements' => \App\Models\MarketplaceEvidenceRequirement::orderBy('country_code')->orderBy('kind')->orderBy('listing_type')->get(),
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -63,7 +66,26 @@ class MarketplaceCatalogController extends Controller
         abort_unless(DB::table('marketplace_countries')->where('code', $country)->exists(), 404);
         abort_unless(preg_match('/^[a-z0-9-]{1,50}$/D', $code), 422);
 
-        return response()->json(['data' => MarketplaceOffer::updateOrCreate(['country_code' => $country, 'code' => $code], $data)]);
+        $offer = DB::transaction(function () use ($country, $code, $data, $request) {
+            // Serialize creation and edits within the market, including previously absent offers.
+            abort_unless(DB::table('marketplace_countries')->where('code', $country)->lockForUpdate()->first(), 404);
+            $offer = MarketplaceOffer::firstOrNew(['country_code' => $country, 'code' => $code]);
+            $fields = ['kind', 'name', 'description', 'price_minor', 'annual_price_minor', 'terms', 'active'];
+            $before = $offer->only($fields);
+            $offer->fill($data);
+            if ($offer->isDirty()) {
+                $offer->save();
+                ModerationLog::create([
+                    'moderatable_type' => MarketplaceOffer::class, 'moderatable_id' => $offer->id,
+                    'performed_by' => $request->user()->id, 'action' => 'marketplace_offer_updated',
+                    'old_values' => $before, 'new_values' => $offer->only($fields),
+                    'meta' => ['country_code' => $country, 'code' => $code],
+                ]);
+            }
+            return $offer;
+        }, 3);
+
+        return response()->json(['data' => $offer]);
     }
 
     public function updateCountry(Request $request, string $country)

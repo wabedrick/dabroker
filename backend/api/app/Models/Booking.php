@@ -63,6 +63,13 @@ class Booking extends Model
         return $this->belongsTo(Lodging::class);
     }
 
+    public function scopeManagedBy(\Illuminate\Database\Eloquent\Builder $query, int $hostId): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->whereHas('lodging', fn ($lodging) => $lodging->where('host_id', $hostId)
+            ->where(fn ($owner) => $owner->whereNull('property_organization_id')->orWhereIn('property_organization_id',
+                PropertyOrganization::authorizedFor($hostId)->select('id'))));
+    }
+
     public function lodgingRoom(): BelongsTo
     {
         return $this->belongsTo(LodgingRoom::class);

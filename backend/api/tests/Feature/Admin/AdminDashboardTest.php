@@ -26,23 +26,29 @@ class AdminDashboardTest extends TestCase
         Role::create(['name' => 'user']);
     }
 
-    /*
-    public function test_admin_can_view_stats()
+    public function test_dashboard_counts_distinct_legacy_brokers_separately_from_professionals(): void
     {
         $admin = User::factory()->create();
         $admin->assignRole('admin');
 
         \Laravel\Sanctum\Sanctum::actingAs($admin, ['*']);
 
+        foreach (['broker', 'agent', 'traditional_broker', 'professional'] as $name) {
+            Role::findOrCreate($name, 'web');
+        }
+        User::factory()->create()->assignRole('professional');
+        $this->getJson('/api/v1/admin/dashboard/stats')->assertOk()->assertJsonPath('users.brokers', 0);
+        User::factory()->create()->assignRole('agent', 'broker');
+        User::factory()->create()->assignRole('traditional_broker');
         $response = $this->getJson('/api/v1/admin/dashboard/stats');
 
         $response->assertStatus(200)
+            ->assertJsonPath('users.brokers', 2)
             ->assertJsonStructure([
                 'users' => ['total', 'new_today', 'brokers'],
                 'properties' => ['total', 'pending', 'approved', 'new_today'],
             ]);
     }
-    */
 
     public function test_admin_can_ban_user()
     {

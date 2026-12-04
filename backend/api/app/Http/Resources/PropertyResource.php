@@ -22,13 +22,11 @@ class PropertyResource extends JsonResource
         if ($organization && $owner) {
             $owner['name'] = $organization['legal_name'];
         }
-        $verifiedAt = $this->verified_at;
-        if ($verifiedAt && $verifiedAt->lt(now()->subDays((int) config('marketplace.valid_days', 365)))) {
-            $verifiedAt = null;
-        }
+        $verifiedAt = app(\App\Services\MarketplaceVerificationService::class)->ownershipReviewDate($this->resource);
 
         return [
             'owning_organization' => $organization,
+            'identity_checks' => $this->whenHas('identity_checks'),
             'id' => $this->public_id,
             'title' => $this->title,
             'slug' => $this->slug,
@@ -49,7 +47,7 @@ class PropertyResource extends JsonResource
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,
             'amenities' => $this->amenities ?? [],
-            'metadata' => $this->metadata ?? [],
+            'metadata' => [...($this->metadata ?? []), 'promotion_label' => $this->resource->getAttributes()['promotion_label'] ?? null],
             'description' => $this->description,
             'published_at' => $this->published_at,
             'approved_at' => $this->approved_at,

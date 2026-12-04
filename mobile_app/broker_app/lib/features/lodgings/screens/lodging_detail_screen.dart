@@ -1166,6 +1166,16 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                     }),
                     const SizedBox(height: 24),
                   ],
+                  Wrap(spacing: 8, children: [
+                    if (lodging.identityChecks?.physicallyInspected == true)
+                      const Chip(label: Text('Physically inspected')),
+                    if (lodging.identityChecks?.identityVerified == true)
+                      const Chip(label: Text('Listing manager identity verified')),
+                    if (lodging.identityChecks?.organizationVerified == true)
+                      const Chip(label: Text('Owning organization verified')),
+                    if (lodging.ownershipEvidenceReviewed)
+                      const Chip(label: Text('Ownership evidence reviewed')),
+                  ]),
                   if (lodging.host != null) ...[
                     const Divider(height: 48),
                     Row(
@@ -1174,7 +1184,7 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                           radius: 28,
                           backgroundColor: colorScheme.primaryContainer,
                           child: Text(
-                            lodging.host!.name[0].toUpperCase(),
+                            lodging.host!.name.isEmpty ? '?' : lodging.host!.name[0].toUpperCase(),
                             style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
@@ -1193,20 +1203,14 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Joined ${DateFormat.yMMMM().format(lodging.host!.createdAt)} • Superhost',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
                             ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    Row(
+                    if (lodging.host!.isSuperhost) ...[
+                      const SizedBox(height: 16),
+                      Row(
                       children: [
                         Icon(Icons.military_tech, color: colorScheme.primary),
                         const SizedBox(width: 8),
@@ -1219,7 +1223,8 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                           ),
                         ),
                       ],
-                    ),
+                      ),
+                    ],
                   ],
                   const Divider(height: 48),
                   _SectionTitle(title: 'Reviews'),

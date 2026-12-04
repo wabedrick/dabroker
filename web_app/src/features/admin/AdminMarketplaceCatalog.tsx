@@ -12,6 +12,51 @@ interface Country {
   active: boolean | number;
 }
 
+interface EvidenceRule {
+  country_code: string;
+  kind: 'property' | 'lodging';
+  listing_type: string;
+  minimum_documents: number;
+  accepted_evidence?: string[] | null;
+  instructions: string;
+}
+
+function EvidenceRuleForm({ country, rules }: { country: string; rules: EvidenceRule[] }) {
+  const client = useQueryClient();
+  const [kind, setKind] = useState<EvidenceRule['kind']>('property');
+  const [listingType, setListingType] = useState('*');
+  const existing = rules.find((rule) => rule.kind === kind && rule.listing_type === listingType);
+  const save = useMutation({
+    mutationFn: (rule: EvidenceRule) => api.put('/admin/marketplace/countries/' + country + '/ownership-requirements', rule),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['marketplace-admin-catalog'] }),
+  });
+  return <details className="card" style={{ padding: 16, marginBottom: 12 }}>
+    <summary>Ownership evidence requirements · {country}</summary>
+    <label>Listing category <select value={kind} onChange={(e) => { setKind(e.target.value as EvidenceRule['kind']); save.reset(); }}>
+      <option value="property">Real estate</option><option value="lodging">Accommodation</option>
+    </select></label>
+    <label>Listing type (use * for all types) <input value={listingType}
+      list={'evidence-types-' + country} maxLength={50} onChange={(e) => { setListingType(e.target.value.toLowerCase()); save.reset(); }} /></label>
+    <datalist id={'evidence-types-' + country}>
+      {rules.filter((rule) => rule.kind === kind).map((rule) => <option key={rule.listing_type} value={rule.listing_type} />)}
+    </datalist>
+    <form key={kind + '/' + listingType} onSubmit={(event) => {
+      event.preventDefault();
+      const fields = new FormData(event.currentTarget);
+      save.mutate({ country_code: country, kind, listing_type: listingType.trim(),
+        minimum_documents: Number(fields.get('minimum')), instructions: String(fields.get('instructions')).trim(),
+        accepted_evidence: String(fields.get('accepted')).split('\n').map((value) => value.trim()).filter(Boolean) });
+    }}>
+      <label>Minimum documents <input name="minimum" type="number" min={1} max={4} required defaultValue={existing?.minimum_documents ?? 1} /></label>
+      <label>Accepted evidence and alternatives <textarea name="instructions" required maxLength={1500} defaultValue={existing?.instructions ?? ''} /></label>
+      <label>Evidence options, one per line <textarea name="accepted" defaultValue={existing?.accepted_evidence?.join('\n') ?? ''} /></label>
+      <button className="btn btn-primary" disabled={save.isPending || !listingType.trim()}>Save requirements</button>
+      {save.isSuccess && <p role="status">Requirements saved.</p>}
+      {save.error && <p role="alert">{extractApiError(save.error)}</p>}
+    </form>
+  </details>;
+}
+
 interface Offer {
   country_code: string;
   code: string;
@@ -68,7 +113,7 @@ export default function AdminMarketplaceCatalog() {
   const client = useQueryClient();
   const catalog = useQuery({
     queryKey: ['marketplace-admin-catalog'],
-    queryFn: async () => (await api.get<{ countries: Country[]; offers: Offer[] }>('/admin/marketplace/catalog')).data,
+    queryFn: async () => (await api.get<{ countries: Country[]; offers: Offer[]; evidence_requirements: EvidenceRule[] }>('/admin/marketplace/catalog')).data,
   });
   const toggle = useMutation({
     mutationFn: (country: Country) => api.put('/admin/marketplace/countries/' + country.code, {
@@ -87,6 +132,8 @@ export default function AdminMarketplaceCatalog() {
         onClick={() => toggle.mutate(country)}>{country.active ? 'Deactivate' : 'Activate'}</button>
     </p>)}
     {toggle.error && <p role="alert">{extractApiError(toggle.error)}</p>}
+    {catalog.data?.countries.map((country) => <EvidenceRuleForm key={country.code} country={country.code}
+      rules={(catalog.data.evidence_requirements ?? []).filter((rule) => rule.country_code === country.code)} />)}
     {catalog.data?.offers.map((offer) => <OfferEditor key={offer.country_code + '/' + offer.code} initial={offer} />)}
   </main>;
 }

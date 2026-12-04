@@ -21,6 +21,9 @@ class PropertyInquiryMessageController extends Controller
 
         abort_if($user->id !== $inquiry->owner_id && $user->id !== $inquiry->sender_id, 403, 'You do not have access to this inquiry.');
 
+        abort_unless($inquiry->managerHasAccess(), $user->id === $inquiry->owner_id ? 403 : 409,
+            'The listing currently has no authorized contact.');
+
         $data = $request->validated();
 
         $message = DB::transaction(function () use ($inquiry, $user, $data) {
@@ -75,7 +78,7 @@ class PropertyInquiryMessageController extends Controller
     {
         $user = $request->user();
 
-        abort_if($user->id !== $inquiry->owner_id && $user->id !== $inquiry->sender_id, 403, 'You do not have access to this inquiry.');
+        abort_unless($user->id === $inquiry->sender_id || ($user->id === $inquiry->owner_id && $inquiry->managerHasAccess()), 403);
 
         $updates = [];
 

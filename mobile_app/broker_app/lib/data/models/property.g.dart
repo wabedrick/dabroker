@@ -58,6 +58,11 @@ _Property _$PropertyFromJson(Map<String, dynamic> json) => _Property(
   verifiedAt: json['verified_at'] == null
       ? null
       : DateTime.parse(json['verified_at'] as String),
+  identityChecks: json['identity_checks'] == null
+      ? null
+      : ListingIdentityChecks.fromJson(
+          json['identity_checks'] as Map<String, dynamic>,
+        ),
   priceHistory: (json['price_history'] as List<dynamic>?)
       ?.map((e) => PropertyPriceHistory.fromJson(e as Map<String, dynamic>))
       .toList(),
@@ -101,6 +106,7 @@ Map<String, dynamic> _$PropertyToJson(_Property instance) => <String, dynamic>{
   'virtual_tour_url': instance.virtualTourUrl,
   'nearby_places': instance.nearbyPlaces,
   'verified_at': instance.verifiedAt?.toIso8601String(),
+  'identity_checks': instance.identityChecks?.toJson(),
   'price_history': instance.priceHistory?.map((e) => e.toJson()).toList(),
   'similar_properties': instance.similarProperties
       ?.map((e) => e.toJson())

@@ -32,7 +32,7 @@ class AuthController extends Controller
 
             $user = User::create([
                 'name' => $data['name'],
-                'email' => $data['email'],
+                'email' => $data['email'] ?? null,
                 'phone' => $data['phone'],
                 'country_code' => $data['country_code'],
                 'preferred_role' => $data['preferred_role'] ?? 'buyer',
@@ -55,7 +55,7 @@ class AuthController extends Controller
             try {
                 $this->otpService->send($user->phone ?? $user->email, 'registration');
             } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::error('Failed to send registration OTP: ' . $e->getMessage());
+                \Illuminate\Support\Facades\Log::error('Failed to send registration OTP', ['error_type' => $e::class]);
                 return response()->json([
                     'message' => 'Registration successful, but we could not send the OTP. Please request a new one.',
                     'data' => new UserResource($user),

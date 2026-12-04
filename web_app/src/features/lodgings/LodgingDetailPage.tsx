@@ -304,7 +304,10 @@ export default function LodgingDetailPage() {
               <Award size={14} style={{ color: 'var(--color-primary)' }} /> Superhost
             </span>
           )}
-          {lodging.verified_at && <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.88rem', fontWeight: 600 }}><CheckCircle size={14} style={{ color: 'var(--color-success)' }} /> Verified</span>}
+          {lodging.identity_checks?.physically_inspected && <span className="badge badge-success">Physically inspected</span>}
+          {lodging.identity_checks?.identity_verified && <span className="badge badge-success">Listing manager identity verified</span>}
+          {lodging.identity_checks?.organization_verified && <span className="badge badge-success">Owning organization verified</span>}
+          {lodging.ownership_evidence_reviewed && <span className="badge badge-success"><CheckCircle size={14} /> Ownership evidence reviewed</span>}
           {(lodging.city || lodging.state) && (
             <span style={{ color: 'var(--color-text-muted)', fontSize: '0.88rem' }}>
               {formatLocation(lodging.city, lodging.state, lodging.country)}

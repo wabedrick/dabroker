@@ -22,7 +22,7 @@ class SiteVisitData {
 
     try {
       final lines = message.split('\n');
-      String property = 'Property Inspection';
+      String property = 'Property viewing';
       String date = '';
       String time = 'Flexible';
       String? note;
@@ -40,11 +40,11 @@ class SiteVisitData {
           note = trimmed.replaceFirst('Note:', '').trim();
         } else if (trimmed.startsWith('Status:')) {
           final s = trimmed.replaceFirst('Status:', '').trim().toLowerCase();
-          if (s.contains('confirm')) {
-            status = 'confirmed';
-          } else if (s.contains('decline') || s.contains('cancel')) {
-            status = 'declined';
-          }
+          status = switch (s) {
+            'confirmed' => 'confirmed',
+            'declined' || 'canceled' || 'cancelled' => 'declined',
+            _ => 'pending',
+          };
         }
       }
 

@@ -1,6 +1,5 @@
 import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
-import 'package:broker_app/features/home/screens/main_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -78,13 +77,8 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     if (!mounted) return;
 
     if (success) {
-      // Navigate to home or login
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) => widget.purpose == 'registration'
-              ? const LoginScreen()
-              : const MainScreen(),
-        ),
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
         (route) => false,
       );
 

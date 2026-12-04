@@ -1,5 +1,5 @@
 import api from '@/lib/axios';
-import type { User, LoginRequest, RegisterRequest, OtpVerifyRequest } from '@/types';
+import type { User, LoginRequest, RegisterRequest, OtpVerifyRequest, ProfileUpdate } from '@/types';
 
 async function authPost<T>(path: string, data?: unknown) {
   await api.get('/sanctum/csrf-cookie', { baseURL: '/' });
@@ -16,8 +16,8 @@ export const authApi = {
   verifyOtp: (data: OtpVerifyRequest) =>
     authPost<{ data: User }>('/auth/verify-otp', data),
 
-  resendOtp: (identifier: string) =>
-    authPost<{ message: string }>('/auth/resend-otp', { identifier }),
+  resendOtp: (identifier: string, purpose: OtpVerifyRequest['purpose']) =>
+    authPost<{ message: string }>('/auth/resend-otp', { identifier, purpose }),
 
   forgotPassword: (identifier: string) =>
     authPost<{ message: string }>('/auth/password/forgot', { identifier }),
@@ -27,8 +27,11 @@ export const authApi = {
 
   logout: () => authPost('/auth/logout'),
 
+  addCapability: (capability: 'seller' | 'host' | 'professional') =>
+    api.post('/marketplace/owner-capabilities', { capability }),
+
   me: () => api.get<{ data: User }>('/profile').then(({ data }) => ({ data: data.data })),
 
-  updateProfile: (data: Partial<User> & { password?: string; password_confirmation?: string }) =>
+  updateProfile: (data: ProfileUpdate) =>
     api.put<{ data: User }>('/profile', data).then(({ data: body }) => ({ data: body.data })),
 };

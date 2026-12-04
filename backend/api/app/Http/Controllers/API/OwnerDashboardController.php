@@ -21,6 +21,7 @@ class OwnerDashboardController extends Controller
         $notificationCounters = $this->buildNotificationCounters($user->id);
 
         $recentInquiries = $user->receivedPropertyInquiries()
+            ->managedBy($user->id)
             ->with(['property:id,public_id,title,status', 'sender:id,name,preferred_role'])
             ->latest()
             ->limit(3)
@@ -64,8 +65,7 @@ class OwnerDashboardController extends Controller
 
     private function buildNotificationCounters(int $ownerId): array
     {
-        $unreadInquiries = DB::table('property_inquiries')
-            ->where('owner_id', $ownerId)
+        $unreadInquiries = \App\Models\PropertyInquiry::managedBy($ownerId)
             ->whereNull('read_at')
             ->count();
 

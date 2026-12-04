@@ -1,10 +1,10 @@
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Edit, LogOut, Home, Hotel, BookOpen, MessageSquare, Shield, Moon, Sun, ChevronRight, User } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { useThemeStore } from '@/store/themeStore';
 import { authApi } from '@/api/auth';
-import { getInitials } from '@/lib/utils';
+import { extractApiError, getInitials } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
 export default function ProfilePage() {
@@ -13,9 +13,14 @@ export default function ProfilePage() {
   const { theme, toggleTheme } = useThemeStore();
 
   // Refresh user data on mount
-  useQuery({
+  const profile = useQuery({
     queryKey: ['me'],
     queryFn: () => authApi.me().then((r) => { setUser(r.data); return r.data; }),
+  });
+  const addCapability = useMutation({
+    mutationFn: authApi.addCapability,
+    onSuccess: async () => { await profile.refetch(); },
+    onError: (error) => toast.error(extractApiError(error)),
   });
 
   async function handleLogout() {
@@ -68,6 +73,14 @@ export default function ProfilePage() {
         </div>
 
         {/* Menu */}
+        {!isAdmin() && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+          {(['seller', 'host', 'professional'] as const).filter((role) => !user.roles.includes(role)).map((role) => (
+            <button key={role} className="btn btn-secondary" disabled={addCapability.isPending}
+              onClick={() => addCapability.mutate(role)}>
+              {{ seller: 'List my own property', host: 'List my accommodation', professional: 'Add professional service provider role' }[role]}
+            </button>
+          ))}
+        </div>}
         <div className="card" style={{ overflow: 'hidden', marginBottom: 16 }}>
           {menuItems.map((item, idx) => (
             <button

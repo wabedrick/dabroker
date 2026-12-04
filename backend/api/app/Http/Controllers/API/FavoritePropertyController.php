@@ -18,7 +18,7 @@ class FavoritePropertyController extends Controller
     {
         $favorites = $request->user()
             ->favoriteProperties()
-            ->with(['owner:id,name,preferred_role', 'media'])
+            ->with(['owner:id,name,preferred_role', 'media', 'ownershipReview', 'propertyOrganization'])
             ->latest('property_favorites.created_at')
             ->paginate((int) $request->integer('per_page', 15));
 

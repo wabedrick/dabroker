@@ -6,6 +6,7 @@ use App\Enums\PropertyStatus;
 use App\Events\PropertyInquiryMessageCreated;
 use App\Models\Property;
 use App\Models\PropertyInquiry;
+use App\Models\PropertyInquiryMessage;
 use App\Models\User;
 use App\Notifications\NewPropertyInquiryNotification;
 use App\Notifications\PropertyInquiryReplyNotification;
@@ -59,6 +60,39 @@ class PropertyInquiryTest extends TestCase
         ]);
 
         Notification::assertSentTo($owner, NewPropertyInquiryNotification::class);
+    }
+
+    public function test_app_chats_keep_contact_details_private_and_phone_requests_use_phone(): void
+    {
+        $property = Property::factory()->create(['status' => PropertyStatus::Approved]);
+        $buyer = User::factory()->create(['phone' => '+256700001234']);
+        $this->actingAs($buyer, 'sanctum');
+        $url = "/api/v1/properties/{$property->public_id}/contact";
+        $first = $this->postJson($url, ['message' => 'May I arrange a viewing?'])->assertCreated();
+        $inquiry = PropertyInquiry::where('public_id', $first->json('data.inquiry_id'))->firstOrFail();
+        $this->assertNull($inquiry->contact_value);
+        Notification::assertSentTo($property->owner, NewPropertyInquiryNotification::class,
+            fn ($notice) => $notice->toArray($property->owner)['contact_value'] === null);
+        $this->postJson($url, ['message' => 'Please call.', 'contact_method' => 'phone'])->assertCreated();
+        $this->assertDatabaseHas('property_inquiries', ['contact_method' => 'phone', 'contact_value' => $buyer->phone]);
+
+        $inquiry->update(['contact_value' => $buyer->email]);
+        $this->actingAs($property->owner, 'sanctum')->getJson("/api/v1/inquiries/{$inquiry->public_id}")
+            ->assertOk()->assertJsonPath('data.contact_value', null)->assertDontSee($buyer->email);
+    }
+
+    public function test_initial_message_failure_rolls_back_the_conversation(): void
+    {
+        $property = Property::factory()->create(['status' => PropertyStatus::Approved]);
+        PropertyInquiryMessage::creating(function () {
+            throw new \RuntimeException('Simulated message storage failure');
+        });
+        $this->actingAs(User::factory()->create(), 'sanctum')
+            ->postJson("/api/v1/properties/{$property->public_id}/contact", ['message' => 'Viewing request'])
+            ->assertStatus(500);
+        $this->assertDatabaseCount('property_inquiries', 0);
+        $this->assertDatabaseCount('property_inquiry_messages', 0);
+        Notification::assertNothingSent();
     }
 
     public function test_owner_cannot_contact_their_own_property(): void

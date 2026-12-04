@@ -12,6 +12,7 @@ import 'package:broker_app/features/properties/screens/property_detail_screen.da
 import 'package:broker_app/features/properties/screens/property_map_screen.dart';
 import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
 import 'package:broker_app/features/properties/widgets/property_card.dart';
+import 'package:broker_app/features/properties/widgets/promoted_property_strip.dart';
 import 'package:broker_app/features/properties/widgets/property_card_skeleton.dart';
 import 'package:broker_app/core/providers/location_provider.dart';
 import 'package:flutter/material.dart';
@@ -102,6 +103,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       body: RefreshIndicator(
         notificationPredicate: _isMapView ? (_) => false : defaultScrollNotificationPredicate,
         onRefresh: () async {
+          refreshPromotedProperties(ref, state.params);
           await Future.wait([
             ref
                 .read(propertyListProvider.notifier)
@@ -216,6 +218,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               ),
             ),
             // The Property Feed or Interactive Map View
+            if (!_isMapView) SliverToBoxAdapter(child: PromotedPropertyStrip(params: state.params)),
             if (_isMapView)
               SliverFillRemaining(
                 hasScrollBody: true,

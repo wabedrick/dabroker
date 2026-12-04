@@ -23,10 +23,11 @@ class PropertyInquiryMessageCreated implements ShouldBroadcast, \Illuminate\Cont
 
     public function broadcastOn(): array
     {
-        return [
-            new PrivateChannel('users.' . $this->inquiry->owner_id),
-            new PrivateChannel('users.' . $this->inquiry->sender_id),
-        ];
+        $channels = [new PrivateChannel('users.' . $this->inquiry->sender_id)];
+        if ($this->inquiry->managerHasAccess()) {
+            $channels[] = new PrivateChannel('users.' . $this->inquiry->owner_id);
+        }
+        return $channels;
     }
 
     public function broadcastAs(): string

@@ -11,7 +11,7 @@ export default function HostLodgingPage() {
   const qc = useQueryClient();
   const observerRef = React.useRef<HTMLDivElement>(null);
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useInfiniteQuery({
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch } = useInfiniteQuery({
     queryKey: ['host-lodgings'],
     queryFn: ({ pageParam = 1 }) => lodgingsApi.hostList({ page: pageParam as number }).then((r) => r.data),
     getNextPageParam: (last) => last.meta.current_page < last.meta.last_page ? last.meta.current_page + 1 : undefined,
@@ -48,6 +48,8 @@ export default function HostLodgingPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {Array.from({ length: 4 }).map((_, i) => <div key={i} className="skeleton" style={{ height: 100, borderRadius: 12 }} />)}
           </div>
+        ) : isError ? (
+          <div role="alert">Could not load your lodgings. <button onClick={() => refetch()}>Retry</button></div>
         ) : all.length === 0 ? (
           <div className="empty-state">
             <div style={{ fontSize: '3rem' }}>🏨</div>
@@ -61,10 +63,10 @@ export default function HostLodgingPage() {
               const thumb = lodging.media?.[0]?.url;
               return (
                 <div key={lodging.slug} className="card" style={{ padding: 16, display: 'flex', gap: 14, alignItems: 'center' }}>
-                  <div style={{ width: 80, height: 80, borderRadius: 10, overflow: 'hidden', background: 'var(--color-surface-2)', flexShrink: 0, cursor: 'pointer' }} onClick={() => navigate(`/lodgings/${lodging.slug}`)}>
+                  <div style={{ width: 80, height: 80, borderRadius: 10, overflow: 'hidden', background: 'var(--color-surface-2)', flexShrink: 0, cursor: 'pointer' }} onClick={() => navigate(`/host/lodgings/${lodging.id}/edit`)}>
                     {thumb ? <img src={thumb} alt={lodging.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem' }}>🏨</div>}
                   </div>
-                  <div style={{ flex: 1, minWidth: 0, cursor: 'pointer' }} onClick={() => navigate(`/lodgings/${lodging.slug}`)}>
+                  <div style={{ flex: 1, minWidth: 0, cursor: 'pointer' }} onClick={() => navigate(`/host/lodgings/${lodging.id}/edit`)}>
                     <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginBottom: 4 }}>{lodging.title}</div>
                     <div style={{ display: 'flex', gap: 10, fontSize: '0.82rem', color: 'var(--color-text-muted)', flexWrap: 'wrap' }}>
                       {lodging.city && <span><MapPin size={12} /> {formatLocation(lodging.city, lodging.state)}</span>}
@@ -72,12 +74,12 @@ export default function HostLodgingPage() {
                     </div>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0, alignItems: 'flex-end' }}>
-                    <span className={`badge ${lodging.approval_status === 'approved' ? 'badge-success' : lodging.approval_status === 'rejected' ? 'badge-danger' : 'badge-warning'}`}>
-                      {lodging.approval_status ?? 'pending'}
+                    <span className={`badge ${lodging.status === 'approved' ? 'badge-success' : lodging.status === 'rejected' ? 'badge-danger' : 'badge-warning'}`}>
+                      {lodging.status ?? 'pending'}
                     </span>
                     <div style={{ display: 'flex', gap: 6 }}>
-                      <button className="icon-btn" onClick={() => navigate(`/host/lodgings/${lodging.slug}/edit`)} title="Edit" aria-label="Edit"><Edit size={16} /></button>
-                      <button className="icon-btn" style={{ color: 'var(--color-danger)' }} onClick={() => { if (confirm('Delete this lodging?')) remove(lodging.slug); }} title="Delete" aria-label="Delete"><Trash2 size={16} /></button>
+                      <button className="icon-btn" onClick={() => navigate(`/host/lodgings/${lodging.id}/edit`)} title="Edit" aria-label="Edit"><Edit size={16} /></button>
+                      <button className="icon-btn" style={{ color: 'var(--color-danger)' }} onClick={() => { if (confirm('Delete this lodging?')) remove(String(lodging.id)); }} title="Delete" aria-label="Delete"><Trash2 size={16} /></button>
                     </div>
                   </div>
                 </div>

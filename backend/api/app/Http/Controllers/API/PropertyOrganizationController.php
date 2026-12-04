@@ -13,7 +13,7 @@ class PropertyOrganizationController extends Controller
 {
     public function enableOwnerCapabilities(Request $request)
     {
-        $capability = $request->validate(['capability' => 'required|in:seller,host'])['capability'];
+        $capability = $request->validate(['capability' => 'required|in:seller,host,professional'])['capability'];
         $request->user()->assignRole('buyer', $capability);
 
         return response()->noContent();
@@ -29,6 +29,7 @@ class PropertyOrganizationController extends Controller
             ->orderBy('legal_name')->paginate(20)
             ->through(fn (PropertyOrganization $organization) => [
                 'id' => $organization->public_id, 'legal_name' => $organization->legal_name,
+                'is_representative' => (int) $organization->representative_id === (int) $user->id,
                 'can_list' => $verification->organizationCanList($organization, $user),
             ]);
     }
@@ -43,12 +44,16 @@ class PropertyOrganizationController extends Controller
 
     public function addMember(Request $request, string $id)
     {
-        $data = $request->validate(['user_id' => 'required|integer|exists:users,id']);
         $organization = $this->ownedOrganization($request, $id);
+        $data = $request->validate(['user_id' => 'required|integer|exists:users,id']);
         abort_if((int) $request->user()->id === (int) $data['user_id'], 422);
 
         DB::transaction(function () use ($organization, $data): void {
             PropertyOrganization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $current = $organization->members()->where('user_id', $data['user_id'])->first();
+            if ($current && ! $current->revoked_at) return;
+            $limit = app(\App\Services\MarketplaceEntitlements::class)->organizationStaffLimit($organization->id);
+            abort_if($limit !== null && $organization->members()->whereNull('revoked_at')->count() >= $limit, 422, 'The organization has reached its plan staff limit. Existing staff records are preserved.');
             $member = $organization->members()->firstOrCreate(['user_id' => $data['user_id']]);
             if ($member->revoked_at) {
                 MarketplaceVerification::where('member_id', $member->id)
@@ -58,6 +63,15 @@ class PropertyOrganizationController extends Controller
         });
 
         return response()->noContent();
+    }
+
+    public function members(Request $request, string $id)
+    {
+        $organization = $this->ownedOrganization($request, $id);
+        $members = $organization->members()->whereNull('revoked_at')
+            ->join('users', 'users.id', '=', 'property_organization_members.user_id')
+            ->orderBy('users.name')->orderBy('users.id')->paginate(20, ['user_id', 'users.name']);
+        return response()->json($members)->header('Cache-Control', 'private, no-store');
     }
 
     public function revokeMember(Request $request, string $id, int $userId)

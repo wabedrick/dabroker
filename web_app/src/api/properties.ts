@@ -1,9 +1,16 @@
 import api from '@/lib/axios';
 import type { Property, PaginatedResponse, PropertyQueryParams } from '@/types';
+import { propertyQuery } from './propertyQuery';
 
 export const propertiesApi = {
   list: (params?: PropertyQueryParams) =>
-    api.get<PaginatedResponse<Property>>('/properties', { params }),
+    api.get<PaginatedResponse<Property>>('/properties', { params: propertyQuery(params) }),
+
+  promoted: async (params?: PropertyQueryParams) => {
+    const first = await api.get<{ data: Property[] }>('/properties/promoted', { params: { ...propertyQuery(params), placement: 'homepage' } });
+    if (first.data.data.length) return first;
+    return api.get<{ data: Property[] }>('/properties/promoted', { params: { ...propertyQuery(params), placement: 'featured' } });
+  },
 
   show: (publicId: string) =>
     api.get<Property>(`/properties/${publicId}`),

@@ -39,13 +39,39 @@ class AdminUserController extends Controller
 
     public function update(UpdateUserRequest $request, User $user): UserResource
     {
-        $data = $request->validated();
+        DB::transaction(function () use ($request, $user): void {
+            $this->applyUserUpdate(User::whereKey($user->id)->lockForUpdate()->firstOrFail(), $request->validated());
+        }, 3);
+        return new UserResource($user->fresh(['roles', 'permissions', 'properties']));
+    }
+
+    private function applyUserUpdate(User $user, array $data): void
+    {
         $originalStatus = $user->status;
+        $originalPreference = $user->preferred_role;
         $originalRoles = $user->getRoleNames()->values()->all();
 
         $this->authorizePrivilegedTarget($user);
 
+        $newLegacyRoles = array_intersect(array_diff($data['roles'] ?? [], $originalRoles), User::LEGACY_BROKER_ROLES);
+        if ($newLegacyRoles || (isset($data['preferred_role']) && $data['preferred_role'] !== $user->preferred_role
+            && in_array($data['preferred_role'], User::LEGACY_BROKER_ROLES, true))) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['roles' => 'New broker assignments are closed.']);
+        }
+        if (isset($data['roles']) && ! array_key_exists('preferred_role', $data)
+            && in_array($user->preferred_role, User::LEGACY_BROKER_ROLES, true)
+            && ! array_intersect($data['roles'], User::LEGACY_BROKER_ROLES)) {
+            $replacement = array_intersect(['seller', 'host', 'professional', 'buyer'], $data['roles']);
+            if (! $replacement) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['roles' => 'Select a marketplace role for the transition.']);
+            }
+            $data['preferred_role'] = reset($replacement);
+        }
+
         if (array_key_exists('roles', $data)) {
+            if (array_intersect(['seller', 'host', 'professional'], $data['roles']) && ! in_array('buyer', $data['roles'], true)) {
+                $data['roles'][] = 'buyer';
+            }
             $restrictedRoles = ['admin', 'super_admin'];
             $targetHasRestrictedRole = !empty(array_intersect($originalRoles, $restrictedRoles));
             $newHasRestrictedRole = !empty(array_intersect($data['roles'], $restrictedRoles));
@@ -58,33 +84,20 @@ class AdminUserController extends Controller
             }
         }
 
-        DB::transaction(function () use ($user, $data): void {
-            $allowed = array_filter(
-                [
-                    'name',
-                    'email',
-                    'phone',
-                    'country_code',
-                    'bio',
-                    'status',
-                    'preferred_role',
-                    'metadata',
-                ],
-                fn(string $key): bool => array_key_exists($key, $data)
-            );
+        if ($user->hasLegacyListingRole()) {
+            $user->forceFill(['legacy_listing_manager' => true]);
+        }
+        $user->fill(Arr::only($data, ['name', 'email', 'phone', 'country_code', 'bio', 'status', 'preferred_role', 'metadata']));
+        if ($user->isDirty()) {
+            $user->save();
+        }
+        if ($user->status !== $originalStatus && $user->status !== 'active') {
+            $user->tokens()->delete();
+        }
 
-            if (! empty($allowed)) {
-                $user->fill(Arr::only($data, $allowed));
-                $user->save();
-                if ($user->wasChanged('status') && $user->status !== 'active') {
-                    $user->tokens()->delete();
-                }
-            }
-
-            if (array_key_exists('roles', $data)) {
-                $user->syncRoles($data['roles']);
-            }
-        });
+        if (array_key_exists('roles', $data)) {
+            $user->syncRoles($data['roles']);
+        }
 
         if (array_key_exists('status', $data) && $data['status'] !== $originalStatus) {
             $this->logUserModeration(
@@ -96,20 +109,19 @@ class AdminUserController extends Controller
             );
         }
 
-        if (array_key_exists('roles', $data)) {
+        if (array_key_exists('roles', $data) || $originalPreference !== $user->preferred_role) {
             $newRoles = $user->getRoleNames()->values()->all();
-            if ($newRoles !== $originalRoles) {
+            if ($newRoles !== $originalRoles || $originalPreference !== $user->preferred_role) {
                 $this->logUserModeration(
                     $user,
                     'user_roles_updated',
                     null,
-                    ['roles' => $originalRoles],
-                    ['roles' => $newRoles],
+                    ['roles' => $originalRoles, 'preferred_role' => $originalPreference],
+                    ['roles' => $newRoles, 'preferred_role' => $user->preferred_role],
                 );
             }
         }
 
-        return new UserResource($user->fresh(['roles', 'permissions', 'properties']));
     }
 
     public function ban(User $user): UserResource

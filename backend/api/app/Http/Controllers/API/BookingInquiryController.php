@@ -17,7 +17,7 @@ class BookingInquiryController extends Controller
         $booking->load('lodging');
 
         // Authorization: User must be the guest or the host
-        if ($user->id !== $booking->user_id && $user->id !== $booking->lodging->host_id) {
+        if ($user->id !== $booking->user_id && ! Booking::whereKey($booking->id)->managedBy($user->id)->exists()) {
             abort(403, 'You do not have access to this booking inquiry.');
         }
 
@@ -41,7 +41,7 @@ class BookingInquiryController extends Controller
         }
 
         // Load messages and related data
-        $inquiry->load(['messages.sender', 'booking.lodging', 'booking.user']);
+        $inquiry->load(['messages.sender:id,name,preferred_role', 'booking.lodging', 'booking.user:id,name,preferred_role']);
 
         return response()->json([
             'data' => $inquiry

@@ -12,6 +12,29 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class PropertyBrowseController extends Controller
 {
+    public function promoted(Request $request): AnonymousResourceCollection
+    {
+        $data = $request->validate(['placement' => 'sometimes|in:featured,homepage']);
+        $placement = $data['placement'] ?? 'featured';
+        $query = Property::query()->whereHas('promotions', fn ($q) => $q->current()->where('placement', $placement)
+            ->whereColumn('listing_promotions.user_id', 'properties.owner_id'));
+        $this->applyFilters($query, $request);
+        if ($request->filled('q')) {
+            $term = '%'.$request->string('q')->toString().'%';
+            $query->where(fn ($q) => $q->where('title', 'like', $term)->orWhere('city', 'like', $term)->orWhere('description', 'like', $term));
+        }
+        $this->applyFavoriteFlag($query, $request->user('sanctum')?->id);
+        $items = $query->with(['media', 'owner:id,name,preferred_role', 'ownershipReview', 'propertyOrganization'])
+            ->limit(12)->get()->filter(fn ($property) => app(\App\Services\ListingPromotionService::class)->eligible($property))->take(3)->values();
+        foreach ($items as $property) {
+            $property->setAttribute('promotion_label', 'Featured');
+            if ($request->user('sanctum')?->id !== $property->owner_id) {
+                \App\Models\ListingPromotion::current()->where('property_id', $property->id)->where('placement', $placement)->increment('impressions');
+            }
+        }
+        return PropertyResource::collection($items);
+    }
+
     public function index(Request $request): AnonymousResourceCollection
     {
         $perPage = (int) $request->integer('per_page', 15);
@@ -46,16 +69,17 @@ class PropertyBrowseController extends Controller
                     }
                 });
                 
-                $paginator = $query->with(['propertyOrganization', 'owner:id,name,preferred_role', 'media'])->paginate($perPage);
+                $paginator = $query->with(['propertyOrganization', 'ownershipReview', 'owner:id,name,preferred_role', 'media'])->paginate($perPage);
             }
         } else {
             $query = Property::query()->approved();
             $this->applyFilters($query, $request);
             $this->applyFavoriteFlag($query, $userId);
-            $paginator = $query->with(['propertyOrganization', 'owner:id,name,preferred_role', 'media'])->paginate($perPage);
+            $paginator = $query->with(['propertyOrganization', 'ownershipReview', 'owner:id,name,preferred_role', 'media'])->paginate($perPage);
         }
 
-        $paginator->getCollection()->loadMissing(['propertyOrganization', 'owner:id,name,preferred_role', 'media']);
+        $paginator->getCollection()->loadMissing(['propertyOrganization', 'ownershipReview', 'owner:id,name,preferred_role', 'media']);
+        $paginator->setCollection(app(\App\Services\ListingPromotionService::class)->arrange($paginator->getCollection(), $userId));
 
         return PropertyResource::collection($paginator);
     }
@@ -80,6 +104,8 @@ class PropertyBrowseController extends Controller
 
         $similarProperties = Property::query()
             ->approved()
+            ->where('is_available', true)
+            ->with(['propertyOrganization', 'ownershipReview'])
             ->where('id', '!=', $property->id)
             ->where(function ($query) use ($property) {
                 $query->where('city', $property->city)
@@ -89,9 +115,10 @@ class PropertyBrowseController extends Controller
             ->limit(5)
             ->get();
 
-        return (new PropertyResource(
-            $property->loadMissing(['propertyOrganization', 'owner:id,name,preferred_role', 'media'])
-        ))->additional([
+        $property->loadMissing(['propertyOrganization', 'ownershipReview', 'owner:id,name,preferred_role', 'media']);
+        $property->setAttribute('identity_checks', app(\App\Services\MarketplaceVerificationService::class)->publicIdentityChecks($property));
+        app(\App\Services\ListingPromotionService::class)->record($property, 'views', $user?->id);
+        return (new PropertyResource($property))->additional([
             'similar_properties' => PropertyResource::collection($similarProperties)
         ]);
     }

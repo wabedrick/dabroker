@@ -1,6 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/data/models/lodging_room.dart';
+import 'listing_identity_checks.dart';
 
 part 'lodging.freezed.dart';
 part 'lodging.g.dart';
@@ -54,7 +54,9 @@ abstract class Lodging with _$Lodging {
     List<String>? rules,
     DateTime? publishedAt,
     DateTime? approvedAt,
-    User? host,
+    LodgingHost? host,
+    ListingIdentityChecks? identityChecks,
+    @Default(false) bool ownershipEvidenceReviewed,
     @JsonKey(fromJson: _mediaFromJson) List<LodgingMedia>? media,
     List<LodgingRoom>? rooms,
     DateTime? createdAt,
@@ -66,6 +68,18 @@ abstract class Lodging with _$Lodging {
 
   factory Lodging.fromJson(Map<String, dynamic> json) =>
       _$LodgingFromJson(json);
+}
+
+@JsonSerializable(fieldRename: FieldRename.snake)
+class LodgingHost {
+  const LodgingHost({required this.id, required this.name, this.isSuperhost = false});
+
+  final int id;
+  final String name;
+  final bool isSuperhost;
+
+  factory LodgingHost.fromJson(Map<String, dynamic> json) => _$LodgingHostFromJson(json);
+  Map<String, dynamic> toJson() => _$LodgingHostToJson(this);
 }
 
 @freezed

@@ -93,7 +93,7 @@ class AiPropertySearchService
         $builder = Property::query()
             ->approved()
             ->where('is_available', true)
-            ->with(['owner:id,name,preferred_role', 'media'])
+            ->with(['owner:id,name,preferred_role', 'media', 'ownershipReview', 'propertyOrganization'])
             ->latest('published_at')
             ->latest('created_at');
 
@@ -278,7 +278,7 @@ class AiPropertySearchService
         $paginator = $this->candidateQuery($query, $userId)
             ->paginate($perPage, ['*'], 'page', $page);
 
-        $paginator->getCollection()->loadMissing(['owner:id,name,preferred_role', 'media']);
+        $paginator->getCollection()->loadMissing(['owner:id,name,preferred_role', 'media', 'ownershipReview', 'propertyOrganization']);
 
         return [
             'paginator' => $paginator,

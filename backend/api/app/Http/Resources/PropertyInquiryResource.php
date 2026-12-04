@@ -20,7 +20,7 @@ class PropertyInquiryResource extends JsonResource
             'status' => $this->status,
             'message' => $this->message,
             'contact_method' => $this->contact_method,
-            'contact_value' => $this->contact_value,
+            'contact_value' => $this->contact_method === 'app' ? null : $this->contact_value,
             'metadata' => $this->metadata,
             'read_at' => $this->read_at,
             'buyer_read_at' => $this->buyer_read_at,

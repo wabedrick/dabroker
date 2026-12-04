@@ -5,16 +5,20 @@ import { useMutation } from '@tanstack/react-query';
 import { authApi } from '@/api/auth';
 import { extractApiError } from '@/lib/utils';
 import toast from 'react-hot-toast';
+import { useAuthStore } from '@/store/authStore';
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
-  const { register, handleSubmit, formState: { errors }, getValues } = useForm<{ identifier: string }>();
+  const user = useAuthStore((s) => s.user);
+  const { register, handleSubmit, formState: { errors } } = useForm<{ identifier: string }>({
+    defaultValues: { identifier: user?.email || user?.phone || '' },
+  });
 
   const { mutate, isPending } = useMutation({
     mutationFn: (d: { identifier: string }) => authApi.forgotPassword(d.identifier).then((r) => r.data),
-    onSuccess: () => {
+    onSuccess: (_, submitted) => {
       toast.success('Reset code sent!');
-      navigate('/auth/reset-password', { state: { identifier: getValues('identifier') } });
+      navigate('/auth/reset-password', { state: { identifier: submitted.identifier } });
     },
     onError: (err) => toast.error(extractApiError(err)),
   });
@@ -50,7 +54,9 @@ export default function ForgotPasswordPage() {
           </form>
 
           <p style={{ textAlign: 'center', marginTop: 24, fontSize: '0.9rem' }}>
-            <Link to="/auth/login" style={{ color: 'var(--color-primary)', fontWeight: 600 }}>← Back to sign in</Link>
+            <Link to={user ? '/profile' : '/auth/login'} style={{ color: 'var(--color-primary)', fontWeight: 600 }}>
+              {user ? '← Back to profile' : '← Back to sign in'}
+            </Link>
           </p>
         </div>
       </div>

@@ -26,6 +26,8 @@ void main() {
 
   Future<void> openEditor(WidgetTester tester, User profile) async {
     repository = _AuthRepository();
+    final storage = _Storage();
+    when(storage.getAuthToken).thenAnswer((_) async => null);
     when(
       () => repository.updateProfile(any()),
     ).thenAnswer((_) async => profile);
@@ -33,7 +35,7 @@ void main() {
       ProviderScope(
         overrides: [
           authRepositoryProvider.overrideWithValue(repository),
-          storageServiceProvider.overrideWithValue(_Storage()),
+          storageServiceProvider.overrideWithValue(storage),
         ],
         child: MaterialApp(home: EditProfileScreen(user: profile)),
       ),

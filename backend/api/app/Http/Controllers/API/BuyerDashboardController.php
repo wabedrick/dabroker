@@ -34,7 +34,7 @@ class BuyerDashboardController extends Controller
 
         // Get favorite properties
         $favoriteProperties = $user->favoriteProperties()
-            ->with(['owner:id,name,preferred_role', 'media'])
+            ->with(['owner:id,name,preferred_role', 'media', 'ownershipReview', 'propertyOrganization'])
             ->latest('property_favorites.created_at')
             ->limit(5)
             ->get();

@@ -31,6 +31,11 @@ class PropertyPolicy
         return $property->owner_id === $user->id || $user->can('properties.approve');
     }
 
+    public function updateAvailability(User $user, Property $property): bool
+    {
+        return $property->owner_id === $user->id || $user->can('properties.approve');
+    }
+
     public function create(User $user): bool
     {
         return $user->can('properties.create');

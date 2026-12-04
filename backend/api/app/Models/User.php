@@ -6,6 +6,7 @@ namespace App\Models;
 use App\Models\Property;
 use App\Models\PropertyInquiry;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use App\Models\Pivots\PropertyFavoritePivot;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -52,6 +53,7 @@ class User extends Authenticatable implements HasMedia
         'remember_token',
         'marketplace_phone_proof',
         'marketplace_email_proof',
+        'legacy_listing_manager',
         'device_token',
     ];
 
@@ -87,6 +89,19 @@ class User extends Authenticatable implements HasMedia
     public function notificationPreferences(): array
     {
         return array_replace_recursive($this->defaultNotificationPreferences(), $this->notification_preferences ?? []);
+    }
+
+    public const LEGACY_BROKER_ROLES = ['broker', 'traditional_broker', 'agent'];
+
+    public function scopeLegacyBrokers(Builder $query): Builder
+    {
+        return $query->where(fn ($accounts) => $accounts->whereIn('preferred_role', self::LEGACY_BROKER_ROLES)
+            ->orWhereHas('roles', fn ($roles) => $roles->whereIn('name', self::LEGACY_BROKER_ROLES)));
+    }
+
+    public function hasLegacyListingRole(): bool
+    {
+        return in_array($this->preferred_role, self::LEGACY_BROKER_ROLES, true) || $this->hasAnyRole(self::LEGACY_BROKER_ROLES);
     }
 
     public function notificationPreference(string $key, mixed $default = null): mixed

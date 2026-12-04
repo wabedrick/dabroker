@@ -234,7 +234,9 @@ class _EditRoleDialogState extends State<_EditRoleDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final allRoles = ['buyer', 'seller', 'host', 'admin'];
+    final allRoles = {'buyer', 'seller', 'host', 'professional', 'admin',
+      ...widget.user.roles.where((role) => ['broker', 'traditional_broker', 'agent'].contains(role)),
+    };
 
     return AlertDialog(
       title: Text('Edit Roles for ${widget.user.name}'),

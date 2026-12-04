@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'property_price_history.dart';
 import 'room.dart';
+import 'listing_identity_checks.dart';
 
 part 'property.freezed.dart';
 part 'property.g.dart';
@@ -42,6 +43,7 @@ abstract class Property with _$Property {
     String? virtualTourUrl,
     List<Map<String, dynamic>>? nearbyPlaces,
     DateTime? verifiedAt,
+    ListingIdentityChecks? identityChecks,
     List<PropertyPriceHistory>? priceHistory,
     List<Property>? similarProperties,
     @JsonKey(fromJson: _doubleFromJson, toJson: _doubleToJson) double? distance,
@@ -49,6 +51,20 @@ abstract class Property with _$Property {
 
   factory Property.fromJson(Map<String, dynamic> json) =>
       _$PropertyFromJson(json);
+}
+
+extension PropertyContact on Property {
+  String? get whatsAppNumber {
+    for (final key in ['whatsapp', 'phone', 'contact_phone']) {
+      final value = metadata?[key];
+      if (value is! String && value is! int) continue;
+      final number = value.toString().replaceAll(RegExp(r'[\s()-]'), '');
+      if (RegExp(r'^\+?[1-9][0-9]{6,14}$').hasMatch(number)) {
+        return number.replaceFirst('+', '');
+      }
+    }
+    return null;
+  }
 }
 
 @freezed

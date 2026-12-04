@@ -58,16 +58,21 @@ class MarketplacePaymentService
         abort_unless(in_array($verified->status, ['pending', 'paid', 'failed', 'cancelled'], true), 409, 'Unknown payment status.');
 
         return DB::transaction(function () use ($intent, $verified): MarketplacePaymentIntent {
+            User::whereKey($intent->user_id)->lockForUpdate()->firstOrFail();
             $current = MarketplacePaymentIntent::whereKey($intent->id)->lockForUpdate()->firstOrFail();
+            abort_if($current->purpose !== 'booking' && in_array($current->status, ['failed', 'cancelled'], true) && $verified->status === 'paid',
+                409, 'This development checkout is closed.');
             abort_if($current->provider_reference !== null && $current->provider_reference !== $verified->providerReference,
                 409, 'Payment reference has already been established.');
-            if ($current->status === 'paid' || ($current->status !== 'pending' && $verified->status !== 'paid')) {
+            if (in_array($current->status, ['paid', 'partially_refunded', 'refunded'], true) || ($current->status !== 'pending' && $verified->status !== 'paid')) {
                 return $current;
             }
 
             $current->update([
                 'provider_reference' => $verified->providerReference, 'status' => $verified->status, 'verified_at' => now(),
             ]);
+            app(SubscriptionBillingService::class)->applyVerifiedPayment($current);
+            app(PromotionBillingService::class)->applyVerifiedPayment($current);
 
             return $current;
         }, 3);

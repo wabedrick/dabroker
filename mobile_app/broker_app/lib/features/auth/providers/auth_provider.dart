@@ -56,20 +56,24 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
   final StorageService _storage;
 
   AuthStateNotifier(this._authRepository, this._storage) : super(AuthState()) {
-    _checkAuthStatus();
+    sessionReady = _checkAuthStatus();
   }
 
+  late final Future<void> sessionReady;
+
   Future<void> _checkAuthStatus() async {
-    final userData = _storage.getUser();
-    if (userData != null) {
-      try {
-        final user = User.fromJson(userData);
-        state = state.copyWith(user: user, isAuthenticated: true);
-      } catch (e) {
-        // Invalid user data, clear it
-        await _storage.clearUser();
-      }
+    final token = await _storage.getAuthToken();
+    if (!mounted || token == null || token.trim().isEmpty) return;
+    User? user;
+    try {
+      final cached = _storage.getUser();
+      if (cached != null) user = User.fromJson(cached);
+    } on FormatException {
+      await _storage.clearUser();
+    } on TypeError {
+      await _storage.clearUser();
     }
+    if (mounted) state = AuthState(user: user, isAuthenticated: true);
   }
 
   Future<bool> register({
@@ -142,16 +146,7 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
         purpose: purpose,
       );
 
-      // Refresh user data
-      final userData = _storage.getUser();
-      if (userData != null) {
-        final user = User.fromJson(userData);
-        state = state.copyWith(
-          user: user,
-          isAuthenticated: true,
-          isLoading: false,
-        );
-      }
+      state = state.copyWith(isLoading: false);
 
       return true;
     } catch (e) {
@@ -177,6 +172,19 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
       state = state.copyWith(user: user);
     } catch (e) {
       // Silently fail, user data might be outdated
+    }
+  }
+
+  Future<bool> enableOwnerCapability(String capability) async {
+    if (state.isLoading) return false;
+    state = state.copyWith(isLoading: true);
+    try {
+      final user = await _authRepository.enableOwnerCapability(capability);
+      state = state.copyWith(user: user, isLoading: false);
+      return true;
+    } catch (error) {
+      state = state.copyWith(isLoading: false, error: error.toString());
+      return false;
     }
   }
 

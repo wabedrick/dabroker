@@ -45,6 +45,25 @@ class MarketplaceRolloutTest extends TestCase
         $this->assertDatabaseCount('moderation_logs', 3);
     }
 
+    public function test_catalog_price_edits_are_authorized_and_audited_without_duplicate_entries(): void
+    {
+        $user = User::factory()->create();
+        $path = '/api/v1/admin/marketplace/countries/UG/offers/test-owner';
+        $payload = ['kind' => 'owner_plan', 'name' => 'Test Owner', 'price_minor' => 10000,
+            'terms' => ['active_listings' => 10], 'active' => true];
+        $this->actingAs($user)->putJson($path, $payload)->assertForbidden();
+        $user->assignRole('admin');
+        $this->putJson($path, $payload)->assertOk();
+        $this->putJson($path, $payload)->assertOk();
+        $this->assertSame(1, DB::table('moderation_logs')->where('action', 'marketplace_offer_updated')->count());
+        $this->putJson($path, [...$payload, 'price_minor' => 12000])->assertOk();
+        $log = \App\Models\ModerationLog::where('action', 'marketplace_offer_updated')->latest('id')->firstOrFail();
+        $this->assertEquals(10000, $log->old_values['price_minor']);
+        $this->assertEquals(12000, $log->new_values['price_minor']);
+        $this->assertSame($user->id, $log->performed_by);
+        $this->assertSame('UG', $log->meta['country_code']);
+    }
+
     public function test_temporary_allowances_only_raise_the_limit_and_expire_without_unpublishing(): void
     {
         $admin = User::factory()->create();

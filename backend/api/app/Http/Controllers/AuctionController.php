@@ -8,6 +8,7 @@ use App\Http\Resources\BidResource;
 use App\Models\Auction;
 use App\Models\Bid;
 use App\Models\Property;
+use App\Services\MarketplaceVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ class AuctionController extends Controller
     public function index(Request $request)
     {
         $auctions = Auction::with(['property.media', 'highestBid'])->withCount('bids')
-            ->whereHas('property', fn ($query) => $query->approved())
+            ->whereHas('property', fn ($query) => $query->approved()->where('is_available', true))
             ->where('status', 'active')
             ->where('end_time', '>', now())
             ->latest()
@@ -30,7 +31,7 @@ class AuctionController extends Controller
         return response()->json($auctions->through(fn (Auction $auction) => (new AuctionResource($auction))->resolve($request)));
     }
 
-    public function store(Request $request)
+    public function store(Request $request, MarketplaceVerificationService $verification)
     {
         $validated = $request->validate([
             'property_id' => 'required|exists:properties,public_id',
@@ -46,7 +47,11 @@ class AuctionController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        abort_unless($property->status === PropertyStatus::Approved, 409, 'Only approved properties can be auctioned.');
+        if ($property->property_organization_id) {
+            abort_unless($verification->organizationCanList($property->propertyOrganization, $request->user()), 403);
+        }
+        abort_unless($property->status === PropertyStatus::Approved && $property->is_available, 409, 'Only approved, available properties can be auctioned.');
+        $verification->assertCanPublish($property);
 
         $auction = Auction::create([
             'public_id' => (string) Str::uuid(),
@@ -64,7 +69,7 @@ class AuctionController extends Controller
 
     public function show(Auction $auction, Request $request)
     {
-        abort_unless($auction->property?->status === PropertyStatus::Approved, 404);
+        abort_unless($auction->property?->status === PropertyStatus::Approved && $auction->property->is_available, 404);
         $auction->load(['property.media', 'highestBid', 'bids' => fn ($query) => $query->latest('id')->limit(50)])->loadCount('bids');
 
         return response()->json((new AuctionResource($auction))->resolve($request));
@@ -86,7 +91,7 @@ class AuctionController extends Controller
             /** @var Auction $lockedAuction */
             $lockedAuction = Auction::where('id', $auction->id)->lockForUpdate()->firstOrFail();
 
-            abort_unless($lockedAuction->property?->status === PropertyStatus::Approved, 404);
+            abort_unless($lockedAuction->property?->status === PropertyStatus::Approved && $lockedAuction->property->is_available, 404);
 
             if ($lockedAuction->status !== 'active' || $lockedAuction->end_time <= now() || $lockedAuction->start_time > now()) {
                 return response()->json(['message' => 'Auction is not active'], 400);

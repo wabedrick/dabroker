@@ -14,6 +14,12 @@ export const lodgingsApi = {
     }),
 
   // Host
+  hostShow: (publicId: string) =>
+    api.get<{ data: Omit<Lodging, 'rooms'> & { max_guests: number; total_rooms: number; rooms?: { id: string; name: string; capacity?: number; price: string }[] } }>(`/host/lodgings/${publicId}`),
+
+  saveHost: (publicId: string | undefined, data: Record<string, unknown>) =>
+    publicId ? api.put<{ data: { id: string } }>(`/host/lodgings/${publicId}`, data)
+      : api.post<{ data: { id: string } }>('/host/lodgings', data),
   hostList: (params?: { page?: number }) =>
     api.get<PaginatedResponse<Lodging>>('/host/lodgings', { params }),
 

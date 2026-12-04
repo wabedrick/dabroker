@@ -47,12 +47,24 @@ class PropertyReportController extends Controller
             $query = DB::table('property_reports')->where('public_id', $id);
             $report = $query->lockForUpdate()->first();
             abort_unless($report, 404);
+            $property = Property::withTrashed()->findOrFail($report->property_id);
+            $reviewer = $request->user();
+            abort_if((int) $report->reported_by === (int) $reviewer->id || (int) $property->owner_id === (int) $reviewer->id,
+                403, 'An independent reviewer is required.');
+            if ($property->property_organization_id) {
+                $affiliated = \App\Models\PropertyOrganization::whereKey($property->property_organization_id)
+                    ->where(fn ($organization) => $organization->where('representative_id', $reviewer->id)
+                        ->orWhereHas('members', fn ($members) => $members->where('user_id', $reviewer->id)->whereNull('revoked_at')))->exists();
+                abort_if($affiliated, 403, 'A reviewer outside the organization is required.');
+            }
             abort_if(in_array($report->status, ['resolved', 'dismissed'], true), 409);
             $query->update([...$data, 'reviewed_by' => $request->user()->id, 'updated_at' => now()]);
             ModerationLog::create([
                 'moderatable_type' => Property::class, 'moderatable_id' => $report->property_id,
                 'performed_by' => $request->user()->id, 'action' => 'property_report_reviewed',
                 'previous_status' => $report->status, 'new_status' => $data['status'],
+                'reason' => $data['resolution'] ?? null,
+                'meta' => ['report_id' => $report->public_id],
             ]);
         });
 

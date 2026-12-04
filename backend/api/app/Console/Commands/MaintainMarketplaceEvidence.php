@@ -6,6 +6,7 @@ use App\Models\MarketplaceEvidence;
 use App\Models\MarketplaceVerification;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Log;
 
 class MaintainMarketplaceEvidence extends Command
 {
@@ -16,7 +17,7 @@ class MaintainMarketplaceEvidence extends Command
     public function handle(): int
     {
         $validFrom = now()->subDays(max(1, (int) config('marketplace.valid_days')));
-        $retainFrom = now()->subDays(max(1, (int) config('marketplace.retention_days')));
+        $retainFrom = MarketplaceVerification::evidenceRetentionCutoff();
         MarketplaceVerification::where('status', 'approved')->where('reviewed_at', '<=', $validFrom)
             ->update(['status' => 'expired']);
         MarketplaceVerification::whereIn('status', ['pending', 'under_review'])->where('created_at', '<=', $retainFrom)
@@ -27,11 +28,19 @@ class MaintainMarketplaceEvidence extends Command
         $failed = false;
         MarketplaceEvidence::whereIn('verification_id', $expiredCases)->chunkById(50, function ($documents) use (&$failed): void {
             foreach ($documents as $document) {
-                $disk = Storage::disk($document->disk);
-                if ($disk->delete($document->path)) {
-                    $document->delete();
-                } else {
+                try {
+                    $disk = Storage::disk($document->disk);
+                    if ($disk->delete($document->path)) {
+                        $document->delete();
+                    } else {
+                        $failed = true;
+                        Log::warning('Evidence deletion failed', ['document_id' => $document->public_id]);
+                    }
+                } catch (\Throwable $error) {
                     $failed = true;
+                    Log::warning('Evidence deletion failed', [
+                        'document_id' => $document->public_id, 'error_type' => $error::class,
+                    ]);
                 }
             }
         });

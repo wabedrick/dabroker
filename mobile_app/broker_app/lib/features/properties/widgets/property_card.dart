@@ -66,7 +66,7 @@ class _SalePropertyCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      'FOR SALE',
+                      ['Sponsored', 'Featured'].contains(property.metadata?['promotion_label']) ? '${property.metadata!['promotion_label']} · FOR SALE' : 'FOR SALE',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                             color: colorScheme.onSecondary,
                             fontWeight: FontWeight.bold,
@@ -243,7 +243,7 @@ class _RentPropertyCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      'FOR RENT',
+                      ['Sponsored', 'Featured'].contains(property.metadata?['promotion_label']) ? '${property.metadata!['promotion_label']} · FOR RENT' : 'FOR RENT',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                             color: colorScheme.onPrimary,
                             fontWeight: FontWeight.bold,

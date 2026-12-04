@@ -52,6 +52,7 @@ class BasePermissionsSeeder extends Seeder
             'admin.manage_settings',
             'marketplace.manage_rollout',
             'marketplace.manage_entitlements',
+            'marketplace.manage_billing',
             'admin.manage_admins',
         ];
 

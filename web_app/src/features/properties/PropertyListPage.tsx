@@ -1,5 +1,5 @@
 import React from 'react';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Search, SlidersHorizontal, MapPin, Plus, Heart, HeartOff, Bed, Bath, Ruler, X, CheckCircle } from 'lucide-react';
 import { propertiesApi } from '@/api/properties';
@@ -71,6 +71,7 @@ function PropertyCard({ property, onTap, isComparing, onCompareToggle }: { prope
           <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-surface-2)', color: 'var(--color-text-faint)', fontSize: '2.5rem' }}>🏠</div>
         )}
         <div className="property-card-badge">
+          {['Sponsored', 'Featured'].includes(String(property.metadata?.promotion_label)) && <span className="badge badge-warning">{String(property.metadata?.promotion_label)}</span>}
           <span className={`badge ${property.category === 'rent' ? 'badge-info' : 'badge-primary'}`}>
             {property.category === 'rent' ? 'For Rent' : 'For Sale'}
           </span>
@@ -241,6 +242,8 @@ export default function PropertyListPage() {
   const [search, setSearch] = React.useState('');
   const [showFilters, setShowFilters] = React.useState(false);
   const [compareList, setCompareList] = React.useState<string[]>([]);
+  const { data: featured = [] } = useQuery({ queryKey: ['promoted-properties', params],
+    queryFn: () => propertiesApi.promoted(params).then(r => r.data.data), staleTime: 60000 });
   const observerRef = React.useRef<HTMLDivElement>(null);
 
   const toggleCompare = (id: string) => {
@@ -348,6 +351,13 @@ export default function PropertyListPage() {
         </div>
 
         {/* Results */}
+        {featured.length > 0 && <section aria-label="Featured properties" style={{ marginBottom: 16 }}>
+          <p>Featured properties · sponsored placements</p>
+          <div style={{ display: 'flex', gap: 12, overflowX: 'auto' }}>{featured.map(property =>
+            <button key={property.id} className="card" style={{ minWidth: 180, padding: 12, textAlign: 'left' }} onClick={() => navigate(`/properties/${property.id}`)}>
+              <strong>{property.title}</strong><br />{property.city}
+            </button>)}</div>
+        </section>}
         {isLoading ? (
           <div className="property-grid">
             {Array.from({ length: 8 }).map((_, i) => <PropertyCardSkeleton key={i} />)}

@@ -1,11 +1,12 @@
 import React from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { authApi } from '@/api/auth';
 import { extractApiError } from '@/lib/utils';
 import toast from 'react-hot-toast';
+import { useAuthStore } from '@/store/authStore';
 
 type FormData = { otp: string; password: string; password_confirmation: string };
 
@@ -14,6 +15,7 @@ export default function ResetPasswordPage() {
   const location = useLocation();
   const { identifier = '' } = (location.state as { identifier?: string }) ?? {};
   const [showPwd, setShowPwd] = React.useState(false);
+  const signedIn = useAuthStore((s) => s.user !== null);
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>();
 
@@ -21,11 +23,13 @@ export default function ResetPasswordPage() {
     mutationFn: (data: FormData) =>
       authApi.resetPassword({ identifier, ...data }).then((r) => r.data),
     onSuccess: () => {
-      toast.success('Password reset! Please sign in.');
-      navigate('/auth/login');
+      toast.success(signedIn ? 'Password reset.' : 'Password reset! Please sign in.');
+      navigate(signedIn ? '/profile' : '/auth/login', { replace: true });
     },
     onError: (err) => toast.error(extractApiError(err)),
   });
+
+  if (!identifier) return <Navigate to="/auth/forgot-password" replace />;
 
   return (
     <div className="auth-layout">
@@ -40,7 +44,7 @@ export default function ResetPasswordPage() {
           <form onSubmit={handleSubmit((d) => mutate(d))} noValidate>
             <div className="form-group" style={{ marginBottom: 16 }}>
               <label className="form-label" htmlFor="rp-otp">Reset Code</label>
-              <input id="rp-otp" className={`form-control${errors.otp ? ' error' : ''}`} placeholder="6-digit code" inputMode="numeric" maxLength={6} {...register('otp', { required: 'Code is required' })} />
+              <input id="rp-otp" className={`form-control${errors.otp ? ' error' : ''}`} placeholder="6-digit code" autoComplete="one-time-code" inputMode="numeric" maxLength={6} {...register('otp', { required: 'Code is required', pattern: { value: /^\d{6}$/, message: 'Enter the six-digit code.' } })} />
               {errors.otp && <span className="form-error">{errors.otp.message}</span>}
             </div>
 
@@ -48,7 +52,7 @@ export default function ResetPasswordPage() {
               <label className="form-label" htmlFor="rp-pwd">New Password</label>
               <div className="input-wrapper">
                 <Lock className="input-icon" size={17} />
-                <input id="rp-pwd" type={showPwd ? 'text' : 'password'} className={`form-control${errors.password ? ' error' : ''}`} style={{ paddingRight: 44 }} placeholder="Min 8 characters" autoComplete="new-password" {...register('password', { required: 'Required', minLength: { value: 8, message: 'Min 8 characters' } })} />
+                <input id="rp-pwd" type={showPwd ? 'text' : 'password'} className={`form-control${errors.password ? ' error' : ''}`} style={{ paddingRight: 44 }} placeholder="Min 10 characters" autoComplete="new-password" {...register('password', { required: 'Required', minLength: { value: 10, message: 'Min 10 characters' } })} />
                 <button type="button" className="input-icon input-icon-right" onClick={() => setShowPwd((v) => !v)} tabIndex={-1}>
                   {showPwd ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
@@ -60,7 +64,7 @@ export default function ResetPasswordPage() {
               <label className="form-label" htmlFor="rp-confirm">Confirm Password</label>
               <div className="input-wrapper">
                 <Lock className="input-icon" size={17} />
-                <input id="rp-confirm" type="password" className={`form-control${errors.password_confirmation ? ' error' : ''}`} placeholder="Repeat password" autoComplete="new-password" {...register('password_confirmation', { required: 'Required' })} />
+                <input id="rp-confirm" type="password" className={`form-control${errors.password_confirmation ? ' error' : ''}`} placeholder="Repeat password" autoComplete="new-password" {...register('password_confirmation', { required: 'Required', validate: (value, form) => value === form.password || 'Passwords must match.' })} />
               </div>
               {errors.password_confirmation && <span className="form-error">{errors.password_confirmation.message}</span>}
             </div>

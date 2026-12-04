@@ -13,6 +13,13 @@ use Illuminate\Support\Facades\DB;
 
 class HostLodgingController extends Controller
 {
+    public function show(Lodging $lodging)
+    {
+        abort_unless($lodging->host_id === Auth::id(), 403);
+
+        return new LodgingResource($lodging->load(['media', 'rooms.media', 'propertyOrganization', 'ownershipReview']));
+    }
+
     public function index()
     {
         /** @var \App\Models\User $user */
@@ -20,7 +27,9 @@ class HostLodgingController extends Controller
 
         $lodgings = $user
             ->lodgings()
-            ->with(['media', 'rooms', 'host.roles', 'host.permissions'])
+            ->where(fn ($query) => $query->whereNull('property_organization_id')
+                ->orWhereHas('propertyOrganization', fn ($organization) => $organization->authorizedFor($user->id)))
+            ->with(['media', 'rooms', 'host.roles', 'host.permissions', 'ownershipReview', 'propertyOrganization'])
             ->latest()
             ->paginate(20);
 
@@ -29,9 +38,10 @@ class HostLodgingController extends Controller
 
     public function store(Request $request, MarketplaceVerificationService $verification)
     {
+        abort_if($request->user()->hasLegacyListingRole(), 403, 'Complete the legacy account review before adding a lodging.');
         $validated = $request->validate([
             'title' => 'required|string|max:255',
-            'type' => 'required|string|in:hotel,guest_house,lodge,resort,hostel,villa,cabin',
+            'type' => 'required|string|in:hotel,guest_house,lodge,resort,hostel,villa,cabin,apartment,campsite,bnb',
             'price_per_night' => 'required|numeric|min:0',
             'currency' => 'required|string|size:3',
             'max_guests' => 'required|integer|min:1',
@@ -62,7 +72,7 @@ class HostLodgingController extends Controller
         return new LodgingResource($lodging);
     }
 
-    public function update(Request $request, Lodging $lodging)
+    public function update(Request $request, Lodging $lodging, MarketplaceVerificationService $verification)
     {
         if ($lodging->host_id !== Auth::id()) {
             abort(403, 'Unauthorized');
@@ -70,7 +80,7 @@ class HostLodgingController extends Controller
 
         $validated = $request->validate([
             'title' => 'sometimes|string|max:255',
-            'type' => 'sometimes|string|in:hotel,guest_house,lodge,resort,hostel,villa,cabin',
+            'type' => 'sometimes|string|in:hotel,guest_house,lodge,resort,hostel,villa,cabin,apartment,campsite,bnb',
             'price_per_night' => 'sometimes|numeric|min:0',
             'currency' => 'sometimes|string|size:3',
             'max_guests' => 'sometimes|integer|min:1',
@@ -88,12 +98,15 @@ class HostLodgingController extends Controller
             'is_available' => 'sometimes|boolean',
         ]);
 
-        DB::transaction(function () use ($lodging, $validated): void {
+        DB::transaction(function () use ($lodging, $validated, $verification): void {
             $current = Lodging::query()->lockForUpdate()->findOrFail($lodging->id);
             $current->fill($validated);
-            if (config('marketplace.enforce_verification') && $current->status === 'approved'
-                && $current->isDirty(['country', 'city', 'address', 'latitude', 'longitude'])) {
+            if ($current->status === 'approved' && $current->isDirty(['country', 'city', 'address', 'latitude', 'longitude'])
+                && $verification->requiresVerification($current)) {
                 $current->forceFill(['status' => 'pending', 'approved_at' => null, 'approved_by' => null]);
+            }
+            if ($current->status === 'approved' && $current->is_available && $current->isDirty('is_available')) {
+                $verification->assertCanPublish($current);
             }
             $current->save();
         }, 3);

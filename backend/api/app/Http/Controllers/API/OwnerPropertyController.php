@@ -21,7 +21,9 @@ class OwnerPropertyController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $query = $request->user()
-            ->properties()
+            ->properties()->with(['ownershipReview', 'propertyOrganization'])
+            ->where(fn ($query) => $query->whereNull('property_organization_id')
+                ->orWhereHas('propertyOrganization', fn ($organization) => $organization->authorizedFor($request->user()->id)))
             ->latest();
 
         if ($request->filled('status')) {
@@ -38,6 +40,7 @@ class OwnerPropertyController extends Controller
     public function store(StorePropertyRequest $request, MarketplaceVerificationService $verification): JsonResponse
     {
         $this->authorize('create', Property::class);
+        abort_if($request->user()->hasLegacyListingRole(), 403, 'Complete the legacy account review before adding a listing.');
 
         $data = $request->validated();
         $organizationId = $request->validate(['organization' => 'nullable|uuid'])['organization'] ?? null;
@@ -60,17 +63,18 @@ class OwnerPropertyController extends Controller
             ->setStatusCode(201);
     }
 
-    public function update(UpdatePropertyRequest $request, Property $property, OwnerListingLimit $listingLimit): PropertyResource
+    public function update(UpdatePropertyRequest $request, Property $property, OwnerListingLimit $listingLimit, MarketplaceVerificationService $verification): PropertyResource
     {
-        $this->authorize('update', $property);
+        $data = $request->validated();
+        $ability = array_keys($data) === ['is_available'] ? 'updateAvailability' : 'update';
 
-        $property = DB::transaction(function () use ($request, $property, $listingLimit): Property {
+        $property = DB::transaction(function () use ($data, $ability, $property, $listingLimit, $verification): Property {
             $current = Property::whereKey($property->id)->lockForUpdate()->firstOrFail();
-            $this->authorize('update', $current);
+            $this->authorize($ability, $current);
             $wasActive = $current->status === PropertyStatus::Approved && $current->is_available;
-            $current->fill($request->validated());
-            if ($current->status === PropertyStatus::Approved && config('marketplace.enforce_verification')
-                && $current->isDirty(['country', 'city', 'address', 'latitude', 'longitude'])) {
+            $current->fill($data);
+            if ($current->status === PropertyStatus::Approved && $current->isDirty(['country', 'city', 'address', 'latitude', 'longitude'])
+                && $verification->requiresVerification($current)) {
                 $current->forceFill([
                     'status' => PropertyStatus::Pending,
                     'verified_at' => null,
@@ -80,6 +84,9 @@ class OwnerPropertyController extends Controller
             }
             if ($current->status === PropertyStatus::Approved) {
                 $listingLimit->assertCanPublish($current, $wasActive && ! $current->isDirty('country'));
+                if (! $wasActive && $current->is_available) {
+                    $verification->assertCanPublish($current);
+                }
             }
             $current->save();
 

@@ -81,3 +81,14 @@ The rollout database flags require no new secrets. The
 false and serve as defaults when no database override applies. Configure
 evidence storage and OTP before accepting identity documents. Any future
 live checkout integration must require separately approved credentials.
+
+`MARKETPLACE_EVIDENCE_RETENTION_DAYS` controls evidence access and scheduled
+deletion from the original submission date (minimum one day). The mobile
+verification form displays this server value before submission. Review and
+audit records remain after document deletion.
+
+`MARKETPLACE_EVIDENCE_CONSENT_VERSION` defaults to `v1`. Increment it when
+publishing changed evidence collection terms, including retention changes.
+Clients must submit the current version after an increment; missing or stale
+versions receive validation errors. Deploy the mobile disclosure before
+changing the version, since older clients need updating to accept new terms.

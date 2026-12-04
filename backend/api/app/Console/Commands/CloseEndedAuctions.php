@@ -30,6 +30,7 @@ class CloseEndedAuctions extends Command
     {
         $now = now();
         Auction::query()->where('status', 'scheduled')
+            ->whereHas('property', fn ($query) => $query->approved()->where('is_available', true))
             ->where('start_time', '<=', $now)->where('end_time', '>', $now)
             ->update(['status' => 'active']);
 

@@ -8,6 +8,7 @@ use App\Models\MarketplaceVerification;
 use App\Models\ModerationLog;
 use App\Models\Property;
 use App\Models\PropertyOrganization;
+use App\Models\PropertyOrganizationMember;
 use App\Models\User;
 use App\Services\MarketplaceVerificationService;
 use App\Services\OtpService;
@@ -32,6 +33,10 @@ class MarketplaceVerificationController extends Controller
             'phone' => $verification->verifiedContact($user, 'phone'),
             'email' => $verification->verifiedContact($user, 'email'),
         ];
+        $cases['evidence_policy'] = [
+            'version' => config('marketplace.consent_version', 'v1'),
+            'retention_days' => max(1, (int) config('marketplace.retention_days', 365)),
+        ];
         return response()->json($cases)->header('Cache-Control', 'private, no-store');
     }
 
@@ -50,23 +55,53 @@ class MarketplaceVerificationController extends Controller
                         'country' => $listing->country, 'city' => $listing->city, 'address' => $listing->address,
                         'latitude' => $listing->latitude, 'longitude' => $listing->longitude,
                     ] : null,
-                    'possible_duplicates' => $listing instanceof Property ? $this->duplicateCandidates($listing) : [],
+                    'possible_duplicates' => $listing ? $this->duplicateCandidates($listing) : [],
                 ];
             });
 
         return response()->json($cases)->header('Cache-Control', 'private, no-store');
     }
 
-    private function duplicateCandidates(Property $property): array
+    private function duplicateCandidates(Property|Lodging $listing): array
     {
-        if (blank($property->address)) {
+        $hasCoordinates = $listing->latitude !== null && $listing->longitude !== null;
+        if (blank($listing->address) && ! $hasCoordinates) {
             return [];
         }
 
-        return Property::query()->whereKeyNot($property->id)->where('country', $property->country)
-            ->whereRaw('LOWER(TRIM(city)) = ?', [Str::lower(trim((string) $property->city))])
-            ->whereRaw('LOWER(TRIM(address)) = ?', [Str::lower(trim((string) $property->address))])
-            ->limit(10)->get(['public_id', 'title'])->toArray();
+        return $listing->newQuery()->whereKeyNot($listing->id)->where('country', $listing->country)
+            ->where(function ($matches) use ($listing, $hasCoordinates) {
+                if (filled($listing->address)) {
+                    $matches->where(fn ($address) => $address
+                        ->whereRaw('LOWER(TRIM(city)) = ?', [Str::lower(trim((string) $listing->city))])
+                        ->whereRaw('LOWER(TRIM(address)) = ?', [Str::lower(trim((string) $listing->address))]));
+                }
+                if ($hasCoordinates) {
+                    $matches->orWhere(fn ($location) => $location
+                        ->whereBetween('latitude', [$listing->latitude - 0.0002, $listing->latitude + 0.0002])
+                        ->whereBetween('longitude', [$listing->longitude - 0.0002, $listing->longitude + 0.0002]));
+                }
+            })
+            ->orderBy('id')->limit(10)->get(['public_id', 'title'])
+            ->map(fn ($candidate) => $candidate->only(['public_id', 'title']))->all();
+    }
+
+    private function ownedListing(string $kind, string $subject, User $actor, MarketplaceVerificationService $verification): Property|Lodging
+    {
+        $listing = $kind === 'property'
+            ? Property::where('public_id', $subject)->where('owner_id', $actor->id)->firstOrFail()
+            : Lodging::where('public_id', $subject)->where('host_id', $actor->id)->firstOrFail();
+        if ($listing->property_organization_id) {
+            abort_unless($verification->organizationCanList($listing->propertyOrganization, $actor), 403);
+        }
+        return $listing;
+    }
+
+    public function requirements(Request $request, string $kind, string $subject, MarketplaceVerificationService $verification)
+    {
+        $listing = $this->ownedListing($kind, $subject, $request->user(), $verification);
+        return response()->json(['data' => $verification->ownershipRequirements($listing)])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function submit(Request $request, MarketplaceVerificationService $verification)
@@ -76,21 +111,24 @@ class MarketplaceVerificationController extends Controller
             'subject' => 'required_unless:kind,identity|nullable|uuid',
             'employee_id' => 'required_if:kind,authorization|integer',
             'consent' => 'accepted',
+            'consent_version' => [\Illuminate\Validation\Rule::requiredIf(config('marketplace.consent_version', 'v1') !== 'v1'), 'string', \Illuminate\Validation\Rule::in([config('marketplace.consent_version', 'v1')])],
             'notes' => 'nullable|string|max:1500',
             'documents' => 'required|array|min:1|max:4',
             'documents.*' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ]);
 
         $actor = $request->user();
-        abort_if($actor->hasRole('broker') && $data['kind'] === 'authorization', 403);
-        $attrs = ['submitted_by' => $actor->id, 'kind' => $data['kind'], 'notes' => $data['notes'] ?? null, 'consent_version' => 'v1'];
+        abort_if($data['kind'] === 'authorization' && $actor->hasLegacyListingRole(), 403);
+        $attrs = ['submitted_by' => $actor->id, 'kind' => $data['kind'], 'notes' => $data['notes'] ?? null, 'consent_version' => config('marketplace.consent_version', 'v1')];
         if ($data['kind'] === 'identity') {
             $attrs['subject_fingerprint'] = $verification->identityFingerprint($actor);
         }
         if (in_array($data['kind'], ['property', 'lodging'], true)) {
-            $listing = $data['kind'] === 'property'
-                ? Property::where('public_id', $data['subject'])->where('owner_id', $actor->id)->firstOrFail()
-                : Lodging::where('public_id', $data['subject'])->where('host_id', $actor->id)->firstOrFail();
+            $listing = $this->ownedListing($data['kind'], $data['subject'], $actor, $verification);
+            $minimum = $verification->ownershipRequirements($listing)['minimum_documents'];
+            if (count($data['documents']) < $minimum) {
+                throw ValidationException::withMessages(['documents' => "Select at least {$minimum} supporting documents for this listing."]);
+            }
             $attrs[$data['kind'].'_id'] = $listing->id;
             $attrs['kind'] = 'ownership';
             $attrs['subject_fingerprint'] = $verification->listingFingerprint($listing);
@@ -139,11 +177,16 @@ class MarketplaceVerificationController extends Controller
             'status' => 'required|in:under_review,approved,rejected,suspended',
             'reason' => 'required_if:status,rejected,suspended|nullable|string|max:1000',
             'location_confirmed' => 'sometimes|boolean',
+            'inspected_on' => 'required_with:inspection_document|nullable|date_format:Y-m-d|before_or_equal:today',
+            'inspection_document' => 'required_with:inspected_on|nullable|uuid',
         ]);
         $case = DB::transaction(function () use ($id, $data, $request, $verification) {
             $case = MarketplaceVerification::where('public_id', $id)->lockForUpdate()->firstOrFail();
             $actor = $request->user();
-            abort_if((int) $case->submitted_by === (int) $actor->id, 403, 'A separate reviewer is required.');
+            $this->requireIndependentReviewer($case, $actor);
+            if (in_array($data['status'], ['approved', 'under_review'], true)) {
+                abort_unless($case->evidenceRetained(), 409, 'Evidence retention has ended. A new submission is required.');
+            }
             $allowed = match ($case->status) {
                 'pending' => ['under_review', 'approved', 'rejected'],
                 'under_review' => ['approved', 'rejected'],
@@ -160,6 +203,14 @@ class MarketplaceVerificationController extends Controller
                     409, 'The listing changed after this evidence was submitted.');
             }
             $previous = $case->status;
+            if (isset($data['inspected_on'])) {
+                if ($case->kind !== 'ownership' || $data['status'] !== 'approved'
+                    || ! $case->evidence()->where('public_id', $data['inspection_document'])->exists()) {
+                    throw ValidationException::withMessages(['inspection_document' => 'Select an inspection report from this ownership case when approving it.']);
+                }
+                $case->inspected_on = $data['inspected_on'];
+                $case->inspection_document = $data['inspection_document'];
+            }
             $previousReview = $case->reviewed_at;
             $case->update([
                 'status' => $data['status'], 'reviewed_by' => $actor->id,
@@ -179,12 +230,13 @@ class MarketplaceVerificationController extends Controller
     public function download(Request $request, string $id, string $evidence)
     {
         $case = MarketplaceVerification::where('public_id', $id)->firstOrFail();
-        abort_if((int) $case->submitted_by === (int) $request->user()->id, 403);
+        $this->requireIndependentReviewer($case, $request->user());
+        abort_unless($case->evidenceRetained(), 404);
         $document = $case->evidence()->where('public_id', $evidence)->firstOrFail();
         $contents = Storage::disk($document->disk)->get($document->path);
         abort_if($contents === null, 404);
         $plain = Crypt::decryptString($contents);
-        $this->audit($case, $request->user()->id, 'marketplace_evidence_accessed');
+        $this->audit($case, $request->user()->id, 'marketplace_evidence_accessed', meta: ['document_id' => $document->public_id]);
 
         $extension = match ($document->content_type) {
             'application/pdf' => 'pdf',
@@ -262,6 +314,24 @@ class MarketplaceVerificationController extends Controller
         };
     }
 
+    private function requireIndependentReviewer(MarketplaceVerification $case, User $actor): void
+    {
+        abort_if((int) $case->submitted_by === (int) $actor->id, 403, 'A separate reviewer is required.');
+        if ($case->member_id) {
+            abort_if(PropertyOrganizationMember::whereKey($case->member_id)->where('user_id', $actor->id)->exists(),
+                403, 'A separate reviewer is required for employee authorization.');
+        }
+        $organizationId = $case->organization_id ?? $case->property?->property_organization_id
+            ?? $case->lodging?->property_organization_id;
+        if ($organizationId) {
+            $affiliated = PropertyOrganization::whereKey($organizationId)->where(function ($query) use ($actor) {
+                $query->where('representative_id', $actor->id)
+                    ->orWhereHas('members', fn ($members) => $members->where('user_id', $actor->id)->whereNull('revoked_at'));
+            })->exists();
+            abort_if($affiliated, 403, 'An independent reviewer outside the organization is required.');
+        }
+    }
+
     private function summary(MarketplaceVerification $case): array
     {
         return [
@@ -269,18 +339,19 @@ class MarketplaceVerificationController extends Controller
             'submitted_by' => $case->submitted_by, 'property_id' => $case->property_id,
             'lodging_id' => $case->lodging_id, 'organization_id' => $case->organization_id,
             'member_id' => $case->member_id, 'notes' => $case->notes, 'decision_reason' => $case->decision_reason,
-            'documents' => $case->evidence->pluck('public_id'), 'submitted_at' => $case->created_at,
+            'documents' => $case->evidenceRetained() ? $case->evidence->pluck('public_id') : [], 'submitted_at' => $case->created_at,
             'reviewed_at' => $case->reviewed_at,
             'expires_at' => $case->status === 'approved' ? $case->reviewed_at?->copy()->addDays((int) config('marketplace.valid_days')) : null,
         ];
     }
 
-    private function audit(MarketplaceVerification $case, int $actor, string $action, ?string $previous = null, ?string $next = null): void
+    private function audit(MarketplaceVerification $case, int $actor, string $action, ?string $previous = null, ?string $next = null, array $meta = []): void
     {
         ModerationLog::create([
             'moderatable_type' => MarketplaceVerification::class, 'moderatable_id' => $case->id,
             'moderatable_public_id' => $case->public_id, 'performed_by' => $actor,
             'action' => $action, 'previous_status' => $previous, 'new_status' => $next,
+            'meta' => $meta,
         ]);
     }
 }

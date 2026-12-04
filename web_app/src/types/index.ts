@@ -22,6 +22,8 @@ export interface AuthState {
   token: string | null;
 }
 
+export type ProfileUpdate = Partial<Pick<User, 'name' | 'email' | 'phone'>>;
+
 export interface LoginRequest {
   identifier: string;
   password: string;
@@ -34,7 +36,7 @@ export interface RegisterRequest {
   country_code: string;
   password: string;
   password_confirmation: string;
-  preferred_role: 'buyer' | 'seller' | 'host';
+  preferred_role: 'buyer' | 'seller' | 'host' | 'professional';
 }
 
 export interface OtpVerifyRequest {
@@ -87,6 +89,7 @@ export interface PriceHistoryEntry {
 }
 
 export interface Property {
+  identity_checks?: { identity_verified: boolean; organization_verified: boolean; physically_inspected?: boolean };
   id: string;
   slug: string;
   title: string;
@@ -158,6 +161,9 @@ export interface LodgingRoom {
 }
 
 export interface Lodging {
+  status?: string;
+  identity_checks?: Property['identity_checks'];
+  ownership_evidence_reviewed?: boolean;
   id: number;
   slug: string;
   title: string;

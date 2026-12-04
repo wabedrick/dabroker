@@ -16,6 +16,7 @@ import { useAuthStore } from '@/store/authStore';
 import { formatPrice, formatTimeAgo, extractApiError, capitalize } from '@/lib/utils';
 import type { Property } from '@/types';
 import toast from 'react-hot-toast';
+import { viewingRequestMessage } from './viewingRequest';
 
 const PropertyMap = React.lazy(() =>
   import('@/components/shared/PropertyMap').catch(() => ({ default: () => <div style={{ height: 300, background: 'var(--color-surface-2)', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-faint)' }}>Map unavailable</div> }))
@@ -63,6 +64,8 @@ export default function PropertyDetailPage() {
   const [descExpanded, setDescExpanded] = useState(false);
   const [showInquiry, setShowInquiry] = useState(false);
   const [inquiryMsg, setInquiryMsg] = useState('');
+  const [requestViewing, setRequestViewing] = useState(false);
+  const [visitTime, setVisitTime] = useState('');
   const [currentSlide, setCurrentSlide] = useState(1);
 
   const { data: propertyResponse, isLoading, isError } = useQuery<any>({
@@ -92,11 +95,16 @@ export default function PropertyDetailPage() {
   });
 
   const { mutate: sendInquiry, isPending: isSending } = useMutation({
-    mutationFn: () => propertiesApi.contact(property!.id, { message: inquiryMsg }).then((r) => r.data),
+    mutationFn: async () => {
+      const message = requestViewing ? viewingRequestMessage(visitTime, inquiryMsg) : inquiryMsg.trim();
+      return (await propertiesApi.contact(property!.id, { message })).data;
+    },
     onSuccess: () => {
-      toast.success('Message sent! The owner will contact you.');
+      toast.success(requestViewing ? 'Viewing request sent to the owner.' : 'Message sent to the owner.');
       setShowInquiry(false);
       setInquiryMsg('');
+      setRequestViewing(false);
+      setVisitTime('');
     },
     onError: (err) => toast.error(extractApiError(err)),
   });
@@ -281,6 +289,9 @@ export default function PropertyDetailPage() {
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+            {property.identity_checks?.physically_inspected && <span className="badge badge-success">Physically inspected</span>}
+            {property.identity_checks?.identity_verified && <span className="badge badge-success">Listing manager identity verified</span>}
+            {property.identity_checks?.organization_verified && <span className="badge badge-success">Owning organization verified</span>}
             {property.verified_at && <span className="badge badge-success" style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 8px' }}><CheckCircle size={12} /> Ownership evidence reviewed</span>}
             {property.updated_at && <span className="badge badge-muted" style={{ padding: '4px 8px' }}>Updated {formatTimeAgo(property.updated_at)}</span>}
           </div>
@@ -594,11 +605,21 @@ export default function PropertyDetailPage() {
           <div style={{ flex: 1, position: 'relative' }}>
             {showInquiry ? (
               <div style={{ position: 'absolute', bottom: '100%', left: 0, right: 0, background: 'var(--color-surface)', padding: 20, borderRadius: '24px 24px 0 0', boxShadow: '0 -10px 40px rgba(0,0,0,0.15)', border: '1px solid var(--color-surface-2)', borderBottom: 'none' }}>
-                <h4 style={{ marginBottom: 12, fontSize: '1.2rem' }}>Contact Owner</h4>
+                <label>Enquiry type <select disabled={isSending} value={requestViewing ? 'viewing' : 'message'}
+                  onChange={(event) => setRequestViewing(event.target.value === 'viewing')}>
+                  <option value="message">Message the owner</option>
+                  <option value="viewing">Request a free viewing</option>
+                </select></label>
+                {requestViewing && <label>Preferred time in your time zone
+                  <input className="form-control" type="datetime-local" value={visitTime} disabled={isSending}
+                    onChange={(event) => setVisitTime(event.target.value)} />
+                </label>}
                 <textarea
                   className="form-control"
                   rows={4}
-                  placeholder={`Tell the owner what interests you about "${property.title}"...`}
+                  aria-label={requestViewing ? 'Optional viewing notes' : 'Message to the owner'}
+                  maxLength={1000}
+                  placeholder={requestViewing ? 'Optional viewing notes' : `Tell the owner what interests you about "${property.title}"...`}
                   value={inquiryMsg}
                   onChange={(e) => setInquiryMsg(e.target.value)}
                   style={{ resize: 'none', marginBottom: 16, borderRadius: 12 }}
@@ -608,10 +629,10 @@ export default function PropertyDetailPage() {
                   <button
                     className="btn btn-primary"
                     style={{ flex: 1 }}
-                    disabled={!inquiryMsg.trim() || isSending}
+                    disabled={isSending || (requestViewing ? !visitTime : !inquiryMsg.trim())}
                     onClick={() => sendInquiry()}
                   >
-                    {isSending ? 'Sending...' : 'Send'}
+                    {isSending ? 'Sending...' : requestViewing ? 'Request viewing' : 'Send'}
                   </button>
                 </div>
               </div>

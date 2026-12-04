@@ -14,6 +14,7 @@ class NotificationCounterController extends Controller
         $user = $request->user();
 
         $unreadInquiries = $user->receivedPropertyInquiries()
+            ->managedBy($user->id)
             ->whereNull('read_at')
             ->count();
 
@@ -28,9 +29,7 @@ class NotificationCounterController extends Controller
 
         $savedFavorites = $user->favoriteProperties()->count();
 
-        $pendingReservations = \App\Models\Booking::whereHas('lodging', function ($q) use ($user) {
-            $q->where('host_id', $user->id);
-        })->where('status', 'pending')->count();
+        $pendingReservations = \App\Models\Booking::managedBy($user->id)->where('status', 'pending')->count();
 
         $confirmedBookings = \App\Models\Booking::where('user_id', $user->id)
             ->where('status', 'confirmed')

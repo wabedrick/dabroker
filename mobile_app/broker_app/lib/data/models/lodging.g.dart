@@ -6,6 +6,19 @@ part of 'lodging.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
+LodgingHost _$LodgingHostFromJson(Map<String, dynamic> json) => LodgingHost(
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  isSuperhost: json['is_superhost'] as bool? ?? false,
+);
+
+Map<String, dynamic> _$LodgingHostToJson(LodgingHost instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'name': instance.name,
+      'is_superhost': instance.isSuperhost,
+    };
+
 _Lodging _$LodgingFromJson(Map<String, dynamic> json) => _Lodging(
   id: _idFromJson(json['id']),
   hostId: (json['host_id'] as num?)?.toInt(),
@@ -38,7 +51,14 @@ _Lodging _$LodgingFromJson(Map<String, dynamic> json) => _Lodging(
       : DateTime.parse(json['approved_at'] as String),
   host: json['host'] == null
       ? null
-      : User.fromJson(json['host'] as Map<String, dynamic>),
+      : LodgingHost.fromJson(json['host'] as Map<String, dynamic>),
+  identityChecks: json['identity_checks'] == null
+      ? null
+      : ListingIdentityChecks.fromJson(
+          json['identity_checks'] as Map<String, dynamic>,
+        ),
+  ownershipEvidenceReviewed:
+      json['ownership_evidence_reviewed'] as bool? ?? false,
   media: _mediaFromJson(json['media']),
   rooms: (json['rooms'] as List<dynamic>?)
       ?.map((e) => LodgingRoom.fromJson(e as Map<String, dynamic>))
@@ -81,6 +101,8 @@ Map<String, dynamic> _$LodgingToJson(_Lodging instance) => <String, dynamic>{
   'published_at': instance.publishedAt?.toIso8601String(),
   'approved_at': instance.approvedAt?.toIso8601String(),
   'host': instance.host?.toJson(),
+  'identity_checks': instance.identityChecks?.toJson(),
+  'ownership_evidence_reviewed': instance.ownershipEvidenceReviewed,
   'media': instance.media?.map((e) => e.toJson()).toList(),
   'rooms': instance.rooms?.map((e) => e.toJson()).toList(),
   'created_at': instance.createdAt?.toIso8601String(),

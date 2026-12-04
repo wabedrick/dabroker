@@ -22,6 +22,8 @@ class Property extends Model implements HasMedia
     use Searchable;
     use SoftDeletes;
 
+    public function promotions() { return $this->hasMany(ListingPromotion::class); }
+
     protected $fillable = [
         'property_organization_id',
         'public_id',
@@ -97,6 +99,12 @@ class Property extends Model implements HasMedia
     public function propertyOrganization()
     {
         return $this->belongsTo(PropertyOrganization::class);
+    }
+
+    public function ownershipReview()
+    {
+        return $this->hasOne(MarketplaceVerification::class)->ofMany(['id' => 'max'],
+            fn ($query) => $query->where('kind', 'ownership'));
     }
 
     public function owner()

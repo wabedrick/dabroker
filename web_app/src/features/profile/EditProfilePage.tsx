@@ -1,5 +1,4 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useMutation } from '@tanstack/react-query';
 import { ArrowLeft, Loader2 } from 'lucide-react';
@@ -7,19 +6,20 @@ import { useAuthStore } from '@/store/authStore';
 import { authApi } from '@/api/auth';
 import { extractApiError } from '@/lib/utils';
 import toast from 'react-hot-toast';
-
-type FormData = { name: string; email?: string; phone?: string; password?: string; password_confirmation?: string };
+import type { ProfileUpdate } from '@/types';
+import { profileChanges, type ProfileFields } from './profileChanges';
 
 export default function EditProfilePage() {
   const navigate = useNavigate();
   const { user, setUser } = useAuthStore();
 
-  const { register, handleSubmit, formState: { errors, isDirty } } = useForm<FormData>({
+  const canEditEmail = user?.roles.includes('super_admin') ?? false;
+  const { register, handleSubmit, setError, formState: { errors, isDirty, defaultValues } } = useForm<ProfileFields>({
     defaultValues: { name: user?.name ?? '', email: user?.email ?? '', phone: user?.phone ?? '' },
   });
 
   const { mutate, isPending } = useMutation({
-    mutationFn: (data: FormData) => authApi.updateProfile(data).then((r) => r.data),
+    mutationFn: (data: ProfileUpdate) => authApi.updateProfile(data).then((r) => r.data),
     onSuccess: (updated) => {
       setUser(updated);
       toast.success('Profile updated!');
@@ -30,6 +30,19 @@ export default function EditProfilePage() {
 
   if (!user) return null;
 
+  function save(values: ProfileFields) {
+    const result = profileChanges(values, defaultValues ?? {}, canEditEmail);
+    const invalid = Object.keys(result.errors) as (keyof ProfileFields)[];
+    if (invalid.length) {
+      for (const field of invalid) {
+        setError(field, { message: result.errors[field] }, { shouldFocus: field === invalid[0] });
+      }
+      return;
+    }
+    if (Object.keys(result.changes).length) mutate(result.changes);
+    else navigate('/profile');
+  }
+
   return (
     <div className="page-content page-enter">
       <div className="container" style={{ maxWidth: 560 }}>
@@ -39,36 +52,29 @@ export default function EditProfilePage() {
         </div>
 
         <div className="card" style={{ padding: 28 }}>
-          <form onSubmit={handleSubmit((d) => mutate(d))} noValidate>
+          <form onSubmit={handleSubmit(save)} noValidate>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <div className="form-group">
                 <label className="form-label" htmlFor="ep-name">Full Name</label>
-                <input id="ep-name" className={`form-control${errors.name ? ' error' : ''}`} {...register('name', { required: 'Name is required' })} />
+                <input id="ep-name" className={`form-control${errors.name ? ' error' : ''}`} aria-invalid={!!errors.name} {...register('name')} />
                 {errors.name && <span className="form-error">{errors.name.message}</span>}
               </div>
 
               <div className="form-group">
                 <label className="form-label" htmlFor="ep-email">Email</label>
-                <input id="ep-email" type="email" className="form-control" {...register('email')} />
+                <input id="ep-email" type="email" className={`form-control${errors.email ? ' error' : ''}`} readOnly={!canEditEmail} aria-invalid={!!errors.email} {...register('email')} />
+                {!canEditEmail && <small>Only the main admin can change email addresses.</small>}
+                {errors.email && <span className="form-error">{errors.email.message}</span>}
               </div>
 
               <div className="form-group">
                 <label className="form-label" htmlFor="ep-phone">Phone</label>
-                <input id="ep-phone" type="tel" className="form-control" placeholder="+256..." {...register('phone')} />
+                <input id="ep-phone" type="tel" className={`form-control${errors.phone ? ' error' : ''}`} placeholder="+256..." aria-invalid={!!errors.phone} {...register('phone')} />
+                {errors.phone && <span className="form-error">{errors.phone.message}</span>}
               </div>
 
               <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: 18 }}>
-                <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 16 }}>Change password (leave blank to keep current)</p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="ep-pwd">New Password</label>
-                    <input id="ep-pwd" type="password" className="form-control" placeholder="Min 8 characters" autoComplete="new-password" {...register('password')} />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="ep-confirm">Confirm New Password</label>
-                    <input id="ep-confirm" type="password" className="form-control" placeholder="Repeat new password" autoComplete="new-password" {...register('password_confirmation')} />
-                  </div>
-                </div>
+                <Link to="/auth/forgot-password">Reset password</Link>
               </div>
 
               <div style={{ display: 'flex', gap: 10, paddingTop: 4 }}>

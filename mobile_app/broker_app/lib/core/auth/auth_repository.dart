@@ -33,9 +33,6 @@ class AuthRepository {
         'preferred_role': preferredRole ?? 'buyer',
       });
 
-      // Save user data
-      await _storage.saveUser(authResponse.data.toJson());
-
       return authResponse;
     } catch (e) {
       throw ApiErrorHandler.getErrorMessage(e);
@@ -54,9 +51,11 @@ class AuthRepository {
       });
 
       // Save token and user data
-      if (authResponse.token != null) {
-        await _dioClient.setAuthToken(authResponse.token!);
+      final token = authResponse.token;
+      if (token == null || token.trim().isEmpty) {
+        throw StateError('Sign-in did not return a session. Please try again.');
       }
+      await _storage.saveAuthToken(token);
 
       await _storage.saveUser(authResponse.data.toJson());
 
@@ -72,18 +71,11 @@ class AuthRepository {
     required String purpose,
   }) async {
     try {
-      final response = await _apiClient.verifyOtp({
+      await _apiClient.verifyOtp({
         'identifier': identifier,
         'otp': otp,
         'purpose': purpose,
       });
-
-      // Update user data after verification
-      final data = response['data'];
-      if (data != null && data is Map<String, dynamic>) {
-        final user = User.fromJson(data);
-        await _storage.saveUser(user.toJson());
-      }
     } catch (e) {
       throw ApiErrorHandler.getErrorMessage(e);
     }
@@ -105,13 +97,13 @@ class AuthRepository {
 
   Future<void> logout() async {
     try {
-      if (await _dioClient.isAuthenticated) {
+      if (await _storage.isLoggedIn) {
         await _apiClient.logout();
       }
     } catch (e) {
       // Continue with local logout even if API call fails
     } finally {
-      await _dioClient.clearAuthToken();
+      await _storage.clearAuthToken();
       await _storage.clearUser();
     }
   }
@@ -125,6 +117,15 @@ class AuthRepository {
     } catch (e) {
       throw ApiErrorHandler.getErrorMessage(e);
     }
+  }
+
+  Future<User> enableOwnerCapability(String capability) async {
+    try {
+      await _dioClient.dio.post('/marketplace/owner-capabilities', data: {'capability': capability});
+    } catch (error) {
+      throw ApiErrorHandler.getErrorMessage(error);
+    }
+    return getProfile();
   }
 
   Future<User> updateProfile(Map<String, dynamic> data) async {

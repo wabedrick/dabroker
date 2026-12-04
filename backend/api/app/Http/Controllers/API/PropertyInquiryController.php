@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 
 class PropertyInquiryController extends Controller
 {
@@ -24,7 +25,7 @@ class PropertyInquiryController extends Controller
             ->with(['property:id,public_id,title,status', 'owner:id,name,preferred_role', 'sender:id,name,preferred_role'])
             ->where(function ($query) use ($userId) {
                 $query->where('sender_id', $userId)
-                    ->orWhere('owner_id', $userId);
+                    ->orWhere(fn ($manager) => $manager->managedBy($userId));
             })
             ->latest()
             ->paginate((int) $request->integer('per_page', 15));
@@ -37,7 +38,7 @@ class PropertyInquiryController extends Controller
         $userId = $request->user()->id;
 
         abort_if(
-            $inquiry->sender_id !== $userId && $inquiry->owner_id !== $userId,
+            $inquiry->sender_id !== $userId && ($inquiry->owner_id !== $userId || ! $inquiry->managerHasAccess()),
             403,
             'You do not have access to this inquiry.'
         );
@@ -65,27 +66,31 @@ class PropertyInquiryController extends Controller
 
         $data = $request->validated();
         $contactMethod = $data['contact_method'] ?? 'app';
-        $contactValue = $data['contact_value'] ?? $request->user()->email ?? $request->user()->phone;
+        $sender = $request->user();
+        $contactValue = $contactMethod === 'app' ? null : ($data['contact_value'] ?? $sender->{$contactMethod});
 
-        $inquiry = PropertyInquiry::create([
-            'property_id' => $property->id,
-            'owner_id' => $property->owner_id,
-            'sender_id' => $request->user()->id,
-            'contact_method' => $contactMethod,
-            'contact_value' => $contactValue,
-            'message' => $data['message'],
-            'metadata' => $data['metadata'] ?? null,
-            'status' => PropertyInquiry::STATUS_OPEN,
-            'buyer_read_at' => now(),
-        ]);
+        $inquiry = DB::transaction(function () use ($property, $sender, $data, $contactMethod, $contactValue) {
+            $message = [
+                'sender_id' => $sender->id,
+                'message' => $data['message'],
+                'metadata' => $data['metadata'] ?? null,
+            ];
+            $inquiry = PropertyInquiry::create([
+                ...$message,
+                'property_id' => $property->id,
+                'owner_id' => $property->owner_id,
+                'contact_method' => $contactMethod,
+                'contact_value' => $contactValue,
+                'status' => PropertyInquiry::STATUS_OPEN,
+                'buyer_read_at' => now(),
+            ]);
+            $inquiry->messages()->create($message);
+            abort_unless($inquiry->managerHasAccess(), 409, 'The listing currently has no authorized contact.');
+            $property->owner->notify(new NewPropertyInquiryNotification($inquiry));
+            app(\App\Services\ListingPromotionService::class)->record($property, 'enquiries', $sender->id);
 
-        $inquiry->messages()->create([
-            'sender_id' => $request->user()->id,
-            'message' => $data['message'],
-            'metadata' => $data['metadata'] ?? null,
-        ]);
-
-        optional($property->owner)->notify(new NewPropertyInquiryNotification($inquiry));
+            return $inquiry;
+        }, 3);
 
         Log::info('property_inquiry.submitted', [
             'inquiry_id' => $inquiry->public_id,

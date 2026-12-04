@@ -17,7 +17,7 @@ class OwnerPropertyInquiryController extends Controller
 
         $query = PropertyInquiry::query()
             ->with(['property:id,public_id,title,status', 'sender:id,name,preferred_role'])
-            ->where('owner_id', $user->id)
+            ->managedBy($user->id)
             ->latest();
 
         if ($status = $request->string('status')->toString()) {
@@ -56,6 +56,6 @@ class OwnerPropertyInquiryController extends Controller
 
     private function authorizeInquiry(int $ownerId, PropertyInquiry $inquiry): void
     {
-        abort_if($inquiry->owner_id !== $ownerId, 403, 'You do not have access to this inquiry.');
+        abort_if($inquiry->owner_id !== $ownerId || ! $inquiry->managerHasAccess(), 403, 'You do not have access to this inquiry.');
     }
 }

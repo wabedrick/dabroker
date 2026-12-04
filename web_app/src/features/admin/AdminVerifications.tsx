@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/axios';
 import { extractApiError } from '@/lib/utils';
@@ -22,6 +23,8 @@ function CaseReview({ item }: { item: Verification }) {
   const [status, setStatus] = useState('under_review');
   const [reason, setReason] = useState('');
   const [location, setLocation] = useState(false);
+  const [inspectionDocument, setInspectionDocument] = useState('');
+  const [inspectedOn, setInspectedOn] = useState('');
   const [downloadError, setDownloadError] = useState('');
   const decisions = item.status === 'pending'
     ? ['under_review', 'approved', 'rejected']
@@ -31,6 +34,7 @@ function CaseReview({ item }: { item: Verification }) {
   const submit = useMutation({
     mutationFn: () => api.patch('/admin/marketplace/verifications/' + item.id, {
       status: selected, reason: reason.trim() || undefined, location_confirmed: location,
+      ...(selected === 'approved' && inspectionDocument && { inspection_document: inspectionDocument, inspected_on: inspectedOn }),
     }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['marketplace-verifications'] }),
   });
@@ -78,6 +82,14 @@ function CaseReview({ item }: { item: Verification }) {
         <input type="checkbox" required checked={location} onChange={(event) => setLocation(event.target.checked)} />
         Evidence reviewed and listing location confirmed
       </label>}
+      {item.kind === 'ownership' && selected === 'approved' && <div>
+        <label>Physical inspection report <select value={inspectionDocument} onChange={(event) => setInspectionDocument(event.target.value)}>
+          <option value="">No documented site visit</option>
+          {item.documents.map((id, index) => <option key={id} value={id}>Evidence {index + 1}</option>)}
+        </select></label>
+        {inspectionDocument && <label>Site visit date on the report <input required type="date" value={inspectedOn}
+          onChange={(event) => setInspectedOn(event.target.value)} /></label>}
+      </div>}
       <button className="btn btn-primary" disabled={submit.isPending} type="submit">Save decision</button>
       {submit.error && <p role="alert">{extractApiError(submit.error)}</p>}
     </form>}
@@ -96,6 +108,7 @@ export default function AdminVerifications() {
 
   return <main className="page-content container">
     <h1>Marketplace verification</h1>
+    <Link to="/admin/property-reports">Investigate property reports</Link>
     <label>Status <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
       <option value="">All statuses</option>
       {['pending', 'under_review', 'approved', 'rejected', 'expired', 'suspended'].map((value) =>

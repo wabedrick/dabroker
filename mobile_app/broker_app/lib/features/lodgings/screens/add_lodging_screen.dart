@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
 
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/widgets/location_picker_screen.dart';
@@ -20,6 +21,7 @@ class AddLodgingScreen extends ConsumerStatefulWidget {
 }
 
 class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
+  ListingOrganization? _organization;
   final _formKey = GlobalKey<FormState>();
 
   // Controllers
@@ -202,6 +204,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
       'address': _addressController.text,
       'city': _cityController.text,
       'country': _countryController.text,
+      if (widget.lodging == null && _organization != null) 'organization': _organization!.id,
       'latitude': double.tryParse(_latitudeController.text),
       'longitude': double.tryParse(_longitudeController.text),
       'amenities': [],
@@ -359,6 +362,9 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
       padding: const EdgeInsets.all(24),
       children: [
         Text('What kind of place will you host?', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        if (widget.lodging == null) ListingOwnerField(
+          value: _organization, onChanged: (value) => setState(() => _organization = value),
+        ),
         const SizedBox(height: 24),
         DropdownButtonFormField<String>(
           initialValue: _type,

@@ -87,7 +87,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                 cards: [
                   _StatCard(label: 'Total Users', value: stats.users.total),
                   _StatCard(label: 'New Today', value: stats.users.newToday),
-                  _StatCard(label: 'Brokers', value: stats.users.brokers),
+                  _StatCard(label: 'Legacy broker accounts', value: stats.users.brokers),
                 ],
               ),
               const SizedBox(height: 24),

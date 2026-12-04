@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
 
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/widgets/location_picker_screen.dart';
@@ -21,6 +22,7 @@ class AddPropertyScreen extends ConsumerStatefulWidget {
 }
 
 class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
+  ListingOrganization? _organization;
   // Controllers
   final _titleController = TextEditingController();
   final _priceController = TextEditingController();
@@ -270,6 +272,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
       'address': _addressController.text,
       'city': _cityController.text,
       'country': _countryController.text,
+      if (widget.property == null && _organization != null) 'organization': _organization!.id,
       'latitude': double.tryParse(_latitudeController.text),
       'longitude': double.tryParse(_longitudeController.text),
       'amenities': _selectedAmenities,
@@ -434,6 +437,9 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         subtitle: 'What kind of property are you listing?',
         formKey: _formKeys[0],
         children: [
+          if (widget.property == null) ListingOwnerField(
+            value: _organization, onChanged: (value) => setState(() => _organization = value),
+          ),
           DropdownButtonFormField<String>(
             initialValue: _type,
             isExpanded: true,

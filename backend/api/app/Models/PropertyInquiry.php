@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
 class PropertyInquiry extends Model
@@ -40,6 +41,21 @@ class PropertyInquiry extends Model
     public function getRouteKeyName(): string
     {
         return 'public_id';
+    }
+
+    public function scopeManagedBy(Builder $query, int $userId): Builder
+    {
+        $listingAccess = fn ($listing) => $listing->withTrashed()->where(function ($listing) use ($userId) {
+            $listing->whereNull('property_organization_id')->orWhereIn('property_organization_id',
+                PropertyOrganization::authorizedFor($userId)->select('id'));
+        });
+        return $query->where('owner_id', $userId)->where(fn ($subjects) => $subjects
+            ->whereHas('property', $listingAccess)->orWhereHas('booking.lodging', $listingAccess));
+    }
+
+    public function managerHasAccess(): bool
+    {
+        return self::whereKey($this->id)->managedBy($this->owner_id)->exists();
     }
 
     protected static function booted(): void

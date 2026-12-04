@@ -27,9 +27,7 @@ class BookingController extends Controller
 
     public function hostIndex()
     {
-        $bookings = Booking::whereHas('lodging', function ($query) {
-            $query->where('host_id', Auth::id());
-        })
+        $bookings = Booking::managedBy(Auth::id())
             ->with(['lodging', 'lodgingRoom', 'user.roles', 'user.permissions'])
             ->latest()
             ->paginate(20);
@@ -50,6 +48,10 @@ class BookingController extends Controller
         ]);
 
         $lodging = Lodging::with('host')->where('public_id', $validated['lodging_id'])->firstOrFail();
+        if ($lodging->property_organization_id) {
+            abort_unless(\App\Models\PropertyOrganization::whereKey($lodging->property_organization_id)
+                ->authorizedFor($lodging->host_id)->exists(), 409, 'The accommodation currently has no authorized booking contact.');
+        }
         $lodgingRoom = null;
         if (!empty($validated['lodging_room_id'])) {
             $lodgingRoom = \App\Models\LodgingRoom::where('public_id', $validated['lodging_room_id'])
@@ -99,7 +101,7 @@ class BookingController extends Controller
                 $lodging->host->notify(new \App\Notifications\NewBookingNotification($booking));
             } catch (\Exception $e) {
                 // Log error but don't fail the request
-                \Illuminate\Support\Facades\Log::error('Failed to notify host: ' . $e->getMessage());
+                \Illuminate\Support\Facades\Log::error('Failed to notify host', ['booking' => $booking->public_id, 'error_type' => $e::class]);
             }
         }
 
@@ -111,7 +113,7 @@ class BookingController extends Controller
 
     public function show(Booking $booking)
     {
-        if ($booking->user_id !== Auth::id() && $booking->lodging->host_id !== Auth::id()) {
+        if ($booking->user_id !== Auth::id() && ! Booking::whereKey($booking->id)->managedBy(Auth::id())->exists()) {
             abort(403, 'Unauthorized');
         }
 

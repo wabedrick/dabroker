@@ -35,6 +35,12 @@ class PropertyInquiryReplyNotification extends Notification implements ShouldQue
         return $channels;
     }
 
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        return $notifiable->id === $this->inquiry->sender_id
+            || ($notifiable->id === $this->inquiry->owner_id && $this->inquiry->managerHasAccess());
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $url = rtrim(config('app.frontend_url', config('app.url')), '/') . '/inquiries/' . $this->inquiry->public_id;

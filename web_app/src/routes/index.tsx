@@ -41,7 +41,9 @@ const AdminProperties     = React.lazy(() => import('@/features/admin/AdminPrope
 const AdminLodgings       = React.lazy(() => import('@/features/admin/AdminLodgings'));
 const AdminMarketplaceRollout = React.lazy(() => import('@/features/admin/AdminMarketplaceRollout'));
 const AdminMarketplaceCatalog = React.lazy(() => import('@/features/admin/AdminMarketplaceCatalog'));
+const AdminBilling = React.lazy(() => import('@/features/admin/AdminBilling'));
 const AdminVerifications = React.lazy(() => import('@/features/admin/AdminVerifications'));
+const AdminPropertyReports = React.lazy(() => import('@/features/admin/AdminPropertyReports'));
 const AdminLogs           = React.lazy(() => import('@/features/admin/AdminLogs'));
 
 const LoginPage           = React.lazy(() => import('@/features/auth/LoginPage'));
@@ -128,6 +130,8 @@ const router = createBrowserRouter([
       { path: 'lodgings/:id',                 element: <LodgingDetailPage /> },
       { path: 'auctions',                     element: <AuctionListPage /> },
       { path: 'auctions/:id',                 element: <AuctionDetailPage /> },
+      { path: 'auth/forgot-password',         element: <AuthLayout><ForgotPasswordPage /></AuthLayout> },
+      { path: 'auth/reset-password',          element: <AuthLayout><ResetPasswordPage /></AuthLayout> },
 
       // Auth routes (guest only)
       {
@@ -136,8 +140,6 @@ const router = createBrowserRouter([
           { path: 'auth/login',               element: <AuthLayout><LoginPage /></AuthLayout> },
           { path: 'auth/register',            element: <AuthLayout><RegisterPage /></AuthLayout> },
           { path: 'auth/otp',                 element: <AuthLayout><OtpPage /></AuthLayout> },
-          { path: 'auth/forgot-password',     element: <AuthLayout><ForgotPasswordPage /></AuthLayout> },
-          { path: 'auth/reset-password',      element: <AuthLayout><ResetPasswordPage /></AuthLayout> },
         ],
       },
 
@@ -180,7 +182,9 @@ const router = createBrowserRouter([
           { path: 'lodgings',               element: <AdminLodgings /> },
           { path: 'marketplace-rollout', element: <AdminMarketplaceRollout /> },
           { path: 'marketplace-catalog', element: <AdminMarketplaceCatalog /> },
+          { path: 'billing', element: <AdminBilling /> },
           { path: 'verifications', element: <AdminVerifications /> },
+          { path: 'property-reports', element: <AdminPropertyReports /> },
           { path: 'logs',                    element: <AdminLogs /> },
         ],
       },

@@ -74,6 +74,12 @@ class Lodging extends Model implements HasMedia
         return $this->belongsTo(PropertyOrganization::class);
     }
 
+    public function ownershipReview()
+    {
+        return $this->hasOne(MarketplaceVerification::class)->ofMany(['id' => 'max'],
+            fn ($query) => $query->where('kind', 'ownership'));
+    }
+
     public function getRouteKeyName(): string
     {
         return 'public_id';
