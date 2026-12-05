@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:broker_app/core/auth/auth_repository.dart';
@@ -18,7 +20,12 @@ final authStateProvider = StateNotifierProvider<AuthStateNotifier, AuthState>((
 ) {
   final authRepository = ref.watch(authRepositoryProvider);
   final storage = ref.watch(storageServiceProvider);
-  return AuthStateNotifier(authRepository, storage);
+  final sessionExpired = ref.watch(sessionExpiredControllerProvider).stream;
+  return AuthStateNotifier(
+    authRepository,
+    storage,
+    onSessionExpired: sessionExpired,
+  );
 });
 
 // Auth State
@@ -54,9 +61,30 @@ class AuthState {
 class AuthStateNotifier extends StateNotifier<AuthState> {
   final AuthRepository _authRepository;
   final StorageService _storage;
+  StreamSubscription<void>? _sessionExpiredSubscription;
 
-  AuthStateNotifier(this._authRepository, this._storage) : super(AuthState()) {
+  AuthStateNotifier(
+    this._authRepository,
+    this._storage, {
+    Stream<void>? onSessionExpired,
+  }) : super(AuthState()) {
     sessionReady = _checkAuthStatus();
+    if (onSessionExpired != null) {
+      _sessionExpiredSubscription = onSessionExpired.listen((_) {
+        handleSessionExpired();
+      });
+    }
+  }
+
+  void handleSessionExpired() {
+    if (!mounted) return;
+    state = AuthState();
+  }
+
+  @override
+  void dispose() {
+    _sessionExpiredSubscription?.cancel();
+    super.dispose();
   }
 
   late final Future<void> sessionReady;

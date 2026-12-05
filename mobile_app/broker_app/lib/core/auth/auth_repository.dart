@@ -103,6 +103,7 @@ class AuthRepository {
     } catch (e) {
       // Continue with local logout even if API call fails
     } finally {
+      await _dioClient.clearCache();
       await _storage.clearAuthToken();
       await _storage.clearUser();
     }

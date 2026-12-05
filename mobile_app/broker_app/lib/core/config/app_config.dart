@@ -1,13 +1,23 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-enum AppEnvironment { development, production }
+enum AppEnvironment { local, development, staging, production }
 
 class AppConfig {
-  AppConfig({required this.apiBaseUrl});
+  AppConfig({
+    required this.apiBaseUrl,
+    this.environment = AppEnvironment.development,
+  });
 
   final String apiBaseUrl;
+  final AppEnvironment environment;
+
+  bool get isLocal => environment == AppEnvironment.local;
+  bool get isDevelopment => environment == AppEnvironment.development;
+  bool get isStaging => environment == AppEnvironment.staging;
+  bool get isProduction => environment == AppEnvironment.production;
 
   static AppConfig? _instance;
 
@@ -19,39 +29,96 @@ class AppConfig {
     return config;
   }
 
-  static Future<void> load({AppEnvironment? environment}) async {
-    const overrideBaseUrl = String.fromEnvironment(
-      'API_BASE_URL',
-      defaultValue: '',
-    );
-    if (overrideBaseUrl.isNotEmpty) {
-      _instance = AppConfig(apiBaseUrl: overrideBaseUrl);
-      return;
-    }
-
-    final localOverride = await _loadLocalOverride();
-    if (localOverride != null) {
-      _instance = AppConfig(apiBaseUrl: localOverride);
-      return;
-    }
-
-    final resolvedEnvironment = environment ?? _resolveEnvironment();
-    final assetPath = 'assets/config/${resolvedEnvironment.name}.json';
-    final raw = await rootBundle.loadString(assetPath);
-    final map = json.decode(raw) as Map<String, dynamic>;
-    final baseUrl = map['apiBaseUrl'] as String?;
-
-    if (baseUrl == null || baseUrl.isEmpty) {
-      throw StateError('Missing "apiBaseUrl" in $assetPath');
-    }
-
-    _instance = AppConfig(apiBaseUrl: baseUrl);
+  @visibleForTesting
+  static void resetForTest() {
+    _instance = null;
   }
 
-  static Future<String?> _loadLocalOverride() async {
+  @visibleForTesting
+  static void setForTest(AppConfig config) {
+    _instance = config;
+  }
+
+  static Future<void> load({
+    AppEnvironment? environment,
+    AssetBundle? bundle,
+    bool? isDebugMode,
+    String? environmentOverride,
+    String? apiBaseUrlOverride,
+  }) async {
+    final assetBundle = bundle ?? rootBundle;
+    final debugMode = isDebugMode ?? kDebugMode;
+    final resolvedEnvironment = environment ??
+        _resolveEnvironment(
+          environmentOverride ??
+              const String.fromEnvironment('APP_ENV', defaultValue: ''),
+        );
+
+    final overrideBaseUrl = (apiBaseUrlOverride ??
+            const String.fromEnvironment('API_BASE_URL', defaultValue: ''))
+        .trim();
+    if (overrideBaseUrl.isNotEmpty) {
+      final normalized = _validateAndNormalizeBaseUrl(
+        overrideBaseUrl,
+        resolvedEnvironment,
+        source: 'API_BASE_URL',
+      );
+      _instance = AppConfig(
+        apiBaseUrl: normalized,
+        environment: resolvedEnvironment,
+      );
+      return;
+    }
+
+    if (debugMode &&
+        (resolvedEnvironment == AppEnvironment.local ||
+            resolvedEnvironment == AppEnvironment.development)) {
+      final localOverride = await _loadLocalOverride(assetBundle);
+      if (localOverride != null) {
+        final normalized = _validateAndNormalizeBaseUrl(
+          localOverride,
+          resolvedEnvironment,
+          source: 'assets/config/local_override.json',
+        );
+        _instance = AppConfig(
+          apiBaseUrl: normalized,
+          environment: resolvedEnvironment,
+        );
+        return;
+      }
+    }
+
+    final assetPath = 'assets/config/${resolvedEnvironment.name}.json';
+    final raw = await assetBundle.loadString(assetPath);
+    final decoded = json.decode(raw);
+    if (decoded is! Map<String, dynamic>) {
+      throw StateError('Invalid JSON object in $assetPath');
+    }
+
+    final baseUrl = (decoded['apiBaseUrl'] as String?)?.trim();
+    if (baseUrl == null || baseUrl.isEmpty) {
+      throw StateError(
+        'Missing or empty "apiBaseUrl" for ${resolvedEnvironment.name} in '
+        '$assetPath. Configure $assetPath or pass --dart-define=API_BASE_URL=...',
+      );
+    }
+
+    final normalized = _validateAndNormalizeBaseUrl(
+      baseUrl,
+      resolvedEnvironment,
+      source: assetPath,
+    );
+
+    _instance = AppConfig(
+      apiBaseUrl: normalized,
+      environment: resolvedEnvironment,
+    );
+  }
+
+  static Future<String?> _loadLocalOverride(AssetBundle assetBundle) async {
     const assetPath = 'assets/config/local_override.json';
     try {
-      final raw = await rootBundle.loadString(assetPath);
+      final raw = await assetBundle.loadString(assetPath);
       final map = json.decode(raw) as Map<String, dynamic>;
       final baseUrl = (map['apiBaseUrl'] as String?)?.trim();
       if (baseUrl == null || baseUrl.isEmpty) {
@@ -64,20 +131,58 @@ class AppConfig {
     }
   }
 
-  static AppEnvironment _resolveEnvironment() {
-    const envValue = String.fromEnvironment(
-      'APP_ENV',
-      defaultValue: 'development',
-    );
+  static AppEnvironment _resolveEnvironment(String rawEnvValue) {
+    final normalized = rawEnvValue.trim().toLowerCase();
+    if (normalized.isEmpty) {
+      return AppEnvironment.development;
+    }
 
-    switch (envValue.toLowerCase()) {
+    switch (normalized) {
+      case 'local':
+        return AppEnvironment.local;
+      case 'development':
+      case 'dev':
+        return AppEnvironment.development;
+      case 'staging':
+      case 'stage':
+        return AppEnvironment.staging;
       case 'production':
       case 'prod':
         return AppEnvironment.production;
-      case 'development':
-      case 'dev':
       default:
-        return AppEnvironment.development;
+        throw StateError(
+          'Unsupported APP_ENV "$rawEnvValue". '
+          'Expected local, development, staging, or production.',
+        );
     }
+  }
+
+  static String _validateAndNormalizeBaseUrl(
+    String rawUrl,
+    AppEnvironment environment, {
+    required String source,
+  }) {
+    final trimmed = rawUrl.trim();
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null ||
+        !uri.hasScheme ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty) {
+      throw StateError(
+        'Invalid "apiBaseUrl" ($rawUrl) in $source for ${environment.name}.',
+      );
+    }
+
+    if ((environment == AppEnvironment.staging ||
+            environment == AppEnvironment.production) &&
+        uri.scheme != 'https') {
+      throw StateError(
+        'Environment ${environment.name} requires an HTTPS "apiBaseUrl" in $source.',
+      );
+    }
+
+    return trimmed.endsWith('/')
+        ? trimmed.substring(0, trimmed.length - 1)
+        : trimmed;
   }
 }

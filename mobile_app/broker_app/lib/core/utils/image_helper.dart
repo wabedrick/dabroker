@@ -11,18 +11,37 @@ class ImageHelper {
       }
 
       final incomingUri = Uri.parse(url);
-      
-      final isLocal = incomingUri.host == 'localhost' || 
-                      incomingUri.host == '127.0.0.1' || 
-                      incomingUri.host == '10.0.2.2' || 
-                      incomingUri.host.startsWith('192.168.') ||
-                      incomingUri.host.startsWith('10.');
+
+      final isLocal =
+          incomingUri.host == 'localhost' ||
+          incomingUri.host == '127.0.0.1' ||
+          incomingUri.host == '10.0.2.2' ||
+          incomingUri.host.startsWith('192.168.') ||
+          incomingUri.host.startsWith('10.');
 
       if (isLocal) {
-        return incomingUri.replace(
+        return Uri(
           scheme: uri.scheme,
+          userInfo: incomingUri.userInfo,
           host: uri.host,
-          port: uri.hasPort ? uri.port : (uri.scheme == 'https' ? 443 : 80),
+          port: uri.hasPort ? uri.port : null,
+          path: incomingUri.path,
+          query: incomingUri.hasQuery ? incomingUri.query : null,
+          fragment: incomingUri.hasFragment ? incomingUri.fragment : null,
+        ).toString();
+      }
+
+      if (incomingUri.host == uri.host &&
+          incomingUri.scheme == 'http' &&
+          uri.scheme == 'https') {
+        return Uri(
+          scheme: 'https',
+          userInfo: incomingUri.userInfo,
+          host: uri.host,
+          port: uri.hasPort ? uri.port : null,
+          path: incomingUri.path,
+          query: incomingUri.hasQuery ? incomingUri.query : null,
+          fragment: incomingUri.hasFragment ? incomingUri.fragment : null,
         ).toString();
       }
     } catch (_) {}

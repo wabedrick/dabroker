@@ -6,7 +6,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../config/app_config.dart';
 
 class DioClient {
-  late Dio _dio;
+  late final Dio _dio;
+  late final MemCacheStore _cacheStore;
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   final Future<String?> Function()? tokenGetter;
   final VoidCallback? onSessionExpired;
@@ -15,12 +16,15 @@ class DioClient {
     String? cacheDir,
     this.tokenGetter,
     this.onSessionExpired,
+    String? baseUrl,
+    HttpClientAdapter? httpClientAdapter,
   }) {
     _dio = Dio(
       BaseOptions(
-        baseUrl: AppConfig.instance.apiBaseUrl,
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 15),
+        baseUrl: baseUrl ?? AppConfig.instance.apiBaseUrl,
+        connectTimeout: const Duration(seconds: 20),
+        sendTimeout: const Duration(seconds: 60),
+        receiveTimeout: const Duration(seconds: 45),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -28,14 +32,23 @@ class DioClient {
       ),
     );
 
+    if (httpClientAdapter != null) {
+      _dio.httpClientAdapter = httpClientAdapter;
+    }
+
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          // Let Dio generate the multipart boundary for FormData requests.
+          if (options.data is FormData) {
+            options.headers.remove('Content-Type');
+          }
+
           // Add auth token if available
           final token = tokenGetter != null
               ? await tokenGetter!()
               : await _secureStorage.read(key: 'auth_token');
-          if (token != null) {
+          if (token != null && token.trim().isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           }
           return handler.next(options);
@@ -43,25 +56,41 @@ class DioClient {
         onError: (error, handler) async {
           // Handle errors globally
           if (error.response?.statusCode == 401) {
-            // Token expired or invalid - clear token and notify session expired
-            await _secureStorage.delete(key: 'auth_token');
-            onSessionExpired?.call();
+            // Token expired or invalid - clear cache and notify session expired
+            await _cacheStore.clean();
+            if (onSessionExpired != null) {
+              onSessionExpired!.call();
+            } else {
+              await _secureStorage.delete(key: 'auth_token');
+            }
           }
           return handler.next(error);
         },
       ),
     );
-    
+
     // Set up robust memory caching
-    final cacheStore = MemCacheStore(
+    _cacheStore = MemCacheStore(
       maxSize: 10485760, // 10MB
       maxEntrySize: 1048576, // 1MB
     );
 
     final cacheOptions = CacheOptions(
-      store: cacheStore,
-      policy: CachePolicy.request, 
-      hitCacheOnErrorExcept: [401, 403, 404], // Returns cache if offline
+      store: _cacheStore,
+      policy: CachePolicy.request,
+      hitCacheOnErrorExcept: const [
+        400,
+        401,
+        403,
+        404,
+        409,
+        422,
+        429,
+        500,
+        502,
+        503,
+        504,
+      ], // Serve cache only on offline/network errors
       maxStale: const Duration(days: 7),
       priority: CachePriority.normal,
       cipher: null,
@@ -71,7 +100,7 @@ class DioClient {
 
     _dio.interceptors.add(DioCacheInterceptor(options: cacheOptions));
 
-    // Add logging in debug mode
+    // Add logging in debug mode without headers/tokens
     if (kDebugMode) {
       _dio.interceptors.add(
         LogInterceptor(requestHeader: false, responseHeader: false, error: false),
@@ -80,6 +109,10 @@ class DioClient {
   }
 
   Dio get dio => _dio;
+
+  Future<void> clearCache() async {
+    await _cacheStore.clean();
+  }
 
   Future<void> setAuthToken(String token) async {
     await _secureStorage.write(key: 'auth_token', value: token);

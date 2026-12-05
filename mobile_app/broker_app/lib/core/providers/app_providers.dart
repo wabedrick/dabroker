@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,15 +19,25 @@ final cacheDirectoryProvider = Provider<String>((ref) {
   throw UnimplementedError();
 });
 
+final sessionExpiredControllerProvider = Provider<StreamController<void>>((ref) {
+  final controller = StreamController<void>.broadcast();
+  ref.onDispose(controller.close);
+  return controller;
+});
+
 final dioClientProvider = Provider<DioClient>((ref) {
   final cacheDir = ref.watch(cacheDirectoryProvider);
   final storage = ref.watch(storageServiceProvider);
+  final sessionExpiredController = ref.watch(sessionExpiredControllerProvider);
   return DioClient(
     cacheDir: cacheDir,
     tokenGetter: () => storage.getAuthToken(),
     onSessionExpired: () {
       storage.clearAuthToken();
       storage.clearUser();
+      if (!sessionExpiredController.isClosed) {
+        sessionExpiredController.add(null);
+      }
     },
   );
 });
