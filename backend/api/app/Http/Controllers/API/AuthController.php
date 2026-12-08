@@ -12,12 +12,14 @@ use App\Http\Requests\Auth\VerifyOtpRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\OtpService;
+use Database\Seeders\BasePermissionsSeeder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
 
 class AuthController extends Controller
 {
@@ -26,23 +28,24 @@ class AuthController extends Controller
     public function register(RegisterRequest $request): JsonResponse
     {
         $requiresOtp = $this->otpEnabled();
+        $data = $request->validated();
+        $role = $data['preferred_role'] ?? 'buyer';
 
-        $user = DB::transaction(function () use ($request, $requiresOtp) {
-            $data = $request->validated();
+        $this->ensureDefaultRolesExist($role);
 
+        $user = DB::transaction(function () use ($data, $requiresOtp, $role) {
             $user = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'] ?? null,
                 'phone' => $data['phone'],
                 'country_code' => $data['country_code'],
-                'preferred_role' => $data['preferred_role'] ?? 'buyer',
+                'preferred_role' => $role,
                 'password' => $data['password'],
                 'status' => $requiresOtp ? 'pending' : 'active',
                 'bio' => $data['bio'] ?? null,
                 'metadata' => $data['metadata'] ?? null,
             ]);
 
-            $role = $data['preferred_role'] ?? 'buyer';
             $user->assignRole('buyer');
             if ($role !== 'buyer') {
                 $user->assignRole($role);
@@ -50,6 +53,8 @@ class AuthController extends Controller
 
             return $user;
         });
+
+        $user->loadMissing(['roles.permissions', 'media']);
 
         if ($requiresOtp) {
             try {
@@ -272,6 +277,21 @@ class AuthController extends Controller
             'message' => 'Profile updated successfully.',
             'data' => new UserResource($user->fresh()),
         ]);
+    }
+
+    private function ensureDefaultRolesExist(string $requestedRole): void
+    {
+        $guard = (string) config('auth.defaults.guard', 'web');
+        $requiredRoles = array_values(array_unique(['buyer', $requestedRole]));
+
+        $existingCount = Role::query()
+            ->where('guard_name', $guard)
+            ->whereIn('name', $requiredRoles)
+            ->count();
+
+        if ($existingCount < count($requiredRoles)) {
+            app(BasePermissionsSeeder::class)->run();
+        }
     }
 
     private function otpEnabled(): bool

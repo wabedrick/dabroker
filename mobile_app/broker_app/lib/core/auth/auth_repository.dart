@@ -23,11 +23,12 @@ class AuthRepository {
     String? preferredRole,
   }) async {
     try {
+      final trimmedEmail = email.trim();
       final authResponse = await _apiClient.register({
-        'name': name,
-        'email': email,
-        'phone': phone,
-        'country_code': countryCode,
+        'name': name.trim(),
+        if (trimmedEmail.isNotEmpty) 'email': trimmedEmail,
+        'phone': phone.trim(),
+        'country_code': countryCode.trim(),
         'password': password,
         'password_confirmation': passwordConfirmation,
         'preferred_role': preferredRole ?? 'buyer',
@@ -45,7 +46,7 @@ class AuthRepository {
   }) async {
     try {
       final authResponse = await _apiClient.login({
-        'identifier': identifier,
+        'identifier': identifier.trim(),
         'password': password,
         'device_name': 'mobile',
       });
@@ -72,8 +73,8 @@ class AuthRepository {
   }) async {
     try {
       await _apiClient.verifyOtp({
-        'identifier': identifier,
-        'otp': otp,
+        'identifier': identifier.trim(),
+        'otp': otp.trim(),
         'purpose': purpose,
       });
     } catch (e) {
@@ -87,7 +88,7 @@ class AuthRepository {
   }) async {
     try {
       await _apiClient.resendOtp({
-        'identifier': identifier,
+        'identifier': identifier.trim(),
         'purpose': purpose,
       });
     } catch (e) {
@@ -143,7 +144,7 @@ class AuthRepository {
   Future<void> forgotPassword({required String identifier}) async {
     try {
       await _apiClient.forgotPassword({
-        'identifier': identifier,
+        'identifier': identifier.trim(),
       });
     } catch (e) {
       throw ApiErrorHandler.getErrorMessage(e);
@@ -158,8 +159,8 @@ class AuthRepository {
   }) async {
     try {
       await _apiClient.resetPassword({
-        'identifier': identifier,
-        'otp': otp,
+        'identifier': identifier.trim(),
+        'otp': otp.trim(),
         'password': password,
         'password_confirmation': passwordConfirmation,
       });

@@ -1,6 +1,7 @@
 import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
@@ -43,6 +44,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   }
 
   Future<void> _handleVerify() async {
+    if (ref.read(authStateProvider).isLoading) return;
     if (_otpCode.length != 6) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -142,6 +144,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
         focusNode: _focusNodes[index],
         textAlign: TextAlign.center,
         keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         maxLength: 1,
         style: Theme.of(
           context,

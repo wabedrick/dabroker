@@ -75,6 +75,30 @@ class AuthTest extends TestCase
         ]);
     }
 
+    public function test_user_can_register_when_roles_table_is_initially_empty(): void
+    {
+        \Spatie\Permission\Models\Role::query()->delete();
+        \Spatie\Permission\Models\Permission::query()->delete();
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $response = $this->postJson('/api/v1/auth/register', [
+            'name' => 'Host User',
+            'email' => 'host.unseeded@example.com',
+            'phone' => '+256700000123',
+            'country_code' => '+256',
+            'password' => 'SuperSecure#123',
+            'password_confirmation' => 'SuperSecure#123',
+            'preferred_role' => 'host',
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.preferred_role', 'host');
+
+        $user = User::where('email', 'host.unseeded@example.com')->firstOrFail();
+        $this->assertTrue($user->hasRole('buyer'));
+        $this->assertTrue($user->hasRole('host'));
+    }
+
     public function test_user_can_login_with_email(): void
     {
         $user = User::factory()->create([

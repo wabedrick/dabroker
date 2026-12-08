@@ -3,9 +3,9 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Config;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class BasePermissionsSeeder extends Seeder
 {
@@ -14,7 +14,13 @@ class BasePermissionsSeeder extends Seeder
      */
     public function run(): void
     {
-        $guards = ['web', 'api'];
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $guards = array_values(array_unique([
+            'web',
+            'api',
+            (string) config('auth.defaults.guard', 'web'),
+        ]));
 
         $permissions = [
             // Property lifecycle
@@ -108,5 +114,7 @@ class BasePermissionsSeeder extends Seeder
                 $roleModel->syncPermissions(array_intersect($permissions, $rolePermissions));
             }
         }
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }

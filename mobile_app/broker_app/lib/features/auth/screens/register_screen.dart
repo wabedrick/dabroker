@@ -41,8 +41,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     // Unfocus keyboard
     FocusScope.of(context).unfocus();
 
-    // Combine country code and phone for E.164 format
-    final fullPhone = '${_selectedCountry.dialCode}${_phoneController.text.trim()}';
+    // Normalize phone digits and combine with country code for E.164 format
+    final rawPhone = _phoneController.text.replaceAll(RegExp(r'[\s()-]'), '');
+    final fullPhone = rawPhone.startsWith('+')
+        ? rawPhone
+        : '${_selectedCountry.dialCode}$rawPhone';
 
     final registered = await ref.read(authStateProvider.notifier).register(
           name: _nameController.text.trim(),
@@ -62,6 +65,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       return;
     }
     if (state.user?.status == 'active') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Account created! Please sign in.'),
+          backgroundColor: Theme.of(context).colorScheme.primary,
+        ),
+      );
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const LoginScreen()),
         (route) => false,
@@ -200,10 +209,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         keyboardType: TextInputType.phone,
                         textInputAction: TextInputAction.next,
                         validator: (value) {
-                          if (value == null || value.isEmpty) {
+                          final cleaned =
+                              value?.replaceAll(RegExp(r'[\s()-]'), '') ?? '';
+                          if (cleaned.isEmpty) {
                             return 'Please enter your phone number';
                           }
-                          if (!RegExp(r'^\d{6,15}$').hasMatch(value)) {
+                          if (!RegExp(r'^\+?\d{6,15}$').hasMatch(cleaned)) {
                             return 'Please enter a valid phone number (6-15 digits)';
                           }
                           return null;
