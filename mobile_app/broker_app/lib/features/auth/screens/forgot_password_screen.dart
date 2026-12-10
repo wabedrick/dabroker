@@ -42,7 +42,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('OTP sent successfully!'),
+          content: const Text('Verification code sent to your email!'),
           backgroundColor: Theme.of(context).colorScheme.primary,
         ),
       );
@@ -111,7 +111,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Enter your email or phone number to receive an OTP to reset your password.',
+                  'Enter your email or phone number. We will email you a code to reset your password.',
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: AppColors.textSecondary,
                   ),

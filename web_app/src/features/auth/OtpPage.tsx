@@ -31,7 +31,7 @@ export default function OtpPage() {
     onSuccess: () => {
       setOtp(['', '', '', '', '', '']);
       inputsRef.current[0]?.focus();
-      toast.success('OTP sent! Check your email or phone.');
+      toast.success('Code sent! Check your email.');
     },
     onError: (err) => toast.error(extractApiError(err)),
   });
@@ -73,9 +73,9 @@ export default function OtpPage() {
           </Link>
 
           <div style={{ fontSize: '3rem', marginBottom: 16 }}>🔐</div>
-          <h1 style={{ fontSize: '1.8rem', marginBottom: 8 }}>Check your messages</h1>
+          <h1 style={{ fontSize: '1.8rem', marginBottom: 8 }}>Verify your email</h1>
           <p style={{ marginBottom: 36 }}>
-            We sent a 6-digit code to <strong style={{ color: 'var(--color-text)' }}>{identifier || '...'}</strong>
+            We sent a 6-digit code to {identifier.includes('@') ? <strong style={{ color: 'var(--color-text)' }}>{identifier}</strong> : 'the email address associated with your account'}. Check your inbox and spam folder.
           </p>
 
           {/* OTP boxes */}
@@ -139,7 +139,7 @@ export default function OtpPage() {
           <div style={{ fontSize: '4rem', marginBottom: 16 }}>🔒</div>
           <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>Secure Verification</h2>
           <p style={{ opacity: 0.8, maxWidth: 300, margin: '16px auto 0', lineHeight: 1.7, color: '#fff' }}>
-            We keep your account safe with two-step verification.
+            Verify your email to activate your account.
           </p>
         </div>
       </div>

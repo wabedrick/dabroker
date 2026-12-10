@@ -62,7 +62,7 @@ void main() {
     );
   }
 
-  test('register omits blank email, trims fields, and parses pending user response', () async {
+  test('register sends required email, trims fields, and parses pending user response', () async {
     Map<String, dynamic>? sentBody;
     final repo = AuthRepository(
       makeClient((options) async {
@@ -72,7 +72,7 @@ void main() {
           'data': {
             'id': 42,
             'name': 'Alice Host',
-            'email': null,
+            'email': 'alice@example.com',
             'phone': '+256700000123',
             'country_code': '+256',
             'preferred_role': 'host',
@@ -89,7 +89,7 @@ void main() {
 
     final res = await repo.register(
       name: '  Alice Host  ',
-      email: '   ',
+      email: ' alice@example.com ',
       phone: '+256700000123',
       countryCode: '+256',
       password: 'SuperSecure#123',
@@ -97,7 +97,7 @@ void main() {
       preferredRole: 'host',
     );
 
-    expect(sentBody?.containsKey('email'), isFalse);
+    expect(sentBody?['email'], 'alice@example.com');
     expect(sentBody?['name'], 'Alice Host');
     expect(sentBody?['preferred_role'], 'host');
     expect(res.data.id, 42);

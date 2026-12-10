@@ -17,14 +17,14 @@ class MarketplaceOrganizationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_phone_only_registration_accepts_marketplace_roles_and_rejects_privileged_and_broker_roles(): void
+    public function test_email_registration_accepts_marketplace_roles_and_rejects_privileged_and_broker_roles(): void
     {
         $this->seed(BasePermissionsSeeder::class);
         config(['otp.enabled' => false]);
         $registration = ['name' => 'Example Owner', 'country_code' => '+256',
             'password' => 'example-passphrase', 'password_confirmation' => 'example-passphrase'];
         foreach (['buyer', 'seller', 'host', 'professional'] as $index => $role) {
-            $response = $this->postJson('/api/v1/auth/register', [...$registration, 'phone' => '+25670000000'.$index, 'preferred_role' => $role]);
+            $response = $this->postJson('/api/v1/auth/register', [...$registration, 'email' => 'owner'.$index.'@example.com', 'phone' => '+25670000000'.$index, 'preferred_role' => $role]);
             $response->assertCreated();
             $this->assertEqualsCanonicalizing(array_unique(['buyer', $role]), $response->json('data.roles'));
         }

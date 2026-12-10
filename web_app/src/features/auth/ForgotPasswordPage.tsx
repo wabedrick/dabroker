@@ -65,7 +65,7 @@ export default function ForgotPasswordPage() {
           <div style={{ fontSize: '4rem', marginBottom: 16 }}>📧</div>
           <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>Password Recovery</h2>
           <p style={{ opacity: 0.8, maxWidth: 300, margin: '16px auto 0', lineHeight: 1.7, color: '#fff' }}>
-            We'll send a verification code to reset your password securely.
+            We'll send a verification code to your account email to reset your password securely.
           </p>
         </div>
       </div>

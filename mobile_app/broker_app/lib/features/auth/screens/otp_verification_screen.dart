@@ -59,10 +59,8 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => ResetPasswordScreen(
-            identifier: widget.identifier,
-            otp: _otpCode,
-          ),
+          builder: (_) =>
+              ResetPasswordScreen(identifier: widget.identifier, otp: _otpCode),
         ),
       );
       return;
@@ -120,7 +118,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('A new OTP has been sent.'),
+          content: const Text('A new code has been sent to your email.'),
           backgroundColor: Theme.of(context).colorScheme.primary,
         ),
       );
@@ -235,13 +233,15 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                             const SizedBox(height: 32),
                             // Title
                             Text(
-                              'Verify OTP',
+                              'Verify Email',
                               style: Theme.of(context).textTheme.displayMedium,
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'Enter the 6-digit code sent to\n${widget.identifier}',
+                              widget.identifier.contains('@')
+                                  ? 'Enter the 6-digit code emailed to\n${widget.identifier}'
+                                  : 'Enter the 6-digit code sent to the email address associated with your account.',
                               style: Theme.of(context).textTheme.bodyLarge
                                   ?.copyWith(color: AppColors.textSecondary),
                               textAlign: TextAlign.center,
@@ -275,7 +275,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                                               ),
                                         ),
                                       )
-                                    : const Text('Verify OTP'),
+                                    : const Text('Verify Email'),
                               ),
                             ),
                             const SizedBox(height: 24),

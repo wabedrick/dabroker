@@ -37,7 +37,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Future<void> _handleRegister() async {
     if (!_formKey.currentState!.validate()) return;
-    
+
     // Unfocus keyboard
     FocusScope.of(context).unfocus();
 
@@ -47,7 +47,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         ? rawPhone
         : '${_selectedCountry.dialCode}$rawPhone';
 
-    final registered = await ref.read(authStateProvider.notifier).register(
+    final registered = await ref
+        .read(authStateProvider.notifier)
+        .register(
           name: _nameController.text.trim(),
           email: _emailController.text.trim(),
           phone: fullPhone,
@@ -60,7 +62,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final state = ref.read(authStateProvider);
     if (!registered) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(state.error ?? 'Could not create your account.')),
+        SnackBar(
+          content: Text(state.error ?? 'Could not create your account.'),
+        ),
       );
       return;
     }
@@ -79,10 +83,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => OtpVerificationScreen(
-        identifier: state.user?.phone ?? fullPhone,
-        purpose: 'registration',
-      )),
+      MaterialPageRoute(
+        builder: (_) => OtpVerificationScreen(
+          identifier: state.user?.email ?? _emailController.text.trim(),
+          purpose: 'registration',
+        ),
+      ),
     );
   }
 
@@ -126,8 +132,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       const SizedBox(height: 8),
                       Text(
                         'Sign up to get started',
-                        style: Theme.of(context).textTheme.bodyLarge
-                            ?.copyWith(color: colorScheme.onSurfaceVariant),
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                       const SizedBox(height: 32),
                       // Name Field
@@ -152,17 +159,21 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       TextFormField(
                         controller: _emailController,
                         decoration: const InputDecoration(
-                          labelText: 'Email (Optional)',
+                          labelText: 'Email',
                           hintText: 'Enter your email',
                           prefixIcon: Icon(Icons.email_outlined),
                         ),
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
                         validator: (value) {
-                          if (value != null && value.isNotEmpty) {
-                            if (!value.contains('@')) {
-                              return 'Please enter a valid email';
-                            }
+                          final email = value?.trim() ?? '';
+                          if (email.isEmpty) {
+                            return 'Please enter your email';
+                          }
+                          if (!RegExp(
+                            r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                          ).hasMatch(email)) {
+                            return 'Please enter a valid email';
                           }
                           return null;
                         },
@@ -176,14 +187,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           hintText: 'Enter phone number',
                           prefixIcon: InkWell(
                             onTap: () async {
-                              final picked = await CountryCodes.showPicker(context);
+                              final picked = await CountryCodes.showPicker(
+                                context,
+                              );
                               if (picked != null) {
                                 setState(() => _selectedCountry = picked);
                               }
                             },
                             borderRadius: BorderRadius.circular(12),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -258,8 +273,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         controller: _passwordController,
                         decoration: InputDecoration(
                           labelText: 'Password',
-                          hintText:
-                              'Enter your password (min 10 characters)',
+                          hintText: 'Enter your password (min 10 characters)',
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
                             icon: Icon(

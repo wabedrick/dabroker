@@ -31,7 +31,7 @@ export interface LoginRequest {
 
 export interface RegisterRequest {
   name: string;
-  email?: string;
+  email: string;
   phone: string;
   country_code: string;
   password: string;

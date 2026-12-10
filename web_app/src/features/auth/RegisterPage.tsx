@@ -14,7 +14,7 @@ const roleLabels = { buyer: 'Property seeker', seller: 'Property owner or landlo
 
 const schema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
-  email: z.string().email('Invalid email').optional().or(z.literal('')),
+  email: z.string().trim().min(1, 'Email is required').email('Invalid email'),
   phone: z.string().regex(/^\+?[0-9]{7,15}$/, 'Enter a phone number with 7 to 15 digits'),
   country_code: z.string().regex(/^\+[0-9]{1,4}$/, 'Enter a dialing code such as +256'),
   password: z.string().min(10, 'Password must be at least 10 characters'),
@@ -44,8 +44,8 @@ export default function RegisterPage() {
         navigate('/auth/login');
         return;
       }
-      const identifier = result.data.phone ?? vars.phone;
-      toast.success('Account created! Please verify your OTP.');
+      const identifier = result.data.email ?? vars.email;
+      toast.success('Account created! Check your email for the verification code.');
       navigate('/auth/otp', { state: { identifier, purpose: 'registration' } });
     },
     onError: (err) => toast.error(extractApiError(err)),
@@ -78,7 +78,7 @@ export default function RegisterPage() {
               <label className="form-label" htmlFor="reg-email">Email</label>
               <div className="input-wrapper">
                 <Mail className="input-icon" size={17} />
-                <input id="reg-email" type="email" className={`form-control${errors.email ? ' error' : ''}`} placeholder="you@email.com" autoComplete="email" {...register('email')} />
+                <input id="reg-email" type="email" className={`form-control${errors.email ? ' error' : ''}`} placeholder="you@email.com" autoComplete="email" required {...register('email')} />
               </div>
               {errors.email && <span className="form-error">{errors.email.message}</span>}
             </div>

@@ -17,6 +17,8 @@ class AuthTest extends TestCase
     {
         parent::setUp();
 
+        config(['otp.enabled' => true, 'otp.hardcoded_code' => null]);
+        \Illuminate\Support\Facades\Mail::fake();
         $this->seed(BasePermissionsSeeder::class);
         $this->app->instance(
             \Illuminate\Cache\RateLimiter::class,
@@ -157,14 +159,12 @@ class AuthTest extends TestCase
         ]);
 
         $response->assertOk()
-            ->assertJson(['message' => 'OTP sent to the provided identifier.']);
+            ->assertJson(['message' => 'Verification code sent to your account email.']);
     }
 
     public function test_user_can_resend_registration_otp(): void
     {
         config()->set('otp.enabled', true);
-        $channel = $this->mock(\App\Contracts\OtpChannel::class);
-        $channel->shouldReceive('send')->once()->with('pending@example.com', \Mockery::pattern('/^\d{6}$/'), 'registration');
         config(['otp.driver' => 'log']);
 
         $user = User::factory()->create([
@@ -180,6 +180,7 @@ class AuthTest extends TestCase
 
         $response->assertOk()
             ->assertJson(['message' => 'OTP resent successfully.']);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\OtpMail::class, fn ($mail) => $mail->hasTo($user->email));
 
     }
 

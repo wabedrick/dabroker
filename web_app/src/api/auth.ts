@@ -11,7 +11,7 @@ export const authApi = {
     authPost<{ data: { user: User } }>('/auth/login', data),
 
   register: (data: RegisterRequest) =>
-    authPost<{ message: string; data: Pick<User, 'phone'> & { status: string } }>('/auth/register', data),
+    authPost<{ message: string; data: Pick<User, 'email'> & { status: string } }>('/auth/register', data),
 
   verifyOtp: (data: OtpVerifyRequest) =>
     authPost<{ data: User }>('/auth/verify-otp', data),

@@ -26,7 +26,7 @@ class AuthRepository {
       final trimmedEmail = email.trim();
       final authResponse = await _apiClient.register({
         'name': name.trim(),
-        if (trimmedEmail.isNotEmpty) 'email': trimmedEmail,
+        'email': trimmedEmail,
         'phone': phone.trim(),
         'country_code': countryCode.trim(),
         'password': password,
@@ -123,7 +123,10 @@ class AuthRepository {
 
   Future<User> enableOwnerCapability(String capability) async {
     try {
-      await _dioClient.dio.post('/marketplace/owner-capabilities', data: {'capability': capability});
+      await _dioClient.dio.post(
+        '/marketplace/owner-capabilities',
+        data: {'capability': capability},
+      );
     } catch (error) {
       throw ApiErrorHandler.getErrorMessage(error);
     }
@@ -143,9 +146,7 @@ class AuthRepository {
 
   Future<void> forgotPassword({required String identifier}) async {
     try {
-      await _apiClient.forgotPassword({
-        'identifier': identifier.trim(),
-      });
+      await _apiClient.forgotPassword({'identifier': identifier.trim()});
     } catch (e) {
       throw ApiErrorHandler.getErrorMessage(e);
     }

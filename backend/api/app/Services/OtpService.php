@@ -33,13 +33,6 @@ class OtpService
 
     private function resolveChannel(string $identifier): OtpChannel
     {
-        $driver = config('otp.driver');
-        
-        // If driver is explicitly 'log', use it for everything
-        if ($driver === 'log') {
-            return $this->defaultChannel;
-        }
-
         // Route to email channel if it's an email address
         if (filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
             $emailConfig = config('otp.channels.email', []);

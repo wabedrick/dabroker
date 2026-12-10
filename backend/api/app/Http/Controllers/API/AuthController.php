@@ -36,7 +36,7 @@ class AuthController extends Controller
         $user = DB::transaction(function () use ($data, $requiresOtp, $role) {
             $user = User::create([
                 'name' => $data['name'],
-                'email' => $data['email'] ?? null,
+                'email' => $data['email'],
                 'phone' => $data['phone'],
                 'country_code' => $data['country_code'],
                 'preferred_role' => $role,
@@ -58,7 +58,7 @@ class AuthController extends Controller
 
         if ($requiresOtp) {
             try {
-                $this->otpService->send($user->phone ?? $user->email, 'registration');
+                $this->otpService->send($this->verificationEmail($user), 'registration');
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::error('Failed to send registration OTP', ['error_type' => $e::class]);
                 return response()->json([
@@ -70,7 +70,7 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => $requiresOtp
-                ? 'Registration successful. Verify the OTP to activate your account.'
+                ? 'Registration successful. Check your email for the verification code to activate your account.'
                 : 'Registration successful.',
             'data' => new UserResource($user),
         ], 201);
@@ -88,10 +88,11 @@ class AuthController extends Controller
             ]);
         }
 
+        $email = $this->verificationEmail($user);
         try {
-            $this->otpService->send($data['identifier'], $data['purpose']);
+            $this->otpService->send($email, $data['purpose']);
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Failed to resend OTP: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::error('Failed to resend OTP', ['error_type' => $e::class]);
             return response()->json([
                 'message' => 'Failed to send OTP. Please try again later.',
             ], 500);
@@ -112,19 +113,18 @@ class AuthController extends Controller
             ]);
         }
 
-        if (! $this->otpService->verify($data['identifier'], $data['purpose'], $data['otp'])) {
+        $user = $this->findUserByIdentifier($data['identifier']);
+
+        if (! $this->otpService->verify($this->verificationEmail($user), $data['purpose'], $data['otp'])) {
             throw ValidationException::withMessages([
                 'otp' => __('Invalid or expired OTP code.'),
             ]);
         }
 
-        $user = $this->findUserByIdentifier($data['identifier']);
-
         if ($data['purpose'] === 'registration' && $user->status === 'pending') {
             $user->update([
                 'status' => 'active',
-                'phone_verified_at' => filter_var($data['identifier'], FILTER_VALIDATE_EMAIL) ? $user->phone_verified_at : now(),
-                'email_verified_at' => filter_var($data['identifier'], FILTER_VALIDATE_EMAIL) ? now() : $user->email_verified_at,
+                'email_verified_at' => now(),
             ]);
         }
 
@@ -149,10 +149,11 @@ class AuthController extends Controller
             }
 
             if ($this->otpEnabled() && $user->status === 'pending') {
+                $email = $this->verificationEmail($user);
                 try {
-                    $this->otpService->send($request->identifier, 'registration');
+                    $this->otpService->send($email, 'registration');
                 } catch (\Throwable $e) {
-                    \Illuminate\Support\Facades\Log::error('Failed to send login OTP: ' . $e->getMessage());
+                    \Illuminate\Support\Facades\Log::error('Failed to send login OTP', ['error_type' => $e::class]);
                     throw ValidationException::withMessages([
                         'identifier' => 'OTP_VERIFICATION_REQUIRED',
                         'otp_error' => 'Failed to send OTP. Please try again later.',
@@ -197,22 +198,23 @@ class AuthController extends Controller
     {
         $identifier = $request->validated()['identifier'];
 
-        User::query()
+        $user = User::query()
             ->where('email', $identifier)
             ->orWhere('phone', $identifier)
             ->firstOrFail();
 
+        $email = $this->verificationEmail($user);
         try {
-            $this->otpService->send($identifier, 'password_reset');
+            $this->otpService->send($email, 'password_reset');
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Failed to send forgot password OTP: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::error('Failed to send forgot password OTP', ['error_type' => $e::class]);
             return response()->json([
                 'message' => 'Failed to send OTP. Please try again later.',
             ], 500);
         }
 
         return response()->json([
-            'message' => 'OTP sent to the provided identifier.',
+            'message' => 'Verification code sent to your account email.',
         ]);
     }
 
@@ -220,20 +222,18 @@ class AuthController extends Controller
     {
         $data = $request->validated();
 
-        if (! $this->otpService->verify($data['identifier'], 'password_reset', $data['otp'])) {
+        $user = $this->findUserByIdentifier($data['identifier']);
+
+        if (! $this->otpService->verify($this->verificationEmail($user), 'password_reset', $data['otp'])) {
             throw ValidationException::withMessages([
                 'otp' => __('Invalid or expired OTP code.'),
             ]);
         }
 
-        $user = User::query()
-            ->where('email', $data['identifier'])
-            ->orWhere('phone', $data['identifier'])
-            ->firstOrFail();
-
         $user->forceFill([
             'password' => $data['password'],
             'status' => $user->status === 'pending' ? 'active' : $user->status,
+            'email_verified_at' => $user->email_verified_at ?? now(),
         ])->save();
 
         $user->tokens()->delete();
@@ -292,6 +292,17 @@ class AuthController extends Controller
         if ($existingCount < count($requiredRoles)) {
             app(BasePermissionsSeeder::class)->run();
         }
+    }
+
+    private function verificationEmail(User $user): string
+    {
+        if (! $user->email) {
+            throw ValidationException::withMessages([
+                'identifier' => 'This account has no email address. Please contact support to add one before verification.',
+            ]);
+        }
+
+        return $user->email;
     }
 
     private function otpEnabled(): bool
