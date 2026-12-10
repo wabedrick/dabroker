@@ -58,6 +58,35 @@ class EmailVerificationTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_unverified_login_does_not_contact_mail_or_invalidate_the_existing_code(): void
+    {
+        $user = User::factory()->create(['status' => 'pending', 'email_verified_at' => null]);
+        $code = app(OtpService::class)->send($user->email, 'registration');
+        $this->mock(\App\Services\OtpChannels\EmailOtpChannel::class)->shouldNotReceive('send');
+
+        $this->postJson('/api/v1/auth/login', ['identifier' => $user->email, 'password' => 'password'])
+            ->assertUnprocessable()->assertJsonPath('errors.identifier.0', 'OTP_VERIFICATION_REQUIRED')
+            ->assertJsonMissingPath('data.token');
+
+        $this->assertFalse($user->tokens()->exists());
+        $this->assertSame('pending', $user->fresh()->status);
+        Mail::assertSent(OtpMail::class, 1);
+        $this->postJson('/api/v1/auth/email/verify', ['identifier' => $user->email, 'purpose' => 'registration', 'otp' => $code])
+            ->assertOk()->assertJsonPath('data.status', 'active');
+    }
+
+    public function test_resend_reports_delivery_failure_without_activating_the_account(): void
+    {
+        $this->mock(\App\Services\OtpChannels\EmailOtpChannel::class)->shouldReceive('send')->once()
+            ->andThrow(new \RuntimeException('SMTP connection timed out'));
+        $user = User::factory()->create(['status' => 'pending', 'email_verified_at' => null]);
+        $this->postJson('/api/v1/auth/email/resend', ['identifier' => $user->email, 'purpose' => 'registration'])
+            ->assertStatus(500)->assertJsonPath('message', 'Failed to send OTP. Please try again later.');
+        $this->assertSame('pending', $user->fresh()->status);
+        $this->assertNull($user->fresh()->email_verified_at);
+        $this->assertFalse($user->tokens()->exists());
+    }
+
     public function test_unverified_active_account_cannot_login_or_use_an_existing_token(): void
     {
         $user = User::factory()->create(['status' => 'active', 'email_verified_at' => null]);
@@ -65,6 +94,8 @@ class EmailVerificationTest extends TestCase
         $this->withToken($token)->getJson('/api/v1/profile')->assertForbidden();
         $this->postJson('/api/v1/auth/login', ['identifier' => $user->email, 'password' => 'password'])
             ->assertUnprocessable()->assertJsonPath('errors.identifier.0', 'OTP_VERIFICATION_REQUIRED');
+        Mail::assertNothingSent();
+        $this->postJson('/api/v1/auth/email/resend', ['identifier' => $user->email, 'purpose' => 'registration'])->assertOk();
         $mail = Mail::sent(OtpMail::class)->sole();
         $this->postJson('/api/v1/auth/email/verify', ['identifier' => $user->email, 'purpose' => 'registration', 'otp' => $mail->code])
             ->assertOk();
@@ -138,6 +169,8 @@ class EmailVerificationTest extends TestCase
         $this->postJson('/api/v1/auth/login', ['identifier' => $user->phone, 'password' => 'password'])
             ->assertUnprocessable()->assertJsonPath('errors.identifier.0', 'OTP_VERIFICATION_REQUIRED')
             ->assertJsonMissingPath('data.token');
+        Mail::assertNothingSent();
+        $this->postJson('/api/v1/auth/email/resend', ['identifier' => $user->phone, 'purpose' => 'registration'])->assertOk();
         $first = Mail::sent(OtpMail::class)->sole();
         $this->assertTrue($first->hasTo($user->email));
         $this->postJson('/api/v1/auth/email/resend', ['identifier' => $user->phone, 'purpose' => 'registration'])->assertOk();

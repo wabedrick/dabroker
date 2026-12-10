@@ -4,8 +4,10 @@ Registration requires a unique, valid email address. Phone contact and country
 code are optional. New accounts stay pending until the user enters the six digit
 code delivered to their email. Verification records `email_verified_at`.
 
-Registration, pending account sign-in, code resend, and password recovery use
-Laravel's existing email transport. Users may still identify their account by
+Registration, code resend, and password recovery use Laravel's existing email
+transport. Pending account sign-in returns `OTP_VERIFICATION_REQUIRED` immediately
+without contacting SMTP or replacing the user's existing code. The verification
+screen offers Resend Email when a new code is needed. Users may still identify their account by
 email or phone when signing in or recovering a password. A phone identifier is
 resolved to the account email before sending or checking a code. Old SMS codes
 cannot activate accounts. Accounts created without email need support to add an
@@ -13,7 +15,7 @@ email address before they can use these flows. Active accounts with unverified
 email must verify it before signing in or accessing authenticated API routes,
 including when an older token or browser session is still present.
 
-Configure `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_SCHEME`,
+Configure `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_SCHEME`, `MAIL_TIMEOUT`,
 `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, and `MAIL_FROM_NAME` for
 your SMTP service. A free SMTP account can be used within its sending limits;
 authentication does not require an SMS subscription or a paid verification API.
@@ -152,3 +154,40 @@ Changing SMTP settings or the phone column alone does not change validation.
 Production deployment requires separate owner approval. The regression checks
 for this specific issue are in `EmailVerificationTest` and
 `auth_repository_test.dart`. They do not need production accounts or credentials.
+
+## Login waits and then reports a network timeout
+
+Unverified login previously sent email synchronously before returning its
+verification-required response. A stalled SMTP connection could exceed Flutter's
+45-second receive timeout. Login now returns the verification requirement without
+email delivery. Registration, recovery, and Resend Email still send mail and can
+report a delivery failure. SMTP has an explicit `MAIL_TIMEOUT=10` socket timeout
+by default, instead of relying on PHP's socket timeout. It applies to socket
+operations, not an overall deadline for an entire SMTP conversation.
+
+On DigitalOcean, SMTP networking needs separate attention:
+
+- DigitalOcean documents that Droplets block SMTP ports 25, 465, and 587:
+  [SMTP restrictions](https://docs.digitalocean.com/support/why-is-smtp-blocked/).
+- Brevo supports SMTP port 2525 when port 587 is blocked:
+  [supported ports](https://help.brevo.com/hc/en-us/articles/10905415650322-Which-SMTP-port-should-I-use-Port-587-465-or-2525).
+- Resend supports port 2587 for SMTP with STARTTLS:
+  [SMTP ports](https://resend.com/changelog/smtp-service).
+
+Use an alternate port only if your chosen provider supports it, and configure
+that provider's host, SMTP credentials, and allowed sender together. Changing a
+Gmail SMTP configuration to port 2525 does not make Gmail support that port.
+Laravel also supports HTTPS mail transports, which require their corresponding
+provider integration. A shorter timeout alone cannot make a blocked port deliver
+mail.
+
+On the Droplet, check connectivity without sending email or revealing credentials:
+
+```bash
+php artisan tinker --execute='$mail = config("mail.mailers.smtp"); $socket = @fsockopen($mail["host"], (int) $mail["port"], $errorCode, $errorMessage, 5); dump(["smtp_connected" => (bool) $socket]); if ($socket) { fclose($socket); }'
+```
+
+This tests TCP connectivity only, not TLS, authentication, sender approval, or
+inbox delivery. After an approved server update or mail configuration change,
+refresh Laravel's configuration cache and reload the PHP-FPM service used by
+Nginx. No database migration is needed for this timeout fix.

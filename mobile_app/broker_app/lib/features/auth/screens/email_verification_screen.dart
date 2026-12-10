@@ -245,8 +245,8 @@ class _EmailVerificationScreenState
                             const SizedBox(height: 12),
                             Text(
                               widget.identifier.contains('@')
-                                  ? 'Check your inbox or spam folder for the email sent to ${widget.identifier}. Enter the 6-digit code below and tap Verify Email.'
-                                  : 'Check the inbox or spam folder of the email address associated with your account. Enter the 6-digit code below and tap Verify Email.',
+                                  ? 'Check your inbox or spam folder at ${widget.identifier} for your verification code. If you need a new code, tap Resend Email. Enter the 6-digit code below and tap Verify Email.'
+                                  : 'Check the inbox or spam folder of the email address associated with your account. If you need a new code, tap Resend Email. Enter the 6-digit code below and tap Verify Email.',
                               style: Theme.of(context).textTheme.bodyLarge
                                   ?.copyWith(color: AppColors.textSecondary),
                               textAlign: TextAlign.center,

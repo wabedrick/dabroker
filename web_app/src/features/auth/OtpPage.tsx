@@ -75,7 +75,7 @@ export default function OtpPage() {
           <div style={{ fontSize: '3rem', marginBottom: 16 }}>🔐</div>
           <h1 style={{ fontSize: '1.8rem', marginBottom: 8 }}>Verify your email</h1>
           <p style={{ marginBottom: 36 }}>
-            We sent a 6-digit code to {identifier.includes('@') ? <strong style={{ color: 'var(--color-text)' }}>{identifier}</strong> : 'the email address associated with your account'}. Check your inbox and spam folder.
+            Enter the 6-digit code emailed to {identifier.includes('@') ? <strong style={{ color: 'var(--color-text)' }}>{identifier}</strong> : 'the email address associated with your account'}. Check your inbox and spam folder, or use Resend below to request a new code.
           </p>
 
           {/* OTP boxes */}

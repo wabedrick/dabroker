@@ -132,16 +132,9 @@ class AuthController extends Controller
             }
 
             if ($user->status === 'pending' || ($user->status === 'active' && ! $user->email_verified_at)) {
-                $email = $this->verificationEmail($user);
-                try {
-                    $this->otpService->send($email, 'registration');
-                } catch (\Throwable $e) {
-                    \Illuminate\Support\Facades\Log::error('Failed to send login OTP', ['error_type' => $e::class]);
-                    throw ValidationException::withMessages([
-                        'identifier' => 'OTP_VERIFICATION_REQUIRED',
-                        'otp_error' => 'Failed to send OTP. Please try again later.',
-                    ]);
-                }
+                // Login must not wait for SMTP or replace a code the user already has.
+                // The verification screen sends new codes through the rate-limited resend endpoint.
+                $this->verificationEmail($user);
                 throw ValidationException::withMessages([
                     'identifier' => 'OTP_VERIFICATION_REQUIRED',
                 ]);
