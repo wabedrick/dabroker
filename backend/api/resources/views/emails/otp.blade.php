@@ -11,7 +11,7 @@
 </head>
 <body>
     <div class="container">
-        <div class="logo">Broker App</div>
+        <div class="logo">DaBroker</div>
         <h2>Verification Code</h2>
         <p>You requested a verification code to {{ $purpose === 'registration' ? 'verify your new account' : 'reset your password' }}.</p>
         <p>Please enter the following 6-digit code in the app:</p>
@@ -22,7 +22,7 @@
         <p>If you did not request this code, please ignore this email.</p>
         
         <div class="footer">
-            &copy; {{ date('Y') }} Broker App. All rights reserved.
+            &copy; {{ date('Y') }} DaBroker. All rights reserved.
         </div>
     </div>
 </body>

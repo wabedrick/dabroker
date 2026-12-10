@@ -55,7 +55,7 @@ class _BrokerAppState extends ConsumerState<BrokerApp> {
     final themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp(
-      title: 'Broker - Real Estate & Lodging',
+      title: 'DaBroker',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,

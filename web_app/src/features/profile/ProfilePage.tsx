@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Edit, LogOut, Home, Hotel, BookOpen, MessageSquare, Shield, Sun, ChevronRight, User } from 'lucide-react';
+import { Edit, LogOut, Home, Hotel, BookOpen, MessageSquare, Shield, Sun, Moon, ChevronRight, User } from 'lucide-react';
+import { useThemeStore } from '@/store/themeStore';
 import { useAuthStore } from '@/store/authStore';
 import { authApi } from '@/api/auth';
 import { extractApiError, getInitials } from '@/lib/utils';
@@ -8,6 +9,7 @@ import toast from 'react-hot-toast';
 
 export default function ProfilePage() {
   const navigate = useNavigate();
+  const { theme, setTheme } = useThemeStore();
   const { user, logout, isAdmin, isOwner, isHost, setUser } = useAuthStore();
 
   // Refresh user data on mount
@@ -106,9 +108,13 @@ export default function ProfilePage() {
         {/* Preferences */}
         <div className="card" style={{ overflow: 'hidden', marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', borderBottom: '1px solid var(--color-border-subtle)' }}>
-            <Sun size={18} />
-            <span style={{ flex: 1, fontWeight: 500 }}>Appearance</span>
-            <span>Light</span>
+            {theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}
+            <label htmlFor="appearance-theme" style={{ flex: 1, fontWeight: 500 }}>Appearance</label>
+            <select id="appearance-theme" value={theme} onChange={(event) => setTheme(event.target.value === 'dark' ? 'dark' : 'light')}
+              style={{ padding: '6px 10px', color: 'var(--color-text)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 8 }}>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
           </div>
 
           {/* Notification prefs */}

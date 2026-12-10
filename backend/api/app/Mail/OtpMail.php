@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -20,12 +21,13 @@ class OtpMail extends Mailable
     public function envelope(): Envelope
     {
         $subject = match ($this->purpose) {
-            'registration' => 'Verify Your Broker Account',
-            'password_reset' => 'Reset Your Broker Password',
-            default => 'Your Broker Verification Code',
+            'registration' => 'Verify Your DaBroker Account',
+            'password_reset' => 'Reset Your DaBroker Password',
+            default => 'Your DaBroker Verification Code',
         };
 
         return new Envelope(
+            from: new Address(config('mail.from.address'), 'DaBroker'),
             subject: $subject,
         );
     }

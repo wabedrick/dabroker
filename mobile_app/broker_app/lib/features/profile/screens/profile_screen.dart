@@ -1,3 +1,4 @@
+import 'package:broker_app/core/theme/theme_mode_tile.dart';
 import 'package:broker_app/features/marketplace/screens/marketplace_catalog_screen.dart';
 import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
 import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
@@ -23,15 +24,22 @@ class ProfileScreen extends ConsumerWidget {
     if (user == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Profile')),
-        body: Center(
-          child: ElevatedButton(
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const WelcomeScreen()),
-              );
-            },
-            child: const Text('Sign In'),
-          ),
+        body: Column(
+          children: [
+            const ThemeModeTile(),
+            Expanded(
+              child: Center(
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+                    );
+                  },
+                  child: const Text('Sign In'),
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -253,11 +261,7 @@ class ProfileScreen extends ConsumerWidget {
 
           const Divider(indent: 16, endIndent: 16),
 
-          const ListTile(
-            leading: Icon(Icons.light_mode_outlined),
-            title: Text('Appearance'),
-            trailing: Text('Light'),
-          ),
+          const ThemeModeTile(),
 
           const Divider(indent: 16, endIndent: 16),
 

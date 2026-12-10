@@ -10,11 +10,12 @@ import AppRouter from '@/routes';
 import '@/styles/globals.css';
 import 'leaflet/dist/leaflet.css';
 
-// Apply the product light appearance on mount
+// Apply the saved appearance when the app mounts.
 function ThemeInitializer() {
   const theme = useThemeStore((s) => s.theme);
   React.useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.style.colorScheme = theme;
   }, [theme]);
   return null;
 }

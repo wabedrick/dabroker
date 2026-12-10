@@ -1,3 +1,4 @@
+import 'package:broker_app/features/properties/widgets/property_contact_bar.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/utils/money_format.dart';
@@ -504,143 +505,16 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
             ),
         ],
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          border: Border(
-            top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant.withAlpha((0.5 * 255).round())),
-          ),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16).copyWith(
-          bottom: 16 + MediaQuery.of(context).padding.bottom,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  price,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                ),
-                InkWell(
-                  onTap: () {},
-                  child: Text(
-                    'Total price',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          decoration: TextDecoration.underline,
-                        ),
-                  ),
-                ),
-              ],
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 44,
-                  height: 48,
-                  child: OutlinedButton(
-                    onPressed: _isFavoriteUpdating ? null : _handleToggleFavorite,
-                    style: OutlinedButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: _isFavoriteUpdating
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Icon(
-                            property.isFavorited == true
-                                ? Icons.favorite
-                                : Icons.favorite_border,
-                            color: property.isFavorited == true
-                                ? colorScheme.error
-                                : colorScheme.onSurface,
-                          ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (property.whatsAppNumber != null) Tooltip(
-                  message: 'Contact the owner on WhatsApp',
-                  child: SizedBox(
-                    width: 44,
-                    height: 48,
-                    child: OutlinedButton(
-                      onPressed: _handleWhatsAppConnect,
-                      style: OutlinedButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        side: const BorderSide(color: Color(0xFF25D366)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.chat_bubble_outline_rounded,
-                        color: Color(0xFF25D366),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  height: 48,
-                  child: ElevatedButton.icon(
-                    onPressed: _isContacting ? null : _handleScheduleSiteVisit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: colorScheme.primary,
-                      foregroundColor: colorScheme.onPrimary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                    ),
-                    icon: _isContacting
-                        ? SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: colorScheme.onPrimary,
-                            ),
-                          )
-                        : const Icon(Icons.calendar_month_outlined, size: 18),
-                    label: const Text(
-                      'Visit',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                SizedBox(
-                  height: 48,
-                  child: OutlinedButton(
-                    onPressed: _isContacting ? null : _handleContactOwner,
-                    style: OutlinedButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                    ),
-                    child: const Text('Contact', style: TextStyle(fontSize: 14)),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+      bottomNavigationBar: PropertyContactBar(
+        price: price,
+        priceLabel: property.category == 'rent' ? 'Monthly rent' : 'Asking price',
+        isFavorite: property.isFavorited == true,
+        isSaving: _isFavoriteUpdating,
+        isContacting: _isContacting,
+        onFavorite: _handleToggleFavorite,
+        onWhatsApp: property.whatsAppNumber == null ? null : _handleWhatsAppConnect,
+        onVisit: _handleScheduleSiteVisit,
+        onContact: _handleContactOwner,
       ),
     );
   }
@@ -1671,57 +1545,59 @@ class _ContactOwnerSheetState extends State<_ContactOwnerSheet> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-        left: 20,
-        right: 20,
-        top: 24,
-      ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Contact Owner',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Send a quick note about "${widget.propertyTitle}"',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+    return SingleChildScrollView(
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+          left: 20,
+          right: 20,
+          top: 24,
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Contact Owner',
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _messageController,
-              maxLines: 5,
-              decoration: const InputDecoration(
-                hintText: 'Tell the owner what interests you... ',
+              const SizedBox(height: 8),
+              Text(
+                'Send a quick note about "${widget.propertyTitle}"',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter a message';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  if (!_formKey.currentState!.validate()) return;
-                  Navigator.of(context).pop(_messageController.text.trim());
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _messageController,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  hintText: 'Tell the owner what interests you... ',
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Please enter a message';
+                  }
+                  return null;
                 },
-                child: const Text('Send'),
               ),
-            ),
-            const SizedBox(height: 12),
-          ],
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    if (!_formKey.currentState!.validate()) return;
+                    Navigator.of(context).pop(_messageController.text.trim());
+                  },
+                  child: const Text('Send'),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
         ),
       ),
     );
