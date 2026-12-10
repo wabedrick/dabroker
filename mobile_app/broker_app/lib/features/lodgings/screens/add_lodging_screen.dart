@@ -79,7 +79,11 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
   }
 
   Future<void> _pickImages() async {
-    final List<XFile> images = await _picker.pickMultiImage();
+    final List<XFile> images = await _picker.pickMultiImage(
+      maxWidth: 1920,
+      maxHeight: 1920,
+      imageQuality: 82,
+    );
     if (images.isNotEmpty) {
       setState(() {
         _selectedImages.addAll(images.map((xFile) => File(xFile.path)));

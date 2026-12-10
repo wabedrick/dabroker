@@ -83,8 +83,6 @@ class PropertyMediaTest extends TestCase
 
     private function fakeImage(string $name = 'photo.jpg'): UploadedFile
     {
-        $pixel = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=');
-
-        return UploadedFile::fake()->createWithContent($name, $pixel);
+        return UploadedFile::fake()->image($name, 16, 8);
     }
 }

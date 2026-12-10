@@ -261,7 +261,12 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
   }
 
   Future<void> _pickImage() async {
-    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+    final XFile? image = await _picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1920,
+      maxHeight: 1920,
+      imageQuality: 82,
+    );
     if (image != null) {
       setState(() {
         _selectedImage = File(image.path);

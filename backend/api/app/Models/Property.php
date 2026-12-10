@@ -178,14 +178,13 @@ class Property extends Model implements HasMedia
 
     public function registerMediaCollections(): void
     {
-        $collection = $this
+        $this
             ->addMediaCollection('gallery')
             ->useFallbackUrl(asset('images/placeholders/property.jpg'))
             ->useDisk(config('media-library.disk_name', config('filesystems.default', 'public')));
 
-        if ($this->canProcessImages()) {
-            $collection->withResponsiveImages();
-        }
+        // Listing photos are optimized before storage; clients use the canonical
+        // media URL, so unused responsive copies would consume extra disk space.
     }
 
     public function registerMediaConversions(?Media $media = null): void

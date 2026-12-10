@@ -5,15 +5,14 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Models\Property;
 use App\Models\Room;
-use App\Http\Resources\RoomResource;
+use App\Services\ListingPhotoStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class OwnerPropertyRoomMediaController extends Controller
 {
-    public function store(Request $request, Property $property, Room $room)
+    public function store(Request $request, Property $property, Room $room, ListingPhotoStorage $photos)
     {
         $this->authorize('update', $property);
 
@@ -27,14 +26,7 @@ class OwnerPropertyRoomMediaController extends Controller
         ]);
 
         try {
-            $extension = $request->file('file')->extension() ?: 'jpg';
-            $media = $room
-                ->addMediaFromRequest('file')
-                ->usingFileName(Str::uuid() . '.' . $extension)
-                ->withCustomProperties([
-                    'caption' => $request->input('caption'),
-                ])
-                ->toMediaCollection('gallery');
+            $media = $photos->store($room, $request->file('file'), $request->input('caption'));
 
             return response()->json([
                 'message' => 'Media uploaded successfully',
@@ -42,12 +34,15 @@ class OwnerPropertyRoomMediaController extends Controller
                     'id' => $media->uuid,
                     'url' => $media->getFullUrl(),
                     'caption' => $media->getCustomProperty('caption'),
-                ]
+                ],
             ], 201);
+        } catch (\Illuminate\Validation\ValidationException|\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            throw $e;
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Room media upload failed: ' . $e->getMessage(), ['exception' => $e]);
+            \Illuminate\Support\Facades\Log::error('Room media upload failed: '.$e->getMessage(), ['exception' => $e]);
+
             return response()->json([
-                'message' => 'Upload failed. Please try again later.'
+                'message' => 'Upload failed. Please try again later.',
             ], 500);
         }
     }
@@ -67,7 +62,7 @@ class OwnerPropertyRoomMediaController extends Controller
         $media->delete();
 
         return response()->json([
-            'message' => 'Media deleted successfully'
+            'message' => 'Media deleted successfully',
         ]);
     }
 }

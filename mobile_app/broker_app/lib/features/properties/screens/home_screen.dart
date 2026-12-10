@@ -3,7 +3,6 @@ import 'package:broker_app/core/widgets/skeleton_box.dart';
 import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
-import 'package:broker_app/features/auth/screens/login_screen.dart';
 import 'package:broker_app/features/notifications/providers/notification_counters_provider.dart';
 import 'package:broker_app/features/notifications/screens/notification_screen.dart';
 import 'package:broker_app/features/properties/models/property_query_params.dart';
@@ -96,7 +95,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       if (authState.user?.preferredRole == 'admin')
         const _AdminDashboardAction(),
       const _NotificationAction(),
-      const _UserProfileButton(),
     ];
 
     return Scaffold(
@@ -125,7 +123,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               titleSpacing: 16,
               title: _HomeHeaderTitle(
                 model: header,
-                userName: authState.user?.name.split(' ').first,
               ),
               actions: actions,
               backgroundColor: Theme.of(context).scaffoldBackgroundColor.withAlpha(240),
@@ -446,10 +443,9 @@ class _HomeHeaderModel {
 }
 
 class _HomeHeaderTitle extends StatelessWidget {
-  const _HomeHeaderTitle({required this.model, this.userName});
+  const _HomeHeaderTitle({required this.model});
 
   final _HomeHeaderModel model;
-  final String? userName;
 
   @override
   Widget build(BuildContext context) {
@@ -797,221 +793,6 @@ class _AdminDashboardAction extends StatelessWidget {
           context,
         ).push(MaterialPageRoute(builder: (_) => const AdminDashboardScreen()));
       },
-    );
-  }
-}
-
-class _UserProfileButton extends ConsumerWidget {
-  const _UserProfileButton();
-
-  static String _initialsFromName(String name) {
-    final parts = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((p) => p.isNotEmpty)
-        .toList(growable: false);
-    if (parts.isEmpty) return '?';
-    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    final first = parts.first.substring(0, 1).toUpperCase();
-    final last = parts.last.substring(0, 1).toUpperCase();
-    return '$first$last';
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final authState = ref.watch(authStateProvider);
-    final user = authState.user;
-
-    if (user == null) {
-      return IconButton(
-        icon: const Icon(Icons.account_circle_outlined, size: 28),
-        tooltip: 'Login',
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const LoginScreen()),
-          );
-        },
-      );
-    }
-
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final initials = _initialsFromName(user.name);
-
-    return PopupMenuButton<String>(
-      offset: const Offset(0, 45),
-      tooltip: 'Account',
-      color: colorScheme.surface,
-      elevation: 10,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
-      icon: Semantics(
-        label: 'Account menu. ${user.name}',
-        button: true,
-        child: Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: colorScheme.outlineVariant),
-          ),
-          padding: const EdgeInsets.all(2),
-          child: CircleAvatar(
-            radius: 16,
-            backgroundColor: colorScheme.primaryContainer,
-            child: Text(
-              initials,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: colorScheme.onPrimaryContainer,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
-              ),
-            ),
-          ),
-        ),
-      ),
-      onSelected: (value) async {
-        if (value == 'logout') {
-          final confirmed = await showDialog<bool>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: const Text('Logout'),
-              content: const Text('Are you sure you want to logout?'),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancel'),
-                ),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: theme.colorScheme.error,
-                  ),
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('Logout'),
-                ),
-              ],
-            ),
-          );
-
-          if (confirmed == true) {
-            if (context.mounted) {
-              await ref.read(authStateProvider.notifier).logout();
-              if (!context.mounted) return;
-
-              final error = ref.read(authStateProvider).error;
-              if (error != null) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(error)));
-                return;
-              }
-
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
-                (_) => false,
-              );
-            }
-          }
-        }
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          enabled: false,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 240),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: colorScheme.outlineVariant),
-                  ),
-                  padding: const EdgeInsets.all(2),
-                  child: CircleAvatar(
-                    backgroundColor: colorScheme.primaryContainer,
-                    child: Text(
-                      initials,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: colorScheme.onPrimaryContainer,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        user.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        user.email ?? user.phone ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: colorScheme.outlineVariant),
-                        ),
-                        child: Text(
-                          user.formattedRole,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-          value: 'logout',
-          child: Row(
-            children: [
-              Icon(Icons.power_settings_new_rounded, color: colorScheme.error, size: 20),
-              SizedBox(width: 12),
-              Text(
-                'Logout',
-                style: TextStyle(
-                  color: colorScheme.error,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

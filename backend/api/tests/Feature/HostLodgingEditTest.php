@@ -25,8 +25,7 @@ class HostLodgingEditTest extends TestCase
         $path = "/api/v1/host/lodgings/$id";
         $room = $this->postJson("$path/rooms", ['name' => 'Double', 'price' => '75000', 'currency' => 'UGX', 'capacity' => 2])
             ->assertOk()->json('data.id');
-        $image = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZfkAAAAASUVORK5CYII=');
-        $this->post("$path/media", ['file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('room.png', $image)], ['Accept' => 'application/json'])
+        $this->post("$path/media", ['file' => \Illuminate\Http\UploadedFile::fake()->image('room.png', 16, 8)], ['Accept' => 'application/json'])
             ->assertCreated();
         $this->putJson($path, ['title' => 'Updated villa', 'amenities' => []])->assertOk();
         $this->putJson("$path/rooms/$room", ['price' => '80000'])->assertOk();

@@ -105,8 +105,7 @@ class OwnerVerificationPublicationTest extends TestCase
         $this->identity($owner);
         $this->actingAs($owner, 'sanctum');
         $id = $this->postJson('/api/v1/owner/properties', $this->payload())->assertCreated()->json('data.id');
-        $photo = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1cAAAAASUVORK5CYII=');
-        $this->post('/api/v1/owner/properties/'.$id.'/media', ['file' => UploadedFile::fake()->createWithContent('house.png', $photo)], ['Accept' => 'application/json'])->assertCreated();
+        $this->post('/api/v1/owner/properties/'.$id.'/media', ['file' => UploadedFile::fake()->image('house.png', 16, 8)], ['Accept' => 'application/json'])->assertCreated();
         $this->patchJson('/api/v1/owner/properties/'.$id, ['address' => 'Updated address'])
             ->assertOk()->assertJsonPath('data.status', 'approved');
         $this->patchJson('/api/v1/owner/properties/'.$id, ['is_available' => false])->assertOk();

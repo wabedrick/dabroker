@@ -5,12 +5,13 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Models\Lodging;
 use App\Models\LodgingRoom;
+use App\Services\ListingPhotoStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class HostLodgingRoomMediaController extends Controller
 {
-    public function store(Request $request, Lodging $lodging, LodgingRoom $room)
+    public function store(Request $request, Lodging $lodging, LodgingRoom $room, ListingPhotoStorage $photos)
     {
         if ($lodging->host_id !== Auth::id() || $room->lodging_id !== $lodging->id) {
             abort(403, 'Unauthorized');
@@ -21,9 +22,7 @@ class HostLodgingRoomMediaController extends Controller
             'caption' => 'nullable|string|max:255',
         ]);
 
-        $media = $room->addMediaFromRequest('file')
-            ->withCustomProperties(['caption' => $request->input('caption')])
-            ->toMediaCollection('gallery');
+        $media = $photos->store($room, $request->file('file'), $request->input('caption'));
 
         return response()->json([
             'message' => 'Media uploaded successfully',
@@ -31,7 +30,7 @@ class HostLodgingRoomMediaController extends Controller
                 'id' => $media->uuid,
                 'url' => $media->getFullUrl(),
                 'caption' => $media->getCustomProperty('caption'),
-            ]
+            ],
         ]);
     }
 

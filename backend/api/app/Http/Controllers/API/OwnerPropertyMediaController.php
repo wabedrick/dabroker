@@ -5,32 +5,28 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Property\UploadPropertyMediaRequest;
 use App\Models\Property;
+use App\Services\ListingPhotoStorage;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Str;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class OwnerPropertyMediaController extends Controller
 {
-    public function store(UploadPropertyMediaRequest $request, Property $property): JsonResponse
+    public function store(UploadPropertyMediaRequest $request, Property $property, ListingPhotoStorage $photos): JsonResponse
     {
         $this->authorize('update', $property);
 
         try {
-            $extension = $request->file('file')->extension() ?: 'jpg';
-            $media = $property
-                ->addMediaFromRequest('file')
-                ->usingFileName(Str::uuid() . '.' . $extension)
-                ->withCustomProperties([
-                    'caption' => $request->input('caption'),
-                ])
-                ->toMediaCollection('gallery');
+            $media = $photos->store($property, $request->file('file'), $request->input('caption'));
 
             return response()->json([
-                'message' => 'Media uploaded successfully. Conversions queued.',
+                'message' => 'Photo uploaded successfully.',
                 'data' => $this->formatMedia($media),
             ], 201);
+        } catch (\Illuminate\Validation\ValidationException|\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            throw $e;
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Property media upload failed: ' . $e->getMessage(), ['exception' => $e]);
+            \Illuminate\Support\Facades\Log::error('Property media upload failed: '.$e->getMessage(), ['exception' => $e]);
+
             return response()->json([
                 'message' => 'Upload failed. Please try again later.',
             ], 500);
