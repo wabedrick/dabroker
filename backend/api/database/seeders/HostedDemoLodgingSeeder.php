@@ -71,7 +71,7 @@ class HostedDemoLodgingSeeder extends Seeder
                     'status' => 'approved', 'is_available' => true,
                     'approved_at' => now(), 'published_at' => now(),
                     'description' => 'DEMO LODGING FOR TESTING ONLY. This is a fictional example, not an actual accommodation offer. Rates, coordinates, and photos are illustrative. Do not make real payments or travel arrangements.',
-                    'rules' => ['no_smoking' => true],
+                    'rules' => ['No smoking'],
                     'metadata' => ['seed_source' => self::SOURCE, 'is_demo' => true],
                 ]);
                 if (($lodging->metadata['seed_source'] ?? null) !== self::SOURCE) {

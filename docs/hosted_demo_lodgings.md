@@ -79,3 +79,17 @@ They cover public browse/details, images, inventory/availability, type/city
 filters, safe reruns, preservation of existing data and edits/deletions, recovery
 from failed photo downloads, conflict rollback, and both seeders running together.
 They do not add records to the hosted database.
+
+## Rules JSON compatibility
+
+The public lodging API returns `rules` as a list of strings, for example
+`["No smoking"]`, or null when no rules are stored. Older records may contain
+boolean objects such as `{"no_smoking":true,"no_pets":false}`. The API converts
+enabled flags to readable text and leaves the database values unchanged. New
+demo records use the list format. Rerunning the seeder is unnecessary to fix old
+records and intentionally does not overwrite existing listing data.
+
+Flutter accepts both formats and serializes rules as a list. This avoids the
+`Map<String, dynamic> is not a subtype of List<dynamic>?` parsing error when
+reading an older API response or cached data. Deploy the backend response fix and
+refresh the list; rebuild/restart Flutter to also get client compatibility.

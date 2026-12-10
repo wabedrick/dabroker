@@ -25,6 +25,28 @@ List<LodgingMedia>? _mediaFromJson(dynamic json) {
   return null;
 }
 
+List<String>? _rulesFromJson(Object? json) {
+  if (json == null) return null;
+  if (json is List) return json.map((rule) => rule as String).toList();
+  if (json is Map<String, dynamic>) {
+    final rules = <String>[];
+    for (final entry in json.entries) {
+      if (entry.value is String && (entry.value as String).trim().isNotEmpty) {
+        rules.add((entry.value as String).trim());
+      } else if (entry.value == true) {
+        final label = entry.key.replaceAll(RegExp(r'[_-]'), ' ');
+        if (label.isNotEmpty) {
+          rules.add('${label[0].toUpperCase()}${label.substring(1)}');
+        }
+      }
+    }
+    return rules;
+  }
+  throw const FormatException(
+    'Expected lodging rules as a list or rule flags object.',
+  );
+}
+
 @freezed
 abstract class Lodging with _$Lodging {
   const Lodging._();
@@ -38,7 +60,8 @@ abstract class Lodging with _$Lodging {
     String? type,
     String? status,
     bool? isAvailable,
-    @JsonKey(fromJson: _doubleFromJson, toJson: _doubleToJson) double? pricePerNight,
+    @JsonKey(fromJson: _doubleFromJson, toJson: _doubleToJson)
+    double? pricePerNight,
     String? currency,
     @JsonKey(fromJson: _intFromJson, toJson: _intToJson) int? maxGuests,
     @JsonKey(fromJson: _intFromJson, toJson: _intToJson) int? totalRooms,
@@ -49,9 +72,10 @@ abstract class Lodging with _$Lodging {
     String? country,
     String? postalCode,
     @JsonKey(fromJson: _doubleFromJson, toJson: _doubleToJson) double? latitude,
-    @JsonKey(fromJson: _doubleFromJson, toJson: _doubleToJson) double? longitude,
+    @JsonKey(fromJson: _doubleFromJson, toJson: _doubleToJson)
+    double? longitude,
     List<String>? amenities,
-    List<String>? rules,
+    @JsonKey(fromJson: _rulesFromJson) List<String>? rules,
     DateTime? publishedAt,
     DateTime? approvedAt,
     LodgingHost? host,
@@ -62,7 +86,9 @@ abstract class Lodging with _$Lodging {
     DateTime? createdAt,
     DateTime? updatedAt,
     @JsonKey(fromJson: _doubleFromJson, toJson: _doubleToJson) double? distance,
-    @JsonKey(defaultValue: 0.0, fromJson: _doubleFromJsonNonNull) @Default(0.0) double averageRating,
+    @JsonKey(defaultValue: 0.0, fromJson: _doubleFromJsonNonNull)
+    @Default(0.0)
+    double averageRating,
     @JsonKey(defaultValue: 0) @Default(0) int ratingsCount,
   }) = _Lodging;
 
@@ -72,13 +98,18 @@ abstract class Lodging with _$Lodging {
 
 @JsonSerializable(fieldRename: FieldRename.snake)
 class LodgingHost {
-  const LodgingHost({required this.id, required this.name, this.isSuperhost = false});
+  const LodgingHost({
+    required this.id,
+    required this.name,
+    this.isSuperhost = false,
+  });
 
   final int id;
   final String name;
   final bool isSuperhost;
 
-  factory LodgingHost.fromJson(Map<String, dynamic> json) => _$LodgingHostFromJson(json);
+  factory LodgingHost.fromJson(Map<String, dynamic> json) =>
+      _$LodgingHostFromJson(json);
   Map<String, dynamic> toJson() => _$LodgingHostToJson(this);
 }
 

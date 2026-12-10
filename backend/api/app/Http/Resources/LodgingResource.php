@@ -7,6 +7,25 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class LodgingResource extends JsonResource
 {
+    /** Normalize legacy rule flags and textual rules to the public list contract. */
+    private function formatRules(): ?array
+    {
+        if ($this->rules === null) {
+            return null;
+        }
+
+        $rules = [];
+        foreach ($this->rules as $name => $value) {
+            if (is_string($value) && trim($value) !== '') {
+                $rules[] = trim($value);
+            } elseif ($value === true && is_string($name)) {
+                $rules[] = ucfirst(str_replace(['_', '-'], ' ', $name));
+            }
+        }
+
+        return $rules;
+    }
+
     public function toArray(Request $request): array
     {
         $organization = $this->resource->getAttribute('property_organization_id')
@@ -14,6 +33,7 @@ class LodgingResource extends JsonResource
             : null;
 
         $reviewedAt = app(\App\Services\MarketplaceVerificationService::class)->ownershipReviewDate($this->resource);
+
         return [
             'verified_at' => $reviewedAt,
             'ownership_evidence_reviewed' => $reviewedAt !== null,
@@ -39,7 +59,7 @@ class LodgingResource extends JsonResource
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,
             'amenities' => $this->amenities,
-            'rules' => $this->rules,
+            'rules' => $this->formatRules(),
             'published_at' => $this->published_at,
             'approved_at' => $this->approved_at,
             'host' => $this->whenLoaded('host', fn () => [
@@ -58,6 +78,7 @@ class LodgingResource extends JsonResource
                     } catch (\Throwable $e) {
                         $url = asset('images/placeholders/lodging.jpg');
                     }
+
                     return [
                         'id' => $media->uuid,
                         'url' => $url,

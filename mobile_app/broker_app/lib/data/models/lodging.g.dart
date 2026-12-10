@@ -42,7 +42,7 @@ _Lodging _$LodgingFromJson(Map<String, dynamic> json) => _Lodging(
   amenities: (json['amenities'] as List<dynamic>?)
       ?.map((e) => e as String)
       .toList(),
-  rules: (json['rules'] as List<dynamic>?)?.map((e) => e as String).toList(),
+  rules: _rulesFromJson(json['rules']),
   publishedAt: json['published_at'] == null
       ? null
       : DateTime.parse(json['published_at'] as String),

@@ -46,6 +46,7 @@ class HostedDemoLodgingSeederTest extends TestCase
             $this->assertTrue($lodging->metadata['is_demo']);
             $detail = $this->getJson('/api/v1/lodgings/'.$lodging->public_id)->assertOk();
             $detail->assertJsonPath('data.currency', 'UGX')
+                ->assertJsonPath('data.rules', ['No smoking'])
                 ->assertJsonPath('data.verified_at', null)->assertJsonPath('data.host.is_superhost', false)
                 ->assertJsonCount(1, 'data.rooms')->assertJsonCount(1, 'data.media')
                 ->assertJsonCount(1, 'data.rooms.0.media');
