@@ -41,7 +41,7 @@ class SubscriptionBillingService
             abort_unless($market, 404);
             abort_unless(app(MarketplaceRollout::class)->enabled(MarketplaceFeature::SubscriptionPurchases, $country), 409, 'Subscription purchases are disabled.');
             $offer = MarketplaceOffer::where('country_code', $country)->where('code', $data['plan'])->where('kind', 'owner_plan')->where('active', true)->firstOrFail();
-            $price = $data['interval'] === 'annual' ? $offer->annual_price_minor : $offer->price_minor;
+            $price = $offer->quotedPrice($data['interval'] === 'annual');
             abort_unless($price !== null && $price > 0, 422, 'This billing period has no configured paid price.');
             $history = MarketplaceSubscription::where('country_code', $country)
                 ->when($organization, fn ($q) => $q->where('organization_id', $organization->id),

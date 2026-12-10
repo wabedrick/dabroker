@@ -8,6 +8,7 @@ import 'listing_selection_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import 'organizations_screen.dart';
+import 'owner_statistics_screen.dart';
 
 class MarketplaceCatalogScreen extends ConsumerStatefulWidget {
   const MarketplaceCatalogScreen({super.key});
@@ -133,6 +134,8 @@ class _MarketplaceCatalogScreenState
                   }),
                 ),
               if (offers.isEmpty) const Text('No offers available.'),
+              if (_countryCode != null && _billingOrganization == null)
+                TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OwnerStatisticsScreen(country: _countryCode!))), child: const Text('View listing statistics')),
               if (catalog['checkout_available'] != true)
                 const Text('Paid checkout is currently unavailable. Searching, contacting owners, and basic verification remain free.'),
               for (final offer in offers) ...[
@@ -143,12 +146,12 @@ class _MarketplaceCatalogScreenState
                     'property_promotion' => '${offer['terms']['duration_days']} days',
                     _ => 'Professional plan',
                   }),
-                  trailing: Text(_price(offer['price_minor'] as int,
+                  trailing: Text(_price((offer['effective_price_minor'] ?? offer['price_minor']) as int,
                     country['currency_decimals'] as int, country['currency_symbol'] as String)),
                 )),
-                if (kDebugMode && catalog['sandbox_checkout_available'] == true && offer['kind'] == 'owner_plan' && (offer['price_minor'] as int) > 0) ...[
+                if (kDebugMode && catalog['sandbox_checkout_available'] == true && offer['kind'] == 'owner_plan' && ((offer['effective_price_minor'] ?? offer['price_minor']) as int) > 0) ...[
                   TextButton(onPressed: _startingTrial ? null : () => _checkout(offer['code'] as String, 'monthly'), child: const Text('Development monthly checkout · no real charge')),
-                  if (offer['annual_price_minor'] != null) TextButton(onPressed: _startingTrial ? null : () => _checkout(offer['code'] as String, 'annual'), child: Text('Development annual checkout · ${_price(offer['annual_price_minor'] as int, country['currency_decimals'] as int, country['currency_symbol'] as String)} · no real charge')),
+                  if (offer['annual_price_minor'] != null) TextButton(onPressed: _startingTrial ? null : () => _checkout(offer['code'] as String, 'annual'), child: Text('Development annual checkout · ${_price((offer['effective_annual_price_minor'] ?? offer['annual_price_minor']) as int, country['currency_decimals'] as int, country['currency_symbol'] as String)} · no real charge')),
                 ],
                 if (_billingOrganization == null && offer['kind'] == 'owner_plan' && ((offer['terms']['trial_days'] as int?) ?? 0) > 0 &&
                     (catalog['configured_features'] as Map?)?['subscription_purchases'] == true)

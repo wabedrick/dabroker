@@ -16,7 +16,6 @@ class PropertyFactory extends Factory
     public function definition(): array
     {
         $title = fake()->sentence(3);
-
         return [
             'public_id' => (string) Str::uuid(),
             'owner_id' => User::factory(),

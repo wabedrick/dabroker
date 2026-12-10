@@ -366,3 +366,51 @@ MySQL-only concurrency test remains skipped. All 21 Flutter tests passed, and
 the focused boost widget test passed again after the metrics display update.
 Flutter analysis completed with 71 informational diagnostics. The web production
 build and `git diff --check` passed. No live payments, commits or pushes were made.
+
+### Development billing and paid promotion increment — 5 December 2026
+
+This supersedes the earlier outstanding-work lists where the same behavior is
+now implemented. Phase 2 remains in progress. See [the billing guide](phase2_billing_guide.md)
+for configuration, schema changes, endpoint contracts, testing and remaining tasks.
+
+Implemented verified mock subscription and promotion payments, manual renewal
+and scheduled plan changes, organization subscription scope and staff limits,
+listing selection, renewal reminders, payment history, bounded partial/full mock
+refunds, and featured/homepage sections. Flutter includes package selection,
+test checkout, billing records and confirmed pending-checkout cancellation.
+Refunded promotions retain history without remaining visible or blocking new
+reservations. Web admin billing uses a granular financial permission and audit logs.
+Search query mapping now consistently applies location and price filters to both
+organic and promoted results.
+
+Principal new backend files: `SubscriptionBillingService`, `PromotionBillingService`,
+`MarketplaceRefundService`, `MockMarketplaceGateway`, `SubscriptionBillingController`,
+`SubscriptionRenewalReminder`, `SubscriptionBillingTest`, and migrations
+`2026_12_04_000003_extend_marketplace_billing.php` and
+`2026_12_05_000001_add_promotion_payment_links.php`. Existing payment, subscription,
+promotion, entitlement, organization, browse, route, scheduler and seeder files
+were extended. New mobile files include `billing_history_screen.dart`,
+`listing_selection_screen.dart`, `promotion_packages_screen.dart` and
+`promoted_property_strip.dart`, with billing/package widget tests. Web additions
+include `AdminBilling.tsx`, `propertyQuery.ts` and its filter test.
+
+Actual validation: full backend baseline 130 passed / 857 assertions, one MySQL
+concurrency test skipped; final affected backend run after refund fixes and added
+annual/staff tests: 12 passed / 158 assertions. Full Flutter suite: 24 passed.
+Final analysis with `--no-fatal-infos`: exit 0, 77 informational notices, no errors
+or warnings. Default analysis returned 1 because those notices are fatal by default.
+Web tests: nine passed; web production build passed. Diff whitespace check passed.
+The final affected Flutter rerun also passed all five billing, subscription and
+promotion widget tests after the last UI changes.
+
+No application database was migrated or reset; no real payment was collected.
+Changes remain uncommitted/unpushed at the owner's request. External MySQL/browser
+verification, store integration, production invoices, discount lifecycle and
+premium dashboards remain open. Do not mark Phase 2 or later phases complete.
+
+Scheduled public owner-plan discounts are now implemented using existing offer
+terms, without a migration. Admins configure basis points and start/end dates;
+Laravel computes integer discounted monthly/annual prices and snapshots checkout
+amounts. Flutter displays the effective prices. Coupon codes and redemption quotas
+are not part of this implementation. Validation: 13 backend tests / 168 assertions
+passed, the Flutter catalogue test passed, and the web production build passed.

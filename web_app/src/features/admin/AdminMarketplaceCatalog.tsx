@@ -77,7 +77,7 @@ function OfferEditor({ initial }: { initial: Offer }) {
     onSuccess: () => client.invalidateQueries({ queryKey: ['marketplace-admin-catalog'] }),
   });
   const fields = offer.kind === 'owner_plan'
-    ? ['active_listings', 'monthly_boosts', 'staff_accounts', 'trial_days', 'grace_days']
+    ? ['active_listings', 'monthly_boosts', 'staff_accounts', 'trial_days', 'grace_days', 'discount_basis_points']
     : offer.kind === 'booking_commission' ? ['rate_basis_points']
       : offer.kind === 'property_promotion' ? ['duration_days'] : [];
 
@@ -100,6 +100,12 @@ function OfferEditor({ initial }: { initial: Offer }) {
         onChange={(event) => setOffer({ ...offer, terms: { ...offer.terms, placement: event.target.value } })}>
         <option value="search">Search</option><option value="featured">Featured</option><option value="homepage">Homepage</option>
       </select></label>}
+      {offer.kind === 'owner_plan' && <>
+        <p>Discount: 100 basis points = 1%. Dates must include a timezone, for example 2026-12-01T00:00:00Z. Leave both blank to disable.</p>
+        {['discount_starts_at', 'discount_ends_at'].map(field => <label key={field}>{field.replaceAll('_', ' ')}
+          <input value={String(offer.terms[field] ?? '')} onChange={event => setOffer({ ...offer,
+            terms: { ...offer.terms, [field]: event.target.value } })} /></label>)}
+      </>}
       <label><input type="checkbox" checked={offer.active}
         onChange={(event) => setOffer({ ...offer, active: event.target.checked })} /> Active</label>
       <button type="submit" className="btn btn-primary" disabled={save.isPending}>Save offer</button>

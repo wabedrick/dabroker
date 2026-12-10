@@ -5,6 +5,16 @@ development payments only; it is not a live payment or app-store billing integra
 
 ## Implemented behavior
 
+Owner-plan offers now support scheduled percentage discounts through
+`terms.discount_basis_points` (0–9900), `discount_starts_at` and `discount_ends_at`.
+The start is inclusive and the end exclusive. Both dates must be supplied together.
+Admin catalogue controls edit these values; existing offer audit logs record changes.
+`effective_price_minor` and `effective_annual_price_minor` expose current prices.
+Checkout independently calculates the price and snapshots it; subsequent expiry
+or edits do not alter existing payment amounts. Discount amounts round down to
+whole minor units. Clearing both dates disables the discount. This supports
+scheduled public discounts, not coupon codes or per-customer redemption limits.
+
 - Personal and verified organization subscription checkout uses configured monthly
   or annual prices. Missing annual prices cannot be purchased. Prices, plan terms,
   billing dates and organization scope are snapshotted by Laravel.

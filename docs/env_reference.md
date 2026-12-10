@@ -92,3 +92,10 @@ publishing changed evidence collection terms, including retention changes.
 Clients must submit the current version after an increment; missing or stale
 versions receive validation errors. Deploy the mobile disclosure before
 changing the version, since older clients need updating to accept new terms.
+
+`MARKETPLACE_SANDBOX_BILLING` defaults to false. Only local/testing environments
+can enable the synthetic subscription and promotion checkout flow. Set a random
+`MARKETPLACE_MOCK_WEBHOOK_SECRET` of at least 32 characters locally to test signed
+callbacks; never commit it. Country purchase flags also apply. Neither setting
+enables live collection. See [the billing guide](phase2_billing_guide.md) for
+commands, signature format, migrations and remaining provider work.

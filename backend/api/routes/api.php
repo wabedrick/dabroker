@@ -297,6 +297,7 @@ Route::prefix('v1')->group(function (): void {
 
         Route::prefix('owner')->middleware(\App\Http\Middleware\RequireOrganizationListingAuthorization::class)->group(function (): void {
             Route::get('dashboard', OwnerDashboardController::class);
+            Route::get('statistics', \App\Http\Controllers\API\OwnerStatisticsController::class)->middleware('throttle:30,1');
 
             Route::get('properties', [OwnerPropertyController::class, 'index']);
             Route::post('properties', [OwnerPropertyController::class, 'store']);
