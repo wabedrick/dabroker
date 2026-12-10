@@ -7,12 +7,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\PropertyResource;
 use App\Models\Property;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class PropertyBrowseController extends Controller
 {
-    public function promoted(Request $request): AnonymousResourceCollection
+    public function promoted(Request $request): JsonResponse
     {
         $data = $request->validate(['placement' => 'sometimes|in:featured,homepage']);
         $placement = $data['placement'] ?? 'featured';
@@ -24,18 +24,20 @@ class PropertyBrowseController extends Controller
             $query->where(fn ($q) => $q->where('title', 'like', $term)->orWhere('city', 'like', $term)->orWhere('description', 'like', $term));
         }
         $this->applyFavoriteFlag($query, $request->user('sanctum')?->id);
-        $items = $query->with(['media', 'owner:id,name,preferred_role', 'ownershipReview', 'propertyOrganization'])
+        $items = $query->with(['media', 'owner.roles', 'owner.latestOwnerIdentity', 'ownershipReview', 'propertyOrganization'])
             ->limit(12)->get()->filter(fn ($property) => app(\App\Services\ListingPromotionService::class)->eligible($property))->take(3)->values();
         foreach ($items as $property) {
+            $property->setAttribute('owner_identity_verified', $property->owner && app(\App\Services\MarketplaceVerificationService::class)->propertyOwnerApproval($property->owner) !== null);
             $property->setAttribute('promotion_label', 'Featured');
             if ($request->user('sanctum')?->id !== $property->owner_id) {
                 \App\Models\ListingPromotion::current()->where('property_id', $property->id)->where('placement', $placement)->increment('impressions');
             }
         }
-        return PropertyResource::collection($items);
+
+        return PropertyResource::collection($items)->response()->header('Cache-Control', 'private, no-store');
     }
 
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
         $perPage = (int) $request->integer('per_page', 15);
         $perPage = max(1, min($perPage, 50));
@@ -54,49 +56,52 @@ class PropertyBrowseController extends Controller
                 $query = Property::query()->approved();
                 $this->applyFilters($query, $request);
                 $this->applyFavoriteFlag($query, $userId);
-                
+
                 $searchTerms = array_filter(explode(' ', (string) $request->query('q')));
-                
+
                 $query->where(function ($q) use ($searchTerms) {
                     foreach ($searchTerms as $term) {
                         $q->where(function ($innerQ) use ($term) {
                             $innerQ->where('title', 'like', "%{$term}%")
-                                   ->orWhere('city', 'like', "%{$term}%")
-                                   ->orWhere('description', 'like', "%{$term}%")
-                                   ->orWhere('type', 'like', "%{$term}%")
-                                   ->orWhere('category', 'like', "%{$term}%");
+                                ->orWhere('city', 'like', "%{$term}%")
+                                ->orWhere('description', 'like', "%{$term}%")
+                                ->orWhere('type', 'like', "%{$term}%")
+                                ->orWhere('category', 'like', "%{$term}%");
                         });
                     }
                 });
-                
-                $paginator = $query->with(['propertyOrganization', 'ownershipReview', 'owner:id,name,preferred_role', 'media'])->paginate($perPage);
+
+                $paginator = $query->with(['propertyOrganization', 'ownershipReview', 'owner.roles', 'owner.latestOwnerIdentity', 'media'])->paginate($perPage);
             }
         } else {
             $query = Property::query()->approved();
             $this->applyFilters($query, $request);
             $this->applyFavoriteFlag($query, $userId);
-            $paginator = $query->with(['propertyOrganization', 'ownershipReview', 'owner:id,name,preferred_role', 'media'])->paginate($perPage);
+            $paginator = $query->with(['propertyOrganization', 'ownershipReview', 'owner.roles', 'owner.latestOwnerIdentity', 'media'])->paginate($perPage);
         }
 
-        $paginator->getCollection()->loadMissing(['propertyOrganization', 'ownershipReview', 'owner:id,name,preferred_role', 'media']);
+        $paginator->getCollection()->loadMissing(['propertyOrganization', 'ownershipReview', 'owner.roles', 'owner.latestOwnerIdentity', 'media']);
+        foreach ($paginator->getCollection() as $property) {
+            $property->setAttribute('owner_identity_verified', $property->owner && app(\App\Services\MarketplaceVerificationService::class)->propertyOwnerApproval($property->owner) !== null);
+        }
         $paginator->setCollection(app(\App\Services\ListingPromotionService::class)->arrange($paginator->getCollection(), $userId));
 
-        return PropertyResource::collection($paginator);
+        return PropertyResource::collection($paginator)->response()->header('Cache-Control', 'private, no-store');
     }
 
-    public function show(Request $request, Property $property): PropertyResource
+    public function show(Request $request, Property $property): JsonResponse
     {
         $user = $request->user('sanctum');
-        
+
         $canBypassStatus = $user && ($user->id === $property->owner_id || $user->hasRole('admin'));
 
-        if (!$canBypassStatus) {
+        if (! $canBypassStatus) {
             abort_if($property->status !== PropertyStatus::Approved || ! $property->is_available, 404);
         }
 
         if ($userId = $user?->id) {
             $property->loadExists([
-                'favoritedBy as is_favorited' => fn($query) => $query->where('user_id', $userId),
+                'favoritedBy as is_favorited' => fn ($query) => $query->where('user_id', $userId),
             ]);
         }
 
@@ -115,12 +120,13 @@ class PropertyBrowseController extends Controller
             ->limit(5)
             ->get();
 
-        $property->loadMissing(['propertyOrganization', 'ownershipReview', 'owner:id,name,preferred_role', 'media']);
+        $property->loadMissing(['propertyOrganization', 'ownershipReview', 'owner.roles', 'owner.latestOwnerIdentity', 'media']);
         $property->setAttribute('identity_checks', app(\App\Services\MarketplaceVerificationService::class)->publicIdentityChecks($property));
         app(\App\Services\ListingPromotionService::class)->record($property, 'views', $user?->id);
+
         return (new PropertyResource($property))->additional([
-            'similar_properties' => PropertyResource::collection($similarProperties)
-        ]);
+            'similar_properties' => PropertyResource::collection($similarProperties),
+        ])->response()->header('Cache-Control', 'private, no-store');
     }
 
     private function applyFilters(Builder $builder, Request $request): Builder
@@ -146,12 +152,20 @@ class PropertyBrowseController extends Controller
 
                     $query->where(function ($q) use ($minPrice, $maxPrice) {
                         $q->where('currency', 'UGX');
-                        if ($minPrice !== null) $q->where('price', '>=', $minPrice);
-                        if ($maxPrice !== null) $q->where('price', '<=', $maxPrice);
+                        if ($minPrice !== null) {
+                            $q->where('price', '>=', $minPrice);
+                        }
+                        if ($maxPrice !== null) {
+                            $q->where('price', '<=', $maxPrice);
+                        }
                     })->orWhere(function ($q) use ($usdMin, $usdMax) {
                         $q->where('currency', 'USD');
-                        if ($usdMin !== null) $q->where('price', '>=', $usdMin);
-                        if ($usdMax !== null) $q->where('price', '<=', $usdMax);
+                        if ($usdMin !== null) {
+                            $q->where('price', '>=', $usdMin);
+                        }
+                        if ($usdMax !== null) {
+                            $q->where('price', '<=', $usdMax);
+                        }
                     });
                 } else {
                     $ugxMin = $minPrice !== null ? $minPrice * $exchangeRate : null;
@@ -159,12 +173,20 @@ class PropertyBrowseController extends Controller
 
                     $query->where(function ($q) use ($minPrice, $maxPrice) {
                         $q->where('currency', 'USD');
-                        if ($minPrice !== null) $q->where('price', '>=', $minPrice);
-                        if ($maxPrice !== null) $q->where('price', '<=', $maxPrice);
+                        if ($minPrice !== null) {
+                            $q->where('price', '>=', $minPrice);
+                        }
+                        if ($maxPrice !== null) {
+                            $q->where('price', '<=', $maxPrice);
+                        }
                     })->orWhere(function ($q) use ($ugxMin, $ugxMax) {
                         $q->where('currency', 'UGX');
-                        if ($ugxMin !== null) $q->where('price', '>=', $ugxMin);
-                        if ($ugxMax !== null) $q->where('price', '<=', $ugxMax);
+                        if ($ugxMin !== null) {
+                            $q->where('price', '>=', $ugxMin);
+                        }
+                        if ($ugxMax !== null) {
+                            $q->where('price', '<=', $ugxMax);
+                        }
                     });
                 }
             });
@@ -214,7 +236,7 @@ class PropertyBrowseController extends Controller
         }
 
         $builder->withExists([
-            'favoritedBy as is_favorited' => fn($query) => $query->where('user_id', $userId),
+            'favoritedBy as is_favorited' => fn ($query) => $query->where('user_id', $userId),
         ]);
     }
 

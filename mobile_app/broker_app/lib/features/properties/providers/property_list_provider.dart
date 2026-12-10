@@ -70,6 +70,7 @@ class PropertyListNotifier extends StateNotifier<PropertyListState> {
   final PropertyRepository _repository;
   static const int _perPage = 15;
   bool _initialized = false;
+  int _generation = 0;
 
   Future<void> initialize({PropertyQueryParams? params}) async {
     if (_initialized && params == null) return;
@@ -78,7 +79,8 @@ class PropertyListNotifier extends StateNotifier<PropertyListState> {
   }
 
   Future<void> refresh({PropertyQueryParams? params}) async {
-    state = state.copyWith(isRefreshing: true, error: null);
+    final generation = ++_generation;
+    state = state.copyWith(isRefreshing: true, isLoading: false, error: null);
     try {
       final response = await _repository.fetchProperties(
         page: 1,
@@ -86,6 +88,7 @@ class PropertyListNotifier extends StateNotifier<PropertyListState> {
         params: params ?? state.params,
       );
 
+      if (!mounted || generation != _generation) return;
       state = state.copyWith(
         items: response.data,
         isRefreshing: false,
@@ -94,12 +97,14 @@ class PropertyListNotifier extends StateNotifier<PropertyListState> {
         params: params ?? state.params,
       );
     } catch (error) {
+      if (!mounted || generation != _generation) return;
       state = state.copyWith(isRefreshing: false, error: error.toString());
     }
   }
 
   Future<void> loadMore() async {
-    if (state.isLoading || !state.hasMore) return;
+    if (state.isLoading || state.isRefreshing || !state.hasMore) return;
+    final generation = _generation;
 
     state = state.copyWith(isLoading: true, error: null);
     try {
@@ -110,6 +115,7 @@ class PropertyListNotifier extends StateNotifier<PropertyListState> {
         params: state.params,
       );
 
+      if (!mounted || generation != _generation) return;
       state = state.copyWith(
         items: [...state.items, ...response.data],
         isLoading: false,
@@ -117,16 +123,13 @@ class PropertyListNotifier extends StateNotifier<PropertyListState> {
         currentPage: response.meta.currentPage,
       );
     } catch (error) {
+      if (!mounted || generation != _generation) return;
       state = state.copyWith(isLoading: false, error: error.toString());
     }
   }
 
   Future<void> updateFilters(PropertyQueryParams params) async {
-    state = state.copyWith(
-      params: params,
-      items: [],
-      error: null,
-    );
+    state = state.copyWith(params: params, items: [], error: null);
     await refresh(params: params);
   }
 

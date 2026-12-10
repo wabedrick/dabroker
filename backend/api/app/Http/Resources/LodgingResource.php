@@ -26,6 +26,33 @@ class LodgingResource extends JsonResource
         return $rules;
     }
 
+    private function stayQuote(Request $request): ?array
+    {
+        if (! $request->filled('check_in') || ! $request->filled('check_out') || ! $this->price_per_night) {
+            return null;
+        }
+        if (! is_string($request->input('check_in')) || ! is_string($request->input('check_out'))) {
+            return null;
+        }
+        try {
+            $start = \Carbon\CarbonImmutable::createFromFormat('!Y-m-d', $request->input('check_in'));
+            $end = \Carbon\CarbonImmutable::createFromFormat('!Y-m-d', $request->input('check_out'));
+            if (! $start || ! $end || $start->toDateString() !== $request->input('check_in') || $end->toDateString() !== $request->input('check_out')) {
+                return null;
+            }
+            $nights = (int) $start->diffInDays($end);
+            if ($nights < 1 || $nights > 366) {
+                return null;
+            }
+            $quote = app(\App\Services\BookingQuoteService::class)->quote($this->resource, null, $nights, 1);
+
+            return ['total' => $quote['total_price'], 'currency' => $quote['price_currency'], 'nights' => $nights,
+                'rooms' => 1, 'basis' => 'listing_rate'];
+        } catch (\Carbon\Exceptions\InvalidFormatException $error) {
+            return null;
+        }
+    }
+
     public function toArray(Request $request): array
     {
         $organization = $this->resource->getAttribute('property_organization_id')
@@ -35,6 +62,8 @@ class LodgingResource extends JsonResource
         $reviewedAt = app(\App\Services\MarketplaceVerificationService::class)->ownershipReviewDate($this->resource);
 
         return [
+            'is_favorited' => (bool) ($this->resource->getAttributes()['is_favorited'] ?? false),
+            'stay_quote' => $this->stayQuote($request),
             'verified_at' => $reviewedAt,
             'ownership_evidence_reviewed' => $reviewedAt !== null,
             'owning_organization' => $organization,

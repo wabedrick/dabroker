@@ -47,7 +47,7 @@ class PropertyResource extends JsonResource
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,
             'amenities' => $this->amenities ?? [],
-            'metadata' => [...($this->metadata ?? []), 'promotion_label' => $this->resource->getAttributes()['promotion_label'] ?? null],
+            'metadata' => [...($this->metadata ?? []), 'owner_identity_verified' => (bool) ($this->resource->getAttributes()['owner_identity_verified'] ?? false), 'promotion_label' => $this->resource->getAttributes()['promotion_label'] ?? null],
             'description' => $this->description,
             'published_at' => $this->published_at,
             'approved_at' => $this->approved_at,
@@ -66,7 +66,7 @@ class PropertyResource extends JsonResource
             'approver' => $this->formatUserSummary('approver'),
             'gallery' => $this->formatGallery(),
             'is_favorited' => $this->isFavorited($request),
-            'ai_match' => $this->when($this->hasAiMatch(), fn() => $this->resource->getAttribute('ai_match')),
+            'ai_match' => $this->when($this->hasAiMatch(), fn () => $this->resource->getAttribute('ai_match')),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
             'deleted_at' => $this->deleted_at,
@@ -133,7 +133,7 @@ class PropertyResource extends JsonResource
             : $this->getMedia('gallery');
 
         return $mediaItems
-            ->map(fn(Media $media): array => [
+            ->map(fn (Media $media): array => [
                 'id' => $media->uuid,
                 'name' => $media->name,
                 'caption' => $media->getCustomProperty('caption'),

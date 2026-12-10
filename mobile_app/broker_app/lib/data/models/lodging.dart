@@ -60,6 +60,8 @@ abstract class Lodging with _$Lodging {
     String? type,
     String? status,
     bool? isAvailable,
+    @Default(false) bool isFavorited,
+    Map<String, dynamic>? stayQuote,
     @JsonKey(fromJson: _doubleFromJson, toJson: _doubleToJson)
     double? pricePerNight,
     String? currency,

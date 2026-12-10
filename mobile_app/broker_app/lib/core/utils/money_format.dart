@@ -11,6 +11,7 @@ String formatMoney(
   num? amount,
   String? currencyCode, {
   int fractionDigits = 0,
+  bool compact = true,
 }) {
   if (amount == null) return '';
 
@@ -18,9 +19,10 @@ String formatMoney(
       ? ''
       : currencyCode!.trim().toUpperCase();
 
-  final formatter = NumberFormat.compact()
-    ..minimumFractionDigits = fractionDigits
-    ..maximumFractionDigits = fractionDigits;
+  final formatter =
+      (compact ? NumberFormat.compact() : NumberFormat.decimalPattern())
+        ..minimumFractionDigits = fractionDigits
+        ..maximumFractionDigits = fractionDigits;
 
   final formatted = formatter.format(amount);
   return code.isEmpty ? formatted : '$code $formatted';

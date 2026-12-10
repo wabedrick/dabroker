@@ -9,20 +9,23 @@ use App\Models\Property;
 use App\Models\PropertyFavorite;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Str;
 
 class FavoritePropertyController extends Controller
 {
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
         $favorites = $request->user()
-            ->favoriteProperties()
-            ->with(['owner:id,name,preferred_role', 'media', 'ownershipReview', 'propertyOrganization'])
+            ->favoriteProperties()->approved()->where('is_available', true)
+            ->with(['owner.roles', 'owner.latestOwnerIdentity', 'media', 'ownershipReview', 'propertyOrganization'])
             ->latest('property_favorites.created_at')
             ->paginate((int) $request->integer('per_page', 15));
 
-        return PropertyResource::collection($favorites);
+        foreach ($favorites as $property) {
+            $property->setAttribute('owner_identity_verified', $property->owner && app(\App\Services\MarketplaceVerificationService::class)->propertyOwnerApproval($property->owner) !== null);
+        }
+
+        return PropertyResource::collection($favorites)->response()->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request, Property $property): JsonResponse

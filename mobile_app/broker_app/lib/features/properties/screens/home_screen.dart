@@ -1,13 +1,12 @@
+import 'package:broker_app/core/widgets/browse_controls.dart';
 import '../models/property_amenities.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
-import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/notifications/providers/notification_counters_provider.dart';
 import 'package:broker_app/features/notifications/screens/notification_screen.dart';
 import 'package:broker_app/features/properties/models/property_query_params.dart';
 import 'package:broker_app/features/properties/providers/property_list_provider.dart';
-import 'package:broker_app/features/properties/screens/add_property_screen.dart';
 import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
 import 'package:broker_app/features/properties/screens/property_map_screen.dart';
 import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
@@ -16,9 +15,7 @@ import 'package:broker_app/features/properties/widgets/promoted_property_strip.d
 import 'package:broker_app/features/properties/widgets/property_card_skeleton.dart';
 import 'package:broker_app/core/providers/location_provider.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import '../../../core/widgets/app_error_view.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -63,11 +60,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(authStateProvider.select((value) => value.user?.id), (
+      previous,
+      next,
+    ) {
+      if (previous != next) ref.read(propertyListProvider.notifier).refresh();
+    });
     final state = ref.watch(propertyListProvider);
     final authState = ref.watch(authStateProvider);
     _syncSearchField(state.params.search ?? '');
 
-    final header = _HomeHeaderModel.from(state: state);
     final actions = <Widget>[
       Consumer(
         builder: (context, ref, child) {
@@ -85,7 +87,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     isLocationSet
                         ? Icons.location_on
                         : Icons.location_on_outlined,
-                    color: isLocationSet ? Theme.of(context).colorScheme.primary : null,
+                    color: isLocationSet
+                        ? Theme.of(context).colorScheme.primary
+                        : null,
                   ),
             tooltip: isLocationSet ? 'Clear location' : 'Near me',
             onPressed: isLocating ? null : _handleNearMe,
@@ -100,7 +104,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: RefreshIndicator(
-        notificationPredicate: _isMapView ? (_) => false : defaultScrollNotificationPredicate,
+        notificationPredicate: _isMapView
+            ? (_) => false
+            : defaultScrollNotificationPredicate,
         onRefresh: () async {
           refreshPromotedProperties(ref, state.params);
           await Future.wait([
@@ -117,106 +123,110 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               : const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverAppBar(
-              toolbarHeight: 64,
               floating: true,
-              pinned: true,
-              titleSpacing: 16,
-              title: _HomeHeaderTitle(
-                model: header,
-              ),
+              snap: true,
+              toolbarHeight: 64,
+              title: const Text('Properties'),
               actions: actions,
-              backgroundColor: Theme.of(context).scaffoldBackgroundColor.withAlpha(240),
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(170), // Increased height to prevent RenderFlex overflow
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              surfaceTintColor: Colors.transparent,
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Row(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                    Expanded(
                       child: _SearchBar(
                         controller: _searchController,
-                        onSubmitted: (value) {
-                          _applyFilters(
-                            state.params.copyWith(
-                              search: value.trim().isEmpty ? null : value.trim(),
-                            ),
-                          );
-                        },
-                        onClear: () {
-                          _applyFilters(state.params.copyWith(search: null));
-                        },
                         padding: EdgeInsets.zero,
+                        onSubmitted: (value) => _applyFilters(
+                          state.params.copyWith(
+                            search: value.trim().isEmpty ? null : value.trim(),
+                          ),
+                        ),
+                        onClear: () =>
+                            _applyFilters(state.params.copyWith(search: null)),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      height: 80,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        children: [
-                          _QuickFilterTab(
-                            label: 'Filters',
-                            emoji: '🎛️',
-                            isSelected: state.params.amenities?.isNotEmpty ?? false,
-                            onTap: () => _showFiltersBottomSheet(context, state.params),
-                          ),
-                          const SizedBox(width: 16),
-                          _QuickFilterTab(
-                            label: 'Auctions',
-                            emoji: '🔨',
-                            isSelected: false,
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const AuctionListScreen(),
-                                ),
-                              );
-                            },
-                          ),
-                          const SizedBox(width: 16),
-                          _QuickFilterTab(
-                            label: 'All',
-                            emoji: '🌍',
-                            isSelected: state.params.category == null,
-                            onTap: () => _applyFilters(state.params.copyWith(category: null)),
-                          ),
-                          const SizedBox(width: 16),
-                          _QuickFilterTab(
-                            label: 'For rent',
-                            emoji: '🔑',
-                            isSelected: state.params.category == 'rent',
-                            onTap: () => _applyFilters(state.params.copyWith(category: 'rent')),
-                          ),
-                          const SizedBox(width: 16),
-                          _QuickFilterTab(
-                            label: 'For sale',
-                            emoji: '🏡',
-                            isSelected: state.params.category == 'sale',
-                            onTap: () => _applyFilters(state.params.copyWith(category: 'sale')),
-                          ),
-                          const SizedBox(width: 16),
-                          _QuickFilterTab(
-                            label: 'Commercial',
-                            emoji: '🏢',
-                            isSelected: state.params.type == 'commercial',
-                            onTap: () => _applyFilters(state.params.copyWith(type: 'commercial')),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    const SizedBox(width: 8),
+                    IconButton.filledTonal(
+                      tooltip: 'Filter properties',
+                      icon: const Icon(Icons.tune),
+                      onPressed: () =>
+                          _showFiltersBottomSheet(context, state.params),
                     ),
                   ],
                 ),
               ),
             ),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: BrowsePinnedFilters(
+                height:
+                    58 +
+                    (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(
+                      0,
+                      24,
+                    ),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      BrowseFilterChip(
+                        label: 'All',
+                        icon: Icons.apps_outlined,
+                        selected: state.params.category == null,
+                        onPressed: () => _applyFilters(
+                          state.params.copyWith(category: null),
+                        ),
+                      ),
+                      BrowseFilterChip(
+                        label: 'For rent',
+                        icon: Icons.key_outlined,
+                        selected: state.params.category == 'rent',
+                        onPressed: () => _applyFilters(
+                          state.params.copyWith(
+                            category: 'rent',
+                            type: state.params.type == 'bank_property'
+                                ? null
+                                : state.params.type,
+                          ),
+                        ),
+                      ),
+                      BrowseFilterChip(
+                        label: 'For sale',
+                        icon: Icons.sell_outlined,
+                        selected: state.params.category == 'sale',
+                        onPressed: () => _applyFilters(
+                          state.params.copyWith(category: 'sale'),
+                        ),
+                      ),
+                      BrowseFilterChip(
+                        label: state.params.type == null
+                            ? 'Filters'
+                            : state.params.type!.replaceAll('_', ' '),
+                        icon: Icons.tune,
+                        selected:
+                            state.params.type != null ||
+                            state.params.priceMin != null ||
+                            state.params.priceMax != null ||
+                            state.params.amenities?.isNotEmpty == true ||
+                            state.params.sort != null,
+                        onPressed: () =>
+                            _showFiltersBottomSheet(context, state.params),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
             // The Property Feed or Interactive Map View
-            if (!_isMapView) SliverToBoxAdapter(child: PromotedPropertyStrip(params: state.params)),
+            if (!_isMapView)
+              SliverToBoxAdapter(
+                child: PromotedPropertyStrip(params: state.params),
+              ),
             if (_isMapView)
               SliverFillRemaining(
                 hasScrollBody: true,
@@ -231,93 +241,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: _buildFloatingActions(context, authState.user),
-    );
-  }
-
-  Widget _buildFloatingActions(BuildContext context, User? user) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    final canCreate = user != null &&
-        (user.permissions.contains('properties.create') ||
-            user.roles.contains('seller') ||
-            user.roles.contains('owner') ||
-            user.roles.contains('host') ||
-            user.roles.contains('admin') ||
-            user.roles.contains('super_admin'));
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Map / List Floating Pill
-        Container(
-          decoration: BoxDecoration(
-            color: colorScheme.surface.withAlpha(245),
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: colorScheme.outlineVariant),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withAlpha(50),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () {
-                HapticFeedback.mediumImpact();
-                setState(() {
-                  _isMapView = !_isMapView;
-                });
-              },
-              borderRadius: BorderRadius.circular(30),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _isMapView
-                          ? Icons.format_list_bulleted_rounded
-                          : Icons.map_rounded,
-                      size: 20,
-                      color: colorScheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      _isMapView ? 'List View' : 'Map View',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: colorScheme.onSurface,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-
-        // If user can create, show List Property button alongside
-        if (canCreate) ...[
-          const SizedBox(width: 12),
-          FloatingActionButton.extended(
-            heroTag: 'add_property_fab',
-            elevation: 4,
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const AddPropertyScreen()),
-              );
-            },
-            label: const Text('List Property'),
-            icon: const Icon(Icons.add),
-          ),
-        ],
-      ],
+      floatingActionButton: BrowseMapButton(
+        heroTag: 'property_browse_map',
+        showList: _isMapView,
+        onPressed: () => setState(() => _isMapView = !_isMapView),
+      ),
     );
   }
 
@@ -344,19 +272,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     // If already filtering by location, clear it
     if (state.params.latitude != null) {
-      notifier.updateFilters(state.params.copyWith(
-        latitude: null,
-        longitude: null,
-        radiusKm: null,
-        sort: state.params.sort == 'nearest' ? null : state.params.sort,
-      ));
+      notifier.updateFilters(
+        state.params.copyWith(
+          latitude: null,
+          longitude: null,
+          radiusKm: null,
+          sort: state.params.sort == 'nearest' ? null : state.params.sort,
+        ),
+      );
       ref.read(locationProvider.notifier).clearLocation();
       return;
     }
 
     final locationStateNotifier = ref.read(locationProvider.notifier);
     final position = await locationStateNotifier.getCurrentLocation();
-    
+
     if (!mounted) return;
 
     final locationState = ref.read(locationProvider);
@@ -365,7 +295,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(locationState.error!),
-          action: (locationState.isServiceDisabled || locationState.isPermissionPermanentlyDenied)
+          action:
+              (locationState.isServiceDisabled ||
+                  locationState.isPermissionPermanentlyDenied)
               ? SnackBarAction(
                   label: 'Settings',
                   onPressed: () => locationStateNotifier.openSettings(),
@@ -377,22 +309,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
 
     if (position != null) {
-      notifier.updateFilters(state.params.copyWith(
-        latitude: position.latitude,
-        longitude: position.longitude,
-        radiusKm: 50, // 50km radius
-        sort: 'nearest',
-      ));
+      notifier.updateFilters(
+        state.params.copyWith(
+          latitude: position.latitude,
+          longitude: position.longitude,
+          radiusKm: 50, // 50km radius
+          sort: 'nearest',
+        ),
+      );
     }
   }
 
   void _applyFilters(PropertyQueryParams params) {
-    ref.read(propertyListProvider.notifier).updateFilters(params.copyWith(
-      amenities: params.amenities == null ? null : PropertyAmenities.clean(params.type, params.amenities!),
-    ));
+    ref
+        .read(propertyListProvider.notifier)
+        .updateFilters(
+          params.copyWith(
+            amenities: params.amenities == null
+                ? null
+                : PropertyAmenities.clean(params.type, params.amenities!),
+          ),
+        );
   }
 
-  void _showFiltersBottomSheet(BuildContext context, PropertyQueryParams currentParams) {
+  void _showFiltersBottomSheet(
+    BuildContext context,
+    PropertyQueryParams currentParams,
+  ) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -406,89 +349,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           },
         );
       },
-    );
-  }
-}
-
-class _HomeHeaderModel {
-  const _HomeHeaderModel({required this.title, required this.subtitle});
-
-  final String title;
-  final String subtitle;
-
-  static _HomeHeaderModel from({required PropertyListState state}) {
-    final category = state.params.category;
-    final filterLabel = switch (category) {
-      'rent' => 'For rent',
-      'sale' => 'For sale',
-      _ => 'Properties',
-    };
-
-    final search = state.params.search?.trim();
-    final hasSearch = search != null && search.isNotEmpty;
-    final hasLocation = state.params.latitude != null;
-    final statusLabel = state.isRefreshing
-        ? 'Updating'
-        : state.isLoading
-        ? 'Loading'
-        : null;
-
-    final parts = <String>[filterLabel];
-    if (hasSearch) parts.add('Search');
-    if (hasLocation) parts.add('Near selected location');
-    if (statusLabel != null) parts.add(statusLabel);
-
-    return _HomeHeaderModel(title: 'Properties', subtitle: parts.join(' • '));
-  }
-}
-
-class _HomeHeaderTitle extends StatelessWidget {
-  const _HomeHeaderTitle({required this.model});
-
-  final _HomeHeaderModel model;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final titleText = 'DaBroker';
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          titleText,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.auto_awesome,
-              size: 14,
-              color: theme.colorScheme.primary,
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: Text(
-                model.subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }
@@ -521,53 +381,57 @@ class _PropertyFeedSliver extends ConsumerWidget {
         return SliverFillRemaining(
           hasScrollBody: false,
           child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.location_off_outlined,
-                size: 64,
-                color: Theme.of(context).colorScheme.primary.withAlpha(150),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'No properties near you',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.location_off_outlined,
+                  size: 64,
+                  color: Theme.of(context).colorScheme.primary.withAlpha(150),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Try adjusting the search radius\nor viewing all properties.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 24),
-              OutlinedButton.icon(
-                onPressed: () {
-                  ref.read(propertyListProvider.notifier).updateFilters(
-                        state.params.copyWith(
-                          latitude: null,
-                          longitude: null,
-                          radiusKm: null,
-                          sort: state.params.sort == 'nearest' ? null : state.params.sort,
-                        ),
-                      );
-                  ref.read(locationProvider.notifier).clearLocation();
-                },
-                icon: const Icon(Icons.clear),
-                label: const Text('Clear Location Filter'),
-                style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                const SizedBox(height: 16),
+                Text(
+                  'No properties near you',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 8),
+                Text(
+                  'Try adjusting the search radius\nor viewing all properties.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    ref
+                        .read(propertyListProvider.notifier)
+                        .updateFilters(
+                          state.params.copyWith(
+                            latitude: null,
+                            longitude: null,
+                            radiusKm: null,
+                            sort: state.params.sort == 'nearest'
+                                ? null
+                                : state.params.sort,
+                          ),
+                        );
+                    ref.read(locationProvider.notifier).clearLocation();
+                  },
+                  icon: const Icon(Icons.clear),
+                  label: const Text('Clear Location Filter'),
+                  style: OutlinedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          ).animate().fade(duration: 400.ms).scaleXY(begin: 0.9, end: 1, curve: Curves.easeOutBack),
         );
       }
 
@@ -579,27 +443,27 @@ class _PropertyFeedSliver extends ConsumerWidget {
             children: [
               Icon(
                 Icons.home_work_outlined,
-              size: 64,
-              color: Theme.of(context).disabledColor,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No properties found',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                size: 64,
                 color: Theme.of(context).disabledColor,
               ),
-            ),
-            if (state.params.category != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               Text(
-                'Try changing your filters',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                'No properties found',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   color: Theme.of(context).disabledColor,
                 ),
               ),
+              if (state.params.category != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Try changing your filters',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).disabledColor,
+                  ),
+                ),
               ],
             ],
-          ).animate().fade(duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad),
+          ),
         ),
       );
     }
@@ -609,45 +473,45 @@ class _PropertyFeedSliver extends ConsumerWidget {
     final extraCount = (showLoader ? 1 : 0) + (showInlineError ? 1 : 0);
 
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
       sliver: SliverList(
-        delegate: SliverChildBuilderDelegate(
-          (context, index) {
-        if (index >= state.items.length) {
-          final extraIndex = index - state.items.length;
-          if (showInlineError && extraIndex == 0) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: _InlineError(message: state.error!),
+        delegate: SliverChildBuilderDelegate((context, index) {
+          if (index >= state.items.length) {
+            final extraIndex = index - state.items.length;
+            if (showInlineError && extraIndex == 0) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: _InlineError(message: state.error!),
+              );
+            }
+
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: CircularProgressIndicator()),
             );
           }
 
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
-
-        final property = state.items[index];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: PropertyCard(
-            property: property,
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => PropertyDetailScreen(
-                    propertyId: property.id,
-                    initialProperty: property,
+          final property = state.items[index];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: PropertyCard(
+              key: ValueKey(property.id),
+              property: property,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PropertyDetailScreen(
+                      propertyId: property.id,
+                      initialProperty: property,
+                    ),
                   ),
-                ),
-              );
-            },
-          ),
-        ).animate(delay: (index * 50).ms).fade(duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad);
-      },
-      childCount: state.items.length + extraCount,
-    )));
+                );
+              },
+            ),
+          );
+        }, childCount: state.items.length + extraCount),
+      ),
+    );
   }
 }
 
@@ -676,7 +540,7 @@ class _SearchBar extends StatelessWidget {
             textInputAction: TextInputAction.search,
             onSubmitted: onSubmitted,
             decoration: InputDecoration(
-              hintText: 'Search by city, address, or keyword',
+              hintText: 'Area, landmark or property',
               prefixIcon: const Icon(Icons.search),
               suffixIcon: value.text.isEmpty
                   ? null
@@ -695,8 +559,6 @@ class _SearchBar extends StatelessWidget {
   }
 }
 
-
-
 class _InlineError extends StatelessWidget {
   const _InlineError({required this.message});
 
@@ -705,13 +567,16 @@ class _InlineError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isNetworkError = message.toLowerCase().contains('internet') || 
-                           message.toLowerCase().contains('connection') ||
-                           message.toLowerCase().contains('offline') ||
-                           message.toLowerCase().contains('timeout');
-                           
-    final icon = isNetworkError ? Icons.wifi_off_rounded : Icons.error_outline_rounded;
-    
+    final isNetworkError =
+        message.toLowerCase().contains('internet') ||
+        message.toLowerCase().contains('connection') ||
+        message.toLowerCase().contains('offline') ||
+        message.toLowerCase().contains('timeout');
+
+    final icon = isNetworkError
+        ? Icons.wifi_off_rounded
+        : Icons.error_outline_rounded;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -885,81 +750,16 @@ class _PropertyFeedSkeletonSliver extends StatelessWidget {
     return SliverPadding(
       padding: const EdgeInsets.all(16),
       sliver: SliverList(
-        delegate: SliverChildBuilderDelegate(
-          (_, index) {
-            return const Padding(
-              padding: EdgeInsets.only(bottom: 16),
-              child: PropertyCardSkeleton(),
-            );
-          },
-          childCount: 4,
-        ),
+        delegate: SliverChildBuilderDelegate((_, index) {
+          return const Padding(
+            padding: EdgeInsets.only(bottom: 16),
+            child: PropertyCardSkeleton(),
+          );
+        }, childCount: 4),
       ),
     );
   }
 }
-
-class _QuickFilterTab extends StatelessWidget {
-  const _QuickFilterTab({
-    required this.label,
-    required this.emoji,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String label;
-  final String emoji;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    
-    return InkWell(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              emoji,
-              style: const TextStyle(fontSize: 22, height: 1.2),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: isSelected ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                fontSize: 10,
-                height: 1.2,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Container(
-              height: 2,
-              width: 24,
-              decoration: BoxDecoration(
-                color: isSelected ? colorScheme.onSurface : Colors.transparent,
-                borderRadius: BorderRadius.circular(1),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 
 class _FiltersBottomSheet extends StatefulWidget {
   final PropertyQueryParams initialParams;
@@ -983,8 +783,12 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
   void initState() {
     super.initState();
     _params = widget.initialParams;
-    if (_params.priceMin != null) _minPriceController.text = _params.priceMin.toString();
-    if (_params.priceMax != null) _maxPriceController.text = _params.priceMax.toString();
+    if (_params.priceMin != null) {
+      _minPriceController.text = _params.priceMin.toString();
+    }
+    if (_params.priceMax != null) {
+      _maxPriceController.text = _params.priceMax.toString();
+    }
   }
 
   @override
@@ -1002,7 +806,9 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
       } else {
         currentAmenities.add(amenity);
       }
-      _params = _params.copyWith(amenities: currentAmenities.isEmpty ? null : currentAmenities);
+      _params = _params.copyWith(
+        amenities: currentAmenities.isEmpty ? null : currentAmenities,
+      );
     });
   }
 
@@ -1025,7 +831,12 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Filters', style: Theme.of(context).textTheme.titleLarge),
+                Expanded(
+                  child: Text(
+                    'Filters',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
                 IconButton(
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.pop(context),
@@ -1034,10 +845,96 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
             ),
             const Divider(),
             const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Text(
+              'Property type',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                Text('Price Range', style: Theme.of(context).textTheme.titleMedium),
+                for (final entry in const <String, String>{
+                  '': 'All types',
+                  'house': 'House',
+                  'apartment': 'Apartment',
+                  'land': 'Land',
+                  'commercial': 'Commercial',
+                  'office': 'Office',
+                  'studio': 'Studio',
+                  'warehouse': 'Warehouse',
+                  'hostel': 'Hostel',
+                  'rental': 'Rental',
+                  'bank_property': 'Bank-owned',
+                }.entries)
+                  ChoiceChip(
+                    label: Text(entry.value),
+                    selected: (_params.type ?? '') == entry.key,
+                    onSelected: (_) => setState(() {
+                      _params = _params.copyWith(
+                        type: entry.key.isEmpty ? null : entry.key,
+                        category: entry.key == 'bank_property'
+                            ? 'sale'
+                            : _params.category,
+                        amenities: PropertyAmenities.clean(
+                          entry.key,
+                          _params.amenities ?? [],
+                        ),
+                      );
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              isExpanded: true,
+              initialValue: _params.sort ?? 'recent',
+              decoration: const InputDecoration(labelText: 'Sort by'),
+              items: [
+                const DropdownMenuItem(
+                  value: 'recent',
+                  child: Text('Newest listings'),
+                ),
+                const DropdownMenuItem(
+                  value: 'price_asc',
+                  child: Text('Price: low to high'),
+                ),
+                const DropdownMenuItem(
+                  value: 'price_desc',
+                  child: Text('Price: high to low'),
+                ),
+                if (_params.latitude != null)
+                  const DropdownMenuItem(
+                    value: 'nearest',
+                    child: Text('Nearest'),
+                  ),
+              ],
+              onChanged: (sort) =>
+                  setState(() => _params = _params.copyWith(sort: sort)),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.gavel_outlined),
+              label: const Text('Browse auctions'),
+              onPressed: () {
+                Navigator.pop(context);
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AuctionListScreen(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Price Range',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
                 SegmentedButton<String>(
                   segments: const [
                     ButtonSegment(value: 'UGX', label: Text('UGX')),
@@ -1058,11 +955,18 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
                 Expanded(
                   child: TextField(
                     controller: _minPriceController,
-                    decoration: InputDecoration(labelText: 'Min Price', prefixText: (_params.currency ?? 'UGX') == 'UGX' ? 'USh ' : '\$ '),
+                    decoration: InputDecoration(
+                      labelText: 'Min Price',
+                      prefixText: (_params.currency ?? 'UGX') == 'UGX'
+                          ? 'USh '
+                          : '\$ ',
+                    ),
                     keyboardType: TextInputType.number,
                     onChanged: (val) {
                       setState(() {
-                        _params = _params.copyWith(priceMin: double.tryParse(val));
+                        _params = _params.copyWith(
+                          priceMin: double.tryParse(val),
+                        );
                       });
                     },
                   ),
@@ -1071,11 +975,18 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
                 Expanded(
                   child: TextField(
                     controller: _maxPriceController,
-                    decoration: InputDecoration(labelText: 'Max Price', prefixText: (_params.currency ?? 'UGX') == 'UGX' ? 'USh ' : '\$ '),
+                    decoration: InputDecoration(
+                      labelText: 'Max Price',
+                      prefixText: (_params.currency ?? 'UGX') == 'UGX'
+                          ? 'USh '
+                          : '\$ ',
+                    ),
                     keyboardType: TextInputType.number,
                     onChanged: (val) {
                       setState(() {
-                        _params = _params.copyWith(priceMax: double.tryParse(val));
+                        _params = _params.copyWith(
+                          priceMax: double.tryParse(val),
+                        );
                       });
                     },
                   ),
@@ -1089,7 +1000,8 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
               spacing: 8,
               runSpacing: 8,
               children: allAmenities.map((amenity) {
-                final isSelected = _params.amenities?.contains(amenity) ?? false;
+                final isSelected =
+                    _params.amenities?.contains(amenity) ?? false;
                 return FilterChip(
                   label: Text(amenity),
                   selected: isSelected,
@@ -1104,7 +1016,14 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
                   child: OutlinedButton(
                     onPressed: () {
                       setState(() {
-                        _params = _params.copyWith(amenities: null, priceMin: null, priceMax: null, currency: 'UGX');
+                        _params = _params.copyWith(
+                          type: null,
+                          sort: null,
+                          amenities: null,
+                          priceMin: null,
+                          priceMax: null,
+                          currency: 'UGX',
+                        );
                         _minPriceController.clear();
                         _maxPriceController.clear();
                       });
@@ -1115,9 +1034,14 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
                 const SizedBox(width: 16),
                 Expanded(
                   child: FilledButton(
-                    onPressed: () => widget.onApply(_params.copyWith(
-                      amenities: PropertyAmenities.clean(_params.type, _params.amenities ?? []),
-                    )),
+                    onPressed: () => widget.onApply(
+                      _params.copyWith(
+                        amenities: PropertyAmenities.clean(
+                          _params.type,
+                          _params.amenities ?? [],
+                        ),
+                      ),
+                    ),
                     child: const Text('Apply'),
                   ),
                 ),

@@ -122,7 +122,8 @@ class MarketplaceVerificationService
         if ($user->status !== 'active' || ! $this->verifiedContact($user, 'email') || $user->hasLegacyListingRole()) {
             return null;
         }
-        $case = MarketplaceVerification::where('kind', 'identity')->where('submitted_by', $user->id)->latest('id')->first();
+        $case = $user->relationLoaded('latestOwnerIdentity') ? $user->getRelation('latestOwnerIdentity')
+            : MarketplaceVerification::where('kind', 'identity')->where('submitted_by', $user->id)->latest('id')->first();
 
         return $case && $case->status === 'approved' && $case->reviewed_at
             && $case->subject_fingerprint === $this->identityFingerprint($user) ? $case : null;

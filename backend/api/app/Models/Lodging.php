@@ -89,6 +89,11 @@ class Lodging extends Model implements HasMedia
         return 'public_id';
     }
 
+    public function favoritedBy()
+    {
+        return $this->belongsToMany(User::class, 'lodging_favorites')->withTimestamps();
+    }
+
     public function host(): BelongsTo
     {
         return $this->belongsTo(User::class, 'host_id');

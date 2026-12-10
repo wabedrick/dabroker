@@ -1,23 +1,23 @@
 <?php
 
+use App\Http\Controllers\API\AiPropertySearchController;
 use App\Http\Controllers\API\AuthController;
 use App\Http\Controllers\API\BuyerDashboardController;
 use App\Http\Controllers\API\FavoriteNotificationController;
 use App\Http\Controllers\API\FavoritePropertyController;
 use App\Http\Controllers\API\InterestedBuyerController;
-use App\Http\Controllers\API\OwnerDashboardController;
+use App\Http\Controllers\API\LodgingBrowseController;
 use App\Http\Controllers\API\NotificationCounterController;
 use App\Http\Controllers\API\NotificationPreferenceController;
-use App\Http\Controllers\API\AiPropertySearchController;
+use App\Http\Controllers\API\OwnerDashboardController;
 use App\Http\Controllers\API\OwnerPropertyController;
+use App\Http\Controllers\API\OwnerPropertyInquiryController;
 use App\Http\Controllers\API\OwnerPropertyMediaController;
 use App\Http\Controllers\API\OwnerPropertyRoomController;
-use App\Http\Controllers\API\OwnerPropertyInquiryController;
 use App\Http\Controllers\API\PropertyApprovalController;
 use App\Http\Controllers\API\PropertyBrowseController;
-use App\Http\Controllers\API\PropertyInquiryMessageController;
 use App\Http\Controllers\API\PropertyInquiryController;
-use App\Http\Controllers\API\LodgingBrowseController;
+use App\Http\Controllers\API\PropertyInquiryMessageController;
 use App\Models\Property;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
 if (app()->environment('local', 'testing')) {
     Route::get('/debug-env', function () {
         $allKeys = array_keys($_SERVER);
-        $awsKeys = array_filter($allKeys, fn($key) => str_contains(strtoupper($key), 'AWS') || str_contains(strtoupper($key), 'R2') || str_contains(strtoupper($key), 'SECRET') || str_contains(strtoupper($key), 'KEY'));
+        $awsKeys = array_filter($allKeys, fn ($key) => str_contains(strtoupper($key), 'AWS') || str_contains(strtoupper($key), 'R2') || str_contains(strtoupper($key), 'SECRET') || str_contains(strtoupper($key), 'KEY'));
 
         $result = [];
         foreach ($awsKeys as $key) {
@@ -48,9 +48,9 @@ if (app()->environment('local', 'testing')) {
         // 1. Check DB connection
         try {
             \Illuminate\Support\Facades\DB::connection()->getPdo();
-            $results['db_connection'] = 'OK (' . env('DB_CONNECTION') . ')';
+            $results['db_connection'] = 'OK ('.env('DB_CONNECTION').')';
         } catch (\Throwable $e) {
-            $results['db_connection'] = 'FAILED: ' . $e->getMessage();
+            $results['db_connection'] = 'FAILED: '.$e->getMessage();
         }
 
         // 2. Test full lodgings paginate (exactly what LodgingBrowseController does)
@@ -64,9 +64,9 @@ if (app()->environment('local', 'testing')) {
                 ->orderByDesc('average_rating')
                 ->latest()
                 ->paginate(5);
-            $results['lodgings_full_paginate'] = 'OK - total: ' . $lodgings->total();
+            $results['lodgings_full_paginate'] = 'OK - total: '.$lodgings->total();
         } catch (\Throwable $e) {
-            $results['lodgings_full_paginate'] = 'FAILED: ' . $e->getMessage();
+            $results['lodgings_full_paginate'] = 'FAILED: '.$e->getMessage();
         }
 
         // 3. Test LodgingResource serialization
@@ -81,12 +81,12 @@ if (app()->environment('local', 'testing')) {
             if ($lodging) {
                 $resource = new \App\Http\Resources\LodgingResource($lodging);
                 $arr = $resource->toArray(request());
-                $results['lodgings_resource'] = 'OK - keys: ' . implode(', ', array_keys($arr));
+                $results['lodgings_resource'] = 'OK - keys: '.implode(', ', array_keys($arr));
             } else {
                 $results['lodgings_resource'] = 'NO_LODGINGS_FOUND';
             }
         } catch (\Throwable $e) {
-            $results['lodgings_resource'] = 'FAILED: ' . $e->getMessage();
+            $results['lodgings_resource'] = 'FAILED: '.$e->getMessage();
         }
 
         // 4. Test full properties paginate (exactly what PropertyBrowseController does)
@@ -96,9 +96,9 @@ if (app()->environment('local', 'testing')) {
             $query->orderByDesc('published_at')->orderByDesc('created_at');
             $paginator = $query->with(['owner:id,name,preferred_role', 'media'])->paginate(15);
             $paginator->getCollection()->loadMissing(['owner:id,name,preferred_role', 'media']);
-            $results['properties_full_paginate'] = 'OK - total: ' . $paginator->total();
+            $results['properties_full_paginate'] = 'OK - total: '.$paginator->total();
         } catch (\Throwable $e) {
-            $results['properties_full_paginate'] = 'FAILED: ' . $e->getMessage();
+            $results['properties_full_paginate'] = 'FAILED: '.$e->getMessage();
         }
 
         // 5. Test PropertyResource serialization
@@ -116,7 +116,7 @@ if (app()->environment('local', 'testing')) {
                 $results['property_resource'] = 'NO_PROPERTIES_FOUND';
             }
         } catch (\Throwable $e) {
-            $results['property_resource'] = 'FAILED: ' . $e->getMessage();
+            $results['property_resource'] = 'FAILED: '.$e->getMessage();
         }
 
         // 6. Check disks
@@ -126,7 +126,7 @@ if (app()->environment('local', 'testing')) {
             $results['filesystem_disk'] = $disk;
             $results['media_disk'] = $mediaDisk;
         } catch (\Throwable $e) {
-            $results['disk_config'] = 'FAILED: ' . $e->getMessage();
+            $results['disk_config'] = 'FAILED: '.$e->getMessage();
         }
 
         return response()->json($results);
@@ -135,9 +135,10 @@ if (app()->environment('local', 'testing')) {
     Route::get('/debug-upload', function () {
         try {
             $disk = Storage::disk('s3');
-            $filename = 'test-' . Str::uuid() . '.txt';
+            $filename = 'test-'.Str::uuid().'.txt';
             $disk->put($filename, 'Hello world');
             $url = $disk->url($filename);
+
             return response()->json([
                 'status' => 'success',
                 'filename' => $filename,
@@ -152,8 +153,8 @@ if (app()->environment('local', 'testing')) {
         }
     });
 }
-use Illuminate\Support\Facades\Artisan;
 use App\Models\User;
+use Illuminate\Support\Facades\Artisan;
 
 Route::prefix('v1')->group(function (): void {
     Route::get('marketplace/countries', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'countries']);
@@ -187,11 +188,10 @@ Route::prefix('v1')->group(function (): void {
             }
 
             Artisan::call('db:seed', ['--class' => 'DemoPropertySeeder']);
+
             return response()->json(['message' => 'Properties re-seeded to S3 successfully!']);
         });
     }
-
-
 
     Route::get('ratings', [App\Http\Controllers\API\RatingController::class, 'index']);
 
@@ -280,13 +280,10 @@ Route::prefix('v1')->group(function (): void {
 
         Route::post('ratings', [App\Http\Controllers\API\RatingController::class, 'store']);
 
-
         Route::get('inquiries', [PropertyInquiryController::class, 'index']);
         Route::get('inquiries/{inquiry:public_id}', [PropertyInquiryController::class, 'show']);
         Route::post('inquiries/{inquiry:public_id}/messages', [PropertyInquiryMessageController::class, 'store']);
         Route::post('inquiries/{inquiry:public_id}/read', [PropertyInquiryMessageController::class, 'markRead']);
-
-
 
         Route::prefix('host')->middleware(\App\Http\Middleware\RequireOrganizationListingAuthorization::class)->group(function (): void {
             Route::get('lodgings', [App\Http\Controllers\API\HostLodgingController::class, 'index']);
@@ -359,19 +356,20 @@ Route::prefix('v1')->group(function (): void {
 
         Route::prefix('favorites')
             ->group(function (): void {
+                Route::get('lodgings', [\App\Http\Controllers\API\FavoriteLodgingController::class, 'index']);
+                Route::post('lodgings/{lodging:public_id}', [\App\Http\Controllers\API\FavoriteLodgingController::class, 'store']);
+                Route::delete('lodgings/{lodging:public_id}', [\App\Http\Controllers\API\FavoriteLodgingController::class, 'destroy']);
                 Route::get('properties', [FavoritePropertyController::class, 'index']);
                 Route::post('properties/{property:public_id}', [FavoritePropertyController::class, 'store']);
                 Route::delete('properties/{property:public_id}', [FavoritePropertyController::class, 'destroy']);
             });
-
-
 
         // Lodging routes (authenticated)
         Route::prefix('host')->middleware(\App\Http\Middleware\RequireOrganizationListingAuthorization::class)->group(function (): void {
             Route::apiResource('lodgings.rooms', App\Http\Controllers\API\HostLodgingRoomController::class)
                 ->scoped(['lodging' => 'public_id', 'room' => 'public_id'])
                 ->except(['show', 'edit', 'create']);
-            
+
             Route::post('lodgings/{lodging:public_id}/rooms/{room:public_id}/media', [App\Http\Controllers\API\HostLodgingRoomMediaController::class, 'store']);
             Route::delete('lodgings/{lodging:public_id}/rooms/{room:public_id}/media/{media}', [App\Http\Controllers\API\HostLodgingRoomMediaController::class, 'destroy']);
 

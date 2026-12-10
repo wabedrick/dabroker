@@ -4,13 +4,18 @@ namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
 use App\Models\Lodging;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class LodgingBrowseController extends Controller
 {
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
+        $request->validate([
+            'check_in' => 'nullable|required_with:check_out|date_format:Y-m-d|after_or_equal:today',
+            'check_out' => 'nullable|required_with:check_in|date_format:Y-m-d|after:check_in',
+            'guests' => 'nullable|integer|min:1|max:1000',
+        ]);
         $query = Lodging::query()
             ->approved()
             ->whereNotIn('type', Lodging::PROPERTY_ONLY_TYPES)
@@ -18,6 +23,10 @@ class LodgingBrowseController extends Controller
             ->with(['propertyOrganization', 'ownershipReview', 'host.roles', 'media'])
             ->withAvg('ratings as average_rating', 'rating')
             ->withCount('ratings');
+
+        if ($userId = $request->user('sanctum')?->id) {
+            $query->withExists(['favoritedBy as is_favorited' => fn ($q) => $q->where('users.id', $userId)]);
+        }
 
         // Filter by type
         if ($request->has('type')) {
@@ -182,7 +191,7 @@ class LodgingBrowseController extends Controller
 
         $lodgings = $query->paginate(20);
 
-        return \App\Http\Resources\LodgingResource::collection($lodgings);
+        return \App\Http\Resources\LodgingResource::collection($lodgings)->response()->header('Cache-Control', 'private, no-store');
     }
 
     public function show(Lodging $lodging)
@@ -198,10 +207,13 @@ class LodgingBrowseController extends Controller
             }
         }
 
+        if ($user) {
+            $lodging->loadExists(['favoritedBy as is_favorited' => fn ($q) => $q->where('users.id', $user->id)]);
+        }
         $lodging->load(['propertyOrganization', 'ownershipReview', 'host.roles', 'media', 'rooms', 'rooms.media']);
 
         $lodging->setAttribute('identity_checks', app(\App\Services\MarketplaceVerificationService::class)->publicIdentityChecks($lodging));
 
-        return new \App\Http\Resources\LodgingResource($lodging);
+        return (new \App\Http\Resources\LodgingResource($lodging))->response()->header('Cache-Control', 'private, no-store');
     }
 }

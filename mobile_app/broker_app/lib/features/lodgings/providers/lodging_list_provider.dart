@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/data/models/lodging.dart';
+import 'package:broker_app/data/models/lodging_list_response.dart';
 import 'package:broker_app/features/lodgings/repositories/lodging_repository.dart';
 
 import 'package:broker_app/features/lodgings/repositories/lodging_api_client.dart';
@@ -147,6 +148,40 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
 
   final LodgingRepository _repository;
   static const int _perPage = 20;
+  int _generation = 0;
+  Future<LodgingListResponse> _fetch(int page, LodgingListState s) =>
+      _repository.fetchLodgings(
+        page: page,
+        perPage: _perPage,
+        type: s.typeFilter,
+        search: s.searchQuery,
+        latitude: s.latitude,
+        longitude: s.longitude,
+        radius: s.radius,
+        north: s.north,
+        south: s.south,
+        east: s.east,
+        west: s.west,
+        sortBy: s.sortBy,
+        minPrice: s.minPrice,
+        maxPrice: s.maxPrice,
+        currency: s.currency,
+        checkIn: s.checkIn?.toIso8601String().substring(0, 10),
+        checkOut: s.checkOut?.toIso8601String().substring(0, 10),
+        guests: s.guests,
+      );
+  void resetFilters() => load(
+    clearSearchQuery: true,
+    clearLatLng: true,
+    clearBounds: true,
+    clearSortBy: true,
+    clearTypeFilter: true,
+    clearMinPrice: true,
+    clearMaxPrice: true,
+    clearDates: true,
+    guests: 1,
+    currency: 'UGX',
+  );
 
   Future<void> load({
     String? type,
@@ -175,9 +210,11 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
     bool clearMaxPrice = false,
     bool clearDates = false,
   }) async {
+    final generation = ++_generation;
     state = state.copyWith(
       items: const [],
       isLoading: true,
+      isRefreshing: false,
       error: null,
       typeFilter: type,
       searchQuery: search,
@@ -209,26 +246,8 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
     // Re-read state after copyWith so we use the cleared/updated values
     final s = state;
     try {
-      final response = await _repository.fetchLodgings(
-        page: 1,
-        perPage: _perPage,
-        type: s.typeFilter,
-        search: s.searchQuery,
-        latitude: s.latitude,
-        longitude: s.longitude,
-        radius: s.radius,
-        north: s.north,
-        south: s.south,
-        east: s.east,
-        west: s.west,
-        sortBy: s.sortBy,
-        minPrice: s.minPrice,
-        maxPrice: s.maxPrice,
-        currency: s.currency,
-        checkIn: s.checkIn?.toIso8601String().substring(0, 10),
-        checkOut: s.checkOut?.toIso8601String().substring(0, 10),
-        guests: s.guests > 1 ? s.guests : null,
-      );
+      final response = await _fetch(1, s);
+      if (!mounted || generation != _generation) return;
       state = state.copyWith(
         items: response.data,
         isLoading: false,
@@ -237,30 +256,18 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
         totalResults: response.meta.total,
       );
     } catch (e) {
+      if (!mounted || generation != _generation) return;
       state = state.copyWith(isLoading: false, error: e.toString());
     }
   }
 
   Future<void> refresh() async {
-    state = state.copyWith(isRefreshing: true, error: null);
+    final generation = ++_generation;
+    final s = state;
+    state = state.copyWith(isRefreshing: true, isLoading: false, error: null);
     try {
-      final response = await _repository.fetchLodgings(
-        page: 1,
-        perPage: _perPage,
-        type: state.typeFilter,
-        search: state.searchQuery,
-        latitude: state.latitude,
-        longitude: state.longitude,
-        radius: state.radius,
-        north: state.north,
-        south: state.south,
-        east: state.east,
-        west: state.west,
-        sortBy: state.sortBy,
-        minPrice: state.minPrice,
-        maxPrice: state.maxPrice,
-        currency: state.currency,
-      );
+      final response = await _fetch(1, s);
+      if (!mounted || generation != _generation) return;
       state = state.copyWith(
         items: response.data,
         isRefreshing: false,
@@ -269,33 +276,21 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
         totalResults: response.meta.total,
       );
     } catch (e) {
+      if (!mounted || generation != _generation) return;
       state = state.copyWith(isRefreshing: false, error: e.toString());
     }
   }
 
   Future<void> loadMore() async {
-    if (state.isLoading || !state.hasMore) return;
+    if (state.isLoading || state.isRefreshing || !state.hasMore) return;
+    final generation = _generation;
+    final s = state;
 
     state = state.copyWith(isLoading: true, error: null);
     try {
       final nextPage = state.currentPage + 1;
-      final response = await _repository.fetchLodgings(
-        page: nextPage,
-        perPage: _perPage,
-        type: state.typeFilter,
-        search: state.searchQuery,
-        latitude: state.latitude,
-        longitude: state.longitude,
-        radius: state.radius,
-        north: state.north,
-        south: state.south,
-        east: state.east,
-        west: state.west,
-        sortBy: state.sortBy,
-        minPrice: state.minPrice,
-        maxPrice: state.maxPrice,
-        currency: state.currency,
-      );
+      final response = await _fetch(nextPage, s);
+      if (!mounted || generation != _generation) return;
 
       state = state.copyWith(
         items: [...state.items, ...response.data],
@@ -305,15 +300,13 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
         totalResults: response.meta.total,
       );
     } catch (e) {
+      if (!mounted || generation != _generation) return;
       state = state.copyWith(isLoading: false, error: e.toString());
     }
   }
 
   void updateTypeFilter(String? type) {
-    load(
-      type: type,
-      clearTypeFilter: type == null,
-    );
+    load(type: type, clearTypeFilter: type == null);
   }
 
   void updatePriceFilter(double? min, double? max, {String? currency}) {
@@ -349,6 +342,8 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
       latitude: lat,
       longitude: lng,
       radius: radius,
+      clearSearchQuery: true,
+      clearBounds: true,
       // Clear bounds when doing radius search
       north: null,
       south: null,
@@ -371,6 +366,8 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
       south: south,
       east: east,
       west: west,
+      clearSearchQuery: true,
+      clearLatLng: true,
       // Clear radius search when doing bounds search
       latitude: null,
       longitude: null,

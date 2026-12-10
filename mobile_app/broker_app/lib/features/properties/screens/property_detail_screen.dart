@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/saved_listing_button.dart';
 import 'package:broker_app/features/properties/widgets/property_contact_bar.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
@@ -567,62 +568,36 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
       return;
     }
 
-    final target = !(property.isFavorited ?? false);
-    final previous = property.isFavorited ?? false;
-    
-    HapticFeedback.mediumImpact();
-
-    // Optimistic update: make the UI instant.
-    setState(() {
-      _property = property.copyWith(isFavorited: target);
-      _isFavoriteUpdating = true;
-    });
-    ref
-        .read(propertyListProvider.notifier)
-        .updateFavoriteStatus(property.id, target);
-
+    if (_isFavoriteUpdating) return;
+    setState(() => _isFavoriteUpdating = true);
     try {
-      final confirmed = await ref
-          .read(propertyRepositoryProvider)
-          .toggleFavorite(propertyId: property.id, favorite: target);
+      final saved = await ref
+          .read(
+            savedListingProvider((
+              kind: 'properties',
+              id: property.id,
+            )).notifier,
+          )
+          .toggle(property.isFavorited == true);
       if (!mounted) return;
-
-      setState(() {
-        _property = (_property ?? property).copyWith(isFavorited: confirmed);
-      });
-      ref
-          .read(propertyListProvider.notifier)
-          .updateFavoriteStatus(property.id, confirmed);
+      setState(
+        () => _property = (_property ?? property).copyWith(isFavorited: saved),
+      );
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            confirmed ? 'Added to favorites' : 'Removed from favorites',
-          ),
+          content: Text(saved ? 'Listing saved' : 'Listing removed from saved'),
         ),
       );
-    } catch (error) {
-      if (!mounted) return;
-
-      // Roll back optimistic update.
-      setState(() {
-        _property = (_property ?? property).copyWith(isFavorited: previous);
-      });
-      ref
-          .read(propertyListProvider.notifier)
-          .updateFavoriteStatus(property.id, previous);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.toString()),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
-    } finally {
+    } catch (_) {
       if (mounted) {
-        setState(() {
-          _isFavoriteUpdating = false;
-        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not update saved listings. Please retry.'),
+          ),
+        );
       }
+    } finally {
+      if (mounted) setState(() => _isFavoriteUpdating = false);
     }
   }
 

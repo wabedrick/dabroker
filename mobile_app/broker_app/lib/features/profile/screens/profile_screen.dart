@@ -1,3 +1,4 @@
+import 'saved_listings_screen.dart';
 import 'package:broker_app/core/theme/theme_mode_tile.dart';
 import 'package:broker_app/features/marketplace/screens/marketplace_catalog_screen.dart';
 import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
@@ -176,6 +177,16 @@ class ProfileScreen extends ConsumerWidget {
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message ?? 'Please try again.')));
                   },
                 ),
+          ListTile(
+            leading: const Icon(Icons.favorite_border),
+            title: const Text('Saved listings'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SavedListingsScreen(),
+              ),
+            ),
+          ),
           ListTile(
             leading: const Icon(Icons.business_outlined),
             title: const Text('Property-owning organizations'),

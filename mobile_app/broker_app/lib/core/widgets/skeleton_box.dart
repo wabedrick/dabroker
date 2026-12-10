@@ -1,4 +1,3 @@
-import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
 class SkeletonBox extends StatefulWidget {
@@ -33,6 +32,16 @@ class _SkeletonBoxState extends State<SkeletonBox>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
@@ -40,10 +49,10 @@ class _SkeletonBoxState extends State<SkeletonBox>
 
   @override
   Widget build(BuildContext context) {
-    final baseColor = AppColors.backgroundGray;
-    final highlightColor = AppColors.backgroundGray.withAlpha(
-      (0.6 * 255).round(),
-    );
+    final baseColor = Theme.of(context).colorScheme.surfaceContainerHighest;
+    final highlightColor = Theme.of(
+      context,
+    ).colorScheme.surface.withAlpha((0.6 * 255).round());
 
     return AnimatedBuilder(
       animation: _animation,

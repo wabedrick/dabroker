@@ -3,24 +3,22 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
-use App\Models\Property;
-use App\Models\PropertyInquiry;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use App\Models\Pivots\PropertyFavoritePivot;
+use App\Models\Traits\Rateable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
-use Spatie\Permission\Traits\HasRoles;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
-use App\Models\Traits\Rateable;
+use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements HasMedia
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasApiTokens, HasFactory, HasRoles, Notifiable, InteractsWithMedia, Rateable;
+    use HasApiTokens, HasFactory, HasRoles, InteractsWithMedia, Notifiable, Rateable;
 
     /**
      * The attributes that are mass assignable.
@@ -144,10 +142,15 @@ class User extends Authenticatable implements HasMedia
         return $this->hasMany(Bid::class);
     }
 
-
     public function bookings()
     {
         return $this->hasMany(Booking::class, 'user_id');
+    }
+
+    public function latestOwnerIdentity()
+    {
+        return $this->hasOne(MarketplaceVerification::class, 'submitted_by')->ofMany(['id' => 'max'],
+            fn ($q) => $q->where('kind', 'identity'));
     }
 
     public function favoriteProperties(): BelongsToMany
@@ -178,7 +181,6 @@ class User extends Authenticatable implements HasMedia
     {
         return $this->hasMany(PropertyInquiry::class, 'sender_id');
     }
-
 
     public function registerMediaCollections(): void
     {
