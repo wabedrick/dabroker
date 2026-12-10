@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/core/widgets/country_code_picker.dart';
-import 'otp_verification_screen.dart';
+import 'email_verification_screen.dart';
 import 'login_screen.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -46,8 +46,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final fullPhone = rawPhone.isEmpty
         ? ''
         : rawPhone.startsWith('+')
-            ? rawPhone
-            : '${_selectedCountry.dialCode}$rawPhone';
+        ? rawPhone
+        : '${_selectedCountry.dialCode}$rawPhone';
 
     final registered = await ref
         .read(authStateProvider.notifier)
@@ -86,7 +86,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => OtpVerificationScreen(
+        builder: (_) => EmailVerificationScreen(
           identifier: state.user?.email ?? _emailController.text.trim(),
           purpose: 'registration',
         ),
@@ -173,8 +173,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             return 'Please enter your email';
                           }
                           if (!RegExp(
-                            r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                          ).hasMatch(email)) {
+                                r'^[^\s@]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$',
+                              ).hasMatch(email) ||
+                              email.startsWith('.') ||
+                              email.contains('..') ||
+                              email.split('@').first.endsWith('.')) {
                             return 'Please enter a valid email';
                           }
                           return null;
@@ -358,8 +361,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       ),
                       const SizedBox(height: 24),
                       // Sign In Link
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             'Already have an account? ',

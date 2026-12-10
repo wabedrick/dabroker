@@ -8,29 +8,30 @@ import '../providers/auth_provider.dart';
 import 'login_screen.dart';
 import 'reset_password_screen.dart';
 
-class OtpVerificationScreen extends ConsumerStatefulWidget {
+class EmailVerificationScreen extends ConsumerStatefulWidget {
   final String identifier;
   final String purpose;
 
-  const OtpVerificationScreen({
+  const EmailVerificationScreen({
     super.key,
     required this.identifier,
     required this.purpose,
   });
 
   @override
-  ConsumerState<OtpVerificationScreen> createState() =>
-      _OtpVerificationScreenState();
+  ConsumerState<EmailVerificationScreen> createState() =>
+      _EmailVerificationScreenState();
 }
 
-class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
-  final _otpControllers = List.generate(6, (_) => TextEditingController());
+class _EmailVerificationScreenState
+    extends ConsumerState<EmailVerificationScreen> {
+  final _codeControllers = List.generate(6, (_) => TextEditingController());
   final _focusNodes = List.generate(6, (_) => FocusNode());
   bool _isResending = false;
 
   @override
   void dispose() {
-    for (var controller in _otpControllers) {
+    for (var controller in _codeControllers) {
       controller.dispose();
     }
     for (var node in _focusNodes) {
@@ -39,16 +40,17 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     super.dispose();
   }
 
-  String get _otpCode {
-    return _otpControllers.map((c) => c.text).join();
+  String get _verificationCode {
+    return _codeControllers.map((c) => c.text).join();
   }
 
   Future<void> _handleVerify() async {
-    if (ref.read(authStateProvider).isLoading) return;
-    if (_otpCode.length != 6) {
+    if (ref.read(authStateProvider).isLoading || _isResending) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    if (_verificationCode.length != 6) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Please enter complete OTP code'),
+          content: const Text('Please enter the complete 6-digit email code'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -59,8 +61,10 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) =>
-              ResetPasswordScreen(identifier: widget.identifier, otp: _otpCode),
+          builder: (_) => ResetPasswordScreen(
+            identifier: widget.identifier,
+            otp: _verificationCode,
+          ),
         ),
       );
       return;
@@ -70,7 +74,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
         .read(authStateProvider.notifier)
         .verifyOtp(
           identifier: widget.identifier,
-          otp: _otpCode,
+          otp: _verificationCode,
           purpose: widget.purpose,
         );
 
@@ -84,7 +88,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Verification successful!'),
+          content: const Text('Email verified! Please sign in.'),
           backgroundColor: Theme.of(context).colorScheme.primary,
         ),
       );
@@ -100,7 +104,8 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   }
 
   Future<void> _handleResend() async {
-    if (_isResending) return;
+    if (_isResending || ref.read(authStateProvider).isLoading) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
     setState(() {
       _isResending = true;
     });
@@ -116,6 +121,10 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     });
 
     if (success) {
+      for (final controller in _codeControllers) {
+        controller.clear();
+      }
+      _focusNodes.first.requestFocus();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('A new code has been sent to your email.'),
@@ -126,23 +135,24 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
       final error = ref.read(authStateProvider).error;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error ?? 'Unable to resend OTP'),
+          content: Text(error ?? 'Unable to resend email'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
     }
   }
 
-  Widget _buildOtpField(int index) {
+  Widget _buildCodeField(int index) {
     final colorScheme = Theme.of(context).colorScheme;
     return SizedBox(
       width: 50,
       child: TextFormField(
-        controller: _otpControllers[index],
+        controller: _codeControllers[index],
         focusNode: _focusNodes[index],
         textAlign: TextAlign.center,
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        enabled: !_isResending,
         maxLength: 1,
         style: Theme.of(
           context,
@@ -169,11 +179,6 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
             _focusNodes[index + 1].requestFocus();
           } else if (value.isEmpty && index > 0) {
             _focusNodes[index - 1].requestFocus();
-          }
-
-          // Auto-verify when all fields are filled
-          if (index == 5 && value.isNotEmpty) {
-            _handleVerify();
           }
         },
       ),
@@ -205,11 +210,11 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                 duration: const Duration(milliseconds: 250),
                 child: showSkeleton
                     ? const KeyedSubtree(
-                        key: ValueKey('otp_skeleton'),
-                        child: _OtpSkeleton(),
+                        key: ValueKey('email_verification_skeleton'),
+                        child: _EmailVerificationSkeleton(),
                       )
                     : KeyedSubtree(
-                        key: const ValueKey('otp_form'),
+                        key: const ValueKey('email_verification_form'),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -224,7 +229,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                                   shape: BoxShape.circle,
                                 ),
                                 child: Icon(
-                                  Icons.lock_outline,
+                                  Icons.mark_email_unread_outlined,
                                   size: 60,
                                   color: colorScheme.onPrimaryContainer,
                                 ),
@@ -233,26 +238,33 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                             const SizedBox(height: 32),
                             // Title
                             Text(
-                              'Verify Email',
+                              'Email Verification',
                               style: Theme.of(context).textTheme.displayMedium,
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 12),
                             Text(
                               widget.identifier.contains('@')
-                                  ? 'Enter the 6-digit code emailed to\n${widget.identifier}'
-                                  : 'Enter the 6-digit code sent to the email address associated with your account.',
+                                  ? 'Check your inbox or spam folder for the email sent to ${widget.identifier}. Enter the 6-digit code below and tap Verify Email.'
+                                  : 'Check the inbox or spam folder of the email address associated with your account. Enter the 6-digit code below and tap Verify Email.',
                               style: Theme.of(context).textTheme.bodyLarge
                                   ?.copyWith(color: AppColors.textSecondary),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 48),
-                            // OTP Fields
+                            // Email code fields
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                               children: List.generate(
                                 6,
-                                (index) => _buildOtpField(index),
+                                (index) => Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    child: _buildCodeField(index),
+                                  ),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 32),
@@ -279,16 +291,17 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                               ),
                             ),
                             const SizedBox(height: 24),
-                            // Resend OTP
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                            // Resend verification email
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Text(
                                   "Didn't receive the code? ",
                                   style: Theme.of(context).textTheme.bodyMedium,
                                 ),
                                 TextButton(
-                                  onPressed: _isResending
+                                  onPressed: _isResending || authState.isLoading
                                       ? null
                                       : _handleResend,
                                   child: _isResending
@@ -299,7 +312,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                                             strokeWidth: 2,
                                           ),
                                         )
-                                      : const Text('Resend'),
+                                      : const Text('Resend Email'),
                                 ),
                               ],
                             ),
@@ -315,8 +328,8 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   }
 }
 
-class _OtpSkeleton extends StatelessWidget {
-  const _OtpSkeleton();
+class _EmailVerificationSkeleton extends StatelessWidget {
+  const _EmailVerificationSkeleton();
 
   @override
   Widget build(BuildContext context) {
@@ -334,7 +347,12 @@ class _OtpSkeleton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: List.generate(
             6,
-            (_) => SkeletonBox(width: 46, height: 56, borderRadius: 14),
+            (_) => Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: SkeletonBox(height: 56, borderRadius: 14),
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 32),

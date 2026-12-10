@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
-import 'otp_verification_screen.dart';
+import 'email_verification_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -50,7 +50,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final message = ref.read(authStateProvider).error ?? 'Could not sign in.';
     if (message.contains('OTP_VERIFICATION_REQUIRED')) {
       Navigator.push(context, MaterialPageRoute(
-        builder: (_) => OtpVerificationScreen(identifier: identifier, purpose: 'registration'),
+        builder: (_) => EmailVerificationScreen(identifier: identifier, purpose: 'registration'),
       ));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
@@ -206,8 +206,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: 24),
                       // Sign Up Link
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             "Don't have an account? ",

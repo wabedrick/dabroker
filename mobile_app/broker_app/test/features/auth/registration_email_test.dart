@@ -2,7 +2,7 @@ import 'package:broker_app/core/auth/auth_repository.dart';
 import 'package:broker_app/core/storage/storage_service.dart';
 import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
-import 'package:broker_app/features/auth/screens/otp_verification_screen.dart';
+import 'package:broker_app/features/auth/screens/email_verification_screen.dart';
 import 'package:broker_app/features/auth/screens/register_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,18 +66,25 @@ void main() {
       await tester.tap(submit);
       await tester.pumpAndSettle();
       expect(find.text('Please enter your email'), findsOneWidget);
-      expect(find.byType(OtpVerificationScreen), findsNothing);
-      await tester.enterText(fields.at(1), 'invalid');
-      await tester.ensureVisible(submit);
-      await tester.tap(submit);
-      await tester.pumpAndSettle();
-      expect(find.text('Please enter a valid email'), findsOneWidget);
+      expect(find.byType(EmailVerificationScreen), findsNothing);
+      for (final invalidEmail in [
+        'invalid',
+        'alice@.example.com',
+        'alice@example..com',
+        '.alice@example.com',
+      ]) {
+        await tester.enterText(fields.at(1), invalidEmail);
+        await tester.ensureVisible(submit);
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        expect(find.text('Please enter a valid email'), findsOneWidget);
+      }
       await tester.enterText(fields.at(1), ' alice@example.com ');
       await tester.ensureVisible(submit);
       await tester.tap(submit);
       await tester.pumpAndSettle();
-      final verification = tester.widget<OtpVerificationScreen>(
-        find.byType(OtpVerificationScreen),
+      final verification = tester.widget<EmailVerificationScreen>(
+        find.byType(EmailVerificationScreen),
       );
       expect(verification.identifier, 'alice@example.com');
       expect(verification.purpose, 'registration');

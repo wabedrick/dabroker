@@ -59,3 +59,71 @@ Deployments must use a shared cache with atomic locks across application workers
 The default mail transport is SMTP. Set the credentials provided by your mail
 service in the runtime environment; real inbox delivery requires those settings
 and is not exercised by automated tests, which fake mail delivery.
+
+## Flutter files changed in the final UI cleanup
+
+| File | Change |
+| --- | --- |
+| `mobile_app/broker_app/lib/features/auth/screens/email_verification_screen.dart` | Replaces `otp_verification_screen.dart`; inbox/spam instructions, six digit entry, explicit Verify Email action, Resend Email, cleared inputs after resend, and layouts that fit small screens. |
+| `mobile_app/broker_app/lib/features/auth/screens/register_screen.dart` | Requires a valid email, rejects malformed domains/local parts, permits blank phone contact, and opens the email screen. |
+| `mobile_app/broker_app/lib/features/auth/screens/login_screen.dart` | Opens the renamed email screen when the account still needs verification. |
+| `mobile_app/broker_app/lib/features/auth/screens/forgot_password_screen.dart` | Uses the email screen and email delivery wording for password recovery. |
+| `mobile_app/broker_app/test/features/auth/registration_email_test.dart` | Checks missing/malformed email and registration without phone contact. |
+| `mobile_app/broker_app/test/features/auth/email_verification_test.dart` | Checks instructions, explicit submission, resend/reset, errors, recovery, and small-screen layout. |
+| `backend/api/.env.example` | Provides clearly labeled SMTP placeholders without credentials. |
+| `docs/email_verification.md` | Records the API contract, file walkthrough, and local checks. |
+
+There are no SMS SDK dependencies in the Flutter or Composer manifests/lockfiles
+to remove. The earlier backend cleanup removed the custom Twilio and log OTP
+adapters and their provider abstraction. Firebase Messaging remains in use for
+push notifications.
+
+## Local testing checklist
+
+1. In `backend/api/.env`, use your local MySQL database and configure the SMTP
+   values listed above using an inbox-delivering provider and an allowed sender
+   address. Replace the example username/password; do not copy them as real
+   credentials. For a local single-server test, `CACHE_STORE=file` supports the
+   code cache and locks. Keep runtime credentials out of Git.
+2. From `backend/api`, run `php artisan config:clear`, then
+   `php artisan serve --host=0.0.0.0 --port=8000`. This change needs no new database
+   migration. A new development database still needs the project's existing
+   migrations; do not reset an existing database to test registration.
+3. From `mobile_app/broker_app`, run:
+
+   ```powershell
+   flutter run --dart-define=APP_ENV=local --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+   ```
+
+   `10.0.2.2` reaches the host from an Android emulator. Use `127.0.0.1` for a
+   desktop target or the computer's LAN IP for a physical phone on the same
+   network. The phone must be able to reach port 8000.
+4. Submit registration with missing email and malformed values such as
+   `alice@.example.com`: the form should reject them. Register with a new email,
+   matching passwords of at least ten characters, and a blank phone field. The
+   account should remain pending and show Email Verification. Check inbox/spam.
+5. Try signing in before verification: account access should remain blocked.
+   Enter an incorrect code: the verification screen should show an error. Enter
+   the emailed code and tap Verify Email: it should return to sign-in. Confirm
+   `users.status=active`, `email_verified_at` is set, and `phone` is null, then sign
+   in successfully. A reused code should fail through the verification API.
+6. For another pending account, enter a partial code and tap Resend Email. Inputs
+   should clear after success; use the latest email's code. A code older than
+   `OTP_TTL` (300 seconds by default) must fail. More than three resend requests
+   in one minute should show a rate limit error. Wait a minute before retrying.
+7. Check duplicate email rejection and password recovery: recovery sends email,
+   opens the same email code screen, then continues to password reset.
+
+Run automated checks from their respective project directories:
+
+```powershell
+# backend/api; phpunit.xml uses an in-memory SQLite test database and fake mail
+php vendor/bin/phpunit tests/Feature/Auth
+
+# mobile_app/broker_app
+flutter test test/features/auth
+flutter analyze --no-fatal-infos lib/features/auth test/features/auth
+```
+
+Automated checks do not establish whether your SMTP credentials deliver real
+email. Steps 4–7 provide that end-to-end check with your configured provider.
