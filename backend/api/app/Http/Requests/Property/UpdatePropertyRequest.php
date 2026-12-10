@@ -2,11 +2,15 @@
 
 namespace App\Http\Requests\Property;
 
+use App\Http\Requests\Property\Concerns\ValidatesListingDetails;
+use App\Support\PropertyListingForm;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdatePropertyRequest extends FormRequest
 {
+    use ValidatesListingDetails;
+
     public function authorize(): bool
     {
         return true;
@@ -17,22 +21,14 @@ class UpdatePropertyRequest extends FormRequest
      */
     public function rules(): array
     {
-        // $propertyTypes = ['land', 'house'];
-
         return [
             'title' => ['sometimes', 'required', 'string', 'max:150'],
-            'type' => ['sometimes', 'required', 'string', 'max:50'],
-            'category' => ['sometimes', 'nullable', 'string', 'max:120'],
-            'price' => [
-                'sometimes',
-                Rule::requiredIf(fn () => !in_array($this->input('type'), ['apartment', 'rental']) && $this->input('category') !== 'rent'),
-                'nullable',
-                'numeric',
-                'min:0'
-            ],
+            'type' => ['sometimes', 'required', Rule::in([...PropertyListingForm::TYPES, $this->route('property')?->type])],
+            'category' => ['sometimes', 'required', 'in:sale,rent'],
+            'price' => ['sometimes', 'required', 'numeric', 'gt:0'],
             'currency' => ['sometimes', 'required', 'string', 'size:3'],
-            'size' => ['sometimes', 'required', 'numeric', 'min:0'],
-            'size_unit' => ['sometimes', 'required', 'string', 'max:20'],
+            'size' => ['sometimes', 'required', 'numeric', 'gt:0'],
+            'size_unit' => ['sometimes', 'required', 'in:sqm,sqft,acres,hectares'],
             'house_age' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:200'],
             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
             'city' => ['sometimes', 'required', 'string', 'max:120'],
@@ -54,6 +50,7 @@ class UpdatePropertyRequest extends FormRequest
             'nearby_places.*.name' => ['required', 'string', 'max:100'],
             'nearby_places.*.distance' => ['required', 'string', 'max:50'],
             'nearby_places.*.type' => ['required', 'string', 'max:50'],
+            ...$this->listingDetailRules(),
         ];
     }
 }

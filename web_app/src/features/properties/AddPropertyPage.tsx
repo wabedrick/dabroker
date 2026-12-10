@@ -3,30 +3,15 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { listingSchema as schema, PROPERTY_TYPES, listingFields, cleanMetadata, assetType, label, appendFormValue } from './propertyListingForm';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Loader2, Upload, X } from 'lucide-react';
 import { propertiesApi } from '@/api/properties';
 import { extractApiError } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
-const schema = z.object({
-  title: z.string().min(5, 'Title must be at least 5 characters'),
-  description: z.string().optional(),
-  price: z.number({ invalid_type_error: 'Price required' }).positive(),
-  currency: z.string().default('USD'),
-  category: z.enum(['rent', 'sale']),
-  type: z.string().min(1, 'Type is required'),
-  address: z.string().optional(),
-  city: z.string().optional(),
-  state: z.string().optional(),
-  country: z.string().optional(),
-  size: z.number().optional(),
-  size_unit: z.string().optional(),
-});
+type FormValues = z.infer<typeof schema>;
 
-type FormData = z.infer<typeof schema>;
-
-const PROPERTY_TYPES = ['house', 'apartment', 'land', 'office', 'commercial', 'studio', 'warehouse'];
 const AMENITY_OPTIONS = ['24/7 Security', 'Serviced', 'Generator Backup', 'Elevator Available', 'Self-Contained', 'Separate Yaka Meter', 'Gated Compound', 'Parking', 'Swimming Pool'];
 const CURRENCIES = ['USD', 'UGX', 'KES', 'EUR', 'GBP'];
 
@@ -44,9 +29,9 @@ export default function AddPropertyPage() {
     enabled: isEdit,
   });
 
-  const { register, handleSubmit, formState: { errors }, reset } = useForm<FormData>({
+  const { register, handleSubmit, formState: { errors }, reset, watch, setValue } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { currency: 'USD', category: 'rent', type: 'house' },
+    defaultValues: { currency: 'USD', category: 'rent', type: 'house', size_unit: 'sqm', metadata: {} },
   });
 
   React.useEffect(() => {
@@ -63,16 +48,27 @@ export default function AddPropertyPage() {
         state: existing.state,
         country: existing.country,
         size: existing.size ?? undefined,
-        size_unit: existing.size_unit,
+        size_unit: (existing.size_unit as FormValues['size_unit']) ?? 'sqm',
+        metadata: existing.metadata ?? {},
       });
       setAmenities(existing.amenities ?? []);
     }
   }, [existing, reset]);
 
+  const type = watch('type');
+  const category = watch('category');
+  const metadata = watch('metadata') ?? {};
+  const fields = listingFields(type, category, metadata);
+  React.useEffect(() => {
+    if (type === 'bank_property') setValue('category', 'sale');
+    if (type === 'rental') setValue('category', 'rent');
+  }, [type, setValue]);
+
   const { mutate, isPending } = useMutation({
-    mutationFn: (data: FormData) => {
+    mutationFn: (data: FormValues) => {
       const form = new FormData();
-      Object.entries(data).forEach(([k, v]) => { if (v != null) form.append(k, String(v)); });
+      const payload = { ...data, metadata: cleanMetadata(data.type, data.category, data.metadata), ...(data.category === 'sale' ? { available_from: null } : {}), ...(assetType(data.type, data.metadata) === 'land' ? { house_age: null } : {}) };
+      Object.entries(payload).forEach(([k, v]) => appendFormValue(form, k, v));
       amenities.forEach((a) => form.append('amenities[]', a));
       files.forEach((f) => form.append('gallery[]', f));
       return isEdit
@@ -124,7 +120,7 @@ export default function AddPropertyPage() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                   <div className="form-group">
                     <label className="form-label">Listing Type *</label>
-                    <select className={`form-control${errors.category ? ' error' : ''}`} id="prop-category" {...register('category')}>
+                    <select className={`form-control${errors.category ? ' error' : ''}`} id="prop-category" disabled={['bank_property', 'rental'].includes(type)} {...register('category')}>
                       <option value="rent">For Rent</option>
                       <option value="sale">For Sale</option>
                     </select>
@@ -132,15 +128,15 @@ export default function AddPropertyPage() {
                   <div className="form-group">
                     <label className="form-label">Property Type *</label>
                     <select className={`form-control${errors.type ? ' error' : ''}`} id="prop-type" {...register('type')}>
-                      {PROPERTY_TYPES.map((t) => <option key={t} value={t} style={{ textTransform: 'capitalize' }}>{t.charAt(0).toUpperCase() + t.slice(1)}</option>)}
+                      {PROPERTY_TYPES.map((t) => <option key={t} value={t} style={{ textTransform: 'capitalize' }}>{label(t)}</option>)}
                     </select>
                   </div>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px', gap: 14 }}>
                   <div className="form-group">
-                    <label className="form-label" htmlFor="prop-price">Price *</label>
-                    <input id="prop-price" type="number" className={`form-control${errors.price ? ' error' : ''}`} placeholder="0" {...register('price', { valueAsNumber: true })} />
+                    <label className="form-label" htmlFor="prop-price">{category === 'rent' ? 'Rent amount' : type === 'bank_property' && metadata.sale_method === 'auction' ? 'Reserve price' : 'Asking price'} *</label>
+                    <input id="prop-price" type="number" step="any" className={`form-control${errors.price ? ' error' : ''}`} placeholder="0" {...register('price', { valueAsNumber: true })} />
                     {errors.price && <span className="form-error">{errors.price.message}</span>}
                   </div>
                   <div className="form-group">
@@ -150,6 +146,36 @@ export default function AddPropertyPage() {
                     </select>
                   </div>
                 </div>
+              </div>
+            </div>
+
+            <div className="card" style={{ padding: 24 }}>
+              <h3 style={{ marginBottom: 18, fontSize: '1rem' }}>{label(type)} details &amp; {category === 'rent' ? 'rental' : 'sale'} terms</h3>
+              <p style={{ marginBottom: 16 }}>Fields marked * are required. {type === 'bank_property' ? 'Describe the bank-owned asset and how it will be sold.' : 'Enter details that apply to this property.'}</p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="prop-size">{assetType(type, metadata) === 'land' ? 'Plot area' : 'Floor area'} *</label>
+                  <input id="prop-size" className="form-control" type="number" step="any" {...register('size', { valueAsNumber: true })} />
+                  {errors.size && <span className="form-error">{errors.size.message}</span>}
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="prop-size-unit">Area unit *</label>
+                  <select id="prop-size-unit" className="form-control" {...register('size_unit')}>
+                    {['sqm', 'sqft', 'acres', 'hectares'].map(unit => <option key={unit} value={unit}>{unit}</option>)}
+                  </select>
+                </div>
+                {fields.map(field => {
+                  const path = `metadata.${field.key}` as const;
+                  const message = errors.metadata?.[field.key]?.message;
+                  return <div key={`${type}-${category}-${field.key}`} className="form-group">
+                    <label className="form-label" htmlFor={`prop-${field.key}`}>{field.label}{field.required ? ' *' : ' (optional)'}</label>
+                    {field.options ? <select id={`prop-${field.key}`} className="form-control" {...register(path)}>
+                      <option value="">Select…</option>
+                      {field.options.map(option => <option key={option} value={option}>{label(option)}</option>)}
+                    </select> : <input id={`prop-${field.key}`} className="form-control" type={field.date ? 'date' : field.number ? 'number' : 'text'} step={field.integer ? '1' : 'any'} {...register(path)} />}
+                    {message && <span className="form-error">{String(message)}</span>}
+                  </div>;
+                })}
               </div>
             </div>
 
@@ -163,8 +189,9 @@ export default function AddPropertyPage() {
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                   <div className="form-group">
-                    <label className="form-label">City</label>
+                    <label className="form-label">City *</label>
                     <input className="form-control" placeholder="e.g. Kampala" {...register('city')} />
+                    {errors.city && <span className="form-error">{errors.city.message}</span>}
                   </div>
                   <div className="form-group">
                     <label className="form-label">State / Region</label>
@@ -172,8 +199,9 @@ export default function AddPropertyPage() {
                   </div>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Country</label>
+                  <label className="form-label">Country *</label>
                   <input className="form-control" placeholder="e.g. Uganda" {...register('country')} />
+                  {errors.country && <span className="form-error">{errors.country.message}</span>}
                 </div>
               </div>
             </div>

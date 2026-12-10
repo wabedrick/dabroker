@@ -2,11 +2,15 @@
 
 namespace App\Http\Requests\Property;
 
+use App\Http\Requests\Property\Concerns\ValidatesListingDetails;
+use App\Support\PropertyListingForm;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StorePropertyRequest extends FormRequest
 {
+    use ValidatesListingDetails;
+
     public function authorize(): bool
     {
         return true;
@@ -17,21 +21,14 @@ class StorePropertyRequest extends FormRequest
      */
     public function rules(): array
     {
-        // $propertyTypes = ['land', 'house']; // Removed restriction to allow more types
-
         return [
             'title' => ['required', 'string', 'max:150'],
-            'type' => ['required', 'string', 'max:50'], // Changed to string
-            'category' => ['nullable', 'string', 'max:120'],
-            'price' => [
-                Rule::requiredIf(fn () => !in_array($this->input('type'), ['apartment', 'rental']) && $this->input('category') !== 'rent'),
-                'nullable',
-                'numeric',
-                'min:0'
-            ],
+            'type' => ['required', Rule::in(PropertyListingForm::TYPES)],
+            'category' => ['required', 'in:sale,rent'],
+            'price' => ['required', 'numeric', 'gt:0'],
             'currency' => ['required', 'string', 'size:3'],
-            'size' => ['required', 'numeric', 'min:0'],
-            'size_unit' => ['required', 'string', 'max:20'],
+            'size' => ['required', 'numeric', 'gt:0'],
+            'size_unit' => ['required', 'in:sqm,sqft,acres,hectares'],
             'house_age' => ['nullable', 'integer', 'min:0', 'max:200'],
             'address' => ['nullable', 'string', 'max:255'],
             'city' => ['required', 'string', 'max:120'],
@@ -52,6 +49,7 @@ class StorePropertyRequest extends FormRequest
             'nearby_places.*.name' => ['required', 'string', 'max:100'],
             'nearby_places.*.distance' => ['required', 'string', 'max:50'],
             'nearby_places.*.type' => ['required', 'string', 'max:50'],
+            ...$this->listingDetailRules(),
         ];
     }
 }

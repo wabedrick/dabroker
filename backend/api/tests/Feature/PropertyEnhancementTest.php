@@ -12,7 +12,7 @@ class PropertyEnhancementTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function setUp(): void
+    protected function setUp(): void
     {
         parent::setUp();
         // Create permission if it doesn't exist (it might be seeded or not)
@@ -41,10 +41,12 @@ class PropertyEnhancementTest extends TestCase
     {
         $user = User::factory()->create();
         $user->givePermissionTo('properties.create');
-        
+
         $response = $this->actingAs($user)->postJson('/api/v1/owner/properties', [
             'title' => 'Luxury Villa',
             'type' => 'house',
+            'category' => 'sale',
+            'metadata' => ['bedrooms' => 3, 'bathrooms' => 2, 'tenure' => 'freehold', 'title_status' => 'available'],
             'price' => 500000,
             'currency' => 'USD',
             'size' => 250,
@@ -57,13 +59,13 @@ class PropertyEnhancementTest extends TestCase
                 [
                     'name' => 'Central Park',
                     'distance' => '500m',
-                    'type' => 'park'
-                ]
-            ]
+                    'type' => 'park',
+                ],
+            ],
         ]);
 
         $response->assertStatus(201);
-        
+
         $this->assertDatabaseHas('properties', [
             'video_url' => 'https://youtube.com/watch?v=123',
         ]);

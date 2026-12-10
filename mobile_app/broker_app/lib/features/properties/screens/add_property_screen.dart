@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../models/property_listing_form.dart';
 import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
 
 import 'package:broker_app/core/utils/image_helper.dart';
@@ -33,11 +34,18 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
   final _latitudeController = TextEditingController();
   final _longitudeController = TextEditingController();
 
-  final _bedroomsController = TextEditingController();
-  final _bathroomsController = TextEditingController();
   final _sizeController = TextEditingController();
   final _houseAgeController = TextEditingController();
-  final _minLeaseController = TextEditingController();
+
+  final _details = <String, TextEditingController>{
+    for (final key in PropertyListingForm.managedKeys)
+      key: TextEditingController(),
+  };
+  Map<String, String> get _detailValues =>
+      _details.map((key, value) => MapEntry(key, value.text));
+  String get _asset => PropertyListingForm.assetType(_type, _detailValues);
+  List<ListingField> get _fields =>
+      PropertyListingForm.fields(_type, _category, _detailValues);
 
   // State
   String _type = 'house';
@@ -53,19 +61,25 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
   final List<String> _selectedAmenities = [];
 
   final List<String> _apartmentAmenities = [
-    '24/7 Security', 'Serviced', 'Generator Backup', 'Elevator Available'
+    '24/7 Security',
+    'Serviced',
+    'Generator Backup',
+    'Elevator Available',
   ];
 
   final List<String> _rentalAmenities = [
-    'Self-Contained', 'Separate Yaka Meter', 'Shared Outside Toilet', 'Gated Compound'
+    'Self-Contained',
+    'Separate Yaka Meter',
+    'Shared Outside Toilet',
+    'Gated Compound',
   ];
 
   List<String> get _availableAmenities {
     final Set<String> amenities = {};
-    if (_type == 'apartment') {
+    if (_asset == 'apartment') {
       amenities.addAll(_apartmentAmenities);
     }
-    if (_category == 'rent') {
+    if (_category == 'rent' && _asset != 'land') {
       amenities.addAll(_rentalAmenities);
     }
     return amenities.toList();
@@ -86,20 +100,22 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
       _longitudeController.text = p.longitude?.toString() ?? '';
       _type = p.type ?? 'house';
       _category = p.category ?? 'sale';
+      if (_type == 'bank_property') _category = 'sale';
+      if (_type == 'rental') _category = 'rent';
       _currency = p.currency ?? 'USD';
-      
-      _bedroomsController.text = p.metadata?['bedrooms']?.toString() ?? '';
-      _bathroomsController.text = p.metadata?['bathrooms']?.toString() ?? '';
+
       _sizeController.text = p.size?.toString() ?? '';
       _sizeUnit = p.sizeUnit ?? 'sqft';
       _houseAgeController.text = p.houseAge?.toString() ?? '';
-      _minLeaseController.text = p.metadata?['min_lease_months']?.toString() ?? '';
       _availableFrom = p.availableFrom;
+      for (final entry in _details.entries) {
+        entry.value.text = p.metadata?[entry.key]?.toString() ?? '';
+      }
 
       if (p.gallery != null) {
         _existingImages.addAll(p.gallery!);
       }
-      
+
       if (p.amenities != null) {
         _selectedAmenities.addAll(p.amenities!);
       }
@@ -123,8 +139,9 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
     }
 
     final number = double.tryParse(value);
-    if (number == null) return null;
-    return number * multiplier;
+    if (number == null || !number.isFinite) return null;
+    final amount = number * multiplier;
+    return amount.isFinite ? amount : null;
   }
 
   Future<void> _pickImages() async {
@@ -161,11 +178,11 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
     _countryController.dispose();
     _latitudeController.dispose();
     _longitudeController.dispose();
-    _bedroomsController.dispose();
-    _bathroomsController.dispose();
     _sizeController.dispose();
     _houseAgeController.dispose();
-    _minLeaseController.dispose();
+    for (final controller in _details.values) {
+      controller.dispose();
+    }
     _pageController.dispose();
     super.dispose();
   }
@@ -259,8 +276,16 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
   ];
 
   Future<void> _submit() async {
-    // Validate final step before submission just in case
-    if (!_formKeys[_currentStep].currentState!.validate()) return;
+    // Check controllers as well as mounted forms: earlier wizard pages may be disposed.
+    final invalidStep = _invalidStep();
+    if (invalidStep != null) {
+      setState(() => _currentStep = invalidStep);
+      _pageController.jumpToPage(invalidStep);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please complete the required details.')),
+      );
+      return;
+    }
 
     final data = {
       'title': _titleController.text,
@@ -272,19 +297,25 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
       'address': _addressController.text,
       'city': _cityController.text,
       'country': _countryController.text,
-      if (widget.property == null && _organization != null) 'organization': _organization!.id,
+      if (widget.property == null && _organization != null)
+        'organization': _organization!.id,
       'latitude': double.tryParse(_latitudeController.text),
       'longitude': double.tryParse(_longitudeController.text),
       'amenities': _selectedAmenities,
-      'metadata': {
-        if (_type != 'land' && _bedroomsController.text.isNotEmpty) 'bedrooms': int.tryParse(_bedroomsController.text),
-        if (_type != 'land' && _bathroomsController.text.isNotEmpty) 'bathrooms': int.tryParse(_bathroomsController.text),
-        if (_category == 'rent' && _minLeaseController.text.isNotEmpty) 'min_lease_months': int.tryParse(_minLeaseController.text),
-      },
+      'metadata': PropertyListingForm.metadata(
+        _type,
+        _category,
+        widget.property?.metadata ?? {},
+        _detailValues,
+      ),
       'size': double.tryParse(_sizeController.text),
       'size_unit': _sizeUnit,
-      if (_type != 'land' && _houseAgeController.text.isNotEmpty) 'house_age': int.tryParse(_houseAgeController.text),
-      if (_category == 'rent' && _availableFrom != null) 'available_from': _availableFrom!.toIso8601String(),
+      'house_age': _asset == 'land'
+          ? null
+          : int.tryParse(_houseAgeController.text),
+      'available_from': _category == 'rent'
+          ? _availableFrom?.toIso8601String()
+          : null,
     };
 
     final Property? property;
@@ -313,7 +344,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
           ),
         ),
       );
-      if (_type == 'apartment' || _category == 'rent') {
+      if (_asset != 'land' && (_type == 'apartment' || _category == 'rent')) {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
@@ -329,6 +360,76 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         SnackBar(content: Text('Failed to save property: $error')),
       );
     }
+  }
+
+  int? _invalidStep() {
+    if (_cityController.text.trim().isEmpty ||
+        _countryController.text.trim().isEmpty) {
+      return 1;
+    }
+    final size = double.tryParse(_sizeController.text);
+    if (size == null ||
+        !size.isFinite ||
+        size <= 0 ||
+        _fields.any(
+          (field) => field.validate(_detailValues[field.key]) != null,
+        ) ||
+        (_asset != 'land' &&
+            _houseAgeController.text.isNotEmpty &&
+            (int.tryParse(_houseAgeController.text) == null ||
+                int.parse(_houseAgeController.text) < 0 ||
+                int.parse(_houseAgeController.text) > 200))) {
+      return 2;
+    }
+    if (_titleController.text.trim().isEmpty ||
+        (_parsePrice(_priceController.text) ?? 0) <= 0) {
+      return 4;
+    }
+    for (var step = 0; step < _formKeys.length; step++) {
+      if (_formKeys[step].currentState?.validate() == false) return step;
+    }
+    return null;
+  }
+
+  Widget _detailField(ListingField field) {
+    final controller = _details[field.key]!;
+    final label = '${field.label}${field.required ? ' *' : ' (optional)'}';
+    return Padding(
+      key: ValueKey('detail-${field.key}-$_asset-$_category'),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: field.options.isNotEmpty
+          ? DropdownButtonFormField<String>(
+              initialValue: field.options.contains(controller.text)
+                  ? controller.text
+                  : null,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: label),
+              items: field.options
+                  .map(
+                    (option) => DropdownMenuItem(
+                      value: option,
+                      child: Text(PropertyListingForm.label(option)),
+                    ),
+                  )
+                  .toList(),
+              validator: field.validate,
+              onChanged: (value) =>
+                  setState(() => controller.text = value ?? ''),
+            )
+          : TextFormField(
+              controller: controller,
+              decoration: InputDecoration(
+                labelText: label,
+                hintText: field.date ? 'YYYY-MM-DD' : null,
+              ),
+              keyboardType: field.numeric
+                  ? TextInputType.numberWithOptions(decimal: !field.integer)
+                  : field.date
+                  ? TextInputType.datetime
+                  : TextInputType.text,
+              validator: field.validate,
+            ),
+    );
   }
 
   @override
@@ -362,7 +463,11 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
           decoration: BoxDecoration(
             color: Theme.of(context).scaffoldBackgroundColor,
             border: Border(
-              top: BorderSide(color: colorScheme.outlineVariant.withAlpha((0.5 * 255).round())),
+              top: BorderSide(
+                color: colorScheme.outlineVariant.withAlpha(
+                  (0.5 * 255).round(),
+                ),
+              ),
             ),
           ),
           child: Row(
@@ -393,7 +498,9 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                     decoration: BoxDecoration(
                       color: _currentStep == index
                           ? colorScheme.primary
-                          : colorScheme.onSurfaceVariant.withAlpha((0.3 * 255).round()),
+                          : colorScheme.onSurfaceVariant.withAlpha(
+                              (0.3 * 255).round(),
+                            ),
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -403,7 +510,9 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                 onPressed: isLoading
                     ? null
                     : () {
-                        if (!_formKeys[_currentStep].currentState!.validate()) return;
+                        if (!_formKeys[_currentStep].currentState!.validate()) {
+                          return;
+                        }
                         if (isLastStep) {
                           _submit();
                         } else {
@@ -418,9 +527,16 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
-                    : Text(isLastStep ? (widget.property != null ? 'Update' : 'Publish') : 'Next'),
+                    : Text(
+                        isLastStep
+                            ? (widget.property != null ? 'Update' : 'Publish')
+                            : 'Next',
+                      ),
               ),
             ],
           ),
@@ -437,10 +553,13 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         subtitle: 'What kind of property are you listing?',
         formKey: _formKeys[0],
         children: [
-          if (widget.property == null) ListingOwnerField(
-            value: _organization, onChanged: (value) => setState(() => _organization = value),
-          ),
+          if (widget.property == null)
+            ListingOwnerField(
+              value: _organization,
+              onChanged: (value) => setState(() => _organization = value),
+            ),
           DropdownButtonFormField<String>(
+            key: ValueKey('type-$_type'),
             initialValue: _type,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'Property Type *'),
@@ -449,14 +568,25 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
               DropdownMenuItem(value: 'land', child: Text('Land')),
               DropdownMenuItem(value: 'apartment', child: Text('Apartment')),
               DropdownMenuItem(value: 'commercial', child: Text('Commercial')),
+              DropdownMenuItem(value: 'office', child: Text('Office')),
+              DropdownMenuItem(value: 'studio', child: Text('Studio')),
+              DropdownMenuItem(value: 'warehouse', child: Text('Warehouse')),
               DropdownMenuItem(value: 'rental', child: Text('Rental')),
               DropdownMenuItem(value: 'hostel', child: Text('Hostel')),
-              DropdownMenuItem(value: 'bank_property', child: Text('Bank Property')),
+              DropdownMenuItem(
+                value: 'bank_property',
+                child: Text('Bank-owned / Repossessed'),
+              ),
             ],
-            onChanged: (v) => setState(() => _type = v!),
+            onChanged: (v) => setState(() {
+              _type = v!;
+              if (_type == 'bank_property') _category = 'sale';
+              if (_type == 'rental') _category = 'rent';
+            }),
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
+            key: ValueKey('category-$_type-$_category'),
             initialValue: _category,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'Listing Type *'),
@@ -464,7 +594,9 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
               DropdownMenuItem(value: 'sale', child: Text('For Sale')),
               DropdownMenuItem(value: 'rent', child: Text('For Rent')),
             ],
-            onChanged: (v) => setState(() => _category = v!),
+            onChanged: ['bank_property', 'rental'].contains(_type)
+                ? null
+                : (v) => setState(() => _category = v!),
           ),
         ],
       ),
@@ -476,14 +608,16 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         children: [
           TextFormField(
             controller: _cityController,
+            maxLength: 120,
             decoration: const InputDecoration(labelText: 'City *'),
-            validator: (v) => v?.isEmpty == true ? 'Required' : null,
+            validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
           ),
           const SizedBox(height: 16),
           TextFormField(
             controller: _countryController,
+            maxLength: 120,
             decoration: const InputDecoration(labelText: 'Country *'),
-            validator: (v) => v?.isEmpty == true ? 'Required' : null,
+            validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
           ),
           const SizedBox(height: 16),
           TextFormField(
@@ -497,7 +631,9 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                 child: TextFormField(
                   controller: _latitudeController,
                   decoration: const InputDecoration(labelText: 'Latitude'),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                 ),
               ),
               const SizedBox(width: 16),
@@ -505,7 +641,9 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                 child: TextFormField(
                   controller: _longitudeController,
                   decoration: const InputDecoration(labelText: 'Longitude'),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                 ),
               ),
             ],
@@ -536,39 +674,27 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         subtitle: 'Tell us a bit about the property.',
         formKey: _formKeys[2],
         children: [
-          if (_type != 'land') ...[
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _bedroomsController,
-                    decoration: const InputDecoration(labelText: 'Bedrooms'),
-                    keyboardType: TextInputType.number,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: TextFormField(
-                    controller: _bathroomsController,
-                    decoration: const InputDecoration(labelText: 'Bathrooms'),
-                    keyboardType: TextInputType.number,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-          ],
+          ..._fields.map(_detailField),
           Row(
             children: [
               Expanded(
                 flex: 1,
                 child: TextFormField(
                   controller: _sizeController,
-                  decoration: const InputDecoration(labelText: 'Size *'),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: _asset == 'land'
+                        ? 'Plot area *'
+                        : 'Floor area *',
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   validator: (v) {
                     if (v == null || v.trim().isEmpty) return 'Required';
-                    if (double.tryParse(v) == null) return 'Invalid size';
+                    if ((double.tryParse(v) ?? 0) <= 0 ||
+                        !double.parse(v).isFinite) {
+                      return 'Enter a positive size';
+                    }
                     return null;
                   },
                 ),
@@ -579,23 +705,42 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                 child: DropdownButtonFormField<String>(
                   initialValue: _sizeUnit,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Unit', contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 12)),
+                  decoration: const InputDecoration(
+                    labelText: 'Unit',
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 12,
+                    ),
+                  ),
                   iconSize: 20,
                   items: const [
                     DropdownMenuItem(value: 'sqft', child: Text('sqft')),
                     DropdownMenuItem(value: 'sqm', child: Text('sqm')),
                     DropdownMenuItem(value: 'acres', child: Text('acres')),
+                    DropdownMenuItem(
+                      value: 'hectares',
+                      child: Text('hectares'),
+                    ),
                   ],
                   onChanged: (v) => setState(() => _sizeUnit = v!),
                 ),
               ),
             ],
           ),
-          if (_type != 'land') ...[
+          if (_asset != 'land') ...[
             const SizedBox(height: 16),
             TextFormField(
               controller: _houseAgeController,
-              decoration: const InputDecoration(labelText: 'House Age (Years)'),
+              decoration: const InputDecoration(
+                labelText: 'Building age (years, optional)',
+              ),
+              validator: (v) => v == null || v.isEmpty
+                  ? null
+                  : (int.tryParse(v) == null ||
+                            int.parse(v) < 0 ||
+                            int.parse(v) > 200
+                        ? 'Enter 0 to 200 years'
+                        : null),
               keyboardType: TextInputType.number,
             ),
           ],
@@ -603,49 +748,45 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 8),
-            const Text('Rental Specifics', style: TextStyle(fontWeight: FontWeight.bold)),
+            const Text(
+              'Rental Specifics',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _minLeaseController,
-                    decoration: const InputDecoration(labelText: 'Min Lease (Months)'),
-                    keyboardType: TextInputType.number,
-                  ),
+            InkWell(
+              onTap: () async {
+                final date = await showDatePicker(
+                  context: context,
+                  initialDate:
+                      _availableFrom != null &&
+                          _availableFrom!.isAfter(DateTime.now())
+                      ? _availableFrom
+                      : DateTime.now(),
+                  firstDate: DateTime.now(),
+                  lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+                );
+                if (date != null) {
+                  setState(() => _availableFrom = date);
+                }
+              },
+              child: InputDecorator(
+                decoration: const InputDecoration(labelText: 'Available From'),
+                child: Text(
+                  _availableFrom != null
+                      ? '${_availableFrom!.year}-${_availableFrom!.month.toString().padLeft(2, '0')}-${_availableFrom!.day.toString().padLeft(2, '0')}'
+                      : 'Select Date',
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: InkWell(
-                    onTap: () async {
-                      final date = await showDatePicker(
-                        context: context,
-                        initialDate: _availableFrom ?? DateTime.now(),
-                        firstDate: DateTime.now(),
-                        lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
-                      );
-                      if (date != null) {
-                        setState(() => _availableFrom = date);
-                      }
-                    },
-                    child: InputDecorator(
-                      decoration: const InputDecoration(labelText: 'Available From'),
-                      child: Text(
-                        _availableFrom != null
-                            ? '${_availableFrom!.year}-${_availableFrom!.month.toString().padLeft(2, '0')}-${_availableFrom!.day.toString().padLeft(2, '0')}'
-                            : 'Select Date',
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
-          if (_type == 'apartment' || _category == 'rent') ...[
+          if (_availableAmenities.isNotEmpty) ...[
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 8),
-            const Text('Amenities', style: TextStyle(fontWeight: FontWeight.bold)),
+            const Text(
+              'Amenities',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -676,7 +817,10 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         subtitle: 'Show off your property.',
         formKey: _formKeys[3],
         children: [
-          const Text('Upload photos of the property. The first photo will be the cover image.', style: TextStyle(color: Colors.grey)),
+          const Text(
+            'Upload photos of the property. The first photo will be the cover image.',
+            style: TextStyle(color: Colors.grey),
+          ),
           const SizedBox(height: 16),
           Wrap(
             spacing: 8,
@@ -706,7 +850,11 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                         onTap: () => _removeExistingImage(index),
                         child: Container(
                           color: Colors.black54,
-                          child: const Icon(Icons.close, color: Colors.white, size: 20),
+                          child: const Icon(
+                            Icons.close,
+                            color: Colors.white,
+                            size: 20,
+                          ),
                         ),
                       ),
                     ),
@@ -731,7 +879,11 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                         onTap: () => _removeImage(index),
                         child: Container(
                           color: Colors.black54,
-                          child: const Icon(Icons.close, color: Colors.white, size: 20),
+                          child: const Icon(
+                            Icons.close,
+                            color: Colors.white,
+                            size: 20,
+                          ),
                         ),
                       ),
                     ),
@@ -752,7 +904,10 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                     children: [
                       Icon(Icons.add_a_photo, color: Colors.grey, size: 32),
                       SizedBox(height: 8),
-                      Text('Add Photo', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                      Text(
+                        'Add Photo',
+                        style: TextStyle(color: Colors.grey, fontSize: 12),
+                      ),
                     ],
                   ),
                 ),
@@ -769,8 +924,9 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         children: [
           TextFormField(
             controller: _titleController,
+            maxLength: 150,
             decoration: const InputDecoration(labelText: 'Title *'),
-            validator: (v) => v?.isEmpty == true ? 'Required' : null,
+            validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
           ),
           const SizedBox(height: 16),
           Row(
@@ -780,11 +936,20 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                 child: DropdownButtonFormField<String>(
                   initialValue: _currency,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Currency *', contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 12)),
+                  decoration: const InputDecoration(
+                    labelText: 'Currency *',
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 12,
+                    ),
+                  ),
                   iconSize: 20,
                   items: const [
                     DropdownMenuItem(value: 'USD', child: Text('USD')),
                     DropdownMenuItem(value: 'UGX', child: Text('UGX')),
+                    DropdownMenuItem(value: 'KES', child: Text('KES')),
+                    DropdownMenuItem(value: 'EUR', child: Text('EUR')),
+                    DropdownMenuItem(value: 'GBP', child: Text('GBP')),
                   ],
                   onChanged: (v) => setState(() => _currency = v!),
                 ),
@@ -795,18 +960,18 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                 child: TextFormField(
                   controller: _priceController,
                   decoration: InputDecoration(
-                    labelText: 'Price ($_currency) ${(_type == 'apartment' || _type == 'rental' || _category == 'rent') ? '(Optional)' : '*'}',
+                    labelText:
+                        '${_category == 'rent'
+                            ? 'Rent amount'
+                            : _detailValues['sale_method'] == 'auction' && _type == 'bank_property'
+                            ? 'Reserve price'
+                            : 'Asking price'} ($_currency) *',
                   ),
                   keyboardType: TextInputType.text,
                   validator: (v) {
-                    if (_type == 'apartment' || _type == 'rental' || _category == 'rent') {
-                      if (v?.isNotEmpty == true && _parsePrice(v!) == null) {
-                        return 'Invalid format';
-                      }
-                      return null;
+                    if ((_parsePrice(v ?? '') ?? 0) <= 0) {
+                      return 'Enter a positive amount (e.g. 500K)';
                     }
-                    if (v == null || v.isEmpty) return 'Required';
-                    if (_parsePrice(v) == null) return 'Use format 500K, 1M';
                     return null;
                   },
                 ),
@@ -839,16 +1004,16 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
           children: [
             Text(
               title,
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
               subtitle,
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 32),
             ...children,

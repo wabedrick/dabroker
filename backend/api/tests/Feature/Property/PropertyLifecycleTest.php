@@ -30,7 +30,8 @@ class PropertyLifecycleTest extends TestCase
         $payload = [
             'title' => 'Sunset Villa',
             'type' => 'house',
-            'category' => 'villa',
+            'category' => 'sale',
+            'metadata' => ['bedrooms' => 3, 'bathrooms' => 2, 'tenure' => 'freehold', 'title_status' => 'available'],
             'price' => 250000,
             'currency' => 'USD',
             'size' => 280,
