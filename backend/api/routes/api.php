@@ -158,6 +158,7 @@ use App\Models\User;
 Route::prefix('v1')->group(function (): void {
     Route::get('marketplace/countries', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'countries']);
     Route::post('marketplace/webhooks/mock', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'webhook'])->middleware('throttle:60,1');
+    Route::post('marketplace/webhooks/marzpay-sandbox', [\App\Http\Controllers\API\MarzPaySandboxController::class, 'webhook'])->middleware('throttle:60,1');
     Route::get('marketplace/catalog/{country}', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'show']);
     Route::get('properties', [PropertyBrowseController::class, 'index']);
     Route::get('properties/promoted', [PropertyBrowseController::class, 'promoted'])->middleware('throttle:60,1');
@@ -201,6 +202,8 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureActiveAccount::class])->group(function (): void {
 
         Route::prefix('marketplace')->group(function (): void {
+            Route::post('marzpay-sandbox/subscription-checkouts', [\App\Http\Controllers\API\MarzPaySandboxController::class, 'prepare'])->middleware('throttle:10,1');
+            Route::post('marzpay-sandbox/payments/{payment:public_id}/verify', [\App\Http\Controllers\API\MarzPaySandboxController::class, 'verify'])->middleware('throttle:10,1');
             Route::post('subscription-checkouts', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'prepare'])->middleware('throttle:10,1');
             Route::post('properties/{property:public_id}/promotion-checkouts', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'preparePromotion'])->middleware('throttle:10,1');
             Route::post('payments/{payment:public_id}/cancel', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'cancel'])->middleware('throttle:10,1');

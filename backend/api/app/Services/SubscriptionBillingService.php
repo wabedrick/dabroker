@@ -19,10 +19,15 @@ class SubscriptionBillingService
             'Development billing is disabled. No live checkout is available.');
     }
 
-    public function prepare(User $user, array $data): MarketplacePaymentIntent
+    public function prepare(User $user, array $data, string $provider = 'mock'): MarketplacePaymentIntent
     {
         $this->assertSandbox();
-        return DB::transaction(function () use ($user, $data) {
+        abort_unless(in_array($provider, ['mock', 'marzpay_sandbox'], true), 409, 'Unknown development provider.');
+        if ($provider === 'marzpay_sandbox') {
+            app(MarzPaySandboxGateway::class)->assertConfigured();
+        }
+
+        return DB::transaction(function () use ($user, $data, $provider) {
             $user = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             abort_if($user->hasLegacyListingRole(), 403, 'Complete account review first.');
             $country = strtoupper($data['country']);
@@ -34,7 +39,8 @@ class SubscriptionBillingService
             $request = ['country' => $country, 'plan' => $data['plan'], 'interval' => $data['interval'], 'organization' => $organization?->public_id];
             $existing = MarketplacePaymentIntent::where('user_id', $user->id)->where('idempotency_key', $data['idempotency_key'])->first();
             if ($existing) {
-                abort_unless($existing->purpose === 'subscription' && ($existing->snapshot['request'] ?? null) === $request, 409, 'Idempotency key already in use.');
+                abort_unless($existing->provider === $provider && $existing->purpose === 'subscription' && ($existing->snapshot['request'] ?? null) === $request, 409, 'Idempotency key already in use.');
+
                 return $existing;
             }
             $market = DB::table('marketplace_countries')->where('code', $country)->where('active', true)->first();
@@ -59,9 +65,10 @@ class SubscriptionBillingService
                 'status' => 'pending', 'starts_at' => $start, 'ends_at' => $end,
                 'grace_ends_at' => $end->copy()->addDays((int) ($offer->terms['grace_days'] ?? 0)),
             ]);
+
             return MarketplacePaymentIntent::create([
                 'user_id' => $user->id, 'subscription_id' => $subscription->id, 'purpose' => 'subscription',
-                'provider' => 'mock', 'idempotency_key' => $data['idempotency_key'], 'amount_minor' => $price,
+                'provider' => $provider, 'idempotency_key' => $data['idempotency_key'], 'amount_minor' => $price,
                 'currency' => $market->currency, 'status' => 'pending',
                 'snapshot' => ['request' => $request, 'plan_name' => $offer->name, 'terms' => $offer->terms,
                     'starts_at' => $start->toIso8601String(), 'ends_at' => $end->toIso8601String(), 'sandbox' => true],
@@ -72,10 +79,14 @@ class SubscriptionBillingService
     /** Called only inside verified payment reconciliation's transaction. */
     public function applyVerifiedPayment(MarketplacePaymentIntent $payment): void
     {
-        if ($payment->purpose !== 'subscription') return;
+        if ($payment->purpose !== 'subscription') {
+            return;
+        }
         $subscription = MarketplaceSubscription::whereKey($payment->subscription_id)->lockForUpdate()->firstOrFail();
         if ($payment->status === 'paid') {
-            if ($subscription->status === 'active') return;
+            if ($subscription->status === 'active') {
+                return;
+            }
             abort_unless($subscription->status === 'pending', 409, 'The subscription checkout is no longer pending.');
             $start = $subscription->starts_at->max(now());
             $end = $subscription->billing_interval === 'annual' ? $start->copy()->addYearNoOverflow() : $start->copy()->addMonthNoOverflow();

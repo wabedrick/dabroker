@@ -39,7 +39,7 @@ class _BillingHistoryState extends ConsumerState<BillingHistoryScreen> {
         if (items.isEmpty) const Text('No payment records yet.'),
         for (final item in items) ListTile(
           title: Text('${item['purpose']} · ${item['status']}'),
-          subtitle: Text('${item['provider'] == 'mock' ? 'DEVELOPMENT TEST — no real charge\n' : ''}${formatMarketplaceMoney(Map<String, dynamic>.from(item as Map), 'amount_minor')}\nReference: ${item['public_id']}'),
+          subtitle: Text('${['mock', 'marzpay_sandbox'].contains(item['provider']) ? 'DEVELOPMENT TEST — no real charge\n' : ''}${formatMarketplaceMoney(Map<String, dynamic>.from(item as Map), 'amount_minor')}\nReference: ${item['public_id']}'),
           onTap: () async {
             await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _ReceiptScreen(id: item['public_id'] as String)));
             if (mounted) _refresh();
@@ -97,7 +97,7 @@ class _ReceiptState extends ConsumerState<_ReceiptScreen> {
         if (item['sandbox'] == true) const Text('DEVELOPMENT TEST — no real payment. This is not a tax invoice.'),
         SelectableText('Reference: ${item['public_id']}\nStatus: ${item['status']}\nAmount: ${formatMarketplaceMoney(item, 'amount_minor')}\nRefunded: ${formatMarketplaceMoney(item, 'refunded_minor')}'),
         if (item['status'] == 'pending') const Text('Pending server confirmation. Refresh to check the latest status.'),
-        if (kDebugMode && item['sandbox'] == true && item['status'] == 'pending') TextButton(onPressed: _busy ? null : _cancel, child: const Text('Cancel pending checkout')),
+        if (kDebugMode && item['sandbox'] == true && item['can_cancel'] != false && item['status'] == 'pending') TextButton(onPressed: _busy ? null : _cancel, child: const Text('Cancel pending checkout')),
         if (_busy) const LinearProgressIndicator(),
         for (final refund in item['refunds'] as List? ?? []) ListTile(title: Text('Refund: ${formatMarketplaceMoney({...item, 'amount_minor': refund['amount_minor']}, 'amount_minor')}'), subtitle: Text(refund['reason'] as String)),
       ]);

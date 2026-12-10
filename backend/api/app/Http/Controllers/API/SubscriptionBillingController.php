@@ -23,6 +23,7 @@ class SubscriptionBillingController extends Controller
             ->through(fn ($payment) => [...$payment->toArray(), 'currency_decimals' => $decimals[$payment->currency] ?? null]);
         \App\Models\ModerationLog::create(['moderatable_type' => User::class, 'moderatable_id' => $request->user()->id,
             'performed_by' => $request->user()->id, 'action' => 'billing_records_viewed', 'meta' => $data]);
+
         return response()->json($items)->header('Cache-Control', 'private, no-store');
     }
 
@@ -30,6 +31,7 @@ class SubscriptionBillingController extends Controller
     {
         $data = $request->validate(['package' => 'required|string|max:50', 'idempotency_key' => 'required|uuid', 'starts_at' => 'nullable|date']);
         $payment = $service->prepare($request->user(), $property, $data);
+
         return response()->json(['data' => $this->summary($payment)], $payment->wasRecentlyCreated ? 201 : 200);
     }
 
@@ -40,11 +42,14 @@ class SubscriptionBillingController extends Controller
         DB::transaction(function () use ($payment): void {
             User::whereKey($payment->user_id)->lockForUpdate()->firstOrFail();
             $current = MarketplacePaymentIntent::whereKey($payment->id)->lockForUpdate()->firstOrFail();
-            if ($current->status === 'cancelled') return;
+            if ($current->status === 'cancelled') {
+                return;
+            }
             abort_unless($current->status === 'pending', 409, 'Only pending checkouts can be cancelled.');
             $current->update(['status' => 'cancelled']);
             app(SubscriptionBillingService::class)->applyVerifiedPayment($current);
         }, 3);
+
         return response()->noContent();
     }
 
@@ -55,12 +60,14 @@ class SubscriptionBillingController extends Controller
             'interval' => 'required|in:monthly,annual', 'organization' => 'nullable|uuid', 'idempotency_key' => 'required|uuid',
         ]);
         $payment = $service->prepare($request->user(), $data);
+
         return response()->json(['data' => $this->summary($payment)], $payment->wasRecentlyCreated ? 201 : 200);
     }
 
     public function show(Request $request, MarketplacePaymentIntent $payment)
     {
         abort_unless((int) $payment->user_id === (int) $request->user()->id, 403);
+
         return response()->json(['data' => $this->summary($payment)])->header('Cache-Control', 'private, no-store');
     }
 
@@ -85,6 +92,7 @@ class SubscriptionBillingController extends Controller
             $existing = DB::table('marketplace_payment_events')->where('provider', 'mock')->where('event_id', $data['event_id'])->first();
             if ($existing) {
                 abort_unless($existing->payload_hash === $digest && (int) $existing->payment_id === (int) $intent->id, 409, 'Conflicting webhook replay.');
+
                 return;
             }
             $outcome = new VerifiedMarketplacePayment($intent->public_id, $data['reference'], $data['currency'], (int) $data['amount_minor'], $data['status']);
@@ -94,13 +102,14 @@ class SubscriptionBillingController extends Controller
                 'payload_hash' => $digest, 'created_at' => now(), 'updated_at' => now(),
             ]);
         }, 3);
+
         return response()->noContent();
     }
 
     private function summary(MarketplacePaymentIntent $payment): array
     {
         return $payment->only(['public_id', 'purpose', 'amount_minor', 'currency', 'status', 'refunded_minor', 'verified_at', 'created_at'])
-            + ['sandbox' => $payment->provider === 'mock', 'receipt' => in_array($payment->status, ['paid', 'partially_refunded', 'refunded'], true) ? $payment->public_id : null,
+            + ['sandbox' => in_array($payment->provider, ['mock', 'marzpay_sandbox'], true), 'can_cancel' => $payment->provider === 'mock', 'receipt' => in_array($payment->status, ['paid', 'partially_refunded', 'refunded'], true) ? $payment->public_id : null,
                 'purchase' => $payment->snapshot,
                 'currency_decimals' => DB::table('marketplace_countries')->where('currency', $payment->currency)->value('currency_decimals'),
                 'refunds' => DB::table('marketplace_refunds')->where('payment_id', $payment->id)
@@ -111,6 +120,7 @@ class SubscriptionBillingController extends Controller
     {
         $data = $request->validate(['idempotency_key' => 'required|uuid', 'amount_minor' => 'required|integer|min:1', 'reason' => 'required|string|max:500']);
         $refund = $service->refund($request->user(), $payment, $data);
+
         return response()->json(['data' => ['public_id' => $refund->public_id, 'amount_minor' => (int) $refund->amount_minor, 'sandbox' => true]]);
     }
 }

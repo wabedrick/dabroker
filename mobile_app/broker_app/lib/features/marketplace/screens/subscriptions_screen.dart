@@ -371,6 +371,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                     ),
                     trailing:
                         item['cancelled_at'] == null &&
+                            item['can_cancel'] != false &&
                             [
                               'pending',
                               'trialing',

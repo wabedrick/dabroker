@@ -71,11 +71,14 @@ class MarketplaceSubscriptionController extends Controller
         $organization = $this->organization($request);
 
         return response()->json(MarketplaceSubscription::where('user_id', $request->user()->id)
+            ->withExists(['payment as awaiting_marzpay_confirmation' => fn ($q) => $q->where('provider', 'marzpay_sandbox')->where('status', 'pending')])
             ->when($request->filled('country'), fn ($q) => $q->where('country_code', strtoupper($request->input('country'))))
             ->when($organization, fn ($q) => $q->where('organization_id', $organization->id),
                 fn ($q) => $q->when($request->filled('country'), fn ($personal) => $personal->whereNull('organization_id')))
             ->with('organization:id,public_id,legal_name')->latest('id')->paginate(20)
-            ->through(fn ($subscription) => [...$subscription->toArray(), 'organization' => $subscription->organization?->only(['public_id', 'legal_name'])]))
+            ->through(fn ($subscription) => [...$subscription->makeHidden('awaiting_marzpay_confirmation')->toArray(),
+                'can_cancel' => ! $subscription->awaiting_marzpay_confirmation,
+                'organization' => $subscription->organization?->only(['public_id', 'legal_name'])]))
             ->header('Cache-Control', 'private, no-store');
     }
 

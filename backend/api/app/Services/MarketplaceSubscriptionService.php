@@ -37,6 +37,7 @@ class MarketplaceSubscriptionService
                 'trial_started_at' => $start,
             ]);
             $this->audit($subscription, $user, 'subscription_trial_started');
+
             return $subscription;
         }, 3);
     }
@@ -49,6 +50,8 @@ class MarketplaceSubscriptionService
             $payment = \App\Models\MarketplacePaymentIntent::where('subscription_id', $subscription->id)->lockForUpdate()->first();
             $current = MarketplaceSubscription::whereKey($subscription->id)->lockForUpdate()->firstOrFail();
             abort_unless((int) $current->user_id === (int) $user->id, 403);
+            abort_if($payment?->provider === 'marzpay_sandbox' && $payment->status === 'pending',
+                409, 'Reconcile this MarzPay sandbox payment before cancelling. No provider cancellation has been requested.');
             if (! $current->cancelled_at) {
                 $current->update(['cancelled_at' => now()]);
                 if ($current->status === 'pending') {
@@ -57,6 +60,7 @@ class MarketplaceSubscriptionService
                 }
                 $this->audit($current, $user, 'subscription_cancelled');
             }
+
             return $current;
         }, 3);
     }
