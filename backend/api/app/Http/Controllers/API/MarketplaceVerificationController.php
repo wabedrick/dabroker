@@ -254,7 +254,7 @@ class MarketplaceVerificationController extends Controller
 
     public function sendContactCode(Request $request, OtpService $otp)
     {
-        $channel = $request->validate(['channel' => 'required|in:phone,email'])['channel'];
+        $channel = $request->validate(['channel' => 'required|in:email'])['channel'];
         $user = $request->user();
         $address = $this->contactAddress($user, $channel);
         try {
@@ -271,7 +271,7 @@ class MarketplaceVerificationController extends Controller
 
     public function verifyContact(Request $request, OtpService $otp, MarketplaceVerificationService $verification)
     {
-        $data = $request->validate(['channel' => 'required|in:phone,email', 'code' => 'required|digits:6']);
+        $data = $request->validate(['channel' => 'required|in:email', 'code' => 'required|digits:6']);
         $channel = $data['channel'];
         DB::transaction(function () use ($request, $channel, $data, $otp, $verification): void {
             $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
@@ -289,12 +289,10 @@ class MarketplaceVerificationController extends Controller
     private function contactAddress(User $user, string $channel): string
     {
         $address = (string) $user->{$channel};
-        $valid = $channel === 'phone' ? preg_match('/^\+?[0-9]{7,15}$/D', $address) : filter_var($address, FILTER_VALIDATE_EMAIL);
+        $valid = filter_var($address, FILTER_VALIDATE_EMAIL);
         abort_unless($valid, 422, 'Add a valid contact to your profile first.');
         if (! app()->environment('local', 'testing')) {
-            $driver = config('otp.driver');
-            $available = $channel === 'phone' ? $driver === 'twilio'
-                : $driver !== 'log' && $this->deliversMail(config('mail.default'));
+            $available = $this->deliversMail(config('mail.default'));
             abort_unless($available, 503, 'Contact verification is temporarily unavailable.');
         }
         return $address;

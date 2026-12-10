@@ -107,8 +107,8 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
   Future<bool> register({
     required String name,
     required String email,
-    required String phone,
-    required String countryCode,
+    String phone = '',
+    String countryCode = '',
     required String password,
     required String passwordConfirmation,
     String? preferredRole,

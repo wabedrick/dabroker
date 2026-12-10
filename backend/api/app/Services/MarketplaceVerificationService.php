@@ -94,10 +94,8 @@ class MarketplaceVerificationService
 
     public function verifiedContact(User $user, string $channel): bool
     {
-        $address = $user->{$channel};
-        $proof = $user->{"marketplace_{$channel}_proof"};
-
-        return filled($address) && is_string($proof) && hash_equals($proof, $this->contactProof($address));
+        // Phone proofs are historical only. Email verification follows the current address.
+        return $channel === 'email' && filled($user->email) && $user->email_verified_at !== null;
     }
 
     public function contactProof(string $address): string
@@ -132,9 +130,8 @@ class MarketplaceVerificationService
         $identity = $this->approvedCase(MarketplaceVerification::where('kind', 'identity')->where('submitted_by', $managerId));
         $requirements = [];
 
-        if ($user->status !== 'active' || ! $this->verifiedContact($user, 'phone')
-            || (filled($user->email) && ! $this->verifiedContact($user, 'email'))) {
-            $requirements[] = 'Verify the listing manager’s phone number and email address, where supplied.';
+        if ($user->status !== 'active' || ! $this->verifiedContact($user, 'email')) {
+            $requirements[] = 'Verify the listing manager’s email address.';
         }
         if (! $identity || $identity->subject_fingerprint !== $this->identityFingerprint($user)) {
             $requirements[] = 'Approve the listing manager’s identity evidence.';

@@ -50,7 +50,7 @@ class AuthTest extends TestCase
         ]);
     }
 
-    public function test_registration_skips_otp_when_disabled(): void
+    public function test_registration_requires_email_verification_even_with_old_bypass_flag(): void
     {
         config()->set('otp.enabled', false);
 
@@ -67,13 +67,13 @@ class AuthTest extends TestCase
         $response = $this->postJson('/api/v1/auth/register', $payload);
 
         $response->assertCreated()
-            ->assertJsonPath('data.status', 'active')
+            ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.phone_verified_at', null)
             ->assertJsonPath('data.email_verified_at', null);
 
         $this->assertDatabaseHas('users', [
             'email' => 'bob@example.com',
-            'status' => 'active',
+            'status' => 'pending',
         ]);
     }
 
@@ -123,7 +123,7 @@ class AuthTest extends TestCase
         $this->assertNotNull($user->fresh()->last_login_at);
     }
 
-    public function test_pending_user_auto_activates_on_login_when_otp_disabled(): void
+    public function test_pending_user_cannot_bypass_verification_with_old_disabled_flag(): void
     {
         config()->set('otp.enabled', false);
 
@@ -141,10 +141,9 @@ class AuthTest extends TestCase
             'device_name' => 'pixel',
         ]);
 
-        $response->assertOk()
-            ->assertJsonStructure(['data' => ['token', 'user']]);
-
-        $this->assertSame('active', $user->fresh()->status);
+        $response->assertUnprocessable()->assertJsonPath('errors.identifier.0', 'OTP_VERIFICATION_REQUIRED');
+        $this->assertSame('pending', $user->fresh()->status);
+        $this->assertFalse($user->tokens()->exists());
     }
 
     public function test_user_can_request_password_reset_otp(): void
@@ -173,7 +172,7 @@ class AuthTest extends TestCase
             'status' => 'pending',
         ]);
 
-        $response = $this->postJson('/api/v1/auth/resend-otp', [
+        $response = $this->postJson('/api/v1/auth/email/resend', [
             'identifier' => $user->email,
             'purpose' => 'registration',
         ]);
@@ -184,7 +183,7 @@ class AuthTest extends TestCase
 
     }
 
-    public function test_resend_otp_returns_noop_when_disabled(): void
+    public function test_resend_email_ignores_old_disabled_flag(): void
     {
         config()->set('otp.enabled', false);
 
@@ -194,13 +193,14 @@ class AuthTest extends TestCase
             'status' => 'pending',
         ]);
 
-        $response = $this->postJson('/api/v1/auth/resend-otp', [
+        $response = $this->postJson('/api/v1/auth/email/resend', [
             'identifier' => $user->email,
             'purpose' => 'registration',
         ]);
 
         $response->assertOk()
-            ->assertJson(['message' => 'OTP verification is currently disabled.']);
+            ->assertJson(['message' => 'OTP resent successfully.']);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\OtpMail::class);
 
         $response->assertJsonMissingPath('data');
         $this->assertSame('pending', $user->fresh()->status);
@@ -208,7 +208,7 @@ class AuthTest extends TestCase
 
     public function test_resend_otp_requires_existing_user(): void
     {
-        $response = $this->postJson('/api/v1/auth/resend-otp', [
+        $response = $this->postJson('/api/v1/auth/email/resend', [
             'identifier' => 'unknown@example.com',
             'purpose' => 'registration',
         ]);

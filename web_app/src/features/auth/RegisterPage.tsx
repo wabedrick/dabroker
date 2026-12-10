@@ -15,8 +15,8 @@ const roleLabels = { buyer: 'Property seeker', seller: 'Property owner or landlo
 const schema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   email: z.string().trim().min(1, 'Email is required').email('Invalid email'),
-  phone: z.string().regex(/^\+?[0-9]{7,15}$/, 'Enter a phone number with 7 to 15 digits'),
-  country_code: z.string().regex(/^\+[0-9]{1,4}$/, 'Enter a dialing code such as +256'),
+  phone: z.string().trim().regex(/^\+?[0-9]{7,15}$/, 'Enter a phone number with 7 to 15 digits').optional().or(z.literal('')),
+  country_code: z.string().regex(/^\+[0-9]{1,4}$/, 'Enter a dialing code such as +256').optional().or(z.literal('')),
   password: z.string().min(10, 'Password must be at least 10 characters'),
   password_confirmation: z.string().min(1, 'Please confirm your password'),
   preferred_role: z.enum(registrationRoles),
@@ -85,7 +85,7 @@ export default function RegisterPage() {
 
             {/* Phone */}
             <div className="form-group" style={{ marginBottom: 16 }}>
-              <label className="form-label" htmlFor="reg-phone">Phone</label>
+              <label className="form-label" htmlFor="reg-phone">Phone (optional)</label>
               <div className="input-wrapper">
                 <Phone className="input-icon" size={17} />
                 <input id="reg-phone" type="tel" className="form-control" placeholder="+256700000000" autoComplete="tel" {...register('phone')} />

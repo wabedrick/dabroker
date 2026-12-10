@@ -27,7 +27,7 @@ class _MarketplaceVerificationScreenState
   late Future<List<dynamic>> _cases;
   final _code = TextEditingController();
   final List<XFile> _documents = [];
-  String _channel = 'phone';
+  final String _channel = 'email';
   final Set<String> _verifiedContacts = {};
   bool _consent = false;
   String? _consentVersion;
@@ -95,7 +95,7 @@ class _MarketplaceVerificationScreenState
     if (mounted && status is Map) {
       setState(() {
         _verifiedContacts.clear();
-        for (final channel in ['phone', 'email']) {
+        for (final channel in ['email']) {
           if (status[channel] == true) _verifiedContacts.add(channel);
         }
       });
@@ -179,19 +179,9 @@ class _MarketplaceVerificationScreenState
         children: [
           const Text('Basic verification is free. Evidence review is not a legal guarantee of ownership.'),
           if (personal) ...[
-            DropdownButton<String>(
-              value: _channel,
-              items: const [
-                DropdownMenuItem(value: 'phone', child: Text('Phone')),
-                DropdownMenuItem(value: 'email', child: Text('Email')),
-              ],
-              onChanged: _busy ? null : (value) => setState(() {
-                _channel = value!;
-                _code.clear();
-              }),
-            ),
+            const Text('Email verification'),
             if (_verifiedContacts.contains(_channel))
-              Text(_channel == 'phone' ? 'Phone verified' : 'Email verified')
+              const Text('Email verified')
             else ...[
             OutlinedButton(
               onPressed: _busy ? null : () => _run(

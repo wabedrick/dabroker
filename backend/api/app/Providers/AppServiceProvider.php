@@ -2,11 +2,9 @@
 
 namespace App\Providers;
 
-use App\Contracts\OtpChannel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
-use InvalidArgumentException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -15,17 +13,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->bind(OtpChannel::class, function ($app) {
-            $driver = config('otp.driver', 'log');
-            $channelConfig = config("otp.channels.{$driver}", []);
-            $class = $channelConfig['class'] ?? null;
-
-            if (! $class) {
-                throw new InvalidArgumentException("Unsupported OTP driver [{$driver}]");
-            }
-
-            return $app->make($class, ['config' => $channelConfig]);
-        });
+        // Verification delivery uses Laravel mail configured through MAIL_* settings.
     }
 
     /**

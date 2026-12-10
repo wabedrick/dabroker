@@ -27,6 +27,7 @@ class UserResource extends JsonResource
             'roles' => $this->getRoleNames()->values()->all(),
             'permissions' => $this->getPermissionNames()->values()->all(),
             'email_verified_at' => $this->email_verified_at,
+            // Deprecated: retained for older clients and historical data.
             'phone_verified_at' => $this->phone_verified_at,
             'last_login_at' => $this->whenHas('last_login_at', fn() => $this->last_login_at),
             'bio' => $this->bio,

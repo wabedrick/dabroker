@@ -155,24 +155,17 @@ class MarketplaceTest extends TestCase
         $approve = "/api/v1/admin/properties/{$property->public_id}/approve";
         $this->actingAs($reviewer)->postJson($approve)->assertUnprocessable();
 
-        config(['otp.driver' => 'twilio', 'otp.channels.twilio.sid' => 'test',
-            'otp.channels.twilio.token' => 'test', 'otp.channels.twilio.from' => '+15555550123']);
-        Http::fake(['api.twilio.com/*' => Http::response([], 201)]);
         Http::preventStrayRequests();
         Mail::fake();
         $this->actingAs($owner);
         $contact = '/api/v1/marketplace/contact';
-        $this->postJson($contact.'/send', ['channel' => 'phone'])->assertNoContent();
+        $this->postJson($contact.'/send', ['channel' => 'phone'])->assertUnprocessable();
         $this->postJson($contact.'/send', ['channel' => 'email'])->assertNoContent();
-        $sms = Http::recorded()->sole()[0];
-        $this->assertSame($owner->phone, $sms['To']);
-        $this->assertSame(1, preg_match('/\b(\d{6})\b/', $sms['Body'], $match));
-        $this->postJson($contact.'/verify', ['channel' => 'phone', 'code' => $match[1]])->assertNoContent();
         $mail = Mail::sent(OtpMail::class)->sole();
         $this->assertTrue($mail->hasTo($owner->email));
         $this->postJson($contact.'/verify', ['channel' => 'email', 'code' => $mail->code])->assertNoContent();
         $this->actingAs($owner->fresh())->getJson('/api/v1/marketplace/verifications')
-            ->assertJsonPath('contact_verified.phone', true)->assertJsonPath('contact_verified.email', true);
+            ->assertJsonPath('contact_verified.phone', false)->assertJsonPath('contact_verified.email', true);
         $identity = $this->submit('identity');
         $ownership = $this->submit('property', $property->public_id);
         $evidence = MarketplaceEvidence::where('public_id', $ownership['documents'][0])->firstOrFail();

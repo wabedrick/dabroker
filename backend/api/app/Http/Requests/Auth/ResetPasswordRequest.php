@@ -15,7 +15,7 @@ class ResetPasswordRequest extends FormRequest
     {
         return [
             'identifier' => ['required', 'string', 'max:255'],
-            'otp' => ['required', 'digits_between:4,6'],
+            'otp' => ['required', 'digits:6'],
             'password' => ['required', 'string', 'min:10', 'confirmed'],
         ];
     }

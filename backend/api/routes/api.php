@@ -165,8 +165,8 @@ Route::prefix('v1')->group(function (): void {
     Route::get('properties/{property:public_id}', [PropertyBrowseController::class, 'show']);
 
     Route::post('auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
-    Route::post('auth/resend-otp', [AuthController::class, 'resendOtp'])->middleware('throttle:3,1');
-    Route::post('auth/verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:5,1');
+    Route::post('auth/email/resend', [AuthController::class, 'resendVerificationEmail'])->middleware('throttle:3,1');
+    Route::post('auth/email/verify', [AuthController::class, 'verifyEmail'])->middleware('throttle:5,1');
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
     Route::post('auth/password/forgot', [AuthController::class, 'forgotPassword'])->middleware('throttle:3,1');
     Route::post('auth/password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:3,1');

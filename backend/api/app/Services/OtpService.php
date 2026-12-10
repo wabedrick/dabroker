@@ -2,18 +2,23 @@
 
 namespace App\Services;
 
-use App\Contracts\OtpChannel;
+use App\Services\OtpChannels\EmailOtpChannel;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
+use InvalidArgumentException;
 
 class OtpService
 {
     private const CACHE_PREFIX = 'otp:';
 
-    public function __construct(private readonly OtpChannel $defaultChannel) {}
+    public function __construct(private readonly EmailOtpChannel $emailChannel) {}
 
     public function send(string $identifier, string $purpose): string
     {
+        if (! filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
+            throw new InvalidArgumentException('Verification codes can only be delivered to email addresses.');
+        }
+
         $code = (string) random_int(100000, 999999);
         $key = $this->cacheKey($identifier, $purpose);
         $ttl = config('otp.ttl', 300);
@@ -24,35 +29,14 @@ class OtpService
             'expires_at' => now()->addSeconds($ttl)->timestamp,
         ];
 
-        $channel = $this->resolveChannel($identifier);
-        $channel->send($identifier, $code, $purpose);
+        $this->emailChannel->send($identifier, $code, $purpose);
         Cache::lock($key.':lock', 5)->block(2, fn () => Cache::put($key, $payload, $ttl));
 
         return $code;
     }
 
-    private function resolveChannel(string $identifier): OtpChannel
-    {
-        // Route to email channel if it's an email address
-        if (filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
-            $emailConfig = config('otp.channels.email', []);
-            return app()->make(\App\Services\OtpChannels\EmailOtpChannel::class, ['config' => $emailConfig]);
-        }
-
-        // Otherwise fallback to default configured provider (e.g., Twilio)
-        return $this->defaultChannel;
-    }
-
-
     public function verify(string $identifier, string $purpose, string $code): bool
     {
-        // Allow hardcoded OTP for development
-        $hardcodedOtp = config('otp.hardcoded_code');
-        if (! str_starts_with($purpose, 'marketplace_contact_') && app()->environment('local', 'testing')
-            && $hardcodedOtp && hash_equals((string) $hardcodedOtp, $code)) {
-            return true;
-        }
-
         $key = $this->cacheKey($identifier, $purpose);
         try {
             return Cache::lock($key.':lock', 5)->block(2, fn () => $this->consume($key, $code));

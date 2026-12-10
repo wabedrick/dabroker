@@ -20,7 +20,7 @@ class MarketplaceOrganizationTest extends TestCase
     public function test_email_registration_accepts_marketplace_roles_and_rejects_privileged_and_broker_roles(): void
     {
         $this->seed(BasePermissionsSeeder::class);
-        config(['otp.enabled' => false]);
+        \Illuminate\Support\Facades\Mail::fake();
         $registration = ['name' => 'Example Owner', 'country_code' => '+256',
             'password' => 'example-passphrase', 'password_confirmation' => 'example-passphrase'];
         foreach (['buyer', 'seller', 'host', 'professional'] as $index => $role) {

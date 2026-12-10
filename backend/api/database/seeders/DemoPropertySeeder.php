@@ -21,6 +21,7 @@ class DemoPropertySeeder extends Seeder
                 'country_code' => '+256',
                 'password' => Hash::make('Password#123'),
                 'status' => 'active',
+                'email_verified_at' => now(),
                 'preferred_role' => 'host',
             ],
         );

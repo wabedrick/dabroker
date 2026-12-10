@@ -14,10 +14,10 @@ export const authApi = {
     authPost<{ message: string; data: Pick<User, 'email'> & { status: string } }>('/auth/register', data),
 
   verifyOtp: (data: OtpVerifyRequest) =>
-    authPost<{ data: User }>('/auth/verify-otp', data),
+    authPost<{ data: User }>('/auth/email/verify', data),
 
   resendOtp: (identifier: string, purpose: OtpVerifyRequest['purpose']) =>
-    authPost<{ message: string }>('/auth/resend-otp', { identifier, purpose }),
+    authPost<{ message: string }>('/auth/email/resend', { identifier, purpose }),
 
   forgotPassword: (identifier: string) =>
     authPost<{ message: string }>('/auth/password/forgot', { identifier }),

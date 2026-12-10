@@ -32,8 +32,8 @@ export interface LoginRequest {
 export interface RegisterRequest {
   name: string;
   email: string;
-  phone: string;
-  country_code: string;
+  phone?: string;
+  country_code?: string;
   password: string;
   password_confirmation: string;
   preferred_role: 'buyer' | 'seller' | 'host' | 'professional';

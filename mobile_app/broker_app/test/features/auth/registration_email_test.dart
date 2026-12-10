@@ -30,7 +30,7 @@ void main() {
         () => repository.register(
           name: 'Alice',
           email: 'alice@example.com',
-          phone: '+256700000001',
+          phone: '',
           countryCode: '+256',
           password: 'SecurePassword123!',
           passwordConfirmation: 'SecurePassword123!',
@@ -43,7 +43,7 @@ void main() {
             id: 1,
             name: 'Alice',
             email: 'alice@example.com',
-            phone: '+256700000001',
+            phone: '',
             preferredRole: 'buyer',
             status: 'pending',
             createdAt: DateTime.utc(2026),
@@ -59,7 +59,6 @@ void main() {
       );
       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), 'Alice');
-      await tester.enterText(fields.at(2), '+256700000001');
       await tester.enterText(fields.at(3), 'SecurePassword123!');
       await tester.enterText(fields.at(4), 'SecurePassword123!');
       final submit = find.widgetWithText(ElevatedButton, 'Create Account');

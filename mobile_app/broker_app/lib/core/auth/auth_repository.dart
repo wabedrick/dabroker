@@ -16,8 +16,8 @@ class AuthRepository {
   Future<AuthResponse> register({
     required String name,
     required String email,
-    required String phone,
-    required String countryCode,
+    String phone = '',
+    String countryCode = '',
     required String password,
     required String passwordConfirmation,
     String? preferredRole,
@@ -27,8 +27,9 @@ class AuthRepository {
       final authResponse = await _apiClient.register({
         'name': name.trim(),
         'email': trimmedEmail,
-        'phone': phone.trim(),
-        'country_code': countryCode.trim(),
+        if (phone.trim().isNotEmpty) 'phone': phone.trim(),
+        if (phone.trim().isNotEmpty && countryCode.trim().isNotEmpty)
+          'country_code': countryCode.trim(),
         'password': password,
         'password_confirmation': passwordConfirmation,
         'preferred_role': preferredRole ?? 'buyer',

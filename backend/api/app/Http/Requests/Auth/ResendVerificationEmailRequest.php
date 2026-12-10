@@ -4,7 +4,7 @@ namespace App\Http\Requests\Auth;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class ResendOtpRequest extends FormRequest
+class ResendVerificationEmailRequest extends FormRequest
 {
     public function authorize(): bool
     {

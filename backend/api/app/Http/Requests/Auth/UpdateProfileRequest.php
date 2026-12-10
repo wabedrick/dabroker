@@ -18,8 +18,8 @@ class UpdateProfileRequest extends FormRequest
 
         $rules = [
             'name' => ['sometimes', 'string', 'max:255'],
-            'phone' => ['sometimes', 'string', 'regex:/^\+?[0-9]{7,15}$/D', 'unique:users,phone,' . $userId],
-            'country_code' => ['sometimes', 'string', 'max:10'],
+            'phone' => ['sometimes', 'nullable', 'string', 'regex:/^\+?[0-9]{7,15}$/D', 'unique:users,phone,' . $userId],
+            'country_code' => ['sometimes', 'nullable', 'string', 'max:10'],
             'bio' => ['nullable', 'string', 'max:1000'],
         ];
 

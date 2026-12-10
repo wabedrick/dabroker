@@ -39,6 +39,7 @@ class User extends Authenticatable implements HasMedia
         'bio',
         'metadata',
         'last_login_at',
+        // Deprecated: historical SMS verification only; new verification uses email.
         'phone_verified_at',
         'email_verified_at',
     ];

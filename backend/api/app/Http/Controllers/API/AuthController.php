@@ -7,8 +7,8 @@ use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
-use App\Http\Requests\Auth\ResendOtpRequest;
-use App\Http\Requests\Auth\VerifyOtpRequest;
+use App\Http\Requests\Auth\ResendVerificationEmailRequest;
+use App\Http\Requests\Auth\VerifyEmailRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\OtpService;
@@ -27,21 +27,20 @@ class AuthController extends Controller
 
     public function register(RegisterRequest $request): JsonResponse
     {
-        $requiresOtp = $this->otpEnabled();
         $data = $request->validated();
         $role = $data['preferred_role'] ?? 'buyer';
 
         $this->ensureDefaultRolesExist($role);
 
-        $user = DB::transaction(function () use ($data, $requiresOtp, $role) {
+        $user = DB::transaction(function () use ($data, $role) {
             $user = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'],
-                'phone' => $data['phone'],
-                'country_code' => $data['country_code'],
+                'phone' => $data['phone'] ?? null,
+                'country_code' => $data['country_code'] ?? null,
                 'preferred_role' => $role,
                 'password' => $data['password'],
-                'status' => $requiresOtp ? 'pending' : 'active',
+                'status' => 'pending',
                 'bio' => $data['bio'] ?? null,
                 'metadata' => $data['metadata'] ?? null,
             ]);
@@ -56,37 +55,27 @@ class AuthController extends Controller
 
         $user->loadMissing(['roles.permissions', 'media']);
 
-        if ($requiresOtp) {
-            try {
-                $this->otpService->send($this->verificationEmail($user), 'registration');
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::error('Failed to send registration OTP', ['error_type' => $e::class]);
-                return response()->json([
-                    'message' => 'Registration successful, but we could not send the OTP. Please request a new one.',
-                    'data' => new UserResource($user),
-                ], 201);
-            }
+        try {
+            $this->otpService->send($this->verificationEmail($user), 'registration');
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Failed to send registration OTP', ['error_type' => $e::class]);
+            return response()->json([
+                'message' => 'Registration successful, but we could not send the OTP. Please request a new one.',
+                'data' => new UserResource($user),
+            ], 201);
         }
 
         return response()->json([
-            'message' => $requiresOtp
-                ? 'Registration successful. Check your email for the verification code to activate your account.'
-                : 'Registration successful.',
+            'message' => 'Registration successful. Check your email for the verification code to activate your account.',
             'data' => new UserResource($user),
         ], 201);
     }
 
-    public function resendOtp(ResendOtpRequest $request): JsonResponse
+    public function resendVerificationEmail(ResendVerificationEmailRequest $request): JsonResponse
     {
         $data = $request->validated();
 
         $user = $this->findUserByIdentifier($data['identifier'], true);
-
-        if (! $this->otpEnabled()) {
-            return response()->json([
-                'message' => 'OTP verification is currently disabled.',
-            ]);
-        }
 
         $email = $this->verificationEmail($user);
         try {
@@ -103,15 +92,9 @@ class AuthController extends Controller
         ]);
     }
 
-    public function verifyOtp(VerifyOtpRequest $request): JsonResponse
+    public function verifyEmail(VerifyEmailRequest $request): JsonResponse
     {
         $data = $request->validated();
-
-        if (! $this->otpEnabled()) {
-            return response()->json([
-                'message' => 'OTP verification is disabled.',
-            ]);
-        }
 
         $user = $this->findUserByIdentifier($data['identifier']);
 
@@ -121,7 +104,7 @@ class AuthController extends Controller
             ]);
         }
 
-        if ($data['purpose'] === 'registration' && $user->status === 'pending') {
+        if ($data['purpose'] === 'registration' && in_array($user->status, ['pending', 'active'], true)) {
             $user->update([
                 'status' => 'active',
                 'email_verified_at' => now(),
@@ -148,7 +131,7 @@ class AuthController extends Controller
                 ]);
             }
 
-            if ($this->otpEnabled() && $user->status === 'pending') {
+            if ($user->status === 'pending' || ($user->status === 'active' && ! $user->email_verified_at)) {
                 $email = $this->verificationEmail($user);
                 try {
                     $this->otpService->send($email, 'registration');
@@ -162,10 +145,6 @@ class AuthController extends Controller
                 throw ValidationException::withMessages([
                     'identifier' => 'OTP_VERIFICATION_REQUIRED',
                 ]);
-            }
-
-            if (! $this->otpEnabled() && $user->status === 'pending') {
-                $user->update(['status' => 'active']);
             }
 
             if ($user->status !== 'active') {
@@ -303,11 +282,6 @@ class AuthController extends Controller
         }
 
         return $user->email;
-    }
-
-    private function otpEnabled(): bool
-    {
-        return (bool) config('otp.enabled', true);
     }
 
     private function findUserByIdentifier(string $identifier, bool $failWithValidationError = false): User

@@ -19,6 +19,7 @@ class DemoAdminSeeder extends Seeder
                 'country_code' => env('ADMIN_COUNTRY_CODE', '+256'),
                 'password' => Hash::make(env('ADMIN_PASSWORD', 'Admin#1234')),
                 'status' => 'active',
+                'email_verified_at' => now(),
                 'preferred_role' => 'admin',
             ],
         );
