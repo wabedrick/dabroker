@@ -63,9 +63,8 @@ void main() {
       await tester.enterText(fields.at(4), 'SecurePassword123!');
       final submit = find.widgetWithText(ElevatedButton, 'Create Account');
       await tester.ensureVisible(submit);
-      await tester.tap(submit);
       await tester.pumpAndSettle();
-      expect(find.text('Please enter your email'), findsOneWidget);
+      expect(tester.widget<ElevatedButton>(submit).onPressed, isNull);
       expect(find.byType(EmailVerificationScreen), findsNothing);
       for (final invalidEmail in [
         'invalid',
@@ -75,11 +74,12 @@ void main() {
       ]) {
         await tester.enterText(fields.at(1), invalidEmail);
         await tester.ensureVisible(submit);
-        await tester.tap(submit);
         await tester.pumpAndSettle();
+        expect(tester.widget<ElevatedButton>(submit).onPressed, isNull);
         expect(find.text('Please enter a valid email'), findsOneWidget);
       }
       await tester.enterText(fields.at(1), ' alice@example.com ');
+      await tester.pumpAndSettle();
       await tester.ensureVisible(submit);
       await tester.tap(submit);
       await tester.pumpAndSettle();

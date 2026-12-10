@@ -25,6 +25,71 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   String _selectedRole = 'buyer';
   CountryCodeItem _selectedCountry = CountryCodes.defaultCountry;
 
+  String _normalizePhone(String input) {
+    final raw = input.replaceAll(RegExp(r'[\s()-]'), '');
+    if (raw.isEmpty || raw.startsWith('+')) return raw;
+    return '${_selectedCountry.dialCode}$raw';
+  }
+
+  bool get _isReady =>
+      _validateName(_nameController.text) == null &&
+      _validateEmail(_emailController.text) == null &&
+      _validatePhone(_phoneController.text) == null &&
+      _validatePassword(_passwordController.text) == null &&
+      _validateConfirmation(_confirmPasswordController.text) == null;
+
+  String? _validateName(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please enter your name';
+    }
+    return null;
+  }
+
+  String? _validateEmail(String? value) {
+    final email = value?.trim() ?? '';
+    if (email.isEmpty) {
+      return 'Please enter your email';
+    }
+    if (!RegExp(
+          r'^[^\s@]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$',
+        ).hasMatch(email) ||
+        email.startsWith('.') ||
+        email.contains('..') ||
+        email.split('@').first.endsWith('.')) {
+      return 'Please enter a valid email';
+    }
+    return null;
+  }
+
+  String? _validatePhone(String? value) {
+    final cleaned = value?.replaceAll(RegExp(r'[\s()-]'), '') ?? '';
+    if (cleaned.isEmpty) return null;
+    if (!RegExp(r'^\+?[0-9]{7,15}$').hasMatch(_normalizePhone(cleaned))) {
+      return 'Please enter a valid phone number';
+    }
+    return null;
+  }
+
+  String? _validatePassword(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Please enter your password';
+    }
+    if (value.length < 10) {
+      return 'Password must be at least 10 characters';
+    }
+    return null;
+  }
+
+  String? _validateConfirmation(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Please confirm your password';
+    }
+    if (value != _passwordController.text) {
+      return 'Passwords do not match';
+    }
+    return null;
+  }
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -36,18 +101,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Future<void> _handleRegister() async {
+    if (ref.read(authStateProvider).isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
     // Unfocus keyboard
     FocusScope.of(context).unfocus();
 
-    // Normalize phone digits and combine with country code for E.164 format
-    final rawPhone = _phoneController.text.replaceAll(RegExp(r'[\s()-]'), '');
-    final fullPhone = rawPhone.isEmpty
-        ? ''
-        : rawPhone.startsWith('+')
-        ? rawPhone
-        : '${_selectedCountry.dialCode}$rawPhone';
+    final fullPhone = _normalizePhone(_phoneController.text);
 
     final registered = await ref
         .read(authStateProvider.notifier)
@@ -107,6 +167,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             padding: const EdgeInsets.all(AppSpacing.xl),
             child: Form(
               key: _formKey,
+              onChanged: () => setState(() {}),
               child: Opacity(
                 opacity: authState.isLoading ? 0.6 : 1.0,
                 child: IgnorePointer(
@@ -141,6 +202,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       const SizedBox(height: 32),
                       // Name Field
                       TextFormField(
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
                         controller: _nameController,
                         decoration: const InputDecoration(
                           labelText: 'Full Name',
@@ -149,16 +211,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ),
                         textCapitalization: TextCapitalization.words,
                         textInputAction: TextInputAction.next,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please enter your name';
-                          }
-                          return null;
-                        },
+                        validator: _validateName,
                       ),
                       const SizedBox(height: 16),
                       // Email Field
                       TextFormField(
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
                         controller: _emailController,
                         decoration: const InputDecoration(
                           labelText: 'Email',
@@ -167,25 +225,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ),
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
-                        validator: (value) {
-                          final email = value?.trim() ?? '';
-                          if (email.isEmpty) {
-                            return 'Please enter your email';
-                          }
-                          if (!RegExp(
-                                r'^[^\s@]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$',
-                              ).hasMatch(email) ||
-                              email.startsWith('.') ||
-                              email.contains('..') ||
-                              email.split('@').first.endsWith('.')) {
-                            return 'Please enter a valid email';
-                          }
-                          return null;
-                        },
+                        validator: _validateEmail,
                       ),
                       const SizedBox(height: 16),
                       // Phone Field
                       TextFormField(
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
                         controller: _phoneController,
                         decoration: InputDecoration(
                           labelText: 'Phone Number (Optional)',
@@ -228,17 +273,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ),
                         keyboardType: TextInputType.phone,
                         textInputAction: TextInputAction.next,
-                        validator: (value) {
-                          final cleaned =
-                              value?.replaceAll(RegExp(r'[\s()-]'), '') ?? '';
-                          if (cleaned.isEmpty) {
-                            return null;
-                          }
-                          if (!RegExp(r'^\+?\d{6,15}$').hasMatch(cleaned)) {
-                            return 'Please enter a valid phone number (6-15 digits)';
-                          }
-                          return null;
-                        },
+                        validator: _validatePhone,
                       ),
                       const SizedBox(height: 16),
                       // Role Selection
@@ -275,6 +310,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       const SizedBox(height: 16),
                       // Password Field
                       TextFormField(
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
                         controller: _passwordController,
                         decoration: InputDecoration(
                           labelText: 'Password',
@@ -295,19 +331,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ),
                         obscureText: _obscurePassword,
                         textInputAction: TextInputAction.next,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please enter your password';
-                          }
-                          if (value.length < 10) {
-                            return 'Password must be at least 10 characters';
-                          }
-                          return null;
-                        },
+                        validator: _validatePassword,
                       ),
                       const SizedBox(height: 16),
                       // Confirm Password Field
                       TextFormField(
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
                         controller: _confirmPasswordController,
                         decoration: InputDecoration(
                           labelText: 'Confirm Password',
@@ -330,24 +359,24 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         obscureText: _obscureConfirmPassword,
                         textInputAction: TextInputAction.done,
                         onFieldSubmitted: (_) => _handleRegister(),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please confirm your password';
-                          }
-                          if (value != _passwordController.text) {
-                            return 'Passwords do not match';
-                          }
-                          return null;
-                        },
+                        validator: _validateConfirmation,
                       ),
                       const SizedBox(height: 32),
                       // Register Button
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
-                          onPressed: authState.isLoading
+                          onPressed: authState.isLoading || !_isReady
                               ? null
                               : _handleRegister,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: colorScheme.primary,
+                            foregroundColor: colorScheme.onPrimary,
+                            disabledBackgroundColor: colorScheme.onSurface
+                                .withValues(alpha: 0.12),
+                            disabledForegroundColor: colorScheme.onSurface
+                                .withValues(alpha: 0.38),
+                          ),
                           child: authState.isLoading
                               ? const SizedBox(
                                   height: 20,

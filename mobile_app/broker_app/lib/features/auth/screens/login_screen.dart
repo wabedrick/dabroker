@@ -21,6 +21,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
 
+  bool get _isReady =>
+      _identifierController.text.trim().isNotEmpty &&
+      _passwordController.text.isNotEmpty;
+
   @override
   void dispose() {
     _identifierController.dispose();
@@ -29,16 +33,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _handleLogin() async {
+    if (ref.read(authStateProvider).isLoading) return;
     if (!_formKey.currentState!.validate()) return;
-    
+
     // Unfocus keyboard
     FocusScope.of(context).unfocus();
 
     final identifier = _identifierController.text.trim();
-    final success = await ref.read(authStateProvider.notifier).login(
-      identifier: identifier,
-      password: _passwordController.text,
-    );
+    final success = await ref
+        .read(authStateProvider.notifier)
+        .login(identifier: identifier, password: _passwordController.text);
     if (!mounted) return;
     if (success) {
       Navigator.of(context).pushAndRemoveUntil(
@@ -49,11 +53,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
     final message = ref.read(authStateProvider).error ?? 'Could not sign in.';
     if (message.contains('OTP_VERIFICATION_REQUIRED')) {
-      Navigator.push(context, MaterialPageRoute(
-        builder: (_) => EmailVerificationScreen(identifier: identifier, purpose: 'registration'),
-      ));
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => EmailVerificationScreen(
+            identifier: identifier,
+            purpose: 'registration',
+          ),
+        ),
+      );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -70,6 +82,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             padding: const EdgeInsets.all(AppSpacing.xl),
             child: Form(
               key: _formKey,
+              onChanged: () => setState(() {}),
               child: Opacity(
                 opacity: authState.isLoading ? 0.6 : 1.0,
                 child: IgnorePointer(
@@ -97,8 +110,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       const SizedBox(height: 8),
                       Text(
                         'Sign in to continue',
-                        style: Theme.of(context).textTheme.bodyLarge
-                            ?.copyWith(color: colorScheme.onSurfaceVariant),
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                       const SizedBox(height: 48),
                       // Identifier Field
@@ -106,13 +120,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         controller: _identifierController,
                         decoration: const InputDecoration(
                           labelText: 'Email or Phone',
-                          hintText: 'Email or phone (with country code e.g. +256...)',
+                          hintText:
+                              'Email or phone (with country code e.g. +256...)',
                           prefixIcon: Icon(Icons.person_outline),
                         ),
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
                         validator: (value) {
-                          if (value == null || value.isEmpty) {
+                          if (value == null || value.trim().isEmpty) {
                             return 'Please enter your email or phone';
                           }
                           return null;
@@ -170,9 +185,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
-                          onPressed: authState.isLoading
+                          onPressed: authState.isLoading || !_isReady
                               ? null
                               : _handleLogin,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: colorScheme.primary,
+                            foregroundColor: colorScheme.onPrimary,
+                            disabledBackgroundColor: colorScheme.onSurface
+                                .withValues(alpha: 0.12),
+                            disabledForegroundColor: colorScheme.onSurface
+                                .withValues(alpha: 0.38),
+                          ),
                           child: authState.isLoading
                               ? const SizedBox(
                                   height: 20,
@@ -190,9 +213,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         children: [
                           const Expanded(child: Divider()),
                           Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
                             child: Text(
                               'or',
                               style: Theme.of(context).textTheme.bodyMedium
