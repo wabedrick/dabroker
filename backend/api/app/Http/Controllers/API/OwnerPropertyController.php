@@ -11,17 +11,18 @@ use App\Models\Property;
 use App\Models\PropertyOrganization;
 use App\Services\MarketplaceVerificationService;
 use App\Services\OwnerListingLimit;
-use Illuminate\Support\Facades\DB;
+use App\Services\PropertyPublication;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 
 class OwnerPropertyController extends Controller
 {
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request, MarketplaceVerificationService $verification): AnonymousResourceCollection
     {
         $query = $request->user()
-            ->properties()->with(['ownershipReview', 'propertyOrganization'])
+            ->properties()->with(['owner', 'ownershipReview', 'propertyOrganization'])
             ->where(fn ($query) => $query->whereNull('property_organization_id')
                 ->orWhereHas('propertyOrganization', fn ($organization) => $organization->authorizedFor($request->user()->id)))
             ->latest();
@@ -34,10 +35,15 @@ class OwnerPropertyController extends Controller
             }
         }
 
-        return PropertyResource::collection($query->paginate());
+        $properties = $query->paginate();
+        foreach ($properties as $property) {
+            $property->setAttribute('identity_checks', $verification->publicIdentityChecks($property));
+        }
+
+        return PropertyResource::collection($properties);
     }
 
-    public function store(StorePropertyRequest $request, MarketplaceVerificationService $verification): JsonResponse
+    public function store(StorePropertyRequest $request, MarketplaceVerificationService $verification, PropertyPublication $publication): JsonResponse
     {
         $this->authorize('create', Property::class);
         abort_if($request->user()->hasLegacyListingRole(), 403, 'Complete the legacy account review before adding a listing.');
@@ -50,17 +56,18 @@ class OwnerPropertyController extends Controller
             $data['property_organization_id'] = $organization->id;
         }
 
-        $property = $request->user()->properties()->create([
-            ...$data,
-            'status' => PropertyStatus::Pending,
-            'approved_by' => null,
-            'approved_at' => null,
-            'rejection_reason' => null,
-        ]);
+        $property = DB::transaction(function () use ($request, $data, $publication): Property {
+            $property = $request->user()->properties()->create([
+                ...$data, 'status' => PropertyStatus::Pending, 'approved_by' => null,
+                'approved_at' => null, 'rejection_reason' => null,
+            ]);
+            $publication->approvePending($property);
 
-        return (new PropertyResource($property->fresh('owner')))
-            ->response()
-            ->setStatusCode(201);
+            return $property->fresh('owner');
+        }, 3);
+        $property->setAttribute('identity_checks', $verification->publicIdentityChecks($property));
+
+        return (new PropertyResource($property))->response()->setStatusCode(201);
     }
 
     public function update(UpdatePropertyRequest $request, Property $property, OwnerListingLimit $listingLimit, MarketplaceVerificationService $verification): PropertyResource
@@ -74,7 +81,7 @@ class OwnerPropertyController extends Controller
             $wasActive = $current->status === PropertyStatus::Approved && $current->is_available;
             $current->fill($data);
             if ($current->status === PropertyStatus::Approved && $current->isDirty(['country', 'city', 'address', 'latitude', 'longitude'])
-                && $verification->requiresVerification($current)) {
+                && $verification->requiresVerification($current) && ! $verification->propertyOwnerApproval($current->owner)) {
                 $current->forceFill([
                     'status' => PropertyStatus::Pending,
                     'verified_at' => null,
@@ -93,7 +100,10 @@ class OwnerPropertyController extends Controller
             return $current;
         }, 3);
 
-        return new PropertyResource($property->fresh('owner'));
+        $property = $property->fresh('owner');
+        $property->setAttribute('identity_checks', $verification->publicIdentityChecks($property));
+
+        return new PropertyResource($property);
     }
 
     public function destroy(Request $request, Property $property): JsonResponse

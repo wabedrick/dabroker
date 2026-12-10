@@ -47,7 +47,7 @@ Building name and building age are optional where applicable. Sale document stat
 7. Submit missing, negative or invalid numbers; confirm clear errors and no new listing.
 8. Save, reopen and edit each profile. Clear an optional deposit/building name and confirm it stays cleared.
 9. Change an apartment rental to land for sale; confirm old room/floor/rental details are absent and custom contact details survive.
-10. Confirm a new listing remains pending review and an existing approved listing's availability toggle still works.
+10. Confirm a new listing from an unverified owner stays pending; a verified owner's new listing is automatically approved. Check photo uploads, edits and the availability toggle. See [owner verification](property_owner_verification.md) for the one-time approval policy.
 
 Automated checks:
 

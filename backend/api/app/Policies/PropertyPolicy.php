@@ -20,7 +20,8 @@ class PropertyPolicy
         }
 
         if ($property->status === PropertyStatus::Approved) {
-            return false;
+            return $property->owner_id === $user->id
+                && app(\App\Services\MarketplaceVerificationService::class)->propertyOwnerApproval($user) !== null;
         }
 
         return $property->owner_id === $user->id;

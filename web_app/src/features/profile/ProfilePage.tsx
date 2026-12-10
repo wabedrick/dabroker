@@ -36,6 +36,7 @@ export default function ProfilePage() {
   if (!user) return null;
 
   const menuItems = [
+    { icon: <Shield size={18} />, label: 'Owner verification', path: '/profile/verification' },
     ...(isOwner() ? [{ icon: <Home size={18} />, label: 'My Properties', path: '/owner/properties' }] : []),
     ...(isHost() ? [{ icon: <Hotel size={18} />, label: 'My Lodgings', path: '/host/lodgings' }] : []),
     ...(isHost() ? [{ icon: <BookOpen size={18} />, label: 'Host Reservations', path: '/host/bookings' }] : []),

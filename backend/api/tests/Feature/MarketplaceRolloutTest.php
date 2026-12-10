@@ -15,6 +15,7 @@ use Tests\TestCase;
 class MarketplaceRolloutTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Concerns\VerifiesPropertyOwners;
 
     protected function setUp(): void
     {
@@ -69,6 +70,7 @@ class MarketplaceRolloutTest extends TestCase
         $admin = User::factory()->create();
         $admin->assignRole('admin');
         $owner = User::factory()->create();
+        $this->verifyPropertyOwner($owner);
         $this->actingAs($admin)->putJson('/api/v1/admin/marketplace/feature-flags/UG/subscription_enforcement',
             ['enabled' => true])->assertNoContent();
         $attrs = ['owner_id' => $owner->id, 'country' => 'Uganda', 'is_available' => true];

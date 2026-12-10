@@ -12,6 +12,7 @@ use App\Models\PropertyOrganizationMember;
 use App\Models\User;
 use App\Services\MarketplaceVerificationService;
 use App\Services\OtpService;
+use App\Services\PropertyPublication;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,7 @@ class MarketplaceVerificationController extends Controller
             ->through($this->summary(...))
             ->toArray();
 
+        $cases['owner_verified'] = $verification->propertyOwnerApproval($user) !== null;
         $cases['contact_verified'] = [
             'phone' => $verification->verifiedContact($user, 'phone'),
             'email' => $verification->verifiedContact($user, 'email'),
@@ -37,6 +39,7 @@ class MarketplaceVerificationController extends Controller
             'version' => config('marketplace.consent_version', 'v1'),
             'retention_days' => max(1, (int) config('marketplace.retention_days', 365)),
         ];
+
         return response()->json($cases)->header('Cache-Control', 'private, no-store');
     }
 
@@ -94,12 +97,14 @@ class MarketplaceVerificationController extends Controller
         if ($listing->property_organization_id) {
             abort_unless($verification->organizationCanList($listing->propertyOrganization, $actor), 403);
         }
+
         return $listing;
     }
 
     public function requirements(Request $request, string $kind, string $subject, MarketplaceVerificationService $verification)
     {
         $listing = $this->ownedListing($kind, $subject, $request->user(), $verification);
+
         return response()->json(['data' => $verification->ownershipRequirements($listing)])
             ->header('Cache-Control', 'private, no-store');
     }
@@ -171,7 +176,7 @@ class MarketplaceVerificationController extends Controller
         return response()->json(['data' => $this->summary($case)], 201)->header('Cache-Control', 'private, no-store');
     }
 
-    public function decide(Request $request, string $id, MarketplaceVerificationService $verification)
+    public function decide(Request $request, string $id, MarketplaceVerificationService $verification, PropertyPublication $publication)
     {
         $data = $request->validate([
             'status' => 'required|in:under_review,approved,rejected,suspended',
@@ -180,7 +185,7 @@ class MarketplaceVerificationController extends Controller
             'inspected_on' => 'required_with:inspection_document|nullable|date_format:Y-m-d|before_or_equal:today',
             'inspection_document' => 'required_with:inspected_on|nullable|uuid',
         ]);
-        $case = DB::transaction(function () use ($id, $data, $request, $verification) {
+        $case = DB::transaction(function () use ($id, $data, $request, $verification, $publication) {
             $case = MarketplaceVerification::where('public_id', $id)->lockForUpdate()->firstOrFail();
             $actor = $request->user();
             $this->requireIndependentReviewer($case, $actor);
@@ -202,6 +207,11 @@ class MarketplaceVerificationController extends Controller
                 abort_unless($listing && $verification->listingFingerprint($listing) === $case->subject_fingerprint,
                     409, 'The listing changed after this evidence was submitted.');
             }
+            if ($data['status'] === 'approved' && $case->kind === 'identity') {
+                $owner = User::findOrFail($case->submitted_by);
+                abort_unless($case->subject_fingerprint === $verification->identityFingerprint($owner), 409,
+                    'The owner identity changed after this evidence was submitted.');
+            }
             $previous = $case->status;
             if (isset($data['inspected_on'])) {
                 if ($case->kind !== 'ownership' || $data['status'] !== 'approved'
@@ -220,6 +230,9 @@ class MarketplaceVerificationController extends Controller
                 Property::whereKey($case->property_id)->where('verified_at', $previousReview)->update(['verified_at' => null]);
             }
             $this->audit($case, $actor->id, 'marketplace_verification_reviewed', $previous, $case->status);
+            if ($case->kind === 'identity' && in_array($case->status, ['approved', 'suspended'], true)) {
+                $publication->ownerDecision(User::findOrFail($case->submitted_by), $actor->id);
+            }
 
             return $case->load('evidence');
         });
@@ -295,6 +308,7 @@ class MarketplaceVerificationController extends Controller
             $available = $this->deliversMail(config('mail.default'));
             abort_unless($available, 503, 'Contact verification is temporarily unavailable.');
         }
+
         return $address;
     }
 
@@ -304,6 +318,7 @@ class MarketplaceVerificationController extends Controller
             return false;
         }
         $mailer = config('mail.mailers.'.$name, []);
+
         return match ($mailer['transport'] ?? null) {
             null, 'log', 'array' => false,
             'failover', 'roundrobin' => ! empty($mailer['mailers']) && collect($mailer['mailers'])

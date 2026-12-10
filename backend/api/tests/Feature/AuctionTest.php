@@ -15,6 +15,7 @@ use Tests\TestCase;
 class AuctionTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Concerns\VerifiesPropertyOwners;
 
     public function test_pausing_a_property_hides_its_auction_and_prevents_new_bids_and_auctions(): void
     {
@@ -59,6 +60,7 @@ class AuctionTest extends TestCase
     public function test_user_can_create_auction()
     {
         $user = User::factory()->create();
+        $this->verifyPropertyOwner($user);
         $property = Property::factory()->create(['owner_id' => $user->id, 'status' => 'approved']);
 
         $response = $this->actingAs($user)->postJson('/api/v1/auctions', [
@@ -84,7 +86,7 @@ class AuctionTest extends TestCase
         $seller = User::factory()->create();
         $buyer = User::factory()->create();
         $property = Property::factory()->create(['owner_id' => $seller->id, 'status' => 'approved']);
-        
+
         $auction = Auction::create([
             'public_id' => \Illuminate\Support\Str::uuid(),
             'property_id' => $property->id,
@@ -116,7 +118,7 @@ class AuctionTest extends TestCase
         $seller = User::factory()->create();
         $buyer = User::factory()->create();
         $property = Property::factory()->create(['owner_id' => $seller->id, 'status' => 'approved']);
-        
+
         $auction = Auction::create([
             'public_id' => \Illuminate\Support\Str::uuid(),
             'property_id' => $property->id,
@@ -138,12 +140,13 @@ class AuctionTest extends TestCase
             ->assertExitCode(0);
 
         $auction->refresh();
-        
+
         $this->assertEquals('completed', $auction->status);
         $this->assertNotNull($auction->winning_bid_id);
-        
+
         Event::assertDispatched(AuctionUpdated::class);
     }
+
     public function test_auction_payloads_keep_bidders_and_reserve_private(): void
     {
         $seller = User::factory()->create();

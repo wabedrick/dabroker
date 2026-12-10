@@ -73,6 +73,7 @@ class MarketplaceVerificationService
     {
         $listing->loadMissing('ownershipReview');
         $case = $listing->ownershipReview;
+
         return $this->currentApproval($case) && $case->subject_fingerprint === $this->listingFingerprint($listing)
             ? $case->reviewed_at : null;
     }
@@ -82,8 +83,11 @@ class MarketplaceVerificationService
         $manager = $listing instanceof Property ? $listing->owner : $listing->host;
         $identity = $manager ? $this->approvedCase(MarketplaceVerification::where('kind', 'identity')
             ->where('submitted_by', $manager->id)) : null;
+
         return [
-            'identity_verified' => $identity !== null && $identity->subject_fingerprint === $this->identityFingerprint($manager),
+            'identity_verified' => $listing instanceof Property
+                ? ($manager && $this->propertyOwnerApproval($manager) !== null)
+                : ($identity !== null && $identity->subject_fingerprint === $this->identityFingerprint($manager)),
             'physically_inspected' => $this->ownershipReviewDate($listing) !== null
                 && $listing->ownershipReview->inspection_document !== null
                 && $listing->ownershipReview->inspected_on?->copy()->addDays((int) config('marketplace.valid_days', 365))->isFuture(),
@@ -108,12 +112,32 @@ class MarketplaceVerificationService
         return $this->contactProof(trim($user->name));
     }
 
+    /** Property owner verification is reusable and does not expire with listing evidence. */
+    public function propertyOwnerApproval(User $user): ?MarketplaceVerification
+    {
+        // Public listing queries intentionally select only public owner columns.
+        if (array_diff(['status', 'email', 'email_verified_at'], array_keys($user->getAttributes()))) {
+            $user = $user->fresh();
+        }
+        if ($user->status !== 'active' || ! $this->verifiedContact($user, 'email') || $user->hasLegacyListingRole()) {
+            return null;
+        }
+        $case = MarketplaceVerification::where('kind', 'identity')->where('submitted_by', $user->id)->latest('id')->first();
+
+        return $case && $case->status === 'approved' && $case->reviewed_at
+            && $case->subject_fingerprint === $this->identityFingerprint($user) ? $case : null;
+    }
+
     public function requiresVerification(Property|Lodging $listing, ?User $manager = null): bool
     {
+        if ($listing instanceof Property) {
+            return true;
+        }
         if (config('marketplace.enforce_verification') || $listing->property_organization_id) {
             return true;
         }
         $manager ??= User::findOrFail($listing instanceof Property ? $listing->owner_id : $listing->host_id);
+
         return $manager->legacy_listing_manager || $manager->hasLegacyListingRole();
     }
 
@@ -133,7 +157,8 @@ class MarketplaceVerificationService
         if ($user->status !== 'active' || ! $this->verifiedContact($user, 'email')) {
             $requirements[] = 'Verify the listing manager’s email address.';
         }
-        if (! $identity || $identity->subject_fingerprint !== $this->identityFingerprint($user)) {
+        if ($listing instanceof Property ? $this->propertyOwnerApproval($user) === null
+            : (! $identity || $identity->subject_fingerprint !== $this->identityFingerprint($user))) {
             $requirements[] = 'Approve the listing manager’s identity evidence.';
         }
 
@@ -145,14 +170,14 @@ class MarketplaceVerificationService
         }
 
         $ownership = $this->approvedCase($this->listingScope(MarketplaceVerification::query(), $listing)->where('kind', 'ownership'));
-        if (! $ownership || $ownership->subject_fingerprint !== $this->listingFingerprint($listing)) {
+        if ($listing instanceof Lodging && (! $ownership || $ownership->subject_fingerprint !== $this->listingFingerprint($listing))) {
             $requirements[] = 'Approve ownership evidence and confirm the listing location.';
         }
         if ($requirements) {
             throw ValidationException::withMessages(['verification' => $requirements]);
         }
 
-        return $ownership;
+        return $ownership && $ownership->subject_fingerprint === $this->listingFingerprint($listing) ? $ownership : null;
     }
 
     public function organizationCanList(PropertyOrganization $organization, User $user): bool

@@ -14,6 +14,7 @@ use Tests\TestCase;
 class AdminModerationLogControllerTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Concerns\VerifiesPropertyOwners;
 
     protected function setUp(): void
     {
@@ -31,6 +32,7 @@ class AdminModerationLogControllerTest extends TestCase
             'status' => PropertyStatus::Pending,
         ]);
 
+        $this->verifyPropertyOwner($property->owner);
         Sanctum::actingAs($admin, ['*']);
 
         $this->postJson("/api/v1/admin/properties/{$property->public_id}/approve")->assertOk();

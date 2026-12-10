@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\MarketplaceFeatureFlag;
 use App\Models\MarketplaceOffer;
-use App\Models\MarketplaceSubscription;
 use App\Models\Property;
 use App\Models\User;
 use App\Services\MarketplaceEntitlements;
@@ -15,6 +14,7 @@ use Tests\TestCase;
 class MarketplaceSubscriptionTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Concerns\VerifiesPropertyOwners;
 
     private function enableTrial(): User
     {
@@ -24,6 +24,7 @@ class MarketplaceSubscriptionTest extends TestCase
         $offer->update(['terms' => [...$offer->terms, 'trial_days' => 7]]);
         $user = User::factory()->create()->fresh();
         $this->actingAs($user);
+
         return $user;
     }
 
@@ -81,6 +82,7 @@ class MarketplaceSubscriptionTest extends TestCase
     public function test_expiry_reminders_are_once_only_and_owner_selects_retained_listings_without_deletion(): void
     {
         $user = $this->enableTrial();
+        $this->verifyPropertyOwner($user);
         $this->postJson('/api/v1/marketplace/subscriptions/trial', ['country' => 'UG', 'plan' => 'owner-plus'])->assertCreated();
         $listings = Property::factory()->count(4)->create(['owner_id' => $user->id, 'country' => 'Uganda', 'status' => 'approved', 'is_available' => true]);
         $this->travel(4)->days();

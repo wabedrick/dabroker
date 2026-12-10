@@ -15,7 +15,7 @@ class MarketplacePublicTrustTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_public_identity_organization_and_listing_evidence_are_independent_and_expire(): void
+    public function test_owner_identity_is_reusable_while_organization_and_listing_evidence_expire(): void
     {
         config(['marketplace.valid_days' => 30]);
         $manager = User::factory()->create();
@@ -37,7 +37,7 @@ class MarketplacePublicTrustTest extends TestCase
             'subject_fingerprint' => $service->listingFingerprint($property->fresh())]);
         $this->getJson($url)->assertJsonPath('data.ownership_evidence_reviewed', true)->assertJsonMissingPath('data.documents');
         $this->travel(30)->days();
-        $this->getJson($url)->assertJsonPath('data.identity_checks.identity_verified', false)
+        $this->getJson($url)->assertJsonPath('data.identity_checks.identity_verified', true)
             ->assertJsonPath('data.identity_checks.organization_verified', false)->assertJsonPath('data.ownership_evidence_reviewed', false);
     }
 

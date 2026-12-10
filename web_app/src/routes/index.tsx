@@ -42,6 +42,7 @@ const AdminLodgings       = React.lazy(() => import('@/features/admin/AdminLodgi
 const AdminMarketplaceRollout = React.lazy(() => import('@/features/admin/AdminMarketplaceRollout'));
 const AdminMarketplaceCatalog = React.lazy(() => import('@/features/admin/AdminMarketplaceCatalog'));
 const AdminBilling = React.lazy(() => import('@/features/admin/AdminBilling'));
+const OwnerVerificationPage = React.lazy(() => import('@/features/profile/OwnerVerificationPage'));
 const AdminVerifications = React.lazy(() => import('@/features/admin/AdminVerifications'));
 const AdminPropertyReports = React.lazy(() => import('@/features/admin/AdminPropertyReports'));
 const AdminLogs           = React.lazy(() => import('@/features/admin/AdminLogs'));
@@ -148,6 +149,7 @@ const router = createBrowserRouter([
         element: <RequireAuth />,
         children: [
           { path: 'profile',                  element: <ProfilePage /> },
+          { path: 'profile/verification', element: <OwnerVerificationPage /> },
           { path: 'profile/edit',             element: <EditProfilePage /> },
           { path: 'favorites',               element: <FavoritesPage /> },
           { path: 'notifications',           element: <NotificationListPage /> },

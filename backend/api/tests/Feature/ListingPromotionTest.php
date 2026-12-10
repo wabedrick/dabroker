@@ -15,6 +15,7 @@ use Tests\TestCase;
 class ListingPromotionTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Concerns\VerifiesPropertyOwners;
 
     private function owner(): User
     {
@@ -22,12 +23,14 @@ class ListingPromotionTest extends TestCase
         $this->seed(UgandaMarketplaceSeeder::class);
         MarketplaceFeatureFlag::create(['scope' => 'UG', 'feature' => 'paid_property_promotions', 'enabled' => true]);
         $owner = User::factory()->create();
+        $this->verifyPropertyOwner($owner);
         MarketplaceSubscription::create([
             'user_id' => $owner->id, 'country_code' => 'UG', 'plan_code' => 'owner-plus', 'plan_name' => 'Owner Plus',
             'currency' => 'UGX', 'price_minor' => 0, 'terms' => ['monthly_boosts' => 2], 'status' => 'trialing',
             'starts_at' => now(), 'ends_at' => now()->addDays(14), 'grace_ends_at' => now()->addDays(14), 'trial_started_at' => now(),
         ]);
         $this->actingAs($owner);
+
         return $owner;
     }
 
@@ -80,7 +83,9 @@ class ListingPromotionTest extends TestCase
         $owner = $this->owner();
         $boosted = $this->listing($owner);
         $this->boost($boosted, (string) Str::uuid())->assertCreated();
-        for ($i = 0; $i < 7; $i++) $this->listing($owner);
+        for ($i = 0; $i < 7; $i++) {
+            $this->listing($owner);
+        }
         $this->listing($owner, ['city' => 'Gulu']);
         // A listing cannot grant itself a sponsored label through editable metadata.
         $this->listing($owner, ['metadata' => ['promotion_label' => 'Sponsored']]);
@@ -104,7 +109,9 @@ class ListingPromotionTest extends TestCase
     {
         $owner = $this->owner();
         $property = $this->listing($owner);
-        for ($i = 0; $i < 3; $i++) $this->listing($owner);
+        for ($i = 0; $i < 3; $i++) {
+            $this->listing($owner);
+        }
         $this->boost($property, (string) Str::uuid())->assertCreated();
         $promotion = ListingPromotion::firstOrFail();
         $this->getJson('/api/v1/properties')->assertOk();

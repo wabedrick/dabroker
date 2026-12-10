@@ -12,6 +12,7 @@ use Tests\TestCase;
 class PropertyLifecycleTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Concerns\VerifiesPropertyOwners;
 
     protected function setUp(): void
     {
@@ -86,6 +87,8 @@ class PropertyLifecycleTest extends TestCase
         $property = Property::factory()->create([
             'status' => PropertyStatus::Pending,
         ]);
+
+        $this->verifyPropertyOwner($property->owner);
 
         $response = $this->actingAs($admin, 'sanctum')
             ->postJson("/api/v1/admin/properties/{$property->public_id}/approve");

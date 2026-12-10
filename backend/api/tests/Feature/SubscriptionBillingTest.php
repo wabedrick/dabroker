@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\MarketplaceFeatureFlag;
 use App\Models\MarketplaceOffer;
-use App\Models\MarketplacePaymentIntent;
 use App\Models\MarketplaceSubscription;
 use App\Models\User;
 use App\Services\MarketplaceEntitlements;
@@ -16,6 +15,7 @@ use Tests\TestCase;
 class SubscriptionBillingTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Concerns\VerifiesPropertyOwners;
 
     private function setupBilling(): User
     {
@@ -26,6 +26,7 @@ class SubscriptionBillingTest extends TestCase
         $offer->update(['terms' => [...$offer->terms, 'grace_days' => 3]]);
         $user = User::factory()->create()->fresh();
         $this->actingAs($user);
+
         return $user;
     }
 
@@ -42,6 +43,7 @@ class SubscriptionBillingTest extends TestCase
         $body = json_encode(['event_id' => 'event-'.$payment, 'payment' => $payment, 'reference' => 'mock-'.$payment,
             'currency' => 'UGX', 'amount_minor' => 10000, 'status' => 'paid', ...$extra]);
         $time = (string) now()->timestamp;
+
         return $this->call('POST', '/api/v1/marketplace/webhooks/mock', [], [], [], [
             'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
             'HTTP_X_MARKETPLACE_TIMESTAMP' => $time,
@@ -137,6 +139,7 @@ class SubscriptionBillingTest extends TestCase
     public function test_paid_promotion_activates_only_after_verification_and_full_refund_removes_placement(): void
     {
         $owner = $this->setupBilling();
+        $this->verifyPropertyOwner($owner);
         $this->seed(\Database\Seeders\BasePermissionsSeeder::class);
         MarketplaceFeatureFlag::create(['scope' => 'UG', 'feature' => 'paid_property_promotions', 'enabled' => true]);
         $property = \App\Models\Property::factory()->create(['owner_id' => $owner->id, 'country' => 'Uganda', 'city' => 'Kampala', 'status' => 'approved', 'is_available' => true]);

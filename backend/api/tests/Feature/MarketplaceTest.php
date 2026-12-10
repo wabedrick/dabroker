@@ -4,22 +4,22 @@ namespace Tests\Feature;
 
 use App\Contracts\MarketplacePaymentGateway;
 use App\Contracts\VerifiedMarketplacePayment;
+use App\Mail\OtpMail;
 use App\Models\Booking;
+use App\Models\Lodging;
 use App\Models\MarketplaceEvidence;
 use App\Models\MarketplaceOffer;
 use App\Models\MarketplaceVerification;
-use App\Models\Lodging;
 use App\Models\Property;
 use App\Models\User;
-use App\Mail\OtpMail;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Mail;
 use App\Services\BookingQuoteService;
 use App\Services\MarketplacePaymentService;
 use Database\Seeders\BasePermissionsSeeder;
 use Database\Seeders\UgandaMarketplaceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -101,7 +101,7 @@ class MarketplaceTest extends TestCase
         $decision = ['submitted_by' => $manager->id, 'reviewed_by' => $admin->id, 'reviewed_at' => now(), 'status' => 'approved'];
         MarketplaceVerification::create([...$decision, 'kind' => 'identity',
             'subject_fingerprint' => $verification->identityFingerprint($manager)]);
-        $this->postJson($approve)->assertUnprocessable();
+        $this->postJson($approve)->assertOk();
         MarketplaceVerification::create([...$decision, 'kind' => 'ownership', 'property_id' => $listing->id,
             'subject_fingerprint' => $verification->listingFingerprint($listing->fresh())]);
         $this->postJson($approve)->assertOk();

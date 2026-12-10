@@ -93,23 +93,36 @@ class _OwnerPropertyList extends ConsumerWidget {
                 SizedBox(
                   height: MediaQuery.of(context).size.height * 0.7,
                   child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.home_work_outlined,
-                          size: 64,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant.withAlpha(90),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No properties found',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                      ],
-                    ).animate().fade(duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad),
+                    child:
+                        Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.home_work_outlined,
+                                  size: 64,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant.withAlpha(90),
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'No properties found',
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
+                              ],
+                            )
+                            .animate()
+                            .fade(duration: 400.ms)
+                            .slideY(
+                              begin: 0.1,
+                              end: 0,
+                              curve: Curves.easeOutQuad,
+                            ),
                   ),
                 ),
               ],
@@ -141,8 +154,9 @@ class _OwnerPropertyList extends ConsumerWidget {
               Text('Error: $e', textAlign: TextAlign.center),
               const SizedBox(height: 16),
               ElevatedButton(
-                onPressed: () =>
-                    ref.read(ownerPropertiesProvider(status).notifier).refresh(),
+                onPressed: () => ref
+                    .read(ownerPropertiesProvider(status).notifier)
+                    .refresh(),
                 child: const Text('Retry'),
               ),
             ],
@@ -221,7 +235,10 @@ class _OwnerPropertyTile extends ConsumerWidget {
                 if (property.category != null) ...[
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.primaryContainer,
                       borderRadius: BorderRadius.circular(4),
@@ -244,7 +261,15 @@ class _OwnerPropertyTile extends ConsumerWidget {
           onSelected: (value) => _handleAction(context, ref, value),
           itemBuilder: (context) {
             final items = <PopupMenuEntry<String>>[
-              const PopupMenuItem(value: 'verify_ownership', child: Text('Submit ownership evidence')),
+              if (property.identityChecks?.identityVerified != true)
+                const PopupMenuItem(
+                  value: 'verify_owner',
+                  child: Text('Verify owner account'),
+                ),
+              const PopupMenuItem(
+                value: 'verify_ownership',
+                child: Text('Optional property documents'),
+              ),
               const PopupMenuItem(
                 value: 'edit',
                 child: Row(
@@ -278,9 +303,18 @@ class _OwnerPropertyTile extends ConsumerWidget {
                 value: 'delete',
                 child: Row(
                   children: [
-                    Icon(Icons.delete, color: Theme.of(context).colorScheme.error, size: 20),
+                    Icon(
+                      Icons.delete,
+                      color: Theme.of(context).colorScheme.error,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
-                    Text('Delete', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    Text(
+                      'Delete',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -300,11 +334,29 @@ class _OwnerPropertyTile extends ConsumerWidget {
     );
   }
 
-  Future<void> _handleAction(BuildContext context, WidgetRef ref, String action) async {
+  Future<void> _handleAction(
+    BuildContext context,
+    WidgetRef ref,
+    String action,
+  ) async {
+    if (action == 'verify_owner') {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const MarketplaceVerificationScreen(),
+        ),
+      );
+      ref.read(ownerPropertiesProvider(status).notifier).refresh();
+      return;
+    }
     if (action == 'verify_ownership') {
-      await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => MarketplaceVerificationScreen(kind: 'property', subject: property.id),
-      ));
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => MarketplaceVerificationScreen(
+            kind: 'property',
+            subject: property.id,
+          ),
+        ),
+      );
       return;
     }
     switch (action) {
@@ -330,7 +382,9 @@ class _OwnerPropertyTile extends ConsumerWidget {
           context: context,
           builder: (context) => AlertDialog(
             title: const Text('Delete Property'),
-            content: const Text('Are you sure you want to delete this property? This action cannot be undone.'),
+            content: const Text(
+              'Are you sure you want to delete this property? This action cannot be undone.',
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -349,7 +403,9 @@ class _OwnerPropertyTile extends ConsumerWidget {
 
         if (confirmed == true && context.mounted) {
           try {
-            await ref.read(ownerPropertiesProvider(status).notifier).delete(property.id);
+            await ref
+                .read(ownerPropertiesProvider(status).notifier)
+                .delete(property.id);
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Property deleted successfully')),
@@ -377,7 +433,7 @@ class _StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     Color bgColor;
     Color textColor;
-    
+
     switch (status.toLowerCase()) {
       case 'approved':
         bgColor = Colors.green.withAlpha(40);

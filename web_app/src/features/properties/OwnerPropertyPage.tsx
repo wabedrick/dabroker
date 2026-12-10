@@ -72,8 +72,8 @@ export default function OwnerPropertyPage() {
                     </div>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0, alignItems: 'flex-end' }}>
-                    <span className={`badge ${property.approval_status === 'approved' ? 'badge-success' : property.approval_status === 'rejected' ? 'badge-danger' : 'badge-warning'}`}>
-                      {property.approval_status ?? 'pending'}
+                    <span className={`badge ${property.status === 'approved' ? 'badge-success' : property.status === 'rejected' ? 'badge-danger' : 'badge-warning'}`}>
+                      {property.status ?? property.approval_status ?? 'pending'}
                     </span>
                     <div style={{ display: 'flex', gap: 6 }}>
                       <button className="icon-btn" onClick={() => navigate(`/properties/${property.id}/edit`)} title="Edit" aria-label="Edit"><Edit size={16} /></button>
@@ -85,6 +85,8 @@ export default function OwnerPropertyPage() {
             })}
           </div>
         )}
+
+        <button className="btn btn-secondary" onClick={() => navigate('/profile/verification')}>Owner verification</button>
 
         <div ref={observerRef} style={{ height: 40 }}>
           {isFetchingNextPage && <div style={{ display: 'flex', justifyContent: 'center', padding: 16 }}><div className="spinner spinner-md" /></div>}
