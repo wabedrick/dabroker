@@ -19,9 +19,9 @@ class UgandaMarketplaceSeeder extends Seeder
 
         foreach ([
             ['free-owner', 'Free Owner', 0, 3, 0, 0, ['basic_statistics']],
-            ['owner-plus', 'Owner Plus', 10000, 10, 2, 0, ['advanced_statistics', 'enquiry_management']],
-            ['professional-landlord', 'Professional Landlord', 25000, 30, 5, 0, ['landlord_management', 'financial_reports']],
-            ['enterprise', 'Enterprise', 75000, 150, 15, 10, ['landlord_management', 'financial_reports', 'portfolio', 'branding', 'priority_support']],
+            ['owner-plus', 'Owner Plus', 10000, 10, 2, 0, ['basic_statistics', 'advanced_statistics']],
+            ['professional-landlord', 'Professional Landlord', 25000, 30, 5, 0, ['basic_statistics', 'advanced_statistics']],
+            ['enterprise', 'Enterprise', 75000, 150, 15, 10, ['basic_statistics', 'advanced_statistics']],
         ] as [$code, $name, $price, $listings, $boosts, $staff, $features]) {
             MarketplaceOffer::firstOrCreate(['country_code' => $country, 'code' => $code], [
                 'kind' => 'owner_plan', 'name' => $name, 'price_minor' => $price, 'active' => true,

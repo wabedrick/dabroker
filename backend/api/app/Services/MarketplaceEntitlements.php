@@ -15,7 +15,10 @@ class MarketplaceEntitlements
         $markets = MarketplaceSubscription::where('organization_id', $organizationId)->distinct()->pluck('country_code')
             ->filter(fn ($country) => app(MarketplaceRollout::class)->enabled(\App\Enums\MarketplaceFeature::SubscriptionEnforcement, $country));
         // Existing free-growth organizations are not silently enrolled in monetization.
-        if ($markets->isEmpty()) return null;
+        if ($markets->isEmpty()) {
+            return null;
+        }
+
         return (int) MarketplaceSubscription::where('organization_id', $organizationId)->whereIn('country_code', $markets)
             ->entitled()->get()->max(fn ($subscription) => (int) ($subscription->terms['staff_accounts'] ?? 0));
     }
@@ -47,16 +50,29 @@ class MarketplaceEntitlements
                 fn ($q) => $q->where('user_id', $userId)->whereNull('organization_id'))
             ->get()->max(fn ($subscription) => (int) ($subscription->terms['active_listings'] ?? 0));
 
-        if (! $plan && $temporaryLimit === null && $subscriptionLimit === null) return null;
+        if (! $plan && $temporaryLimit === null && $subscriptionLimit === null) {
+            return null;
+        }
+
         return max((int) ($plan?->terms['active_listings'] ?? 0), (int) $temporaryLimit, (int) $subscriptionLimit);
     }
 
     public function hasFeature(string $country, int $userId, string $feature): bool
     {
-        $terms = MarketplaceSubscription::where('user_id', $userId)->where('country_code', $country)
-            ->whereNull('organization_id')->entitled()->pluck('terms');
+        return in_array($feature, $this->features($country, null, $userId), true);
+    }
+
+    public function features(string $country, ?int $organizationId, int $userId): array
+    {
+        $subscriptions = MarketplaceSubscription::where('country_code', $country)->entitled()
+            ->when($organizationId !== null, fn ($q) => $q->where('organization_id', $organizationId),
+                fn ($q) => $q->where('user_id', $userId)->whereNull('organization_id'))->get();
+        $features = $subscriptions->flatMap(fn ($subscription) => OwnerPlanBenefits::features($subscription->terms, $subscription->plan_code));
         $free = MarketplaceOffer::where('country_code', $country)->where('code', 'free-owner')->where('active', true)->first();
-        if ($free) $terms->push($free->terms);
-        return $terms->contains(fn ($term) => in_array($feature, $term['features'] ?? [], true));
+        if ($free) {
+            $features = $features->merge(OwnerPlanBenefits::features($free->terms, $free->code));
+        }
+
+        return $features->unique()->values()->all();
     }
 }

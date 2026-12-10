@@ -209,6 +209,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('properties/{property:public_id}/promotion-catalog', [\App\Http\Controllers\API\ListingPromotionController::class, 'catalog']);
             Route::post('properties/{property:public_id}/included-boost', [\App\Http\Controllers\API\ListingPromotionController::class, 'store'])->middleware('throttle:10,1');
             Route::get('subscriptions', [\App\Http\Controllers\API\MarketplaceSubscriptionController::class, 'index']);
+            Route::get('subscriptions/overview', [\App\Http\Controllers\API\MarketplaceSubscriptionController::class, 'overview']);
             Route::post('subscriptions/trial', [\App\Http\Controllers\API\MarketplaceSubscriptionController::class, 'trial'])->middleware('throttle:5,1');
             Route::put('subscriptions/listing-selection', [\App\Http\Controllers\API\MarketplaceSubscriptionController::class, 'selectListings'])->middleware('throttle:10,1');
             Route::get('subscriptions/listing-selection', [\App\Http\Controllers\API\MarketplaceSubscriptionController::class, 'listingOptions']);

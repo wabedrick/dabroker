@@ -11,8 +11,7 @@ class _CatalogClient implements DioClient {
   final Dio dio = Dio();
 
   @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -21,31 +20,40 @@ void main() {
   ) async {
     final client = _CatalogClient();
     client.dio.interceptors.add(
-      InterceptorsWrapper(onRequest: (request, handler) {
-        final uganda = request.path.endsWith('/UG');
-        final data = request.path == '/marketplace/countries'
-            ? [
-                {'code': 'UG', 'name': 'Uganda'},
-                {'code': 'KE', 'name': 'Kenya'},
-              ]
-            : {
-                'country': {
-                  'currency_symbol': uganda ? 'UGX' : 'KES',
-                  'currency_decimals': uganda ? 0 : 2,
-                },
-                'offers': [
-                  {
-                    'name': 'Owner Plus',
-                    'kind': 'owner_plan',
-                    'price_minor': uganda ? 10000 : 25000,
-                    'terms': {'active_listings': 10},
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          final uganda = request.path.endsWith('/UG');
+          final data = request.path == '/marketplace/countries'
+              ? [
+                  {'code': 'UG', 'name': 'Uganda'},
+                  {'code': 'KE', 'name': 'Kenya'},
+                ]
+              : {
+                  'country': {
+                    'currency_symbol': uganda ? 'UGX' : 'KES',
+                    'currency_decimals': uganda ? 0 : 2,
                   },
-                ],
-                'configured_features': {'subscription_purchases': true},
-                'checkout_available': false,
-              };
-        handler.resolve(Response(requestOptions: request, data: {'data': data}));
-      }),
+                  'offers': [
+                    {
+                      'name': 'Owner Plus',
+                      'kind': 'owner_plan',
+                      'price_minor': uganda ? 10000 : 25000,
+                      'available_features': ['advanced_statistics'],
+                      'terms': {
+                        'active_listings': 10,
+                        'monthly_boosts': 2,
+                        'features': ['financial_reports', 'branding'],
+                      },
+                    },
+                  ],
+                  'configured_features': {'subscription_purchases': true},
+                  'checkout_available': false,
+                };
+          handler.resolve(
+            Response(requestOptions: request, data: {'data': data}),
+          );
+        },
+      ),
     );
     await tester.pumpWidget(
       ProviderScope(
@@ -54,15 +62,28 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('UGX 10000'), findsOneWidget);
-    expect(find.textContaining('Paid checkout is currently unavailable'), findsOneWidget);
+    expect(find.text('UGX 10,000 / month'), findsOneWidget);
+    expect(find.text('Enquiry and save statistics'), findsOneWidget);
+    expect(
+      find.textContaining('available when promotions launch'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('financial_reports'), findsNothing);
+    expect(find.textContaining('branding'), findsNothing);
+    expect(
+      find.textContaining('Paid checkout is currently unavailable'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byType(DropdownButton<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kenya').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('KES 250.00'), findsOneWidget);
-    expect(find.textContaining('Paid checkout is currently unavailable'), findsOneWidget);
+    expect(find.text('KES 250.00 / month'), findsOneWidget);
+    expect(
+      find.textContaining('Paid checkout is currently unavailable'),
+      findsOneWidget,
+    );
   });
 }
