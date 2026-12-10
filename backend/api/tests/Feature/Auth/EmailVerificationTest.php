@@ -41,6 +41,23 @@ class EmailVerificationTest extends TestCase
         Mail::assertSent(OtpMail::class, 2);
     }
 
+    public function test_duplicate_email_with_no_phone_reports_only_the_email_error(): void
+    {
+        User::factory()->create(['email' => 'taken@example.com']);
+        $payload = $this->registration();
+        unset($payload['phone'], $payload['country_code']);
+        $payload['email'] = 'taken@example.com';
+
+        foreach ([[], ['phone' => null, 'country_code' => null], ['phone' => '', 'country_code' => '']] as $contact) {
+            $response = $this->postJson('/api/v1/auth/register', [...$payload, ...$contact]);
+            $response->assertUnprocessable()->assertJsonValidationErrors('email');
+            $this->assertSame(['email'], array_keys($response->json('errors')));
+        }
+
+        $this->assertDatabaseCount('users', 1);
+        Mail::assertNothingSent();
+    }
+
     public function test_unverified_active_account_cannot_login_or_use_an_existing_token(): void
     {
         $user = User::factory()->create(['status' => 'active', 'email_verified_at' => null]);

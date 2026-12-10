@@ -105,6 +105,37 @@ void main() {
     expect(res.data.preferredRole, 'host');
   });
 
+  test('duplicate email without phone surfaces the email validation error', () async {
+    Map<String, dynamic>? sentBody;
+    final repo = AuthRepository(
+      makeClient((options) async {
+        sentBody = Map<String, dynamic>.from(options.data as Map);
+        return jsonResponse({
+          'message': 'The email has already been taken.',
+          'errors': {
+            'email': ['The email has already been taken.'],
+          },
+        }, 422);
+      }),
+      storage,
+    );
+
+    await expectLater(
+      repo.register(
+        name: 'Alice',
+        email: 'taken@example.com',
+        password: 'SuperSecure#123',
+        passwordConfirmation: 'SuperSecure#123',
+      ),
+      throwsA('The email has already been taken.'),
+    );
+
+    expect(sentBody?['email'], 'taken@example.com');
+    expect(sentBody?.containsKey('phone'), isFalse);
+    expect(sentBody?.containsKey('country_code'), isFalse);
+    verifyNever(() => storage.saveAuthToken(any()));
+  });
+
   test('register surfaces Laravel 422 validation errors and 500 server errors', () async {
     final repo422 = AuthRepository(
       makeClient((_) async => jsonResponse({

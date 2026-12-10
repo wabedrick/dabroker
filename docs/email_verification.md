@@ -127,3 +127,28 @@ flutter analyze --no-fatal-infos lib/features/auth test/features/auth
 
 Automated checks do not establish whether your SMTP credentials deliver real
 email. Steps 4–7 provide that end-to-end check with your configured provider.
+
+## Hosted API still reports that phone is required
+
+A duplicate email with omitted, null, or empty phone contact must return an email
+validation error only. Flutter omits empty phone contact from the request and
+displays the backend validation messages. Do not suppress a phone error in the
+client to work around an older server's registration rules.
+
+The optional phone rule is in
+`backend/api/app/Http/Requests/Auth/RegisterRequest.php`. GitHub pushes and CI
+checks do not automatically update a Droplet's running Laravel application.
+
+For Nginx/PHP-FPM, inspect the application directory that the active Nginx site
+actually serves. In that checkout, check the running revision with
+`git rev-parse --short HEAD` and confirm `php artisan route:list --path=auth/email`
+lists the new email verification endpoints. Confirm that `RegisterRequest` uses
+`nullable` for phone. If the checkout is current but HTTP still runs old rules,
+check the Nginx document root and the PHP-FPM pool, release symlink, and OPcache.
+An approved deployment must update the served application, rebuild the Laravel
+configuration/route caches as appropriate, and reload the correct PHP-FPM service.
+Changing SMTP settings or the phone column alone does not change validation.
+
+Production deployment requires separate owner approval. The regression checks
+for this specific issue are in `EmailVerificationTest` and
+`auth_repository_test.dart`. They do not need production accounts or credentials.
