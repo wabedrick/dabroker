@@ -4,7 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { listingSchema as schema, PROPERTY_TYPES, listingFields, cleanMetadata, assetType, label, appendFormValue } from './propertyListingForm';
+import { listingSchema as schema, PROPERTY_TYPES, ASSET_TYPES, listingFields, cleanMetadata, assetType, label, appendFormValue } from './propertyListingForm';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Loader2, Upload, X } from 'lucide-react';
 import { propertiesApi } from '@/api/properties';
@@ -123,8 +123,8 @@ export default function AddPropertyPage() {
                   <div className="form-group">
                     <label className="form-label">Listing Type *</label>
                     <select className={`form-control${errors.category ? ' error' : ''}`} id="prop-category" disabled={['bank_property', 'rental'].includes(type)} {...register('category')}>
-                      <option value="rent">For Rent</option>
-                      <option value="sale">For Sale</option>
+                      {type !== 'bank_property' && <option value="rent">For Rent</option>}
+                      {type !== 'rental' && <option value="sale">For Sale</option>}
                     </select>
                   </div>
                   <div className="form-group">
@@ -134,6 +134,15 @@ export default function AddPropertyPage() {
                     </select>
                   </div>
                 </div>
+
+                {type === 'bank_property' && <div className="form-group">
+                  <label className="form-label" htmlFor="prop-asset-type">Property the bank is selling *</label>
+                  <select id="prop-asset-type" className="form-control" {...register('metadata.asset_type')}>
+                    <option value="">Select property type…</option>
+                    {ASSET_TYPES.map(asset => <option key={asset} value={asset}>{label(asset)}</option>)}
+                  </select>
+                  {errors.metadata?.asset_type?.message && <span className="form-error">{String(errors.metadata.asset_type.message)}</span>}
+                </div>}
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px', gap: 14 }}>
                   <div className="form-group">
@@ -166,7 +175,7 @@ export default function AddPropertyPage() {
                     {['sqm', 'sqft', 'acres', 'hectares'].map(unit => <option key={unit} value={unit}>{unit}</option>)}
                   </select>
                 </div>
-                {fields.map(field => {
+                {fields.filter(field => field.key !== 'asset_type').map(field => {
                   const path = `metadata.${field.key}` as const;
                   const message = errors.metadata?.[field.key]?.message;
                   return <div key={`${type}-${category}-${field.key}`} className="form-group">

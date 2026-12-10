@@ -19,7 +19,7 @@ Every new listing requires a title, city, country, positive price and currency (
 | Warehouse | Ceiling height in metres and loading access; bathrooms optional |
 | Hostel | Guest capacity and bathrooms |
 | Rental | Residential bedrooms (0 allowed) and bathrooms; rental category only |
-| Bank-owned / repossessed | Sale category only; bank name, asset/listing reference, underlying property type and sale method; inherits underlying asset requirements |
+| Bank-owned / repossessed | For Sale is the only option; the first step requires Property the bank is selling (house, apartment, land, commercial, office, studio, warehouse or hostel); bank name, asset/listing reference and sale method are required; inherits underlying asset requirements |
 | Bank auction | Auction date and reserve price, plus the bank-owned requirements |
 
 Land amenities in both listing forms and search filters are Road Access, Water Available, Electricity Available and Fenced. Known housing amenities are excluded when saving land or applying its filters, while custom saved amenities are preserved.

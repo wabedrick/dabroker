@@ -117,7 +117,7 @@ class PropertyListingForm {
       if (type == 'bank_property') ...[
         const ListingField(
           'asset_type',
-          'Underlying property type',
+          'Property the bank is selling',
           options: assetTypes,
         ),
         const ListingField('bank_name', 'Bank name'),

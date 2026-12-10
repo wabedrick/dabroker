@@ -13,7 +13,7 @@ export function listingFields(type: string, category: string, values: Record<str
   const fields: DetailField[] = [];
   const add = (field: DetailField) => fields.push({ required: true, ...field });
   if (type === 'bank_property') {
-    add({ key: 'asset_type', label: 'Underlying property type', options: ASSET_TYPES });
+    add({ key: 'asset_type', label: 'Property the bank is selling', options: ASSET_TYPES });
     add({ key: 'bank_name', label: 'Bank name' });
     add({ key: 'bank_reference', label: 'Listing / asset reference', maxLength: 100 });
     add({ key: 'sale_method', label: 'Sale method', options: ['direct_sale', 'auction'] });

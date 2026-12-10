@@ -347,6 +347,10 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
   }
 
   int? _invalidStep() {
+    if (_type == 'bank_property' &&
+        !PropertyListingForm.assetTypes.contains(_detailValues['asset_type'])) {
+      return 0;
+    }
     if (_cityController.text.trim().isEmpty ||
         _countryController.text.trim().isEmpty) {
       return 1;
@@ -574,14 +578,22 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
             initialValue: _category,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'Listing Type *'),
-            items: const [
-              DropdownMenuItem(value: 'sale', child: Text('For Sale')),
-              DropdownMenuItem(value: 'rent', child: Text('For Rent')),
+            items: [
+              if (_type != 'rental')
+                const DropdownMenuItem(value: 'sale', child: Text('For Sale')),
+              if (_type != 'bank_property')
+                const DropdownMenuItem(value: 'rent', child: Text('For Rent')),
             ],
             onChanged: ['bank_property', 'rental'].contains(_type)
                 ? null
                 : (v) => setState(() => _category = v!),
           ),
+          if (_type == 'bank_property') ...[
+            const SizedBox(height: 16),
+            _detailField(
+              _fields.firstWhere((field) => field.key == 'asset_type'),
+            ),
+          ],
         ],
       ),
       // Step 2: Location
@@ -658,7 +670,9 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         subtitle: 'Tell us a bit about the property.',
         formKey: _formKeys[2],
         children: [
-          ..._fields.map(_detailField),
+          ..._fields
+              .where((field) => field.key != 'asset_type')
+              .map(_detailField),
           Row(
             children: [
               Expanded(

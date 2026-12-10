@@ -196,12 +196,19 @@ void main() {
         ),
         notifier,
       );
-      final category = tester
-          .widgetList<DropdownButtonFormField<String>>(
-            find.byType(DropdownButtonFormField<String>),
-          )
-          .last;
+      final category = tester.widget<DropdownButtonFormField<String>>(
+        find.byKey(const ValueKey('category-bank_property-sale')),
+      );
       expect(category.onChanged, isNull);
+      final dropdown = tester.widget<DropdownButton<String>>(
+        find.descendant(
+          of: find.byKey(const ValueKey('category-bank_property-sale')),
+          matching: find.byType(DropdownButton<String>),
+        ),
+      );
+      expect(dropdown.items!.map((item) => item.value), ['sale']);
+      expect(find.text('Property the bank is selling *'), findsOneWidget);
+      expect(find.text('Land'), findsOneWidget);
       await _next(tester);
       await _next(tester);
       expect(find.text('Bank name *'), findsOneWidget);
@@ -209,6 +216,25 @@ void main() {
       expect(find.text('Bedrooms *'), findsNothing);
     },
   );
+
+  testWidgets('bank property cannot advance until its asset type is selected', (
+    tester,
+  ) async {
+    await _open(tester, house.copyWith(type: 'bank_property'), _Notifier());
+    await _next(tester);
+    expect(
+      find.text('Property the bank is selling is required'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Property the bank is selling *'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Land').last);
+    await tester.pumpAndSettle();
+    await _next(tester);
+    await _next(tester);
+    expect(find.text('Land use *'), findsOneWidget);
+    expect(find.text('Bedrooms *'), findsNothing);
+  });
 
   testWidgets(
     'submitting a rental sends lease terms and preserves custom metadata',
