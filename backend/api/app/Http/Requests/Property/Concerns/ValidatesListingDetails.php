@@ -14,6 +14,9 @@ trait ValidatesListingDetails
     {
         $property = $this->route('property');
         $property = $property instanceof Property ? $property : null;
+        if (! $property && ! $this->exists('currency')) {
+            $this->merge(['currency' => 'UGX']);
+        }
         $existing = $property?->metadata ?? [];
         $incoming = $this->input('metadata', []);
         $type = $this->input('type', $property?->type ?? 'house');
@@ -25,7 +28,10 @@ trait ValidatesListingDetails
         $changed = $property && ($type !== $property->type || $category !== $property->category);
         $hasDetails = is_array($incoming) && (array_intersect(array_keys($incoming), array_keys(PropertyListingForm::DETAILS))
             || ($incoming['listing_form_version'] ?? null) === 2 || ($incoming['listing_form_version'] ?? null) === '2');
-        $this->requireListingDetails = ! $property || $changed || $hasDetails || (($existing['listing_form_version'] ?? null) === 2 && $this->has('metadata'));
+        $this->requireListingDetails = ! $property || $changed || $hasDetails || ($category === 'rent' && $this->exists('price')) || (($existing['listing_form_version'] ?? null) === 2 && $this->has('metadata'));
+        if ($property && $this->exists('size') && ! $this->exists('size_unit')) {
+            $this->merge(['size_unit' => $property->size_unit]);
+        }
         if ($this->requireListingDetails && $property) {
             // A classification change must not carry forward missing legacy pricing/area.
             foreach (['price', 'currency', 'size', 'size_unit', 'city', 'country'] as $field) {
@@ -40,6 +46,9 @@ trait ValidatesListingDetails
         if ($this->requireListingDetails || $this->has('metadata')) {
             $metadata = PropertyListingForm::cleanMetadata($type, $category, array_replace($existing, $incoming ?? []));
             if ($this->requireListingDetails) {
+                if ($category === 'rent' && ! array_key_exists('rent_period', $metadata)) {
+                    $metadata['rent_period'] = 'monthly';
+                }
                 $metadata['listing_form_version'] = 2;
             }
             $this->merge(['metadata' => $metadata]);
@@ -67,11 +76,16 @@ trait ValidatesListingDetails
         $property = $property instanceof Property ? $property : null;
         $type = $this->input('type', $property?->type ?? 'house');
         $category = $this->input('category', $property?->category ?? 'sale');
-        $metadata = $this->input('metadata', []);
+        $metadata = $this->input('metadata', $property?->metadata ?? []);
         if (! is_string($type) || ! is_string($category) || ! is_array($metadata)) {
             return [];
         }
-        $rules = ['metadata.listing_form_version' => ['sometimes', 'integer', 'in:2']];
+        $isLand = PropertyListingForm::assetType($type, $metadata) === 'land';
+        $rules = [
+            'size' => [Rule::requiredIf($isLand && ($this->requireListingDetails || $this->exists('size'))), 'nullable', 'numeric', 'gt:0'],
+            'size_unit' => [Rule::requiredIf($this->filled('size') || ($isLand && $this->requireListingDetails)), 'nullable', 'in:sqm,sqft,acres,hectares'],
+            'metadata.listing_form_version' => ['sometimes', 'integer', 'in:2'],
+        ];
         foreach (PropertyListingForm::fields($type, $category, $metadata) as $field => $required) {
             $rules['metadata.'.$field] = [
                 Rule::requiredIf($required && $this->requireListingDetails), 'nullable',

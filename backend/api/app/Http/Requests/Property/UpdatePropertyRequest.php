@@ -27,8 +27,6 @@ class UpdatePropertyRequest extends FormRequest
             'category' => ['sometimes', 'required', 'in:sale,rent'],
             'price' => ['sometimes', 'required', 'numeric', 'gt:0'],
             'currency' => ['sometimes', 'required', 'string', 'size:3'],
-            'size' => ['sometimes', 'required', 'numeric', 'gt:0'],
-            'size_unit' => ['sometimes', 'required', 'in:sqm,sqft,acres,hectares'],
             'house_age' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:200'],
             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
             'city' => ['sometimes', 'required', 'string', 'max:120'],

@@ -55,3 +55,21 @@ test('cleared optional fields are serialized as null to remove old values', () =
   appendFormValue(form, 'metadata', metadata);
   assert.equal(form.get('metadata[security_deposit]'), '');
 });
+
+test('rents use monthly billing, default UGX and optional area for buildings', () => {
+  const { currency, size, size_unit, ...base } = common;
+  const data = { ...base, type: 'house', category: 'rent', metadata: { bedrooms: 2, bathrooms: 1, min_lease_months: 6 } };
+  const result = listingSchema.parse(data);
+  assert.equal(result.currency, 'UGX');
+  assert.equal(cleanMetadata(data.type, data.category, data.metadata).rent_period, 'monthly');
+  assert.ok(!listingFields(data.type, data.category, data.metadata).some(f => f.key === 'rent_period'));
+  assert.equal(listingSchema.safeParse({ ...data, metadata: { ...data.metadata, rent_period: 'weekly' } }).success, false);
+  assert.equal(listingSchema.safeParse({ ...data, size: -1 }).success, false);
+});
+test('land and bank-owned land require plot area while other assets do not', () => {
+  const { size, ...base } = common;
+  const data = { ...base, type: 'land', category: 'sale', metadata: { ...sale, land_use: 'residential' } };
+  assert.equal(listingSchema.safeParse(data).success, false);
+  assert.equal(listingSchema.safeParse({ ...data, size: 1 }).success, true);
+  assert.equal(listingSchema.safeParse({ ...data, type: 'bank_property', metadata: { ...data.metadata, asset_type: 'land', bank_name: 'Demo', bank_reference: 'D-1', sale_method: 'direct_sale' } }).success, false);
+});

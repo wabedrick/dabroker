@@ -27,8 +27,6 @@ class StorePropertyRequest extends FormRequest
             'category' => ['required', 'in:sale,rent'],
             'price' => ['required', 'numeric', 'gt:0'],
             'currency' => ['required', 'string', 'size:3'],
-            'size' => ['required', 'numeric', 'gt:0'],
-            'size_unit' => ['required', 'in:sqm,sqft,acres,hectares'],
             'house_age' => ['nullable', 'integer', 'min:0', 'max:200'],
             'address' => ['nullable', 'string', 'max:255'],
             'city' => ['required', 'string', 'max:120'],

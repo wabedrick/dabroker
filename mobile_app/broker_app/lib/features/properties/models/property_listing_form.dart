@@ -220,11 +220,6 @@ class PropertyListingForm {
         ),
       if (category == 'rent') ...[
         const ListingField(
-          'rent_period',
-          'Rent payment period',
-          options: ['weekly', 'monthly', 'yearly'],
-        ),
-        const ListingField(
           'min_lease_months',
           'Minimum lease (months)',
           numeric: true,
@@ -277,6 +272,7 @@ class PropertyListingForm {
         result[field.key] = null;
       }
     }
+    if (category == 'rent') result['rent_period'] = 'monthly';
     result['listing_form_version'] = 2;
     return result;
   }

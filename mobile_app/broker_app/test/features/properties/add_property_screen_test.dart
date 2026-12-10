@@ -107,7 +107,7 @@ void main() {
         ],
         metadata: {
           'land_use': 'agricultural',
-          'rent_period': 'yearly',
+          'rent_period': 'monthly',
           'min_lease_months': 12,
         },
       ),
@@ -123,6 +123,55 @@ void main() {
     await tester.tap(find.text('Update'));
     await tester.pumpAndSettle();
     expect(notifier.payload!['amenities'], ['Road Access', 'Borehole']);
+  });
+
+  testWidgets('rental uses monthly rent and UGX with optional building size', (
+    tester,
+  ) async {
+    final notifier = _Notifier();
+    await _open(
+      tester,
+      house.copyWith(
+        category: 'rent',
+        currency: null,
+        size: null,
+        metadata: {'bedrooms': 2, 'bathrooms': 1, 'min_lease_months': 6},
+      ),
+      notifier,
+    );
+    await _next(tester);
+    await _next(tester);
+    expect(find.text('Floor area (optional)'), findsOneWidget);
+    expect(find.text('Rent payment period *'), findsNothing);
+    await _next(tester);
+    await _next(tester);
+    expect(find.text('UGX'), findsOneWidget);
+    expect(find.text('Rent per month (UGX) *'), findsOneWidget);
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+    expect(notifier.payload!['currency'], 'UGX');
+    expect(notifier.payload!['size'], isNull);
+    expect((notifier.payload!['metadata'] as Map)['rent_period'], 'monthly');
+  });
+
+  testWidgets('land still requires size', (tester) async {
+    await _open(
+      tester,
+      house.copyWith(
+        type: 'land',
+        size: null,
+        metadata: {
+          'land_use': 'residential',
+          'tenure': 'mailo',
+          'title_status': 'available',
+        },
+      ),
+      _Notifier(),
+    );
+    await _next(tester);
+    await _next(tester);
+    await _next(tester);
+    expect(find.text('Required for land'), findsOneWidget);
   });
 
   testWidgets(
@@ -182,7 +231,7 @@ void main() {
       );
       await _next(tester);
       await _next(tester);
-      expect(find.text('Rent payment period *'), findsOneWidget);
+      expect(find.text('Rent payment period *'), findsNothing);
       expect(find.text('Land tenure *'), findsNothing);
       await _next(tester);
       await _next(tester);

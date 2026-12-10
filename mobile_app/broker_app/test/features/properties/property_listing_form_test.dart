@@ -6,12 +6,7 @@ void main() {
     final fields = PropertyListingForm.fields('land', 'rent', {});
     expect(
       fields.map((f) => f.key),
-      containsAll([
-        'land_use',
-        'rent_period',
-        'min_lease_months',
-        'security_deposit',
-      ]),
+      containsAll(['land_use', 'min_lease_months', 'security_deposit']),
     );
     expect(fields.map((f) => f.key), isNot(contains('bedrooms')));
     expect(fields.map((f) => f.key), isNot(contains('tenure')));

@@ -73,13 +73,13 @@ class PropertyListingFormTest extends TestCase
         }
     }
 
-    public function test_rent_requires_payment_period_and_minimum_lease_and_positive_price(): void
+    public function test_rent_requires_minimum_lease_and_positive_price(): void
     {
         $payload = $this->payload('land', 'rent', ['land_use' => 'residential']);
         unset($payload['metadata']['rent_period'], $payload['metadata']['min_lease_months']);
         $payload['price'] = 0;
         $this->postJson('/api/v1/owner/properties', $payload)->assertUnprocessable()
-            ->assertJsonValidationErrors(['price', 'metadata.rent_period', 'metadata.min_lease_months']);
+            ->assertJsonValidationErrors(['price', 'metadata.min_lease_months']);
         $payload = $this->payload('land', 'rent', ['land_use' => 'residential', 'security_deposit' => -1]);
         $this->postJson('/api/v1/owner/properties', $payload)->assertUnprocessable()->assertJsonValidationErrors('metadata.security_deposit');
     }
@@ -115,7 +115,7 @@ class PropertyListingFormTest extends TestCase
         $url = '/api/v1/owner/properties/'.$property->public_id;
         $this->patchJson($url, ['title' => 'Renamed legacy property'])->assertOk();
         $this->patchJson($url, ['category' => 'rent'])->assertUnprocessable()
-            ->assertJsonValidationErrors(['metadata.rent_period', 'metadata.min_lease_months']);
+            ->assertJsonValidationErrors(['metadata.min_lease_months']);
     }
 
     public function test_new_profile_availability_toggle_stays_authorized_and_metadata_cannot_be_cleared(): void
@@ -156,6 +156,65 @@ class PropertyListingFormTest extends TestCase
             'metadata' => ['asset_type' => 'land', 'land_use' => 'residential'],
         ])->assertOk()->assertJsonPath('data.house_age', null);
         $this->assertArrayNotHasKey('bedrooms', $property->fresh()->metadata);
+    }
+
+    public function test_monthly_rent_and_ugx_default_are_saved_when_omitted(): void
+    {
+        $payload = $this->payload('house', 'rent', ['bedrooms' => 2, 'bathrooms' => 1]);
+        unset($payload['currency'], $payload['metadata']['rent_period'], $payload['size'], $payload['size_unit']);
+        $this->postJson('/api/v1/owner/properties', $payload)->assertCreated()
+            ->assertJsonPath('data.currency', 'UGX')->assertJsonPath('data.metadata.rent_period', 'monthly')
+            ->assertJsonPath('data.size', null);
+        $payload['metadata']['rent_period'] = 'weekly';
+        $this->postJson('/api/v1/owner/properties', $payload)->assertUnprocessable()
+            ->assertJsonValidationErrors('metadata.rent_period');
+    }
+
+    #[DataProvider('profiles')]
+    public function test_only_land_requires_size(string $type, string $category, array $details): void
+    {
+        $payload = $this->payload($type, $category, $details);
+        unset($payload['size'], $payload['size_unit']);
+        $response = $this->postJson('/api/v1/owner/properties', $payload);
+        $asset = $type === 'bank_property' ? $details['asset_type'] : $type;
+        if ($asset === 'land') {
+            $response->assertUnprocessable()->assertJsonValidationErrors(['size', 'size_unit']);
+        } else {
+            $response->assertCreated()->assertJsonPath('data.size', null);
+        }
+    }
+
+    public function test_size_can_be_cleared_on_house_but_not_land(): void
+    {
+        foreach (['house', 'land'] as $type) {
+            $property = Property::factory()->for(auth()->user(), 'owner')->create([
+                'type' => $type, 'category' => 'sale', 'status' => PropertyStatus::Pending,
+            ]);
+            $response = $this->patchJson('/api/v1/owner/properties/'.$property->public_id, ['size' => null]);
+            if ($type === 'land') {
+                $response->assertUnprocessable()->assertJsonValidationErrors('size');
+            } else {
+                $response->assertOk()->assertJsonPath('data.size', null);
+            }
+        }
+    }
+
+    public function test_database_currency_default_is_ugx(): void
+    {
+        $attributes = Property::factory()->raw(['owner_id' => auth()->id()]);
+        unset($attributes['currency']);
+        $property = Property::create($attributes)->refresh();
+        $this->assertSame('UGX', $property->currency);
+    }
+
+    public function test_bank_owned_land_size_cannot_be_cleared_by_partial_update(): void
+    {
+        $property = Property::factory()->for(auth()->user(), 'owner')->create([
+            'type' => 'bank_property', 'category' => 'sale', 'status' => PropertyStatus::Pending,
+            'metadata' => ['asset_type' => 'land'],
+        ]);
+        $this->patchJson('/api/v1/owner/properties/'.$property->public_id, ['size' => null])
+            ->assertUnprocessable()->assertJsonValidationErrors('size');
     }
 
     public function test_invalid_bank_asset_and_listing_category_are_rejected_without_server_errors(): void

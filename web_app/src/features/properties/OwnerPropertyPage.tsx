@@ -68,7 +68,7 @@ export default function OwnerPropertyPage() {
                     <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginBottom: 4 }}>{property.title}</div>
                     <div style={{ display: 'flex', gap: 10, fontSize: '0.82rem', color: 'var(--color-text-muted)', flexWrap: 'wrap' }}>
                       {property.city && <span><MapPin size={12} /> {formatLocation(property.city, property.state)}</span>}
-                      {property.price && <span style={{ fontWeight: 600, color: 'var(--color-primary)' }}>{formatPrice(property.price, property.currency)}</span>}
+                      {property.price && <span style={{ fontWeight: 600, color: 'var(--color-primary)' }}>{formatPrice(property.price, property.currency)}{property.category === 'rent' ? ' / month' : ''}</span>}
                     </div>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0, alignItems: 'flex-end' }}>

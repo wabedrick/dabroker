@@ -34,7 +34,6 @@ export function listingFields(type: string, category: string, values: Record<str
   }
   if (asset === 'hostel') add({ key: 'guest_capacity', label: 'Guest capacity', number: true, integer: true, min: 1, max: 10000 });
   if (category === 'rent') {
-    add({ key: 'rent_period', label: 'Rent payment period', options: ['weekly', 'monthly', 'yearly'] });
     add({ key: 'min_lease_months', label: 'Minimum lease (months)', number: true, integer: true, min: 1, max: 1200 });
     add({ key: 'security_deposit', label: 'Security deposit (listing currency)', number: true, required: false });
   } else {
@@ -50,6 +49,7 @@ export function cleanMetadata(type: string, category: string, values: Record<str
     if (value != null && String(value).trim() !== '') result[field.key] = field.number ? Number(value) : String(value).trim();
     else if (!field.required) result[field.key] = null;
   }
+  if (category === 'rent') result.rent_period = 'monthly';
   result.listing_form_version = 2;
   return result;
 }
@@ -57,17 +57,20 @@ export const listingSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(150),
   description: z.string().optional(),
   price: z.number({ invalid_type_error: 'Enter a positive amount' }).positive('Enter a positive amount'),
-  currency: z.string().length(3),
+  currency: z.string().length(3).default('UGX'),
   category: z.enum(['rent', 'sale']),
   type: z.string().refine(t => PROPERTY_TYPES.includes(t), 'Select a property type'),
   address: z.string().optional(),
   city: z.string().trim().min(1, 'City is required').max(120),
   state: z.string().optional(),
   country: z.string().trim().min(1, 'Country is required').max(120),
-  size: z.number({ invalid_type_error: 'Enter a positive area' }).positive('Enter a positive area'),
-  size_unit: z.enum(['sqm', 'sqft', 'acres', 'hectares']),
+  size: z.number({ invalid_type_error: 'Enter a positive area' }).positive('Enter a positive area').nullable().optional(),
+  size_unit: z.enum(['sqm', 'sqft', 'acres', 'hectares']).nullable().optional(),
   metadata: z.record(z.unknown()).default({}),
 }).superRefine((data, ctx) => {
+  if (assetType(data.type, data.metadata) === 'land' && data.size == null) ctx.addIssue({ code: 'custom', path: ['size'], message: 'Plot area is required for land' });
+  if (data.size != null && !data.size_unit) ctx.addIssue({ code: 'custom', path: ['size_unit'], message: 'Select an area unit' });
+  if (data.category === 'rent' && data.metadata.rent_period != null && data.metadata.rent_period !== 'monthly') ctx.addIssue({ code: 'custom', path: ['metadata', 'rent_period'], message: 'Enter rent per month' });
   if ((data.type === 'bank_property' && data.category !== 'sale') || (data.type === 'rental' && data.category !== 'rent')) {
     ctx.addIssue({ code: 'custom', path: ['category'], message: data.type === 'bank_property' ? 'Bank properties must be for sale' : 'Rental properties must be for rent' });
   }

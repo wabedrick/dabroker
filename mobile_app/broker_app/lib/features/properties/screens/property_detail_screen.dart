@@ -150,7 +150,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     }
 
     final location = _formatLocation(property.city, property.state);
-    final price = _formatPrice(property.price, property.currency);
+    final price = '${_formatPrice(property.price, property.currency)}${property.category == 'rent' && property.price != null ? ' / month' : ''}';
     final user = ref.watch(authStateProvider).user;
     final isOwner = user != null && property.owner?.id == user.id;
     final keyFacts = _extractKeyFacts(property);

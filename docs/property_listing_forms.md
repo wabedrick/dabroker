@@ -1,15 +1,15 @@
 # Conditional property listing forms
 
-Flutter and web listing forms now adapt to both the property type and the sale/rent category. Laravel enforces the same requirements for new listings and classification changes. Details use the existing `properties.metadata` JSON column; no migration or database reset is needed.
+Flutter and web listing forms now adapt to both the property type and the sale/rent category. Laravel enforces the same requirements for new listings and classification changes. Details use the existing `properties.metadata` JSON column; size is already nullable. A migration changes the default property currency to UGX without changing existing currency values.
 
 ## Required fields
 
-Every new listing requires a title, city, country, positive price, currency, positive area and area unit. Existing location, photos, amenities and ownership controls remain available.
+Every new listing requires a title, city, country, positive price and currency (UGX by default). Positive area and an area unit are required for land, including bank-owned land. Area is optional for other types; if supplied, it must be positive and have a unit. Existing location, photos, amenities and ownership controls remain available.
 
 | Selection | Additional required details |
 | --- | --- |
 | For sale | Asking price, land tenure and title document status (including Unknown where appropriate) |
-| For rent | Rent amount, weekly/monthly/yearly payment period and minimum lease in months; deposit and available-from date are optional |
+| For rent | Monthly rent amount and minimum lease in months; deposit and available-from date are optional |
 | House | Bedrooms (at least 1) and bathrooms (at least 1) |
 | Apartment | Bedrooms (0 allowed for a studio), bathrooms and floor number (0 = ground) |
 | Studio | Bathrooms and floor number |
@@ -39,7 +39,7 @@ Building name and building age are optional where applicable. Sale document stat
 ## Local checks
 
 1. Create a house for sale: verify bedrooms, bathrooms, tenure, document status and asking price are required.
-2. Choose rent: verify payment period and minimum lease are required; deposit is optional; sale document fields disappear.
+2. Choose rent: verify rent is per month and minimum lease is required; deposit is optional; sale document fields disappear.
 3. Choose land: verify land use and plot area appear, without housing fields.
 4. Choose apartment: verify floor number is required, including valid ground-floor value 0.
 5. Try commercial, office, warehouse and hostel; check their respective fields from the table.
@@ -64,4 +64,4 @@ npm run build
 
 ## DigitalOcean rollout
 
-Changes are committed and pushed to GitHub; pulling to the Droplet is a separate deployment step requiring the owner's approval. After approval, pull the matching commit in `/var/www/dabroker/dabroker/backend/api`, run `php artisan optimize:clear`, and reload the installed PHP-FPM service if OPcache requires it. Build/distribute the updated Flutter application and rebuild the web app. No migration is required for these fields. Do not run destructive seed/reset commands.
+Changes are committed and pushed to GitHub; pulling to the Droplet is a separate deployment step requiring the owner's approval. After approval, pull the matching commit in `/var/www/dabroker/dabroker/backend/api`, run `php artisan migrate --force` and `php artisan optimize:clear`, and reload the installed PHP-FPM service if OPcache requires it. Build/distribute the updated Flutter application and rebuild the web app. The migration only changes the default currency to UGX. Existing prices/currencies are not converted. Weekly/yearly rentals need a monthly amount entered on edit; the form clears those old amounts rather than relabeling them. Do not run destructive seed/reset commands.

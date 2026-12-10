@@ -564,7 +564,7 @@ export default function PropertyDetailPage() {
                         </div>
                       </div>
                       <div className="property-card-body">
-                        <div className="property-card-price">{formatPrice(sim.price, sim.currency)}</div>
+                        <div className="property-card-price">{formatPrice(sim.price, sim.currency)}{sim.category === 'rent' ? ' / month' : ''}</div>
                         <div className="property-card-title">{sim.title}</div>
                         {(sim.city || sim.state) && (
                           <div className="property-card-location">

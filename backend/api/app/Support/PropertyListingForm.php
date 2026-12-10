@@ -14,7 +14,7 @@ class PropertyListingForm
         'land_use' => ['in:residential,commercial,agricultural,industrial,mixed_use,other'],
         'tenure' => ['in:freehold,leasehold,mailo,customary,other,unknown'],
         'title_status' => ['in:available,pending,not_available,unknown'],
-        'rent_period' => ['in:weekly,monthly,yearly'],
+        'rent_period' => ['in:monthly'],
         'min_lease_months' => ['integer', 'min:1', 'max:1200'],
         'security_deposit' => ['numeric', 'min:0'],
         'commercial_use' => ['in:retail,office,mixed,industrial,hospitality,other'],

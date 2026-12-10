@@ -88,7 +88,7 @@ function PropertyCard({ property, onTap, isComparing, onCompareToggle }: { prope
         )}
       </div>
       <div className="property-card-body">
-        <div className="property-card-price">{formatPrice(property.price, property.currency)}</div>
+        <div className="property-card-price">{formatPrice(property.price, property.currency)}{property.category === 'rent' ? ' / month' : ''}</div>
         <div className="property-card-title">{property.title}</div>
         {(property.city || property.state) && (
           <div className="property-card-location">

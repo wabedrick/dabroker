@@ -31,7 +31,7 @@ export default function AddPropertyPage() {
 
   const { register, handleSubmit, formState: { errors }, reset, watch, setValue } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { currency: 'USD', category: 'rent', type: 'house', size_unit: 'sqm', metadata: {} },
+    defaultValues: { currency: 'UGX', category: 'rent', type: 'house', size_unit: 'sqm', metadata: {} },
   });
 
   React.useEffect(() => {
@@ -39,8 +39,8 @@ export default function AddPropertyPage() {
       reset({
         title: existing.title,
         description: existing.description,
-        price: existing.price ?? undefined,
-        currency: existing.currency ?? 'USD',
+        price: existing.category === 'rent' && ['weekly', 'yearly'].includes(String(existing.metadata?.rent_period)) ? undefined : existing.price ?? undefined,
+        currency: existing.currency ?? 'UGX',
         category: (existing.category as 'rent' | 'sale') ?? 'rent',
         type: existing.type ?? 'house',
         address: existing.address,
@@ -49,7 +49,7 @@ export default function AddPropertyPage() {
         country: existing.country,
         size: existing.size ?? undefined,
         size_unit: (existing.size_unit as FormValues['size_unit']) ?? 'sqm',
-        metadata: existing.metadata ?? {},
+        metadata: { ...existing.metadata, ...(existing.category === 'rent' ? { rent_period: 'monthly' } : {}) },
       });
       setAmenities(existing.amenities ?? []);
     }
@@ -137,7 +137,7 @@ export default function AddPropertyPage() {
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px', gap: 14 }}>
                   <div className="form-group">
-                    <label className="form-label" htmlFor="prop-price">{category === 'rent' ? 'Rent amount' : type === 'bank_property' && metadata.sale_method === 'auction' ? 'Reserve price' : 'Asking price'} *</label>
+                    <label className="form-label" htmlFor="prop-price">{category === 'rent' ? 'Rent per month' : type === 'bank_property' && metadata.sale_method === 'auction' ? 'Reserve price' : 'Asking price'} *</label>
                     <input id="prop-price" type="number" step="any" className={`form-control${errors.price ? ' error' : ''}`} placeholder="0" {...register('price', { valueAsNumber: true })} />
                     {errors.price && <span className="form-error">{errors.price.message}</span>}
                   </div>
@@ -156,12 +156,12 @@ export default function AddPropertyPage() {
               <p style={{ marginBottom: 16 }}>Fields marked * are required. {type === 'bank_property' ? 'Describe the bank-owned asset and how it will be sold.' : 'Enter details that apply to this property.'}</p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
                 <div className="form-group">
-                  <label className="form-label" htmlFor="prop-size">{assetType(type, metadata) === 'land' ? 'Plot area' : 'Floor area'} *</label>
-                  <input id="prop-size" className="form-control" type="number" step="any" {...register('size', { valueAsNumber: true })} />
+                  <label className="form-label" htmlFor="prop-size">{assetType(type, metadata) === 'land' ? 'Plot area *' : 'Floor area (optional)'}</label>
+                  <input id="prop-size" className="form-control" type="number" step="any" {...register('size', { setValueAs: value => value === '' ? null : Number(value) })} />
                   {errors.size && <span className="form-error">{errors.size.message}</span>}
                 </div>
                 <div className="form-group">
-                  <label className="form-label" htmlFor="prop-size-unit">Area unit *</label>
+                  <label className="form-label" htmlFor="prop-size-unit">Area unit{assetType(type, metadata) === 'land' || watch('size') != null ? ' *' : ''}</label>
                   <select id="prop-size-unit" className="form-control" {...register('size_unit')}>
                     {['sqm', 'sqft', 'acres', 'hectares'].map(unit => <option key={unit} value={unit}>{unit}</option>)}
                   </select>

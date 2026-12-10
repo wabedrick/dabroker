@@ -51,7 +51,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
   // State
   String _type = 'house';
   String _category = 'sale';
-  String _currency = 'USD';
+  String _currency = 'UGX';
   String _sizeUnit = 'sqft';
   DateTime? _availableFrom;
   final List<File> _selectedImages = [];
@@ -71,6 +71,11 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
       final p = widget.property!;
       _titleController.text = p.title;
       _priceController.text = p.price?.toString() ?? '';
+      if (p.category == 'rent' &&
+          ['weekly', 'yearly'].contains(p.metadata?['rent_period'])) {
+        // Ask for a monthly amount rather than relabeling old rent.
+        _priceController.clear();
+      }
       _descriptionController.text = p.description ?? '';
       _addressController.text = p.address ?? '';
       _cityController.text = p.city ?? '';
@@ -81,7 +86,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
       _category = p.category ?? 'sale';
       if (_type == 'bank_property') _category = 'sale';
       if (_type == 'rental') _category = 'rent';
-      _currency = p.currency ?? 'USD';
+      _currency = p.currency ?? 'UGX';
 
       _sizeController.text = p.size?.toString() ?? '';
       _sizeUnit = p.sizeUnit ?? 'sqft';
@@ -347,9 +352,9 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
       return 1;
     }
     final size = double.tryParse(_sizeController.text);
-    if (size == null ||
-        !size.isFinite ||
-        size <= 0 ||
+    if ((_asset == 'land' && size == null) ||
+        (_sizeController.text.trim().isNotEmpty &&
+            (size == null || !size.isFinite || size <= 0)) ||
         _fields.any(
           (field) => field.validate(_detailValues[field.key]) != null,
         ) ||
@@ -663,13 +668,15 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                   decoration: InputDecoration(
                     labelText: _asset == 'land'
                         ? 'Plot area *'
-                        : 'Floor area *',
+                        : 'Floor area (optional)',
                   ),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
                   validator: (v) {
-                    if (v == null || v.trim().isEmpty) return 'Required';
+                    if (v == null || v.trim().isEmpty) {
+                      return _asset == 'land' ? 'Required for land' : null;
+                    }
                     if ((double.tryParse(v) ?? 0) <= 0 ||
                         !double.parse(v).isFinite) {
                       return 'Enter a positive size';
@@ -685,7 +692,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                   initialValue: _sizeUnit,
                   isExpanded: true,
                   decoration: const InputDecoration(
-                    labelText: 'Unit',
+                    labelText: 'Area unit',
                     contentPadding: EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 12,
@@ -941,7 +948,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                   decoration: InputDecoration(
                     labelText:
                         '${_category == 'rent'
-                            ? 'Rent amount'
+                            ? 'Rent per month'
                             : _detailValues['sale_method'] == 'auction' && _type == 'bank_property'
                             ? 'Reserve price'
                             : 'Asking price'} ($_currency) *',
