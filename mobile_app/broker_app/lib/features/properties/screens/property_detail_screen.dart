@@ -1,3 +1,6 @@
+import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
+import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
+import 'package:broker_app/features/properties/models/property_amenities.dart';
 import 'package:broker_app/core/widgets/saved_listing_button.dart';
 import 'package:broker_app/features/properties/widgets/property_contact_bar.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
@@ -6,11 +9,9 @@ import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/data/models/room.dart';
-import 'package:broker_app/data/models/property_price_history.dart';
 import 'package:broker_app/features/properties/providers/property_list_provider.dart';
 import 'package:broker_app/features/inquiries/repositories/inquiry_repository.dart';
 import 'package:broker_app/features/inquiries/screens/chat_screen.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,8 +40,6 @@ class PropertyDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
-  final _pageController = PageController();
-  int _currentPage = 0;
   Property? _property;
   bool _isLoading = true;
   String? _error;
@@ -51,31 +50,20 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
   @override
   void initState() {
     super.initState();
-    _pageController.addListener(_handlePageChanged);
     _property = widget.initialProperty;
     _isLoading = _property == null;
     _fetchProperty();
   }
 
-  @override
-  void dispose() {
-    _pageController
-      ..removeListener(_handlePageChanged)
-      ..dispose();
-    super.dispose();
-  }
-
-  void _handlePageChanged() {
-    final page = _pageController.page?.round() ?? 0;
-    if (page != _currentPage) {
-      setState(() => _currentPage = page);
-    }
-  }
-
-  Future<void> _reportMarketplaceProperty(String propertyId, bool signedIn) async {
+  Future<void> _reportMarketplaceProperty(
+    String propertyId,
+    bool signedIn,
+  ) async {
     if (!signedIn) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sign in to submit a free property report.')),
+        const SnackBar(
+          content: Text('Sign in to submit a free property report.'),
+        ),
       );
       return;
     }
@@ -99,10 +87,10 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     );
     if (!mounted || reason == null) return;
     try {
-      await ref.read(dioClientProvider).dio.post(
-        '/properties/$propertyId/reports',
-        data: {'reason': reason},
-      );
+      await ref
+          .read(dioClientProvider)
+          .dio
+          .post('/properties/$propertyId/reports', data: {'reason': reason});
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Report received for review.')),
@@ -110,8 +98,42 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not submit the report. Please retry.')),
+        const SnackBar(
+          content: Text('Could not submit the report. Please retry.'),
+        ),
       );
+    }
+  }
+
+  Future<void> _manageProperty(String action, Property property) async {
+    switch (action) {
+      case 'boost':
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => PropertyBoostScreen(propertyId: property.id),
+          ),
+        );
+        break;
+      case 'availability':
+        await _toggleAvailability(!(property.isAvailable ?? true));
+        break;
+      case 'edit':
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => AddPropertyScreen(property: property),
+          ),
+        );
+        if (mounted) await _fetchProperty();
+        break;
+      case 'delete':
+        await _confirmDelete(context, property.id);
+        break;
+      case 'report':
+        await _reportMarketplaceProperty(
+          property.id,
+          ref.read(authStateProvider).user != null,
+        );
+        break;
     }
   }
 
@@ -152,349 +174,339 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     }
 
     final location = _formatLocation(property.city, property.state);
-    final price = '${_formatPrice(property.price, property.currency)}${property.category == 'rent' && property.price != null ? ' / month' : ''}';
+    final price =
+        '${_formatPrice(property.price, property.currency)}${property.category == 'rent' && property.price != null ? ' / month' : ''}';
     final user = ref.watch(authStateProvider).user;
     final isOwner = user != null && property.owner?.id == user.id;
     final keyFacts = _extractKeyFacts(property);
 
+    final asset = property.type == 'bank_property'
+        ? (property.metadata?['asset_type']?.toString())
+        : property.type;
+    final details = _sortedMetadata(
+      property.metadata,
+      excludeNormalizedKeys: keyFacts.consumedNormalizedKeys,
+    );
+    final amenities = _formatAmenities(
+      PropertyAmenities.clean(asset, property.amenities ?? []),
+    );
+    final savedState = ref.watch(
+      savedListingProvider((kind: 'properties', id: property.id)),
+    );
     return Scaffold(
       appBar: AppBar(
-        title: Hero(
-          tag: 'property_title_${property.id}',
-          child: Material(
-            type: MaterialType.transparency,
-            child: Text(
-              property.title,
-              style: const TextStyle(
-                fontFamily: 'DM Serif Display',
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ),
+        title: const Text('Property details'),
         actions: [
-          if (!isOwner)
-            IconButton(
-              tooltip: 'Report property',
-              icon: const Icon(Icons.flag_outlined),
-              onPressed: () => _reportMarketplaceProperty(property.id, user != null),
-            ),
-          if (isOwner) ...[
-            IconButton(tooltip: 'Included property boost', icon: const Icon(Icons.trending_up),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PropertyBoostScreen(propertyId: property.id)))),
-            Switch(
-              value: property.isAvailable ?? true,
-              onChanged: _toggleAvailability,
-              activeTrackColor: colorScheme.primary,
-            ),
-            IconButton(
-              icon: const Icon(Icons.edit),
-              onPressed: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => AddPropertyScreen(property: property),
+          SavedListingButton(
+            kind: 'properties',
+            id: property.id,
+            initialValue: property.isFavorited == true,
+          ),
+          PopupMenuButton<String>(
+            tooltip: isOwner ? 'Manage property' : 'Property options',
+            onSelected: (value) => _manageProperty(value, property),
+            itemBuilder: (_) => [
+              if (isOwner) ...[
+                const PopupMenuItem(
+                  value: 'boost',
+                  child: Text('Included property boost'),
+                ),
+                PopupMenuItem(
+                  value: 'availability',
+                  child: Text(
+                    property.isAvailable == false
+                        ? 'Mark available'
+                        : 'Mark unavailable',
                   ),
-                );
-                _fetchProperty();
-              },
-            ),
-            IconButton(
-              icon: Icon(Icons.delete, color: colorScheme.error),
-              onPressed: () => _confirmDelete(context, property.id),
-            ),
-          ],
+                ),
+                const PopupMenuItem(
+                  value: 'edit',
+                  child: Text('Edit property'),
+                ),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Text('Delete property'),
+                ),
+              ] else
+                const PopupMenuItem(
+                  value: 'report',
+                  child: Text('Report property'),
+                ),
+            ],
+          ),
         ],
       ),
       body: Stack(
         children: [
           SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _GallerySection(
-                  controller: _pageController,
-                  currentIndex: _currentPage,
-                  media: property.gallery,
-                  propertyId: property.id,
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        price,
-                        style: Theme.of(context).textTheme.displaySmall
-                            ?.copyWith(
-                              color: colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 800),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ListingDetailGallery(
+                      heroTag: 'property_image_${property.id}',
+                      images:
+                          property.gallery
+                              ?.map(
+                                (image) => ImageHelper.fixUrl(
+                                  image.url ?? image.previewUrl ?? '',
+                                ),
+                              )
+                              .where((url) => url.isNotEmpty)
+                              .toList() ??
+                          [],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (property.identityChecks?.physicallyInspected == true)
-                            const Chip(label: Text('Physically inspected')),
-                          if (property.identityChecks?.identityVerified == true)
-                            const Chip(label: Text('Listing manager identity verified')),
-                          if (property.identityChecks?.organizationVerified == true)
-                            const Chip(label: Text('Owning organization verified')),
-                          if (property.verifiedAt != null)
-                            const Chip(
-                              label: Text('Ownership evidence reviewed'),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                          if (property.updatedAt != null)
-                            Chip(
-                              label: Text(
-                                'Updated ${_formatTimeAgo(property.updatedAt!)}',
-                              ),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                        ],
-                      ),
-                      if (location != null) ...[
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.location_on_outlined,
-                              size: 18,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
+                          ListingDetailHeader(
+                            title: property.title,
+                            category:
+                                '${property.category == 'rent' ? 'For rent' : 'For sale'} · ${property.type == 'bank_property' ? 'Bank-owned property' : _titleCase((property.type ?? 'Property').replaceAll('_', ' '))}',
+                            location: location,
+                            price: price,
+                            caption: property.category == 'rent'
+                                ? 'Monthly rent'
+                                : 'Asking price',
+                            badges: [
+                              if (property.identityChecks?.identityVerified ==
+                                      true ||
+                                  property.metadata?['owner_identity_verified'] ==
+                                      true)
+                                'Verified owner',
+                              if (property
+                                      .identityChecks
+                                      ?.physicallyInspected ==
+                                  true)
+                                'Physically inspected',
+                              if (property
+                                      .identityChecks
+                                      ?.organizationVerified ==
+                                  true)
+                                'Verified organization',
+                              if (property.verifiedAt != null)
+                                'Ownership evidence reviewed',
+                            ],
+                          ),
+                          if (property.address?.isNotEmpty == true)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
                               child: Text(
-                                location,
-                                style: Theme.of(context).textTheme.bodyLarge
+                                property.address!,
+                                style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(
                                       color: colorScheme.onSurfaceVariant,
                                     ),
                               ),
                             ),
+                          if (property.updatedAt != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: Text(
+                                'Updated ${_formatTimeAgo(property.updatedAt!)}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          if (_error != null)
+                            TextButton.icon(
+                              onPressed: _fetchProperty,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text(
+                                'Could not refresh details. Retry',
+                              ),
+                            ),
+                          const SizedBox(height: 16),
+                          _DecisionSnapshotCard(property: property),
+
+                          if (property.rooms?.isNotEmpty ?? false) ...[
+                            const SizedBox(height: 24),
+                            _RoomsSection(
+                              rooms: property.rooms!,
+                              currency: property.currency ?? 'USD',
+                            ),
                           ],
-                        ),
-                      ],
-                      if (property.address?.isNotEmpty ?? false) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          property.address!,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: colorScheme.onSurfaceVariant),
-                        ),
-                      ],
 
-                      const SizedBox(height: 16),
-                      _DecisionSnapshotCard(property: property),
-
-                      if (property.rooms?.isNotEmpty ?? false) ...[
-                        const SizedBox(height: 24),
-                        _RoomsSection(rooms: property.rooms!, currency: property.currency ?? 'USD'),
-                      ],
-
-                      if (keyFacts.facts.isNotEmpty) ...[
-                        const SizedBox(height: 20),
-                        Text(
-                          'Key facts',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: keyFacts.facts
-                              .map(
-                                (f) =>
-                                    _InfoChip(label: f.label, value: f.value),
-                              )
-                              .toList(),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        children: [
-                          if (property.type != null)
-                            _InfoChip(
-                              label: 'Type',
-                              value: property.type == 'bank_property'
-                                  ? 'Bank Property'
-                                  : property.type![0].toUpperCase() +
-                                      property.type!.substring(1),
-                            ),
-                          if (property.category != null)
-                            _InfoChip(
-                              label: 'Listing Type',
-                              value: property.category == 'rent'
-                                  ? 'For Rent'
-                                  : 'For Sale',
-                            ),
-                          if (property.size != null &&
-                              property.sizeUnit != null)
-                            _InfoChip(
-                              label: 'Size',
-                              value:
-                                  '${formatNumber(property.size, fractionDigits: 0)} ${property.sizeUnit}',
-                            ),
-                          if (property.type?.toLowerCase() != 'land' &&
-                              property.houseAge != null)
-                            _InfoChip(
-                              label: 'Built',
-                              value: '${property.houseAge} yrs',
-                            ),
-                          if (property.status != null)
-                            _InfoChip(label: 'Status', value: property.status!),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      if (property.owner != null)
-                        _OwnerCard(
-                          owner: property.owner!,
-                          onContact: _handleContactOwner,
-                          onWhatsApp: property.whatsAppNumber == null ? null : _handleWhatsAppConnect,
-                        ),
-                      if (property.description?.isNotEmpty ?? false) ...[
-                        const SizedBox(height: 32),
-                        Text(
-                          'Overview',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          property.description!,
-                          maxLines: _isOverviewExpanded ? null : 6,
-                          overflow: _isOverviewExpanded
-                              ? null
-                              : TextOverflow.ellipsis,
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodyLarge?.copyWith(height: 1.5),
-                        ),
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton(
-                            onPressed: () {
-                              setState(() {
-                                _isOverviewExpanded = !_isOverviewExpanded;
-                              });
-                            },
-                            child: Text(
-                              _isOverviewExpanded ? 'Show less' : 'Read more',
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (property.amenities?.isNotEmpty ?? false) ...[
-                        const SizedBox(height: 32),
-                        Text(
-                          'Amenities',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: _formatAmenities(property.amenities!)
-                              .map(
-                                (amenity) => Chip(
-                                  label: Text(amenity),
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                              )
-                              .toList(),
-                        ),
-                      ],
-                      if (property.metadata?.isNotEmpty ?? false) ...[
-                        const SizedBox(height: 32),
-                        Text(
-                          'Details',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 12),
-                        ..._sortedMetadata(
-                          property.metadata!,
-                          excludeNormalizedKeys:
-                              keyFacts.consumedNormalizedKeys,
-                        ).map(
-                          (entry) => Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  flex: 2,
-                                  child: Text(
-                                    _formatMetadataKey(entry.key),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
+                          ListingDetailSection(
+                            title: 'At a glance',
+                            child: ListingDetailFacts(
+                              facts: [
+                                if (asset != null)
+                                  (
+                                    label: property.type == 'bank_property'
+                                        ? 'Bank-owned asset'
+                                        : 'Property type',
+                                    value: _titleCase(
+                                      asset.replaceAll('_', ' '),
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  flex: 3,
-                                  child: Text(
-                                    _formatMetadataValue(entry.value),
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodyMedium,
+                                if (property.size != null)
+                                  (
+                                    label: 'Size',
+                                    value:
+                                        '${formatNumber(property.size, fractionDigits: property.size!.remainder(1) == 0 ? 0 : 2)} ${property.sizeUnit ?? ''}'
+                                            .trim(),
                                   ),
+                                if (asset != 'land' &&
+                                    property.houseAge != null)
+                                  (
+                                    label: 'Building age',
+                                    value: '${property.houseAge} years',
+                                  ),
+                                if (isOwner && property.status != null)
+                                  (
+                                    label: 'Publication status',
+                                    value: _titleCase(property.status!),
+                                  ),
+                                ...keyFacts.facts.map(
+                                  (fact) =>
+                                      (label: fact.label, value: fact.value),
                                 ),
                               ],
                             ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 24),
+                          if (property.owner != null)
+                            _OwnerCard(
+                              owner: property.owner!,
+                              onContact: _handleContactOwner,
+                              onWhatsApp: property.whatsAppNumber == null
+                                  ? null
+                                  : _handleWhatsAppConnect,
+                            ),
+                          if (property.description?.isNotEmpty ?? false) ...[
+                            const SizedBox(height: 32),
+                            Text(
+                              'Overview',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              property.description!,
+                              maxLines: _isOverviewExpanded ? null : 6,
+                              overflow: _isOverviewExpanded
+                                  ? null
+                                  : TextOverflow.ellipsis,
+                              style: Theme.of(
+                                context,
+                              ).textTheme.bodyLarge?.copyWith(height: 1.5),
+                            ),
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                onPressed: () {
+                                  setState(() {
+                                    _isOverviewExpanded = !_isOverviewExpanded;
+                                  });
+                                },
+                                child: Text(
+                                  _isOverviewExpanded
+                                      ? 'Show less'
+                                      : 'Read more',
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (amenities.isNotEmpty) ...[
+                            const SizedBox(height: 32),
+                            Text(
+                              'Amenities',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 12),
+                            ListingFeatureList(features: amenities),
+                          ],
+                          if (details.isNotEmpty) ...[
+                            const SizedBox(height: 32),
+                            Text(
+                              'Details',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 12),
+                            ...details.map(
+                              (entry) => Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 6,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      flex: 2,
+                                      child: Text(
+                                        _formatMetadataKey(entry.key),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                              color:
+                                                  colorScheme.onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      flex: 3,
+                                      child: Text(
+                                        _formatMetadataValue(entry.value),
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodyMedium,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
 
-                      VirtualTourSection(
-                        videoUrl: property.videoUrl,
-                        virtualTourUrl: property.virtualTourUrl,
+                          VirtualTourSection(
+                            videoUrl: property.videoUrl,
+                            virtualTourUrl: property.virtualTourUrl,
+                          ),
+                          if (property.nearbyPlaces?.isNotEmpty ?? false)
+                            NearbyPlacesSection(places: property.nearbyPlaces!),
+                          if (property.priceHistory?.isNotEmpty ?? false)
+                            PriceHistorySection(
+                              history: property.priceHistory!,
+                              currency: property.currency ?? '',
+                            ),
+                          if (property.similarProperties?.isNotEmpty ?? false)
+                            SimilarPropertiesSection(
+                              properties: property.similarProperties!,
+                              onTap: (selected) {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => PropertyDetailScreen(
+                                      propertyId: selected.id,
+                                      initialProperty: selected,
+                                    ),
+                                  ),
+                                );
+                              },
+                              onCompare: (selected) {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ComparePropertiesScreen(
+                                      left: property,
+                                      right: selected,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                        ],
                       ),
-                      if (property.nearbyPlaces?.isNotEmpty ?? false)
-                        NearbyPlacesSection(places: property.nearbyPlaces!),
-                      if (property.priceHistory?.isNotEmpty ?? false)
-                        PriceHistorySection(
-                          history: property.priceHistory!,
-                          currency: property.currency ?? '',
-                        ),
-                      if (property.similarProperties?.isNotEmpty ?? false)
-                        SimilarPropertiesSection(
-                          properties: property.similarProperties!,
-                          onTap: (selected) {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => PropertyDetailScreen(
-                                  propertyId: selected.id,
-                                  initialProperty: selected,
-                                ),
-                              ),
-                            );
-                          },
-                          onCompare: (selected) {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ComparePropertiesScreen(
-                                  left: property,
-                                  right: selected,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
           if (_isLoading)
@@ -508,12 +520,16 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
       ),
       bottomNavigationBar: PropertyContactBar(
         price: price,
-        priceLabel: property.category == 'rent' ? 'Monthly rent' : 'Asking price',
-        isFavorite: property.isFavorited == true,
-        isSaving: _isFavoriteUpdating,
+        priceLabel: property.category == 'rent'
+            ? 'Monthly rent'
+            : 'Asking price',
+        isFavorite: savedState.saved ?? property.isFavorited == true,
+        isSaving: _isFavoriteUpdating || savedState.busy,
         isContacting: _isContacting,
         onFavorite: _handleToggleFavorite,
-        onWhatsApp: property.whatsAppNumber == null ? null : _handleWhatsAppConnect,
+        onWhatsApp: property.whatsAppNumber == null
+            ? null
+            : _handleWhatsAppConnect,
         onVisit: _handleScheduleSiteVisit,
         onContact: _handleContactOwner,
       ),
@@ -746,9 +762,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
             .contactOwner(propertyId: property.id, message: message);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Viewing request sent to the owner.'),
-          ),
+          const SnackBar(content: Text('Viewing request sent to the owner.')),
         );
       }
     } catch (e) {
@@ -898,9 +912,12 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
 
   String _formatPrice(double? price, String? currency) {
     if (price == null) return 'Contact for price';
-    final code = (currency ?? 'USD').toUpperCase();
-    final number = NumberFormat.compact();
-    return '$code ${number.format(price)}';
+    return formatMoney(
+      price,
+      currency,
+      compact: false,
+      fractionDigits: price.remainder(1) == 0 ? 0 : 2,
+    );
   }
 
   List<String> _formatAmenities(List<String> raw) {
@@ -976,6 +993,29 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
         }
       }
       return null;
+    }
+
+    final asset = property.type == 'bank_property'
+        ? metadata['asset_type']
+        : property.type;
+    if (asset == 'land') {
+      final landFields = {
+        'tenure': 'Tenure',
+        'title_status': 'Title status',
+        'road_access': 'Road access',
+        'land_use': 'Land use',
+      };
+      return _KeyFactsResult(
+        facts: [
+          for (final entry in landFields.entries)
+            if (findValue([entry.key]) != null)
+              _KeyFact(
+                label: entry.value,
+                value: _titleCase(findValue([entry.key])!.replaceAll('_', ' ')),
+              ),
+        ],
+        consumedNormalizedKeys: landFields.keys.toSet(),
+      );
     }
 
     final facts = <_KeyFact>[];
@@ -1114,6 +1154,30 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     if (key.isEmpty) return true;
     if (key.startsWith('_')) return true;
     if (key.contains('internal')) return true;
+    if (const {
+      'owner_identity_verified',
+      'promotion_label',
+      'asset_type',
+      'owner_verified',
+    }.contains(key))
+      return true;
+    final asset = _property?.type == 'bank_property'
+        ? (_property?.metadata?['asset_type'])
+        : _property?.type;
+    if (asset == 'land' &&
+        const {
+          'bedrooms',
+          'beds',
+          'bathrooms',
+          'baths',
+          'floor',
+          'floor_number',
+          'furnished',
+          'furnishing',
+          'parking',
+          'parking_spaces',
+        }.contains(key))
+      return true;
     if (key == 'pivot') return true;
     if (key == 'deleted_at') return true;
     return false;
@@ -1185,236 +1249,48 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
   }
 }
 
-class _GallerySection extends StatelessWidget {
-  const _GallerySection({
-    required this.controller,
-    required this.currentIndex,
-    required this.media,
-    required this.propertyId,
-  });
-
-  final PageController controller;
-  final int currentIndex;
-  final List<PropertyMedia>? media;
-  final String propertyId;
-
-  @override
-  Widget build(BuildContext context) {
-    final images = media ?? const [];
-
-    if (images.isEmpty) {
-      final colorScheme = Theme.of(context).colorScheme;
-      return AspectRatio(
-        aspectRatio: 16 / 9,
-        child: Container(
-          color: colorScheme.primary.withAlpha((0.08 * 255).round()),
-          child: const Center(child: Icon(Icons.home_outlined, size: 64)),
-        ),
-      );
-    }
-
-    return Stack(
-      alignment: Alignment.bottomCenter,
-      children: [
-        Hero(
-          tag: 'property_image_$propertyId',
-          child: AspectRatio(
-            aspectRatio: 16 / 9,
-            child: PageView.builder(
-            controller: controller,
-            itemCount: images.length,
-            itemBuilder: (_, index) {
-              final item = images[index];
-              final url = ImageHelper.fixUrl(item.previewUrl ?? item.url ?? '');
-              return CachedNetworkImage(
-                imageUrl: url,
-                fit: BoxFit.cover,
-                memCacheWidth: 1080, // Optimize memory usage for detail view
-                placeholder: (_, __) => Container(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.primary.withAlpha((0.08 * 255).round()),
-                  child: const Center(
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ),
-                errorWidget: (_, __, ___) => Container(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.primary.withAlpha((0.08 * 255).round()),
-                  child: const Center(
-                    child: Icon(Icons.broken_image_outlined, size: 48),
-                  ),
-                ),
-              );
-            },
-          ),
-          ),
-        ),
-        if (images.length > 1)
-          Positioned(
-            right: 16,
-            bottom: 16,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.black.withAlpha(150),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.grid_view, size: 14, color: Colors.white),
-                  const SizedBox(width: 6),
-                  Text(
-                    '1/${images.length}', // Display all photos count
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 class _DecisionSnapshotCard extends StatelessWidget {
   const _DecisionSnapshotCard({required this.property});
-
   final Property property;
-
   @override
   Widget build(BuildContext context) {
-    final surface = Theme.of(context).colorScheme.surfaceContainerHighest;
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    final price = property.price;
-    final size = property.size;
-    final unit = property.sizeUnit ?? 'unit';
-    final currency = (property.currency ?? 'USD').toUpperCase();
-    final number = NumberFormat.compact();
-
-    String fmtMoney(double? value) {
-      if (value == null) return '-';
-      return '$currency ${number.format(value)}';
-    }
-
-    String fmtUnitPrice() {
-      if (price == null || size == null || size <= 0) return '-';
-      return '$currency ${number.format(price / size)}/$unit';
-    }
-
-    final history = (property.priceHistory ?? const <dynamic>[])
-        .whereType<PropertyPriceHistory>()
-        .toList();
-    history.sort((a, b) {
-      final aDate = a.changedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      final bDate = b.changedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      return bDate.compareTo(aDate);
-    });
-
-    String fmtLastMove() {
-      if (history.isEmpty) return '-';
-      final latest = history.first;
-      final diff = (latest.newPrice ?? 0) - (latest.oldPrice ?? 0);
-      final sign = diff > 0 ? '+' : '';
-      final date = latest.changedAt != null
-          ? DateFormat.yMMMd().format(latest.changedAt!)
-          : null;
-      final amount = '$sign$currency ${number.format(diff.abs())}';
-      return date == null ? amount : '$amount · $date';
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Decision snapshot',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: muted),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _SnapshotItem(
-                  label: 'Unit price',
-                  value: fmtUnitPrice(),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _SnapshotItem(
-                  label: 'Last price move',
-                  value: fmtLastMove(),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _SnapshotItem(
-                  label: 'Listed',
-                  value: property.createdAt != null
-                      ? DateFormat.yMMMd().format(property.createdAt!)
-                      : '-',
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _SnapshotItem(
-                  label: 'Price',
-                  value: fmtMoney(property.price),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SnapshotItem extends StatelessWidget {
-  const _SnapshotItem({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: muted),
+    final history = [...?property.priceHistory]
+      ..sort(
+        (a, b) => (b.changedAt ?? DateTime(1970)).compareTo(
+          a.changedAt ?? DateTime(1970),
         ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+      );
+    final facts = <ListingFact>[
+      if (property.price != null && property.size != null && property.size! > 0)
+        (
+          label: property.category == 'rent'
+              ? 'Monthly rent per ${property.sizeUnit ?? 'unit'}'
+              : 'Price per ${property.sizeUnit ?? 'unit'}',
+          value: formatMoney(
+            property.price! / property.size!,
+            property.currency,
+            compact: false,
+            fractionDigits: 2,
+          ),
         ),
-      ],
+      if (history.isNotEmpty &&
+          history.first.newPrice != null &&
+          history.first.oldPrice != null)
+        (
+          label: 'Last price change',
+          value:
+              '${history.first.newPrice! < history.first.oldPrice! ? '−' : '+'}${formatMoney((history.first.newPrice! - history.first.oldPrice!).abs(), property.currency, compact: false)}',
+        ),
+      if (property.createdAt != null)
+        (
+          label: 'Listed on',
+          value: DateFormat.yMMMd().format(property.createdAt!),
+        ),
+    ];
+    if (facts.isEmpty) return const SizedBox.shrink();
+    return ListingDetailSection(
+      title: 'Pricing & history',
+      child: ListingDetailFacts(facts: facts),
     );
   }
 }
@@ -1434,44 +1310,6 @@ class _KeyFactsResult {
 
   final List<_KeyFact> facts;
   final Set<String> consumedNormalizedKeys;
-}
-
-class _InfoChip extends StatelessWidget {
-  const _InfoChip({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final surface = Theme.of(context).colorScheme.surfaceContainerHighest;
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: muted),
-          ),
-          Text(
-            value,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class PropertyDetailSkeleton extends StatelessWidget {
@@ -1662,10 +1500,12 @@ class _ScheduleSiteVisitSheetState extends State<_ScheduleSiteVisitSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Request a free viewing',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Text(
+                    'Request a free viewing',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -1838,7 +1678,9 @@ class _ScheduleSiteVisitSheetState extends State<_ScheduleSiteVisitSheet> {
                 onPressed: () {
                   HapticFeedback.mediumImpact();
                   final noteText = _noteController.text.trim();
-                  final notePart = noteText.isNotEmpty ? '\nNote: $noteText' : '';
+                  final notePart = noteText.isNotEmpty
+                      ? '\nNote: $noteText'
+                      : '';
                   final message =
                       '📅 [SITE VISIT REQUEST]\nProperty: ${widget.property.title}\nDate: $dateStr\nTime: $_selectedSlot$notePart\nStatus: Pending Confirmation';
                   Navigator.of(context).pop(message);
@@ -1865,11 +1707,7 @@ class _ScheduleSiteVisitSheetState extends State<_ScheduleSiteVisitSheet> {
 }
 
 class _OwnerCard extends StatelessWidget {
-  const _OwnerCard({
-    required this.owner,
-    this.onContact,
-    this.onWhatsApp,
-  });
+  const _OwnerCard({required this.owner, this.onContact, this.onWhatsApp});
 
   final PropertyUserSummary owner;
   final VoidCallback? onContact;
@@ -1890,7 +1728,9 @@ class _OwnerCard extends StatelessWidget {
             radius: 28,
             backgroundColor: colorScheme.primary.withAlpha((0.1 * 255).round()),
             child: Text(
-              owner.name?.isNotEmpty == true ? owner.name![0].toUpperCase() : '?',
+              owner.name?.isNotEmpty == true
+                  ? owner.name![0].toUpperCase()
+                  : '?',
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(color: colorScheme.primary),
@@ -1949,81 +1789,92 @@ class _RoomsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Rooms Available',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
+        Text('Rooms Available', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
-        ...rooms.map((room) => Card(
-          elevation: 0,
-          margin: const EdgeInsets.only(bottom: 8),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant,
+        ...rooms.map(
+          (room) => Card(
+            elevation: 0,
+            margin: const EdgeInsets.only(bottom: 8),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
             ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      room.name,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      '$currency ${NumberFormat.compact().format(room.price)}',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.bold,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        room.name,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(
-                      room.isAvailable ? Icons.check_circle : Icons.cancel,
-                      size: 16,
-                      color: room.isAvailable ? Colors.green : Colors.red,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      room.isAvailable ? 'Available' : 'Occupied',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      Text(
+                        formatMoney(
+                          room.price,
+                          room.currency,
+                          compact: false,
+                          fractionDigits: room.price.remainder(1) == 0 ? 0 : 2,
+                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(
+                        room.isAvailable ? Icons.check_circle : Icons.cancel,
+                        size: 16,
                         color: room.isAvailable ? Colors.green : Colors.red,
                       ),
+                      const SizedBox(width: 4),
+                      Text(
+                        room.isAvailable ? 'Available' : 'Occupied',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: room.isAvailable ? Colors.green : Colors.red,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (room.features.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: room.features
+                          .map(
+                            (f) => Chip(
+                              label: Text(f),
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          )
+                          .toList(),
                     ),
                   ],
-                ),
-                if (room.features.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: room.features.map((f) => Chip(
-                      label: Text(f),
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    )).toList(),
-                  ),
+                  if (room.description?.isNotEmpty ?? false) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      room.description!,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
                 ],
-                if (room.description?.isNotEmpty ?? false) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    room.description!,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
-        )),
+        ),
       ],
     );
   }

@@ -1,3 +1,5 @@
+import 'package:broker_app/core/utils/money_format.dart';
+import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/data/models/property_price_history.dart';
@@ -28,29 +30,25 @@ class VirtualTourSection extends StatelessWidget {
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 12),
-        Row(
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
           children: [
             if (videoUrl != null)
-              Expanded(
-                child: _LinkButton(
-                  icon: Icons.play_circle_outline,
-                  label: 'Watch Video',
-                  url: videoUrl!,
-                  backgroundColor: colorScheme.error,
-                  foregroundColor: colorScheme.onError,
-                ),
+              _LinkButton(
+                icon: Icons.play_circle_outline,
+                label: 'Watch video',
+                url: videoUrl!,
+                backgroundColor: colorScheme.error,
+                foregroundColor: colorScheme.onError,
               ),
-            if (videoUrl != null && virtualTourUrl != null)
-              const SizedBox(width: 12),
             if (virtualTourUrl != null)
-              Expanded(
-                child: _LinkButton(
-                  icon: Icons.threed_rotation,
-                  label: '3D Tour',
-                  url: virtualTourUrl!,
-                  backgroundColor: colorScheme.primary,
-                  foregroundColor: colorScheme.onPrimary,
-                ),
+              _LinkButton(
+                icon: Icons.threed_rotation,
+                label: '3D tour',
+                url: virtualTourUrl!,
+                backgroundColor: colorScheme.primary,
+                foregroundColor: colorScheme.onPrimary,
               ),
           ],
         ),
@@ -90,286 +88,150 @@ class _LinkButton extends StatelessWidget {
 }
 
 class NearbyPlacesSection extends StatelessWidget {
-  final List<Map<String, dynamic>> places;
-
   const NearbyPlacesSection({super.key, required this.places});
-
+  final List<Map<String, dynamic>> places;
   @override
   Widget build(BuildContext context) {
     if (places.isEmpty) return const SizedBox.shrink();
-
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 32),
-        Text('Nearby Places', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: places.length,
-          separatorBuilder: (context, index) => const Divider(height: 1),
-          itemBuilder: (context, index) {
-            final place = places[index];
-            return ListTile(
-              leading: Icon(Icons.place, color: colorScheme.primary),
-              title: Text(place['name'] ?? ''),
-              subtitle: Text(place['type']?.toString().toUpperCase() ?? ''),
-              trailing: Text(
-                place['distance'] ?? '',
-                style: const TextStyle(fontWeight: FontWeight.bold),
+    return ListingDetailSection(
+      title: 'Nearby places',
+      child: ListingDetailFacts(
+        facts: places
+            .map(
+              (place) => (
+                label:
+                    place['type']?.toString().replaceAll('_', ' ') ?? 'Nearby',
+                value: [place['name'], place['distance']]
+                    .where(
+                      (value) => value != null && value.toString().isNotEmpty,
+                    )
+                    .join(' · '),
               ),
-              contentPadding: EdgeInsets.zero,
-            );
-          },
-        ),
-      ],
+            )
+            .toList(),
+      ),
     );
   }
 }
 
 class PriceHistorySection extends StatelessWidget {
-  final List<PropertyPriceHistory> history;
-  final String currency;
-
   const PriceHistorySection({
     super.key,
     required this.history,
     required this.currency,
   });
-
+  final List<PropertyPriceHistory> history;
+  final String currency;
   @override
   Widget build(BuildContext context) {
     if (history.isEmpty) return const SizedBox.shrink();
-
-    final colorScheme = Theme.of(context).colorScheme;
-    final surface = colorScheme.surfaceContainerHighest;
-    final muted = colorScheme.onSurfaceVariant;
-    final negative = colorScheme.error;
-    final positive = colorScheme.tertiary;
-
     final sorted = [...history]
-      ..sort((a, b) {
-        final aDate = a.changedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final bDate = b.changedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        return bDate.compareTo(aDate);
-      });
-
-    final latest = sorted.first;
-    final earliest = sorted.last;
-
-    final latestOld = latest.oldPrice;
-    final latestNew = latest.newPrice;
-    final latestDiff = (latestNew ?? 0) - (latestOld ?? 0);
-    final latestIsUp = latestDiff > 0;
-
-    final firstOld = earliest.oldPrice;
-    final totalDiff = (latestNew ?? 0) - (firstOld ?? 0);
-    final totalIsUp = totalDiff > 0;
-
-    final number = NumberFormat.compact();
-    String fmtMoney(double? value) {
-      if (value == null) return '-';
-      final formatted = number.format(value);
-      final code = currency.trim();
-      return code.isEmpty ? formatted : '$code $formatted';
-    }
-
-    String fmtDelta(double value) {
-      final sign = value > 0 ? '+' : '';
-      final formatted = number.format(value.abs());
-      final code = currency.trim();
-      final amount = code.isEmpty ? formatted : '$code $formatted';
-      return '$sign$amount';
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 32),
-        Text('Price History', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: surface,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Last change',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: muted),
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Icon(
-                    latestIsUp ? Icons.arrow_upward : Icons.arrow_downward,
-                    size: 16,
-                    color: latestIsUp ? negative : positive,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    fmtDelta(latestDiff),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: latestIsUp ? negative : positive,
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    fmtMoney(latestNew),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Total change',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: muted),
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Icon(
-                    totalIsUp ? Icons.trending_up : Icons.trending_down,
-                    size: 16,
-                    color: totalIsUp ? negative : positive,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    fmtDelta(totalDiff),
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: totalIsUp ? negative : positive,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+      ..sort(
+        (a, b) => (b.changedAt ?? DateTime(1970)).compareTo(
+          a.changedAt ?? DateTime(1970),
         ),
-        ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: sorted.length,
-          itemBuilder: (context, index) {
-            final item = sorted[index];
-            final date = item.changedAt != null
-                ? DateFormat.yMMMd().format(item.changedAt!)
-                : '-';
-            final diff = (item.newPrice ?? 0) - (item.oldPrice ?? 0);
-            final isUp = diff > 0;
-
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(fmtMoney(item.newPrice)),
-              subtitle: Text(date),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    isUp ? Icons.arrow_upward : Icons.arrow_downward,
-                    color: isUp ? negative : positive,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    fmtDelta(diff),
-                    style: TextStyle(
-                      color: isUp ? negative : positive,
-                      fontWeight: FontWeight.bold,
+      );
+    String money(double value) => formatMoney(
+      value,
+      currency,
+      compact: false,
+      fractionDigits: value.remainder(1) == 0 ? 0 : 2,
+    );
+    String change(double value) =>
+        '${value < 0
+            ? '−'
+            : value > 0
+            ? '+'
+            : ''}${money(value.abs())}';
+    return ListingDetailSection(
+      title: 'Price history',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (sorted.first.newPrice != null && sorted.last.oldPrice != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: ListingDetailFacts(
+                facts: [
+                  (
+                    label: 'Total change',
+                    value: change(
+                      sorted.first.newPrice! - sorted.last.oldPrice!,
                     ),
                   ),
                 ],
               ),
-            );
-          },
-        ),
-      ],
+            ),
+          for (final entry in sorted)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    entry.newPrice == null
+                        ? 'Price not recorded'
+                        : money(entry.newPrice!),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  if (entry.changedAt != null)
+                    Text(DateFormat.yMMMd().format(entry.changedAt!)),
+                  if (entry.oldPrice != null && entry.newPrice != null)
+                    Text(change(entry.newPrice! - entry.oldPrice!)),
+                  const Divider(),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
 
 class SimilarPropertiesSection extends StatelessWidget {
-  final List<Property> properties;
-  final Function(Property) onTap;
-  final Function(Property)? onCompare;
-
   const SimilarPropertiesSection({
     super.key,
     required this.properties,
     required this.onTap,
     this.onCompare,
   });
-
+  final List<Property> properties;
+  final void Function(Property) onTap;
+  final void Function(Property)? onCompare;
   @override
   Widget build(BuildContext context) {
     if (properties.isEmpty) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 32),
-        Text(
-          'Similar Properties',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 280,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: properties.length,
-            separatorBuilder: (context, index) => const SizedBox(width: 16),
-            itemBuilder: (context, index) {
-              final property = properties[index];
-
-              return SizedBox(
-                width: 240,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: PropertyCard(
-                        property: property,
-                        onTap: () => onTap(property),
+    return ListingDetailSection(
+      title: 'Similar properties',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final property in properties)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  PropertyCard(
+                    key: ValueKey(property.id),
+                    property: property,
+                    onTap: () => onTap(property),
+                  ),
+                  if (onCompare != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: OutlinedButton.icon(
+                        onPressed: () => onCompare!(property),
+                        icon: const Icon(Icons.compare_arrows),
+                        label: const Text('Compare properties'),
                       ),
                     ),
-                    if (onCompare != null)
-                      Positioned(
-                        right: 8,
-                        bottom: 8,
-                        child: ElevatedButton(
-                          onPressed: () => onCompare!(property),
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: const Text('Compare'),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ],
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

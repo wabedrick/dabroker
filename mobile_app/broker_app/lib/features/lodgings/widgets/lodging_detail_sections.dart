@@ -1,0 +1,225 @@
+import 'package:broker_app/core/utils/image_helper.dart';
+import 'package:broker_app/core/utils/money_format.dart';
+import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
+import 'package:broker_app/data/models/lodging_room.dart';
+import 'package:broker_app/features/lodgings/providers/lodging_reviews_provider.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+String detailMoney(num? amount, String? currency) => formatMoney(
+  amount,
+  currency,
+  compact: false,
+  fractionDigits: amount != null && amount.remainder(1) != 0 ? 2 : 0,
+);
+
+class LodgingRoomCard extends StatelessWidget {
+  const LodgingRoomCard({
+    super.key,
+    required this.room,
+    required this.onOpen,
+    this.onReserve,
+  });
+  final LodgingRoom room;
+  final VoidCallback onOpen;
+  final VoidCallback? onReserve;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (room.media?.isNotEmpty == true)
+            InkWell(
+              onTap: onOpen,
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: CachedNetworkImage(
+                  imageUrl: ImageHelper.fixUrl(room.media!.first.url),
+                  fit: BoxFit.cover,
+                  memCacheWidth: 1000,
+                  errorWidget: (_, __, ___) =>
+                      const Center(child: Icon(Icons.bed_outlined)),
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(room.name, style: theme.textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Text(
+                  room.price == null
+                      ? 'Price on request'
+                      : '${detailMoney(room.price, room.currency)} / night',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (room.capacity != null) ...[
+                  const SizedBox(height: 8),
+                  Text('Sleeps up to ${room.capacity} guests'),
+                ],
+                if (room.description?.isNotEmpty == true) ...[
+                  const SizedBox(height: 12),
+                  Text(room.description!, style: theme.textTheme.bodyLarge),
+                ],
+                if (room.features?.isNotEmpty == true) ...[
+                  const SizedBox(height: 8),
+                  ListingFeatureList(features: room.features!),
+                ],
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton(
+                      onPressed: onOpen,
+                      child: const Text('Room details'),
+                    ),
+                    if (onReserve != null)
+                      FilledButton(
+                        onPressed: room.isAvailable == false ? null : onReserve,
+                        child: Text(
+                          room.isAvailable == false
+                              ? 'Unavailable'
+                              : 'Book this room',
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class LodgingReviewsSection extends ConsumerWidget {
+  const LodgingReviewsSection({super.key, required this.lodgingId});
+  final String lodgingId;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ref
+      .watch(lodgingReviewsProvider(lodgingId))
+      .when(
+        loading: () => const Padding(
+          padding: EdgeInsets.all(16),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+        error: (_, __) => TextButton.icon(
+          onPressed: () => ref.invalidate(lodgingReviewsProvider(lodgingId)),
+          icon: const Icon(Icons.refresh),
+          label: const Text('Could not load reviews. Retry'),
+        ),
+        data: (reviews) {
+          if (reviews.isEmpty)
+            return const Text(
+              'No reviews yet. Share your experience after your stay.',
+            );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: reviews
+                .map(
+                  (review) => Card(
+                    elevation: 0,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            review.user?.name ?? 'Guest',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 6,
+                            children: [
+                              Text('★ ${review.rating} / 5'),
+                              if (review.createdAt != null)
+                                Text(
+                                  DateFormat.yMMMd().format(review.createdAt!),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            review.review?.trim().isNotEmpty == true
+                                ? review.review!
+                                : 'No written review.',
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          );
+        },
+      );
+}
+
+/// This is an estimate from the displayed rate; Laravel determines the booking total.
+class LodgingBookingEstimate extends StatelessWidget {
+  const LodgingBookingEstimate({
+    super.key,
+    required this.rate,
+    required this.currency,
+    required this.nights,
+    required this.rooms,
+  });
+  final num rate;
+  final String? currency;
+  final int nights, rooms;
+  @override
+  Widget build(BuildContext context) => ListingDetailSection(
+    title: 'Stay estimate',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListingDetailFacts(
+          facts: [
+            (label: 'Nightly rate', value: detailMoney(rate, currency)),
+            (
+              label: 'Your stay',
+              value:
+                  '$nights ${nights == 1 ? 'night' : 'nights'} · $rooms ${rooms == 1 ? 'room' : 'rooms'}',
+            ),
+            (
+              label: 'Estimated total',
+              value: detailMoney(rate * nights * rooms, currency),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Based on the displayed room rate. The server confirms the price and availability when you submit your booking request.',
+        ),
+        const SizedBox(height: 16),
+      ],
+    ),
+  );
+}
