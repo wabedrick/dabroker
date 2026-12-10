@@ -1,5 +1,6 @@
 import 'dart:io';
 import '../models/property_listing_form.dart';
+import '../models/property_amenities.dart';
 import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
 
 import 'package:broker_app/core/utils/image_helper.dart';
@@ -60,30 +61,8 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
 
   final List<String> _selectedAmenities = [];
 
-  final List<String> _apartmentAmenities = [
-    '24/7 Security',
-    'Serviced',
-    'Generator Backup',
-    'Elevator Available',
-  ];
-
-  final List<String> _rentalAmenities = [
-    'Self-Contained',
-    'Separate Yaka Meter',
-    'Shared Outside Toilet',
-    'Gated Compound',
-  ];
-
-  List<String> get _availableAmenities {
-    final Set<String> amenities = {};
-    if (_asset == 'apartment') {
-      amenities.addAll(_apartmentAmenities);
-    }
-    if (_category == 'rent' && _asset != 'land') {
-      amenities.addAll(_rentalAmenities);
-    }
-    return amenities.toList();
-  }
+  List<String> get _availableAmenities =>
+      PropertyAmenities.listing(_asset, _category);
 
   @override
   void initState() {
@@ -301,7 +280,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         'organization': _organization!.id,
       'latitude': double.tryParse(_latitudeController.text),
       'longitude': double.tryParse(_longitudeController.text),
-      'amenities': _selectedAmenities,
+      'amenities': PropertyAmenities.clean(_asset, _selectedAmenities),
       'metadata': PropertyListingForm.metadata(
         _type,
         _category,

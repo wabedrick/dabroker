@@ -1,3 +1,4 @@
+import '../models/property_amenities.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
 import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
@@ -389,7 +390,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _applyFilters(PropertyQueryParams params) {
-    ref.read(propertyListProvider.notifier).updateFilters(params);
+    ref.read(propertyListProvider.notifier).updateFilters(params.copyWith(
+      amenities: params.amenities == null ? null : PropertyAmenities.clean(params.type, params.amenities!),
+    ));
   }
 
   void _showFiltersBottomSheet(BuildContext context, PropertyQueryParams currentParams) {
@@ -1199,14 +1202,6 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
   final TextEditingController _minPriceController = TextEditingController();
   final TextEditingController _maxPriceController = TextEditingController();
 
-  final List<String> _apartmentAmenities = [
-    '24/7 Security', 'Serviced', 'Generator Backup', 'Elevator Available'
-  ];
-
-  final List<String> _rentalAmenities = [
-    'Self-Contained', 'Separate Yaka Meter', 'Shared Outside Toilet', 'Gated Compound'
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -1236,7 +1231,7 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final allAmenities = [..._apartmentAmenities, ..._rentalAmenities];
+    final allAmenities = PropertyAmenities.search(_params.type);
 
     return Padding(
       padding: EdgeInsets.only(
@@ -1343,7 +1338,9 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
                 const SizedBox(width: 16),
                 Expanded(
                   child: FilledButton(
-                    onPressed: () => widget.onApply(_params),
+                    onPressed: () => widget.onApply(_params.copyWith(
+                      amenities: PropertyAmenities.clean(_params.type, _params.amenities ?? []),
+                    )),
                     child: const Text('Apply'),
                   ),
                 ),

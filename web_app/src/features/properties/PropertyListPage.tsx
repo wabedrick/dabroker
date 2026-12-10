@@ -1,3 +1,4 @@
+import { amenityOptions as propertyAmenityOptions, cleanAmenities } from './propertyAmenities';
 import React from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -122,10 +123,7 @@ function FiltersModal({ params, onApply, onClose }: {
 }) {
   const [local, setLocal] = React.useState({ ...params });
 
-  const amenityOptions = [
-    '24/7 Security', 'Serviced', 'Generator Backup', 'Elevator Available',
-    'Self-Contained', 'Separate Yaka Meter', 'Gated Compound', 'Parking', 'Swimming Pool',
-  ];
+  const amenityOptions = propertyAmenityOptions(local.type);
 
   const toggleAmenity = (a: string) => {
     const current = local.amenities ?? [];
@@ -225,7 +223,7 @@ function FiltersModal({ params, onApply, onClose }: {
           >
             Clear all
           </button>
-          <button className="btn btn-primary" onClick={() => { onApply(local); onClose(); }}>
+          <button className="btn btn-primary" onClick={() => { onApply({ ...local, amenities: cleanAmenities(local.type, local.amenities ?? []) }); onClose(); }}>
             Apply Filters
           </button>
         </div>

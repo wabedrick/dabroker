@@ -1,3 +1,4 @@
+import { amenityOptions, cleanAmenities } from './propertyAmenities';
 import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -12,7 +13,6 @@ import toast from 'react-hot-toast';
 
 type FormValues = z.infer<typeof schema>;
 
-const AMENITY_OPTIONS = ['24/7 Security', 'Serviced', 'Generator Backup', 'Elevator Available', 'Self-Contained', 'Separate Yaka Meter', 'Gated Compound', 'Parking', 'Swimming Pool'];
 const CURRENCIES = ['USD', 'UGX', 'KES', 'EUR', 'GBP'];
 
 export default function AddPropertyPage() {
@@ -69,7 +69,9 @@ export default function AddPropertyPage() {
       const form = new FormData();
       const payload = { ...data, metadata: cleanMetadata(data.type, data.category, data.metadata), ...(data.category === 'sale' ? { available_from: null } : {}), ...(assetType(data.type, data.metadata) === 'land' ? { house_age: null } : {}) };
       Object.entries(payload).forEach(([k, v]) => appendFormValue(form, k, v));
-      amenities.forEach((a) => form.append('amenities[]', a));
+      const selectedAmenities = cleanAmenities(assetType(data.type, data.metadata), amenities);
+      if (selectedAmenities.length) selectedAmenities.forEach((a) => form.append('amenities[]', a));
+      else form.append('amenities', ''); // Clear old selections on update.
       files.forEach((f) => form.append('gallery[]', f));
       return isEdit
         ? propertiesApi.update(id!, form).then((r) => r.data)
@@ -210,7 +212,7 @@ export default function AddPropertyPage() {
             <div className="card" style={{ padding: 24 }}>
               <h3 style={{ marginBottom: 16, fontSize: '1rem' }}>Amenities</h3>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {AMENITY_OPTIONS.map((a) => (
+                {amenityOptions(assetType(type, metadata)).map((a) => (
                   <button key={a} type="button" className={`chip${amenities.includes(a) ? ' active' : ''}`} onClick={() => toggleAmenity(a)}>{a}</button>
                 ))}
               </div>

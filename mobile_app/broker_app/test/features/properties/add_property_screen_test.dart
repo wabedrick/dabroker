@@ -73,15 +73,57 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Land').last);
       await tester.pumpAndSettle();
+      await tester.tap(find.text('For Sale'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('For Rent').last);
+      await tester.pumpAndSettle();
       await _next(tester);
       await _next(tester);
       expect(find.text('Land use *'), findsOneWidget);
       expect(find.text('Bedrooms *'), findsNothing);
+      expect(find.text('Self-Contained'), findsNothing);
+      expect(find.text('Separate Yaka Meter'), findsNothing);
+      expect(find.text('Road Access'), findsOneWidget);
       await _next(tester);
       expect(find.text('Land use is required'), findsOneWidget);
       expect(notifier.payload, isNull);
     },
   );
+
+  testWidgets('land rentals do not resubmit saved housing amenities', (
+    tester,
+  ) async {
+    final notifier = _Notifier();
+    await _open(
+      tester,
+      house.copyWith(
+        type: 'land',
+        category: 'rent',
+        amenities: [
+          'Self-Contained',
+          'Separate Yaka Meter',
+          'Road Access',
+          'Borehole',
+        ],
+        metadata: {
+          'land_use': 'agricultural',
+          'rent_period': 'yearly',
+          'min_lease_months': 12,
+        },
+      ),
+      notifier,
+    );
+    await _next(tester);
+    await _next(tester);
+    expect(find.text('Self-Contained'), findsNothing);
+    expect(find.text('Separate Yaka Meter'), findsNothing);
+    expect(find.text('Electricity Available'), findsOneWidget);
+    await _next(tester);
+    await _next(tester);
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+    expect(notifier.payload!['amenities'], ['Road Access', 'Borehole']);
+  });
 
   testWidgets(
     'bank properties force sale and reveal asset and auction fields',

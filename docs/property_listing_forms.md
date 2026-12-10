@@ -22,6 +22,8 @@ Every new listing requires a title, city, country, positive price, currency, pos
 | Bank-owned / repossessed | Sale category only; bank name, asset/listing reference, underlying property type and sale method; inherits underlying asset requirements |
 | Bank auction | Auction date and reserve price, plus the bank-owned requirements |
 
+Land amenities in both listing forms and search filters are Road Access, Water Available, Electricity Available and Fenced. Known housing amenities are excluded when saving land or applying its filters, while custom saved amenities are preserved.
+
 Building name and building age are optional where applicable. Sale document status is descriptive; it does not approve or verify a listing. Selecting auction records the intended sale method; the separate auction management flow still creates and manages actual auctions.
 
 ## Editing and API compatibility
