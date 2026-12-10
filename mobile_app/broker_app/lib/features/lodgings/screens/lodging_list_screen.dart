@@ -549,13 +549,6 @@ class _LodgingsHeaderModel {
 
     if (state.isLoading && state.items.isEmpty) {
       parts.add('Loading…');
-    } else {
-      final total = state.totalResults;
-      if (total != null) {
-        parts.add('${state.items.length} of $total results');
-      } else {
-        parts.add('${state.items.length} results');
-      }
     }
 
     if (state.typeFilter != null && state.typeFilter!.trim().isNotEmpty) {
@@ -610,15 +603,17 @@ class _LodgingsHeaderTitle extends StatelessWidget {
             letterSpacing: -0.5,
           ),
         ),
-        const SizedBox(height: 2),
-        Text(
-          model.subtitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        if (model.subtitle.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            model.subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

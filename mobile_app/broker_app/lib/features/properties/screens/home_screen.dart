@@ -427,10 +427,6 @@ class _HomeHeaderModel {
       _ => 'Properties',
     };
 
-    final countLabel = state.items.length == 1
-        ? 'Showing 1'
-        : 'Showing ${state.items.length}';
-
     final search = state.params.search?.trim();
     final hasSearch = search != null && search.isNotEmpty;
     final hasLocation = state.params.latitude != null;
@@ -440,7 +436,7 @@ class _HomeHeaderModel {
         ? 'Loading'
         : null;
 
-    final parts = <String>[filterLabel, countLabel];
+    final parts = <String>[filterLabel];
     if (hasSearch) parts.add('Search');
     if (hasLocation) parts.add('Near selected location');
     if (statusLabel != null) parts.add(statusLabel);

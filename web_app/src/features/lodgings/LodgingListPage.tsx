@@ -264,7 +264,6 @@ export default function LodgingListPage() {
   };
 
   const allLodgings = data?.pages.flatMap(p => p.data) ?? [];
-  const total = data?.pages[0]?.meta.total ?? 0;
 
   const activeType = params.type;
 
@@ -277,7 +276,7 @@ export default function LodgingListPage() {
             Find your perfect <span style={{ color: 'var(--color-primary)' }}>place to stay</span>
           </h1>
           <p className="hero-search-sub">
-            {total > 0 ? `${total.toLocaleString()} places across Uganda and beyond` : 'Hotels, villas, resorts and more'}
+            Hotels, villas, resorts and more
           </p>
 
           <div className="airbnb-search-bar">
@@ -405,9 +404,6 @@ export default function LodgingListPage() {
           </div>
         ) : (
           <>
-            <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 16 }}>
-              {total.toLocaleString()} stay{total !== 1 ? 's' : ''} found
-            </p>
             <div className="property-grid">
               {allLodgings.map(l => (
                 <LodgingCard key={l.slug} lodging={l} onClick={() => navigate(`/lodgings/${l.slug}`)} />

@@ -277,7 +277,6 @@ export default function PropertyListPage() {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const allProps = data?.pages.flatMap((p) => p.data) ?? [];
-  const total = data?.pages[0]?.meta.total ?? 0;
 
   function applySearch(e: React.FormEvent) {
     e.preventDefault();
@@ -297,7 +296,7 @@ export default function PropertyListPage() {
             Find Your <span style={{ color: 'var(--color-primary)' }}>Perfect Property</span>
           </h1>
           <p style={{ marginBottom: 24, color: 'var(--color-text-muted)' }}>
-            {total > 0 ? `${total.toLocaleString()} properties available` : 'Discover properties for sale and rent'}
+            Discover properties for sale and rent
           </p>
 
           {/* Search bar */}
