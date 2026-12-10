@@ -23,6 +23,7 @@ class AddLodgingScreen extends ConsumerStatefulWidget {
 class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
   ListingOrganization? _organization;
   final _formKey = GlobalKey<FormState>();
+  final _typeFieldKey = GlobalKey<FormFieldState<String>>();
 
   // Controllers
   final _titleController = TextEditingController();
@@ -62,7 +63,12 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
       _totalRoomsController.text = l.totalRooms?.toString() ?? '1';
       _latitudeController.text = l.latitude?.toString() ?? '';
       _longitudeController.text = l.longitude?.toString() ?? '';
-      _type = l.type ?? 'hotel';
+      if (['hostel', 'hostels', 'apartment', 'apartments',
+          'furnished_apartment', 'furnished-apartment'].contains(l.type)) {
+        _type = '';
+      } else {
+        _type = l.type == 'guesthouse' ? 'guest_house' : l.type ?? 'hotel';
+      }
       _currency = l.currency ?? 'USD';
       if (l.media != null) {
         _existingImages.addAll(l.media!);
@@ -326,6 +332,9 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
                       onPressed: isLoading
                           ? null
                           : () {
+                              if (_currentStep == 0 && !_typeFieldKey.currentState!.validate()) {
+                                return;
+                              }
                               if (_currentStep < steps.length - 1) {
                                 // Basic validation for current step could go here
                                 setState(() => _currentStep++);
@@ -367,7 +376,8 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
         ),
         const SizedBox(height: 24),
         DropdownButtonFormField<String>(
-          initialValue: _type,
+          key: _typeFieldKey,
+          initialValue: _type.isEmpty ? null : _type,
           decoration: const InputDecoration(
             labelText: 'Property Type',
             border: OutlineInputBorder(),
@@ -376,10 +386,15 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
             DropdownMenuItem(value: 'hotel', child: Text('Hotel 🏨')),
             DropdownMenuItem(value: 'guest_house', child: Text('Guest House 🏠')),
             DropdownMenuItem(value: 'lodge', child: Text('Lodge 🏕️')),
-            DropdownMenuItem(value: 'apartment', child: Text('Apartment 🏢')),
             DropdownMenuItem(value: 'resort', child: Text('Resort 🌴')),
             DropdownMenuItem(value: 'villa', child: Text('Villa 🏡')),
+            DropdownMenuItem(value: 'cabin', child: Text('Cabin')),
+            DropdownMenuItem(value: 'campsite', child: Text('Campsite')),
+            DropdownMenuItem(value: 'bnb', child: Text('Bed & Breakfast')),
           ],
+          validator: (value) => value == null || value.isEmpty
+              ? 'Select a lodging type; apartments and hostels belong under Properties'
+              : null,
           onChanged: (v) => setState(() => _type = v!),
         ),
       ],

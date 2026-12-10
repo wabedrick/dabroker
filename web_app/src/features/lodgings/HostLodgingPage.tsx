@@ -54,7 +54,7 @@ export default function HostLodgingPage() {
           <div className="empty-state">
             <div style={{ fontSize: '3rem' }}>🏨</div>
             <h3>No lodgings yet</h3>
-            <p>List your hotel, hostel, or rental property to start getting bookings.</p>
+            <p>List your hotel, lodge, or guesthouse to start getting bookings.</p>
             <button className="btn btn-primary" onClick={() => navigate('/host/lodgings/new')}>List a Lodging</button>
           </div>
         ) : (

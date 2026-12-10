@@ -65,7 +65,24 @@ class HostedDemoLodgingSeederTest extends TestCase
             $this->getJson('/api/v1/lodgings/'.$lodging->public_id."/availability?check_in={$start}&check_out={$end}")
                 ->assertOk()->assertJsonPath('available_rooms', (int) $lodging->total_rooms);
         }
-        $this->getJson('/api/v1/lodgings?type=hostel&city=Jinja')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/lodgings?type=bnb&city=Jinja')->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_existing_demo_hostel_and_rooms_are_preserved_when_bnb_is_added(): void
+    {
+        $host = User::factory()->create(['email' => 'hosted.lodging.demo@example.com',
+            'metadata' => ['seed_source' => 'hosted-lodging-demo-v1']]);
+        $legacy = Lodging::factory()->create(['host_id' => $host->id,
+            'slug' => 'hosted-demo-jinja-hostel', 'type' => 'hostel', 'status' => 'approved',
+            'is_available' => true, 'metadata' => ['seed_source' => 'hosted-lodging-demo-v1']]);
+        $room = $legacy->rooms()->create(['public_id' => '1b0e0003-2180-4ce6-8e76-27ba54ee0003',
+            'name' => 'Original room', 'price' => 80000, 'currency' => 'UGX', 'capacity' => 4, 'quantity' => 4]);
+        $this->seed(HostedDemoLodgingSeeder::class);
+        $this->assertDatabaseCount('lodgings', 4);
+        $this->assertDatabaseHas('lodgings', ['id' => $legacy->id, 'type' => 'hostel', 'deleted_at' => null]);
+        $this->assertDatabaseHas('lodging_rooms', ['id' => $room->id, 'name' => 'Original room']);
+        $this->assertDatabaseHas('lodgings', ['slug' => 'hosted-demo-jinja-bnb', 'type' => 'bnb']);
+        $this->getJson('/api/v1/lodgings')->assertOk()->assertJsonCount(3, 'data');
     }
 
     public function test_reruns_preserve_real_data_admin_edits_and_deleted_samples(): void
@@ -82,7 +99,7 @@ class HostedDemoLodgingSeederTest extends TestCase
         $room->update(['name' => 'Edited room', 'is_available' => false, 'price' => 250000]);
         $roomAttributes = $room->fresh()->getAttributes();
         Lodging::where('slug', 'hosted-demo-entebbe-guesthouse')->firstOrFail()->rooms()->delete();
-        $deleted = Lodging::where('slug', 'hosted-demo-jinja-hostel')->firstOrFail();
+        $deleted = Lodging::where('slug', 'hosted-demo-jinja-bnb')->firstOrFail();
         $deleted->delete();
 
         $this->seed(HostedDemoLodgingSeeder::class);

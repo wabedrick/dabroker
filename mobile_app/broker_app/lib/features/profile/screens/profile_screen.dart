@@ -1,7 +1,6 @@
 import 'package:broker_app/features/marketplace/screens/marketplace_catalog_screen.dart';
 import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
 import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
-import 'package:broker_app/core/theme/theme_provider.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/auth/screens/welcome_screen.dart';
 import 'package:broker_app/features/bookings/screens/booking_list_screen.dart';
@@ -254,53 +253,10 @@ class ProfileScreen extends ConsumerWidget {
 
           const Divider(indent: 16, endIndent: 16),
 
-          // 3-Way Appearance / Theme Selector
-          Consumer(
-            builder: (context, ref, child) {
-              final themeMode = ref.watch(themeModeProvider);
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Appearance',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<ThemeMode>(
-                        segments: const [
-                          ButtonSegment(
-                            value: ThemeMode.system,
-                            icon: Icon(Icons.brightness_auto_outlined),
-                            label: Text('System'),
-                          ),
-                          ButtonSegment(
-                            value: ThemeMode.light,
-                            icon: Icon(Icons.light_mode_outlined),
-                            label: Text('Light'),
-                          ),
-                          ButtonSegment(
-                            value: ThemeMode.dark,
-                            icon: Icon(Icons.dark_mode_outlined),
-                            label: Text('Dark'),
-                          ),
-                        ],
-                        selected: {themeMode},
-                        onSelectionChanged: (selected) {
-                          ref.read(themeModeProvider.notifier).setMode(selected.first);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
+          const ListTile(
+            leading: Icon(Icons.light_mode_outlined),
+            title: Text('Appearance'),
+            trailing: Text('Light'),
           ),
 
           const Divider(indent: 16, endIndent: 16),

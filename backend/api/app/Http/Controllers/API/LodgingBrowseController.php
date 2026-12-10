@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Lodging;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Facades\DB;
 
 class LodgingBrowseController extends Controller
 {
@@ -14,6 +13,7 @@ class LodgingBrowseController extends Controller
     {
         $query = Lodging::query()
             ->approved()
+            ->whereNotIn('type', Lodging::PROPERTY_ONLY_TYPES)
             ->where('is_available', true)
             ->with(['propertyOrganization', 'ownershipReview', 'host.roles', 'media'])
             ->withAvg('ratings as average_rating', 'rating')
@@ -43,12 +43,20 @@ class LodgingBrowseController extends Controller
 
                     $q->where(function ($subQ) use ($minPrice, $maxPrice) {
                         $subQ->where('currency', 'UGX');
-                        if ($minPrice !== null) $subQ->where('price_per_night', '>=', $minPrice);
-                        if ($maxPrice !== null) $subQ->where('price_per_night', '<=', $maxPrice);
+                        if ($minPrice !== null) {
+                            $subQ->where('price_per_night', '>=', $minPrice);
+                        }
+                        if ($maxPrice !== null) {
+                            $subQ->where('price_per_night', '<=', $maxPrice);
+                        }
                     })->orWhere(function ($subQ) use ($usdMin, $usdMax) {
                         $subQ->where('currency', 'USD');
-                        if ($usdMin !== null) $subQ->where('price_per_night', '>=', $usdMin);
-                        if ($usdMax !== null) $subQ->where('price_per_night', '<=', $usdMax);
+                        if ($usdMin !== null) {
+                            $subQ->where('price_per_night', '>=', $usdMin);
+                        }
+                        if ($usdMax !== null) {
+                            $subQ->where('price_per_night', '<=', $usdMax);
+                        }
                     });
                 } else {
                     $ugxMin = $minPrice !== null ? $minPrice * $exchangeRate : null;
@@ -56,12 +64,20 @@ class LodgingBrowseController extends Controller
 
                     $q->where(function ($subQ) use ($minPrice, $maxPrice) {
                         $subQ->where('currency', 'USD');
-                        if ($minPrice !== null) $subQ->where('price_per_night', '>=', $minPrice);
-                        if ($maxPrice !== null) $subQ->where('price_per_night', '<=', $maxPrice);
+                        if ($minPrice !== null) {
+                            $subQ->where('price_per_night', '>=', $minPrice);
+                        }
+                        if ($maxPrice !== null) {
+                            $subQ->where('price_per_night', '<=', $maxPrice);
+                        }
                     })->orWhere(function ($subQ) use ($ugxMin, $ugxMax) {
                         $subQ->where('currency', 'UGX');
-                        if ($ugxMin !== null) $subQ->where('price_per_night', '>=', $ugxMin);
-                        if ($ugxMax !== null) $subQ->where('price_per_night', '<=', $ugxMax);
+                        if ($ugxMin !== null) {
+                            $subQ->where('price_per_night', '>=', $ugxMin);
+                        }
+                        if ($ugxMax !== null) {
+                            $subQ->where('price_per_night', '<=', $ugxMax);
+                        }
                     });
                 }
             });
@@ -122,7 +138,7 @@ class LodgingBrowseController extends Controller
             $query->whereBetween('latitude', [$lat - $degreeRadius, $lat + $degreeRadius])
                 ->whereBetween('longitude', [$lng - $degreeRadius, $lng + $degreeRadius]);
 
-            $haversine = "( 6371 * acos( cos( radians(?) ) * cos( radians( latitude ) ) * cos( radians( longitude ) - radians(?) ) + sin( radians(?) ) * sin( radians( latitude ) ) ) )";
+            $haversine = '( 6371 * acos( cos( radians(?) ) * cos( radians( latitude ) ) * cos( radians( longitude ) - radians(?) ) + sin( radians(?) ) * sin( radians( latitude ) ) ) )';
 
             $query->selectRaw("lodgings.*, {$haversine} AS distance", [$lat, $lng, $lat])
                 ->whereRaw("{$haversine} < ?", [$lat, $lng, $lat, $radius]);
@@ -147,10 +163,10 @@ class LodgingBrowseController extends Controller
             // If not, we might need to add it, but for now let's assume nearest only works with radius or if we add logic.
             // Actually, if radius is NOT set but we want nearest, we need to add the selectRaw.
 
-            if (!$request->has('radius')) {
+            if (! $request->has('radius')) {
                 $lat = $request->latitude;
                 $lng = $request->longitude;
-                $haversine = "( 6371 * acos( cos( radians(?) ) * cos( radians( latitude ) ) * cos( radians( longitude ) - radians(?) ) + sin( radians(?) ) * sin( radians( latitude ) ) ) )";
+                $haversine = '( 6371 * acos( cos( radians(?) ) * cos( radians( latitude ) ) * cos( radians( longitude ) - radians(?) ) + sin( radians(?) ) * sin( radians( latitude ) ) ) )';
                 $query->selectRaw("lodgings.*, {$haversine} AS distance", [$lat, $lng, $lat]);
             }
             $query->orderBy('distance', 'asc');
@@ -177,7 +193,7 @@ class LodgingBrowseController extends Controller
         $isAdmin = $user && ($user->hasRole('admin') || $user->hasRole('super_admin'));
 
         if (! $isHost && ! $isAdmin) {
-            if ($lodging->status !== 'approved' || ! $lodging->is_available) {
+            if ($lodging->status !== 'approved' || ! $lodging->is_available || in_array($lodging->type, Lodging::PROPERTY_ONLY_TYPES, true)) {
                 abort(404);
             }
         }

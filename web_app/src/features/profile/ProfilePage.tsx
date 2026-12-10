@@ -1,8 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Edit, LogOut, Home, Hotel, BookOpen, MessageSquare, Shield, Moon, Sun, ChevronRight, User } from 'lucide-react';
+import { Edit, LogOut, Home, Hotel, BookOpen, MessageSquare, Shield, Sun, ChevronRight, User } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
-import { useThemeStore } from '@/store/themeStore';
 import { authApi } from '@/api/auth';
 import { extractApiError, getInitials } from '@/lib/utils';
 import toast from 'react-hot-toast';
@@ -10,7 +9,6 @@ import toast from 'react-hot-toast';
 export default function ProfilePage() {
   const navigate = useNavigate();
   const { user, logout, isAdmin, isOwner, isHost, setUser } = useAuthStore();
-  const { theme, toggleTheme } = useThemeStore();
 
   // Refresh user data on mount
   const profile = useQuery({
@@ -106,23 +104,10 @@ export default function ProfilePage() {
 
         {/* Preferences */}
         <div className="card" style={{ overflow: 'hidden', marginBottom: 16 }}>
-          {/* Theme toggle */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', borderBottom: '1px solid var(--color-border-subtle)' }}>
-            <span style={{ color: 'var(--color-primary)' }}>{theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}</span>
-            <span style={{ flex: 1, fontWeight: 500 }}>Dark Mode</span>
-            <label style={{ position: 'relative', display: 'inline-block', width: 44, height: 24, cursor: 'pointer' }}>
-              <input type="checkbox" checked={theme === 'dark'} onChange={toggleTheme} style={{ opacity: 0, width: 0, height: 0 }} id="theme-toggle" />
-              <span style={{
-                position: 'absolute', cursor: 'pointer', inset: 0,
-                background: theme === 'dark' ? 'var(--color-primary)' : 'var(--color-surface-3)',
-                borderRadius: 12, transition: 'background 0.25s ease',
-              }}>
-                <span style={{
-                  position: 'absolute', height: 18, width: 18, left: theme === 'dark' ? 22 : 4, bottom: 3,
-                  background: '#fff', borderRadius: '50%', transition: 'left 0.25s ease',
-                }} />
-              </span>
-            </label>
+            <Sun size={18} />
+            <span style={{ flex: 1, fontWeight: 500 }}>Appearance</span>
+            <span>Light</span>
           </div>
 
           {/* Notification prefs */}

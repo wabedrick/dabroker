@@ -3,18 +3,16 @@ import { authApi } from '@/api/auth';
 import toast from 'react-hot-toast';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
-  Home, Hotel, Bell, User, Moon, Sun, Menu, X, LogOut,
+  Home, Hotel, Bell, User, Menu, X, LogOut,
   Shield, Heart, BookOpen, ChevronDown, MessageSquare, Gavel,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
-import { useThemeStore } from '@/store/themeStore';
 import { useQuery } from '@tanstack/react-query';
 import { notificationsApi } from '@/api/inquiries';
 import { getInitials } from '@/lib/utils';
 
 export default function Navbar() {
   const { user, logout, isAuthenticated, isAdmin } = useAuthStore();
-  const { theme, toggleTheme } = useThemeStore();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [profileOpen, setProfileOpen] = React.useState(false);
@@ -81,11 +79,6 @@ export default function Navbar() {
 
           {/* Actions */}
           <div className="navbar-actions">
-            {/* Theme toggle */}
-            <button className="icon-btn" onClick={toggleTheme} title="Toggle theme" aria-label="Toggle theme">
-              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-
             {isAuthenticated() ? (
               <>
                 {/* Notifications */}

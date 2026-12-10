@@ -6,9 +6,9 @@
 | --- | --- | --- | --- | --- |
 | DEMO: Kampala City Hotel | UGX 180,000 | Standard Double Room | 5 | 2 |
 | DEMO: Entebbe Garden Guesthouse | UGX 120,000 | Garden Twin Room | 3 | 2 |
-| DEMO: Jinja Backpackers Hostel | UGX 80,000 | Four Guest Bunk Room | 4 | 4 |
+| DEMO: Jinja Riverside B&B | UGX 80,000 | Family Room | 4 | 4 |
 
-The hostel rate is per room, not per bed. Every lodging and room description
+The B&B rate is per room. Every lodging and room description
 identifies it as a testing example. Coordinates, rates, and photographs are
 illustrative. No verification, superhost, ownership review, ratings, or booking
 records are fabricated. These are not real offers or travel arrangements.
@@ -93,3 +93,7 @@ Flutter accepts both formats and serializes rules as a list. This avoids the
 `Map<String, dynamic> is not a subtype of List<dynamic>?` parsing error when
 reading an older API response or cached data. Deploy the backend response fix and
 refresh the list; rebuild/restart Flutter to also get client compatibility.
+
+Hostels and apartments are now listed only under Properties. The public lodging API hides legacy records of these types and rejects new lodging submissions and bookings for them. Existing records, rooms, and bookings remain available to hosts/admins; they are not automatically moved between tables. Relisting a real property requires a separate property listing with its sale/rental details.
+
+On older installations, rerunning this seeder adds the new Jinja B&B without deleting or overwriting the previous demo hostel or its rooms/bookings. The old hostel is hidden from public lodging browsing.

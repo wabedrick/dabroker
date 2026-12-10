@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Traits\Rateable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,11 +13,14 @@ use Laravel\Scout\Searchable;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
-use App\Models\Traits\Rateable;
 
 class Lodging extends Model implements HasMedia
 {
-    use HasFactory, InteractsWithMedia, Searchable, SoftDeletes, Rateable;
+    use HasFactory, InteractsWithMedia, Rateable, Searchable, SoftDeletes;
+
+    public const TYPES = ['hotel', 'guest_house', 'lodge', 'resort', 'villa', 'cabin', 'campsite', 'bnb'];
+
+    public const PROPERTY_ONLY_TYPES = ['hostel', 'hostels', 'apartment', 'apartments', 'furnished_apartment', 'furnished-apartment'];
 
     protected $fillable = [
         'property_organization_id',
@@ -65,7 +69,7 @@ class Lodging extends Model implements HasMedia
     {
         static::creating(function (Lodging $lodging): void {
             $lodging->public_id ??= (string) Str::uuid();
-            $lodging->slug ??= Str::slug(Str::limit($lodging->title, 60) . '-' . Str::random(6));
+            $lodging->slug ??= Str::slug(Str::limit($lodging->title, 60).'-'.Str::random(6));
         });
     }
 
@@ -117,7 +121,7 @@ class Lodging extends Model implements HasMedia
 
     public function shouldBeSearchable(): bool
     {
-        return $this->status === 'approved';
+        return $this->status === 'approved' && ! in_array($this->type, self::PROPERTY_ONLY_TYPES, true);
     }
 
     public function toSearchableArray(): array

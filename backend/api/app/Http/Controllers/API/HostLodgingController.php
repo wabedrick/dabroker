@@ -10,6 +10,7 @@ use App\Services\MarketplaceVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class HostLodgingController extends Controller
 {
@@ -41,7 +42,7 @@ class HostLodgingController extends Controller
         abort_if($request->user()->hasLegacyListingRole(), 403, 'Complete the legacy account review before adding a lodging.');
         $validated = $request->validate([
             'title' => 'required|string|max:255',
-            'type' => 'required|string|in:hotel,guest_house,lodge,resort,hostel,villa,cabin,apartment,campsite,bnb',
+            'type' => ['required', 'string', Rule::in(Lodging::TYPES)],
             'price_per_night' => 'required|numeric|min:0',
             'currency' => 'required|string|size:3',
             'max_guests' => 'required|integer|min:1',
@@ -80,7 +81,7 @@ class HostLodgingController extends Controller
 
         $validated = $request->validate([
             'title' => 'sometimes|string|max:255',
-            'type' => 'sometimes|string|in:hotel,guest_house,lodge,resort,hostel,villa,cabin,apartment,campsite,bnb',
+            'type' => ['sometimes', 'string', Rule::in(Lodging::TYPES)],
             'price_per_night' => 'sometimes|numeric|min:0',
             'currency' => 'sometimes|string|size:3',
             'max_guests' => 'sometimes|integer|min:1',

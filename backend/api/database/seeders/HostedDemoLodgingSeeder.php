@@ -40,13 +40,13 @@ class HostedDemoLodgingSeeder extends Seeder
                 'image' => 'https://images.unsplash.com/photo-1568605114967-8130f3a36994?w=800&q=80&fm=jpg',
             ],
             [
-                'slug' => 'hosted-demo-jinja-hostel', 'title' => 'DEMO: Jinja Backpackers Hostel',
-                'type' => 'hostel', 'city' => 'Jinja', 'state' => 'Eastern Region',
+                'slug' => 'hosted-demo-jinja-bnb', 'title' => 'DEMO: Jinja Riverside B&B',
+                'type' => 'bnb', 'city' => 'Jinja', 'state' => 'Eastern Region',
                 'price_per_night' => 80000, 'max_guests' => 4, 'total_rooms' => 4,
                 'latitude' => 0.4479, 'longitude' => 33.2026,
                 'amenities' => ['wifi', 'kitchen', 'parking'],
-                'room' => ['public_id' => '1b0e0003-2180-4ce6-8e76-27ba54ee0003',
-                    'name' => 'DEMO: Four Guest Bunk Room', 'room_type' => 'dormitory', 'bed_type' => 'bunk'],
+                'room' => ['public_id' => '1b0e0004-2180-4ce6-8e76-27ba54ee0004',
+                    'name' => 'DEMO: Family Room', 'room_type' => 'family', 'bed_type' => 'double'],
                 'image' => 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800&q=80&fm=jpg',
             ],
         ];

@@ -11,10 +11,8 @@ import toast from 'react-hot-toast';
 // ─── Category Tab Data ─────────────────────────────────────────────
 const LODGING_TYPES = [
   { id: 'hotel',       label: 'Hotels',      icon: '🏨' },
-  { id: 'hostel',      label: 'Hostels',     icon: '🛏️' },
   { id: 'resort',      label: 'Resorts',     icon: '🌴' },
   { id: 'lodge',       label: 'Lodges',      icon: '🏕️' },
-  { id: 'apartment',   label: 'Apartments',  icon: '🏢' },
   { id: 'villa',       label: 'Villas',      icon: '🏡' },
   { id: 'guest_house', label: 'Guesthouses', icon: '🏠' },
   { id: 'campsite',    label: 'Camping',     icon: '⛺' },

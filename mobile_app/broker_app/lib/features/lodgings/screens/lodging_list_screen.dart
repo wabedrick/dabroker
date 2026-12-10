@@ -631,10 +631,8 @@ class _LodgingFilterTabs extends StatelessWidget {
   static const _tabs = [
     (label: 'All', value: null, icon: '🌐'),
     (label: 'Hotels', value: 'hotel', icon: '🏨'),
-    (label: 'Hostels', value: 'hostel', icon: '🛏️'),
     (label: 'Resorts', value: 'resort', icon: '🌴'),
     (label: 'Lodges', value: 'lodge', icon: '🏕️'),
-    (label: 'Apartments', value: 'apartment', icon: '🏢'),
     (label: 'Villas', value: 'villa', icon: '🏡'),
     (label: 'Guesthouses', value: 'guest_house', icon: '🏠'),
     (label: 'Camping', value: 'campsite', icon: '⛺'),

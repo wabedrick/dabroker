@@ -19,11 +19,9 @@ const STEPS = [
 
 const LODGING_TYPES = [
   { id: 'hotel',       label: 'Hotel',       icon: '🏨', desc: 'Full service hotel' },
-  { id: 'hostel',      label: 'Hostel',      icon: '🛏️', desc: 'Shared or dorm rooms' },
   { id: 'resort',      label: 'Resort',      icon: '🌴', desc: 'Beach or mountain resort' },
   { id: 'lodge',       label: 'Lodge',       icon: '🏕️', desc: 'Nature or game lodge' },
   { id: 'cabin',       label: 'Cabin',       icon: '🏡', desc: 'Private cabin' },
-  { id: 'apartment',   label: 'Apartment',   icon: '🏢', desc: 'Entire apartment or flat' },
   { id: 'campsite',    label: 'Camping',     icon: '⛺', desc: 'Tent or cabin camping' },
   { id: 'bnb',         label: 'B&B',         icon: '☕', desc: 'Bed and breakfast' },
   { id: 'villa',       label: 'Villa',       icon: '🏡', desc: 'Private villa or house' },
@@ -104,7 +102,7 @@ export default function AddLodgingPage() {
 
   React.useEffect(() => {
     if (existing) {
-      setType(existing.type ?? 'hotel');
+      setType(existing.type === 'guesthouse' ? 'guest_house' : existing.type ?? 'hotel');
       setAddress(existing.address ?? '');
       setCity(existing.city ?? '');
       setState(existing.state ?? '');
@@ -156,7 +154,7 @@ export default function AddLodgingPage() {
   }
 
   function canGoNext(): boolean {
-    if (step === 1) return Boolean(type);
+    if (step === 1) return LODGING_TYPES.some(option => option.id === type);
     if (step === 2) return Boolean(city.trim()) && (isEdit || Boolean(marketCode && currency));
     if (step === 3) return true; // amenities optional
     if (step === 4) return files.length > 0 || existingMedia.length > 0;

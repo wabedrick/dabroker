@@ -4,6 +4,7 @@
    DESIGN TOKENS — LIGHT MODE (default)
    ============================================= */
 :root {
+  color-scheme: light;
   /* Brand */
   --color-primary:        #0B8A6E;
   --color-primary-hover:  #06604D;

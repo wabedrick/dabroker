@@ -10,7 +10,7 @@ import AppRouter from '@/routes';
 import '@/styles/globals.css';
 import 'leaflet/dist/leaflet.css';
 
-// Initialize theme from persisted store on mount
+// Apply the product light appearance on mount
 function ThemeInitializer() {
   const theme = useThemeStore((s) => s.theme);
   React.useEffect(() => {

@@ -17,9 +17,9 @@ class HostLodgingEditTest extends TestCase
         \Illuminate\Support\Facades\Storage::fake('public');
         $this->actingAs(User::factory()->create()->fresh());
         $id = $this->postJson('/api/v1/host/lodgings', [
-            'title' => 'Owner apartment', 'type' => 'apartment', 'price_per_night' => '75000',
+            'title' => 'Owner villa', 'type' => 'villa', 'price_per_night' => '75000',
             'currency' => 'UGX', 'max_guests' => 4, 'total_rooms' => 2,
-            'description' => 'A furnished apartment', 'city' => 'Kampala', 'country' => 'Uganda',
+            'description' => 'A furnished villa', 'city' => 'Kampala', 'country' => 'Uganda',
             'amenities' => ['WiFi'],
         ])->assertCreated()->assertJsonPath('data.status', 'pending')->json('data.id');
         $path = "/api/v1/host/lodgings/$id";
@@ -28,9 +28,9 @@ class HostLodgingEditTest extends TestCase
         $image = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZfkAAAAASUVORK5CYII=');
         $this->post("$path/media", ['file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('room.png', $image)], ['Accept' => 'application/json'])
             ->assertCreated();
-        $this->putJson($path, ['title' => 'Updated apartment', 'amenities' => []])->assertOk();
+        $this->putJson($path, ['title' => 'Updated villa', 'amenities' => []])->assertOk();
         $this->putJson("$path/rooms/$room", ['price' => '80000'])->assertOk();
-        $this->getJson($path)->assertOk()->assertJsonPath('data.title', 'Updated apartment')
+        $this->getJson($path)->assertOk()->assertJsonPath('data.title', 'Updated villa')
             ->assertJsonPath('data.currency', 'UGX')->assertJsonCount(0, 'data.amenities')
             ->assertJsonCount(1, 'data.rooms')->assertJsonCount(1, 'data.media');
     }
