@@ -12,6 +12,8 @@
 
 In Flutter, open **Profile → Admin Dashboard → Owner verification**. On the website, open **Admin → Owner verification** (`/admin/verifications`). The queue defaults to pending owner identity requests. Filters and pagination also expose ownership, organization and authorization cases.
 
+The mobile **Admin Dashboard** card appears directly below the profile account header for assigned `admin` and `super_admin` roles. It does not require owner verification. Rebuild/install the current Flutter app to see this entry; if a role was granted after signing in, sign out and back in to refresh the account's roles.
+
 Check the applicant's name, email, notes and evidence. Flutter displays private JPEG/PNG photos in memory with zoom. For PDFs, download/review them through authenticated web admin. Evidence access remains audited; no public evidence link is created. Reviewers cannot approve their own identity or affiliated organization cases.
 
 Start review, approve, or reject with a reason. Approved reviews can be suspended with a reason. Approval and suspension retain their existing publication effects. Mobile approval requires acknowledging evidence review; ownership approval additionally requires location confirmation. Documented site-visit controls remain available in web admin.

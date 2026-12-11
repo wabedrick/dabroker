@@ -7,6 +7,7 @@ import 'package:broker_app/features/admin/screens/admin_review_screen.dart';
 import 'package:broker_app/features/admin/screens/user_management_screen.dart';
 import 'package:broker_app/features/admin/widgets/request_deletion_dialog.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
+import 'package:broker_app/features/profile/screens/profile_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +18,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _Client extends Mock implements DioClient {}
 
 class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
-  _Auth(User user) : super(AuthState(user: user, isAuthenticated: true));
+  _Auth(User? user)
+    : super(AuthState(user: user, isAuthenticated: user != null));
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -99,6 +101,33 @@ void main() {
           } else if (options.path.endsWith('/promote')) {
             target = target.copyWith(roles: [...target.roles, 'admin']);
             data = {'data': target.toJson()};
+          } else if (options.path == '/admin/dashboard/stats') {
+            data = {
+              'users': {'total': 2, 'new_today': 0, 'brokers': 0},
+              'properties': {
+                'total': 1,
+                'pending': 1,
+                'approved': 0,
+                'new_today': 0,
+              },
+              'lodgings': {
+                'total': 0,
+                'pending': 0,
+                'approved': 0,
+                'new_today': 0,
+              },
+            };
+          } else if (options.path == '/admin/dashboard/analytics') {
+            data = {
+              'users': {'total': 2, 'daily_new': []},
+              'properties': {
+                'pending': 1,
+                'daily_new': [],
+                'daily_approved': [],
+              },
+              'lodgings': {'pending': 0, 'daily_new': [], 'daily_approved': []},
+              'moderation': {'top_actions': []},
+            };
           } else if (options.path == '/admin/users') {
             data = {
               'data': [target.toJson()],
@@ -147,6 +176,8 @@ void main() {
     WidgetTester tester,
     Widget screen, {
     bool superAdmin = false,
+    bool guest = false,
+    List<String>? roles,
     Brightness brightness = Brightness.light,
     double scale = 1,
   }) async {
@@ -162,7 +193,11 @@ void main() {
           dioClientProvider.overrideWithValue(client),
           sharedPreferencesProvider.overrideWithValue(preferences),
           authStateProvider.overrideWith(
-            (ref) => _Auth(_user(1, [superAdmin ? 'super_admin' : 'admin'])),
+            (ref) => _Auth(
+              guest
+                  ? null
+                  : _user(1, roles ?? [superAdmin ? 'super_admin' : 'admin']),
+            ),
           ),
         ],
         child: MaterialApp(
@@ -199,6 +234,47 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(finder);
     await tester.pumpAndSettle();
+  }
+
+  for (final role in ['admin', 'super_admin']) {
+    testWidgets(
+      '$role can reach owner review from Profile through Admin Dashboard',
+      (tester) async {
+        await open(tester, const ProfileScreen(), roles: [role]);
+        await tapVisible(tester, find.text('Admin Dashboard'));
+        expect(
+          requests.any((request) => request.path == '/admin/dashboard/stats'),
+          isTrue,
+        );
+        expect(find.text('Admin Dashboard'), findsOneWidget);
+        await tapVisible(tester, find.text('Owner verification'));
+        expect(
+          requests.any(
+            (request) => request.path == '/admin/marketplace/verifications',
+          ),
+          isTrue,
+        );
+        expect(find.text('Demo property owner'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+  for (final role in ['buyer', 'seller', 'guest']) {
+    testWidgets('$role has no admin dashboard entry or admin requests', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        const ProfileScreen(),
+        roles: [role],
+        guest: role == 'guest',
+      );
+      expect(find.text('Admin Dashboard'), findsNothing);
+      expect(
+        requests.where((request) => request.path.startsWith('/admin/')),
+        isEmpty,
+      );
+    });
   }
 
   for (final brightness in Brightness.values) {

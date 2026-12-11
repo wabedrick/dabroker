@@ -1,4 +1,5 @@
 import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
+import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
 import 'saved_listings_screen.dart';
 import 'package:broker_app/core/theme/theme_mode_tile.dart';
 import 'package:broker_app/features/marketplace/screens/marketplace_catalog_screen.dart';
@@ -53,6 +54,7 @@ class ProfileScreen extends ConsumerWidget {
       );
     }
 
+    final isAdmin = user.roles.any(const {'admin', 'super_admin'}.contains);
     final isHost =
         user.roles.contains('host') ||
         user.roles.contains('seller') ||
@@ -168,6 +170,21 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
 
+          if (isAdmin)
+            Card(
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: ListTile(
+                leading: const Icon(Icons.admin_panel_settings_outlined),
+                title: const Text('Admin Dashboard'),
+                subtitle: const Text('Review owners, users and listings'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AdminDashboardScreen(),
+                  ),
+                ),
+              ),
+            ),
           if (!user.roles.contains('admin') &&
               !user.roles.contains('super_admin'))
             for (final capability in ['seller', 'host', 'professional'])
