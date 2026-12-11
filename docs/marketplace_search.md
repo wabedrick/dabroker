@@ -8,7 +8,7 @@ Name/keyword search uses the existing API text query. **Search an area** uses th
 
 The last five confirmed text searches are stored on the device using SharedPreferences, separately for Properties and Lodgings. **Clear history** removes that screen's history. No location coordinates are stored in history.
 
-The original type, price, amenities, sorting, map, and auction controls remain accessible. Properties exposes type and budget shortcuts without a duplicate generic Filters chip. Lodgings exposes a nightly-budget shortcut alongside lodging types. Bank-owned properties remain sale-only when switching from Buy to Rent. Rent budgets are labelled per month; lodging budgets per night.
+The original type, price, amenities, sorting, map, and auction controls remain accessible. The integrated filter icon is the sole entry to the advanced filter sheet; duplicate type/budget shortcuts have been removed. Properties retains All/For rent/For sale, and Lodgings retains its lodging categories. Both search bars use tighter padding and a single summary line at normal text size, allowing a second line for larger system text. Bank-owned properties remain sale-only when switching from Buy to Rent.
 
 ## Verification
 
@@ -21,6 +21,8 @@ flutter test --no-pub
 ```
 
 Validated with Flutter 3.50.1 / Dart 3.14: all 178 Flutter tests passed, static analysis passed with no errors or warnings (informational deprecation notices remain), and `git diff --check` passed. The search tests cover draft cancellation, a single request on confirmation, retained budgets/types, bank-owned sale restrictions, reset, local history, location failure, date/guest drafts, both themes, and narrow screens with larger text.
+
+The compact search-bar follow-up passed all 33 targeted search/browse tests, including filter-sheet access and large-text layouts in both themes.
 
 On a device, check native location permission denial/retry and an area lookup such as Kampala. Open each search sheet, edit and close it, then confirm that only tapping Search changes the feed. For stays, choose dates, return to the sheet, change guests, and submit. Check that type/budget choices survive and that Clear search and Clear history work independently. Check both themes, keyboard visibility, and larger system text. Native GPS/geocoding availability still depends on the device and its connectivity.
 

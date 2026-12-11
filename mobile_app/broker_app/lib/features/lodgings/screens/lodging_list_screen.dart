@@ -377,15 +377,6 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
                       ),
                   child: _LodgingFilterTabs(
                     selectedType: state.typeFilter,
-                    budgetLabel: searchBudgetLabel(
-                      state.minPrice,
-                      state.maxPrice,
-                      state.currency ?? 'UGX',
-                      'night',
-                    ),
-                    budgetActive:
-                        state.minPrice != null || state.maxPrice != null,
-                    onBudget: () => _showFiltersBottomSheet(context, state),
                     onFilterSelected: (type) => ref
                         .read(lodgingListProvider.notifier)
                         .updateTypeFilter(type),
@@ -461,14 +452,8 @@ class _LodgingFilterTabs extends StatelessWidget {
   const _LodgingFilterTabs({
     required this.selectedType,
     required this.onFilterSelected,
-    required this.budgetLabel,
-    required this.budgetActive,
-    required this.onBudget,
   });
   final String? selectedType;
-  final String budgetLabel;
-  final bool budgetActive;
-  final VoidCallback onBudget;
   final ValueChanged<String?> onFilterSelected;
   static const tabs = [
     (label: 'All', value: null, icon: Icons.apps_outlined),
@@ -487,12 +472,6 @@ class _LodgingFilterTabs extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 16),
     child: Row(
       children: [
-        BrowseFilterChip(
-          label: budgetLabel,
-          icon: Icons.payments_outlined,
-          selected: budgetActive,
-          onPressed: onBudget,
-        ),
         for (final tab in tabs)
           BrowseFilterChip(
             label: tab.label,

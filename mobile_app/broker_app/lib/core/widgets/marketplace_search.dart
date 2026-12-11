@@ -3,24 +3,6 @@ import 'package:geocoding/geocoding.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 
-String searchBudgetLabel(
-  double? minimum,
-  double? maximum,
-  String currency,
-  String period,
-) {
-  if (minimum == null && maximum == null) {
-    return period == 'month' ? 'Monthly budget' : 'Nightly budget';
-  }
-  final format = NumberFormat.compact(locale: 'en');
-  final range = minimum == null
-      ? 'Up to ${format.format(maximum)}'
-      : maximum == null
-      ? '${format.format(minimum)}+'
-      : '${format.format(minimum)}–${format.format(maximum)}';
-  return '$currency $range${period.isEmpty ? '' : ' / $period'}';
-}
-
 /// The search draft is committed only when the user confirms the sheet.
 class MarketplaceSearchSelection {
   const MarketplaceSearchSelection({
@@ -45,15 +27,18 @@ class MarketplaceSearchSelection {
 }
 
 class MarketplaceSearchBar extends StatelessWidget {
+  static int _summaryLines(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(14) > 18 ? 2 : 1;
+
   static double extent(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
-    return 48 +
+    return 34 +
         scaler.scale(text.bodyMedium?.fontSize ?? 14) *
             (text.bodyMedium?.height ?? 1.5) +
         scaler.scale(text.bodySmall?.fontSize ?? 12) *
             (text.bodySmall?.height ?? 1.5) *
-            2;
+            _summaryLines(context);
   }
 
   const MarketplaceSearchBar({
@@ -82,7 +67,7 @@ class MarketplaceSearchBar extends StatelessWidget {
       child: Material(
         color: colors.surfaceContainerLow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: colors.outlineVariant.withValues(alpha: .6)),
         ),
         clipBehavior: Clip.antiAlias,
@@ -93,13 +78,17 @@ class MarketplaceSearchBar extends StatelessWidget {
                 onTap: onSearch,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
+                    horizontal: 12,
+                    vertical: 8,
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.search_rounded, color: colors.primary),
-                      const SizedBox(width: 12),
+                      Icon(
+                        Icons.search_rounded,
+                        color: colors.primary,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -112,10 +101,10 @@ class MarketplaceSearchBar extends StatelessWidget {
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
-                            const SizedBox(height: 3),
+                            const SizedBox(height: 2),
                             Text(
                               summary,
-                              maxLines: 2,
+                              maxLines: _summaryLines(context),
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: colors.onSurfaceVariant),

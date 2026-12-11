@@ -234,35 +234,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           state.params.copyWith(category: 'sale'),
                         ),
                       ),
-                      BrowseFilterChip(
-                        label:
-                            state.params.type?.replaceAll('_', ' ') ??
-                            'Property type',
-                        icon: Icons.home_work_outlined,
-                        selected: state.params.type != null,
-                        onPressed: () =>
-                            _showFiltersBottomSheet(context, state.params),
-                      ),
-                      BrowseFilterChip(
-                        label:
-                            state.params.priceMin == null &&
-                                state.params.priceMax == null
-                            ? (state.params.category == 'rent'
-                                  ? 'Monthly budget'
-                                  : 'Budget')
-                            : searchBudgetLabel(
-                                state.params.priceMin,
-                                state.params.priceMax,
-                                state.params.currency ?? 'UGX',
-                                state.params.category == 'rent' ? 'month' : '',
-                              ),
-                        icon: Icons.payments_outlined,
-                        selected:
-                            state.params.priceMin != null ||
-                            state.params.priceMax != null,
-                        onPressed: () =>
-                            _showFiltersBottomSheet(context, state.params),
-                      ),
                     ],
                   ),
                 ),
