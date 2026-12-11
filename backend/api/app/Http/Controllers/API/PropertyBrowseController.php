@@ -93,7 +93,7 @@ class PropertyBrowseController extends Controller
     {
         $user = $request->user('sanctum');
 
-        $canBypassStatus = $user && ($user->id === $property->owner_id || $user->hasRole('admin'));
+        $canBypassStatus = $user && ($user->id === $property->owner_id || $user->hasAnyRole(['admin', 'super_admin']));
 
         if (! $canBypassStatus) {
             abort_if($property->status !== PropertyStatus::Approved || ! $property->is_available, 404);

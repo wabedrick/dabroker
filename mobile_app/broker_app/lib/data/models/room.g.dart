@@ -9,7 +9,7 @@ part of 'room.dart';
 _Room _$RoomFromJson(Map<String, dynamic> json) => _Room(
   id: json['id'] as String,
   name: json['name'] as String,
-  price: (json['price'] as num).toDouble(),
+  price: _roomPriceFromJson(json['price']),
   currency: json['currency'] as String,
   features:
       (json['features'] as List<dynamic>?)?.map((e) => e as String).toList() ??

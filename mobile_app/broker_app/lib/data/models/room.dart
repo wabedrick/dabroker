@@ -8,7 +8,7 @@ abstract class Room with _$Room {
   const factory Room({
     required String id,
     required String name,
-    required double price,
+    @JsonKey(fromJson: _roomPriceFromJson) required double price,
     required String currency,
     @Default([]) List<String> features,
     @JsonKey(name: 'is_available') @Default(true) bool isAvailable,
@@ -18,4 +18,17 @@ abstract class Room with _$Room {
   }) = _Room;
 
   factory Room.fromJson(Map<String, dynamic> json) => _$RoomFromJson(json);
+}
+
+double _roomPriceFromJson(Object? value) {
+  // Laravel's decimal cast serializes money as a string to preserve precision.
+  final price = value is num
+      ? value.toDouble()
+      : value is String
+      ? double.tryParse(value.trim())
+      : null;
+  if (price == null || !price.isFinite) {
+    throw const FormatException('Room price must be a finite number.');
+  }
+  return price;
 }

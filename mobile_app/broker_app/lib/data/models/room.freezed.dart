@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Room {
 
- String get id; String get name; double get price; String get currency; List<String> get features;@JsonKey(name: 'is_available') bool get isAvailable; String? get description;@JsonKey(name: 'created_at') DateTime? get createdAt;@JsonKey(name: 'updated_at') DateTime? get updatedAt;
+ String get id; String get name;@JsonKey(fromJson: _roomPriceFromJson) double get price; String get currency; List<String> get features;@JsonKey(name: 'is_available') bool get isAvailable; String? get description;@JsonKey(name: 'created_at') DateTime? get createdAt;@JsonKey(name: 'updated_at') DateTime? get updatedAt;
 /// Create a copy of Room
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -48,7 +48,7 @@ abstract mixin class $RoomCopyWith<$Res>  {
   factory $RoomCopyWith(Room value, $Res Function(Room) _then) = _$RoomCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, double price, String currency, List<String> features,@JsonKey(name: 'is_available') bool isAvailable, String? description,@JsonKey(name: 'created_at') DateTime? createdAt,@JsonKey(name: 'updated_at') DateTime? updatedAt
+ String id, String name,@JsonKey(fromJson: _roomPriceFromJson) double price, String currency, List<String> features,@JsonKey(name: 'is_available') bool isAvailable, String? description,@JsonKey(name: 'created_at') DateTime? createdAt,@JsonKey(name: 'updated_at') DateTime? updatedAt
 });
 
 
@@ -161,7 +161,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  double price,  String currency,  List<String> features, @JsonKey(name: 'is_available')  bool isAvailable,  String? description, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(fromJson: _roomPriceFromJson)  double price,  String currency,  List<String> features, @JsonKey(name: 'is_available')  bool isAvailable,  String? description, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Room() when $default != null:
 return $default(_that.id,_that.name,_that.price,_that.currency,_that.features,_that.isAvailable,_that.description,_that.createdAt,_that.updatedAt);case _:
@@ -182,7 +182,7 @@ return $default(_that.id,_that.name,_that.price,_that.currency,_that.features,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  double price,  String currency,  List<String> features, @JsonKey(name: 'is_available')  bool isAvailable,  String? description, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(fromJson: _roomPriceFromJson)  double price,  String currency,  List<String> features, @JsonKey(name: 'is_available')  bool isAvailable,  String? description, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt)  $default,) {final _that = this;
 switch (_that) {
 case _Room():
 return $default(_that.id,_that.name,_that.price,_that.currency,_that.features,_that.isAvailable,_that.description,_that.createdAt,_that.updatedAt);case _:
@@ -202,7 +202,7 @@ return $default(_that.id,_that.name,_that.price,_that.currency,_that.features,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  double price,  String currency,  List<String> features, @JsonKey(name: 'is_available')  bool isAvailable,  String? description, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name, @JsonKey(fromJson: _roomPriceFromJson)  double price,  String currency,  List<String> features, @JsonKey(name: 'is_available')  bool isAvailable,  String? description, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _Room() when $default != null:
 return $default(_that.id,_that.name,_that.price,_that.currency,_that.features,_that.isAvailable,_that.description,_that.createdAt,_that.updatedAt);case _:
@@ -217,12 +217,12 @@ return $default(_that.id,_that.name,_that.price,_that.currency,_that.features,_t
 @JsonSerializable()
 
 class _Room implements Room {
-  const _Room({required this.id, required this.name, required this.price, required this.currency, final  List<String> features = const [], @JsonKey(name: 'is_available') this.isAvailable = true, this.description, @JsonKey(name: 'created_at') this.createdAt, @JsonKey(name: 'updated_at') this.updatedAt}): _features = features;
+  const _Room({required this.id, required this.name, @JsonKey(fromJson: _roomPriceFromJson) required this.price, required this.currency, final  List<String> features = const [], @JsonKey(name: 'is_available') this.isAvailable = true, this.description, @JsonKey(name: 'created_at') this.createdAt, @JsonKey(name: 'updated_at') this.updatedAt}): _features = features;
   factory _Room.fromJson(Map<String, dynamic> json) => _$RoomFromJson(json);
 
 @override final  String id;
 @override final  String name;
-@override final  double price;
+@override@JsonKey(fromJson: _roomPriceFromJson) final  double price;
 @override final  String currency;
  final  List<String> _features;
 @override@JsonKey() List<String> get features {
@@ -269,7 +269,7 @@ abstract mixin class _$RoomCopyWith<$Res> implements $RoomCopyWith<$Res> {
   factory _$RoomCopyWith(_Room value, $Res Function(_Room) _then) = __$RoomCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, double price, String currency, List<String> features,@JsonKey(name: 'is_available') bool isAvailable, String? description,@JsonKey(name: 'created_at') DateTime? createdAt,@JsonKey(name: 'updated_at') DateTime? updatedAt
+ String id, String name,@JsonKey(fromJson: _roomPriceFromJson) double price, String currency, List<String> features,@JsonKey(name: 'is_available') bool isAvailable, String? description,@JsonKey(name: 'created_at') DateTime? createdAt,@JsonKey(name: 'updated_at') DateTime? updatedAt
 });
 
 
