@@ -1,4 +1,5 @@
 import 'package:broker_app/core/widgets/browse_controls.dart';
+import 'package:broker_app/core/widgets/browse_location_button.dart';
 import 'package:broker_app/features/lodgings/widgets/lodging_card.dart';
 import 'package:intl/intl.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
@@ -99,51 +100,6 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
     final position = _scrollController.position;
     if (position.maxScrollExtent - position.pixels <= threshold) {
       ref.read(lodgingListProvider.notifier).loadMore();
-    }
-  }
-
-  Future<void> _handleNearMe() async {
-    final notifier = ref.read(lodgingListProvider.notifier);
-    final state = ref.read(lodgingListProvider);
-
-    // If already filtering by location, clear it
-    if (state.latitude != null) {
-      notifier.clearLocationFilter();
-      ref.read(locationProvider.notifier).clearLocation();
-      return;
-    }
-
-    final locationStateNotifier = ref.read(locationProvider.notifier);
-    final position = await locationStateNotifier.getCurrentLocation();
-
-    if (!mounted) return;
-
-    final locationState = ref.read(locationProvider);
-
-    if (locationState.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(locationState.error!),
-          action:
-              (locationState.isServiceDisabled ||
-                  locationState.isPermissionPermanentlyDenied)
-              ? SnackBarAction(
-                  label: 'Settings',
-                  onPressed: () => locationStateNotifier.openSettings(),
-                )
-              : null,
-        ),
-      );
-      return;
-    }
-
-    if (position != null) {
-      _lastSearch = const MarketplaceSearchSelection();
-      notifier.updateLocationFilter(
-        position.latitude,
-        position.longitude,
-        50, // 50km radius
-      );
     }
   }
 
@@ -337,32 +293,23 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
                 snap: true,
                 title: const Text('Lodgings'),
                 actions: [
-                  Consumer(
-                    builder: (context, ref, child) {
-                      final locState = ref.watch(locationProvider);
-                      final isLocating = locState.isLoading;
-                      return IconButton(
-                        icon: isLocating
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Icon(
-                                state.latitude != null
-                                    ? Icons.location_on
-                                    : Icons.location_on_outlined,
-                                color: state.latitude != null
-                                    ? colorScheme.primary
-                                    : null,
-                              ),
-                        tooltip: state.latitude != null
-                            ? 'Clear location'
-                            : 'Near me',
-                        onPressed: isLocating ? null : _handleNearMe,
-                      );
+                  BrowseLocationButton(
+                    active: state.latitude != null || state.north != null,
+                    onClear: () => ref
+                        .read(lodgingListProvider.notifier)
+                        .clearLocationFilter(),
+                    onLocated: (position) {
+                      _lastSearch = const MarketplaceSearchSelection();
+                      ref
+                          .read(lodgingListProvider.notifier)
+                          .load(
+                            latitude: position.latitude,
+                            longitude: position.longitude,
+                            radius: 50,
+                            sortBy: 'nearest',
+                            clearSearchQuery: true,
+                            clearBounds: true,
+                          );
                     },
                   ),
                   PopupMenuButton<String>(

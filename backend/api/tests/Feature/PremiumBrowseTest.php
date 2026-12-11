@@ -15,6 +15,28 @@ class PremiumBrowseTest extends TestCase
 {
     use RefreshDatabase, VerifiesPropertyOwners;
 
+    public function test_header_location_queries_only_return_nearby_listings_nearest_first(): void
+    {
+        foreach (['properties', 'lodgings'] as $kind) {
+            $ids = [];
+            // Deliberately create the farther listing first to verify sorting.
+            foreach ([0.4, 0.3, 1.0, null] as $latitude) {
+                $attributes = ['latitude' => $latitude, 'longitude' => 32.5,
+                    'status' => 'approved', 'is_available' => true];
+                $listing = $kind === 'properties'
+                    ? Property::factory()->create($attributes)
+                    : $this->lodging($attributes);
+                $ids[] = $listing->public_id;
+            }
+            $query = $kind === 'properties'
+                ? ['lat' => 0.3, 'lng' => 32.5, 'radius_km' => 50, 'sort' => 'nearest']
+                : ['latitude' => 0.3, 'longitude' => 32.5, 'radius' => 50, 'sort_by' => 'nearest'];
+            $response = $this->getJson('/api/v1/'.$kind.'?'.http_build_query($query))
+                ->assertOk()->assertJsonCount(2, 'data');
+            $this->assertSame([$ids[1], $ids[0]], array_column($response->json('data'), 'id'));
+        }
+    }
+
     private function lodging(array $attributes = []): Lodging
     {
         return Lodging::factory()->create(array_merge([

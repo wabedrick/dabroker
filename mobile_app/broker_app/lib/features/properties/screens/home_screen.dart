@@ -1,5 +1,6 @@
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/widgets/browse_controls.dart';
+import 'package:broker_app/core/widgets/browse_location_button.dart';
 import 'package:broker_app/core/widgets/marketplace_search.dart';
 import '../models/property_amenities.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
@@ -82,28 +83,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           MaterialPageRoute<void>(builder: (_) => const AuctionListScreen()),
         ),
       ),
-      Consumer(
-        builder: (context, ref, child) {
-          final locState = ref.watch(locationProvider);
-          final isLocating = locState.isLoading;
-          final isLocationSet = state.params.latitude != null;
-          return IconButton(
-            icon: isLocating
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(
-                    isLocationSet
-                        ? Icons.location_on
-                        : Icons.location_on_outlined,
-                    color: isLocationSet
-                        ? Theme.of(context).colorScheme.primary
-                        : null,
-                  ),
-            tooltip: isLocationSet ? 'Clear location' : 'Near me',
-            onPressed: isLocating ? null : _handleNearMe,
+      BrowseLocationButton(
+        active: state.params.latitude != null,
+        onClear: () {
+          final params = ref.read(propertyListProvider).params;
+          _applyFilters(
+            params.copyWith(
+              latitude: null,
+              longitude: null,
+              radiusKm: null,
+              sort: params.sort == 'nearest' ? null : params.sort,
+            ),
+          );
+        },
+        onLocated: (position) {
+          final params = ref.read(propertyListProvider).params;
+          _lastSearch = const MarketplaceSearchSelection();
+          _applyFilters(
+            params.copyWith(
+              search: null,
+              latitude: position.latitude,
+              longitude: position.longitude,
+              radiusKm: 50,
+              sort: 'nearest',
+            ),
           );
         },
       ),
@@ -348,61 +351,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final position = _scrollController.position;
     if (position.maxScrollExtent - position.pixels <= threshold) {
       ref.read(propertyListProvider.notifier).loadMore();
-    }
-  }
-
-  Future<void> _handleNearMe() async {
-    final notifier = ref.read(propertyListProvider.notifier);
-    final state = ref.read(propertyListProvider);
-
-    // If already filtering by location, clear it
-    if (state.params.latitude != null) {
-      notifier.updateFilters(
-        state.params.copyWith(
-          latitude: null,
-          longitude: null,
-          radiusKm: null,
-          sort: state.params.sort == 'nearest' ? null : state.params.sort,
-        ),
-      );
-      ref.read(locationProvider.notifier).clearLocation();
-      return;
-    }
-
-    final locationStateNotifier = ref.read(locationProvider.notifier);
-    final position = await locationStateNotifier.getCurrentLocation();
-
-    if (!mounted) return;
-
-    final locationState = ref.read(locationProvider);
-
-    if (locationState.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(locationState.error!),
-          action:
-              (locationState.isServiceDisabled ||
-                  locationState.isPermissionPermanentlyDenied)
-              ? SnackBarAction(
-                  label: 'Settings',
-                  onPressed: () => locationStateNotifier.openSettings(),
-                )
-              : null,
-        ),
-      );
-      return;
-    }
-
-    if (position != null) {
-      _lastSearch = const MarketplaceSearchSelection();
-      notifier.updateFilters(
-        state.params.copyWith(
-          latitude: position.latitude,
-          longitude: position.longitude,
-          radiusKm: 50, // 50km radius
-          sort: 'nearest',
-        ),
-      );
     }
   }
 

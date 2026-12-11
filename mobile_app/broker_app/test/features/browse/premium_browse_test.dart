@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'package:broker_app/core/providers/location_provider.dart';
+import '../../support/location_platform.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:broker_app/core/widgets/marketplace_search.dart';
 
@@ -84,8 +87,10 @@ void main() {
   late _Client client;
   late _Auth auth;
   late List<RequestOptions> requests;
+  late TestLocationPlatform location;
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    location = TestLocationPlatform();
     dio = Dio(BaseOptions(baseUrl: 'https://example.test/api/v1'));
     client = _Client();
     when(() => client.dio).thenReturn(dio);
@@ -125,6 +130,7 @@ void main() {
         overrides: [
           authStateProvider.overrideWith((ref) => auth),
           dioClientProvider.overrideWithValue(client),
+          locationPlatformProvider.overrideWithValue(location),
         ],
         child: MaterialApp(
           theme: ThemeData(
@@ -148,6 +154,150 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 30)),
     );
     await tester.pumpAndSettle();
+  }
+
+  for (final stay in [false, true]) {
+    testWidgets(
+      'header location loads once, clears text, uses nearest and preserves filters: stay=$stay',
+      (tester) async {
+        final pending = Completer<Position>();
+        location.locate = () => pending.future;
+        await open(
+          tester,
+          stay ? const LodgingListScreen() : const HomeScreen(),
+        );
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(stay ? LodgingListScreen : HomeScreen)),
+        );
+        await tester.runAsync(() async {
+          if (stay) {
+            await container
+                .read(lodgingListProvider.notifier)
+                .load(
+                  search: 'Old destination',
+                  type: 'hotel',
+                  minPrice: 50000,
+                  guests: 3,
+                  checkIn: DateTime(2027, 1, 10),
+                  checkOut: DateTime(2027, 1, 13),
+                );
+          } else {
+            await container
+                .read(propertyListProvider.notifier)
+                .updateFilters(
+                  const PropertyQueryParams(
+                    search: 'Old destination',
+                    type: 'land',
+                    category: 'rent',
+                    priceMin: 50000,
+                  ),
+                );
+          }
+        });
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Near me'));
+        await tester.pump();
+        expect(
+          tester
+              .widget<IconButton>(
+                find.byWidgetPredicate(
+                  (widget) =>
+                      widget is IconButton &&
+                      widget.tooltip == 'Finding your location',
+                ),
+              )
+              .onPressed,
+          isNull,
+        );
+        // A budget adjustment made while GPS is pending must survive its result.
+        await tester.runAsync(() async {
+          if (stay) {
+            await container
+                .read(lodgingListProvider.notifier)
+                .load(minPrice: 65000);
+          } else {
+            final params = container.read(propertyListProvider).params;
+            await container
+                .read(propertyListProvider.notifier)
+                .updateFilters(params.copyWith(priceMin: 65000));
+          }
+        });
+        pending.complete(testPosition());
+        await tester.pumpAndSettle();
+        final queries = requests
+            .where((r) => r.path == (stay ? '/lodgings' : '/properties'))
+            .last
+            .queryParameters;
+        expect(location.positionRequests, 1);
+        expect(queries[stay ? 'latitude' : 'lat'], .3);
+        expect(queries[stay ? 'longitude' : 'lng'], 32.5);
+        expect(queries[stay ? 'radius' : 'radius_km'], 50);
+        expect(queries[stay ? 'sort_by' : 'sort'], 'nearest');
+        expect(queries[stay ? 'search' : 'q'], isNull);
+        expect(queries[stay ? 'min_price' : 'price_min'], 65000);
+        expect(queries['type'], stay ? 'hotel' : 'land');
+        if (stay) {
+          expect(queries['guests'], 3);
+          expect(queries['check_in'], '2027-01-10');
+          expect(queries['check_out'], '2027-01-13');
+        } else {
+          expect(queries['category'], 'rent');
+        }
+        await tester.tap(find.byTooltip('Clear location'));
+        await tester.pumpAndSettle();
+        final cleared = requests
+            .where((r) => r.path == (stay ? '/lodgings' : '/properties'))
+            .last
+            .queryParameters;
+        expect(cleared[stay ? 'latitude' : 'lat'], isNull);
+        expect(cleared[stay ? 'radius' : 'radius_km'], isNull);
+        expect(cleared[stay ? 'sort_by' : 'sort'], isNull);
+        expect(cleared[stay ? 'min_price' : 'price_min'], 65000);
+        expect(find.byTooltip('Near me'), findsOneWidget);
+        expect(location.positionRequests, 1);
+        expect(tester.takeException(), isNull);
+      },
+    );
+    for (final failure in ['disabled', 'blocked', 'denied']) {
+      testWidgets(
+        'header location failure does not alter results: stay=$stay $failure',
+        (tester) async {
+          location.enabled = failure != 'disabled';
+          location.permission = failure == 'blocked'
+              ? LocationPermission.deniedForever
+              : LocationPermission.denied;
+          location.requestedPermission = LocationPermission.denied;
+          await open(
+            tester,
+            stay ? const LodgingListScreen() : const HomeScreen(),
+          );
+          final before = requests.length;
+          await tester.tap(find.byTooltip('Near me'));
+          await tester.pumpAndSettle();
+          expect(requests.length, before);
+          expect(location.positionRequests, 0);
+          expect(find.byType(SnackBar), findsOneWidget);
+          if (failure == 'denied') {
+            expect(find.text('Settings'), findsNothing);
+          } else {
+            await tester.tap(find.text('Settings'));
+            await tester.pumpAndSettle();
+            expect(
+              failure == 'disabled'
+                  ? location.locationSettings
+                  : location.appSettings,
+              1,
+            );
+          }
+          location.enabled = true;
+          location.permission = LocationPermission.whileInUse;
+          await tester.tap(find.byTooltip('Near me'));
+          await tester.pumpAndSettle();
+          expect(find.byTooltip('Clear location'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
   }
 
   for (final brightness in Brightness.values) {
