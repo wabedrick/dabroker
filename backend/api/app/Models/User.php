@@ -18,7 +18,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements HasMedia
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasApiTokens, HasFactory, HasRoles, InteractsWithMedia, Notifiable, Rateable;
+    use HasApiTokens, HasFactory, HasRoles, \Illuminate\Database\Eloquent\SoftDeletes, InteractsWithMedia, Notifiable, Rateable;
 
     /**
      * The attributes that are mass assignable.

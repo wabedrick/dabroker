@@ -85,14 +85,9 @@ class UserManagementNotifier extends StateNotifier<UserManagementState> {
     }
   }
 
-  Future<void> deleteUser(String userId) async {
-    try {
-      final repository = ref.read(adminRepositoryProvider);
-      await repository.deleteUser(userId);
-      loadUsers(); // Refresh list
-    } catch (e) {
-      rethrow;
-    }
+  Future<void> promoteAdmin(int userId) async {
+    await ref.read(adminRepositoryProvider).promoteAdmin(userId);
+    await loadUsers();
   }
 }
 

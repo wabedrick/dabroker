@@ -45,14 +45,19 @@ class MarketplaceVerificationController extends Controller
 
     public function reviewQueue(Request $request)
     {
+        $request->validate(['status' => 'nullable|in:pending,under_review,approved,rejected,expired,suspended',
+            'kind' => 'nullable|in:identity,ownership,organization,authorization']);
         $cases = MarketplaceVerification::query()
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')->toString()))
-            ->with(['evidence:public_id,verification_id', 'property', 'lodging'])->latest('id')->paginate(20)
+            ->when($request->filled('kind'), fn ($query) => $query->where('kind', $request->string('kind')->toString()))
+            ->whereHas('applicant')
+            ->with(['evidence:public_id,verification_id', 'property', 'lodging', 'applicant:id,name,email'])->latest('id')->paginate(20)
             ->through(function (MarketplaceVerification $case): array {
                 $listing = $case->property ?? $case->lodging;
 
                 return [
                     ...$this->summary($case),
+                    'applicant' => $case->applicant?->only(['id', 'name', 'email']),
                     'listing' => $listing ? [
                         'id' => $listing->public_id, 'title' => $listing->title,
                         'country' => $listing->country, 'city' => $listing->city, 'address' => $listing->address,

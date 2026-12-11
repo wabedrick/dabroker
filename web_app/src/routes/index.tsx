@@ -36,6 +36,7 @@ const AuctionListPage     = React.lazy(() => import('@/features/auctions/Auction
 const AuctionDetailPage   = React.lazy(() => import('@/features/auctions/AuctionDetailPage'));
 
 const AdminDashboard      = React.lazy(() => import('@/features/admin/AdminDashboard'));
+const AdminDeletionRequests = React.lazy(() => import('@/features/admin/AdminDeletionRequests'));
 const AdminUsers          = React.lazy(() => import('@/features/admin/AdminUsers'));
 const AdminProperties     = React.lazy(() => import('@/features/admin/AdminProperties'));
 const AdminLodgings       = React.lazy(() => import('@/features/admin/AdminLodgings'));
@@ -186,6 +187,7 @@ const router = createBrowserRouter([
           { path: 'marketplace-catalog', element: <AdminMarketplaceCatalog /> },
           { path: 'billing', element: <AdminBilling /> },
           { path: 'verifications', element: <AdminVerifications /> },
+          { path: 'deletion-requests', element: <AdminDeletionRequests /> },
           { path: 'property-reports', element: <AdminPropertyReports /> },
           { path: 'logs',                    element: <AdminLogs /> },
         ],

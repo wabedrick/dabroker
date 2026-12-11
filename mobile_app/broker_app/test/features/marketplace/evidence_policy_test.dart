@@ -44,6 +44,18 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('not a legal guarantee'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Submit evidence'),
+      150,
+      scrollable: find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
     final submit = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Submit evidence'),
     );

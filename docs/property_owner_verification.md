@@ -1,6 +1,6 @@
 # Property owner verification and automatic approval
 
-Property publication uses one reusable, administrator-approved owner identity review. Email verification alone does not verify a property owner. No database migration is required; existing identity decisions are reused.
+Property publication uses one reusable, administrator-approved owner identity review. Email verification alone does not verify a property owner. This publication policy reuses existing identity decisions; the later administrator deletion workflow has its own additive migration. See [owner/admin steps and deployment](admin_verification_and_deletions.md).
 
 ## Rules
 
@@ -20,6 +20,8 @@ In Flutter, use **Profile > Owner verification**, or **My Properties > Verify ow
 On the website, use **Profile > Owner verification** (`/profile/verification`). Upload 1–4 identity documents, accept the current private evidence policy and submit. The screen shows pending/approved status and polls for decisions. The admin reviews identity requests in the existing verification queue; existing private evidence access and audit rules apply.
 
 The API `GET /api/v1/marketplace/verifications` includes `owner_verified`. Property creation and owner listing responses include owner identity checks and the actual publication status.
+
+Administrators can now use **Flutter → Admin Dashboard → Owner verification**, or **Web → Admin → Owner verification**. The queue defaults to owner identity, shows applicant details, and supports filters and pagination. Private photo evidence can be previewed in Flutter; PDFs can be downloaded through authenticated web admin. Approval verifies the owner once and releases eligible pending properties.
 
 ## Applying this to older pending listings
 

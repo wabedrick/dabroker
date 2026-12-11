@@ -14,6 +14,7 @@ export interface User {
   email_verified_at?: string;
   phone_verified_at?: string;
   is_banned?: boolean;
+  status?: string;
   created_at?: string;
 }
 

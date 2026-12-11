@@ -1,0 +1,364 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:broker_app/core/api/dio_client.dart';
+import 'package:broker_app/core/providers/app_providers.dart';
+import 'package:broker_app/data/models/user.dart';
+import 'package:broker_app/features/admin/screens/admin_review_screen.dart';
+import 'package:broker_app/features/admin/screens/user_management_screen.dart';
+import 'package:broker_app/features/admin/widgets/request_deletion_dialog.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _Client extends Mock implements DioClient {}
+
+class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
+  _Auth(User user) : super(AuthState(user: user, isAuthenticated: true));
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+User _user(int id, List<String> roles) => User(
+  id: id,
+  name: id == 1 ? 'Reviewing administrator' : 'Demo property owner',
+  email: 'demo$id@example.test',
+  preferredRole: roles.first,
+  status: 'active',
+  roles: roles,
+  emailVerifiedAt: DateTime(2026),
+  createdAt: DateTime(2020),
+  updatedAt: DateTime(2026),
+);
+
+void main() {
+  late _Client client;
+  late List<RequestOptions> requests;
+  late Map<String, dynamic> verification, deletion;
+  late User target;
+  bool fail = false;
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    requests = [];
+    fail = false;
+    target = _user(7, ['seller']);
+    verification = {
+      'id': 'case-1',
+      'kind': 'identity',
+      'status': 'pending',
+      'submitted_by': 7,
+      'applicant': {'id': 7, 'name': target.name, 'email': target.email},
+      'documents': ['evidence-1'],
+      'notes': 'Please verify my owner account.',
+    };
+    deletion = {
+      'public_id': 'delete-1',
+      'target_type': 'property',
+      'target_key': 'property-1',
+      'target_label': 'Demo property',
+      'status': 'pending',
+      'reason': 'Duplicate listing confirmed.',
+      'requested_by': 2,
+      'requester': {'name': 'Requesting admin'},
+    };
+    final dio = Dio(BaseOptions(baseUrl: 'https://example.test/api/v1'));
+    client = _Client();
+    when(() => client.dio).thenReturn(dio);
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          requests.add(options);
+          if (fail && options.method != 'GET') {
+            handler.reject(
+              DioException(
+                requestOptions: options,
+                response: Response(
+                  requestOptions: options,
+                  statusCode: 409,
+                  data: {'message': 'This request needs another review.'},
+                ),
+                type: DioExceptionType.badResponse,
+              ),
+            );
+            return;
+          }
+          dynamic data;
+          Headers? headers;
+          if (options.path.contains('/documents/')) {
+            data = Uint8List.fromList(
+              base64Decode(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+              ),
+            );
+            headers = Headers.fromMap({
+              'content-type': ['application/octet-stream'],
+            });
+          } else if (options.path.endsWith('/promote')) {
+            target = target.copyWith(roles: [...target.roles, 'admin']);
+            data = {'data': target.toJson()};
+          } else if (options.path == '/admin/users') {
+            data = {
+              'data': [target.toJson()],
+              'meta': {
+                'current_page': 1,
+                'last_page': 1,
+                'per_page': 20,
+                'total': 1,
+              },
+            };
+          } else if (options.path == '/admin/marketplace/verifications') {
+            data = {
+              'data': [verification],
+              'last_page': 2,
+            };
+          } else if (options.path == '/admin/deletion-requests') {
+            data = {
+              'data': [deletion],
+              'last_page': 1,
+            };
+          } else if (options.method == 'PATCH') {
+            final values = options.data as Map;
+            if (options.path.contains('deletion-requests')) {
+              deletion = {...deletion, 'status': values['status']};
+            } else {
+              verification = {...verification, 'status': values['status']};
+            }
+            data = {'data': {}};
+          } else {
+            data = {'data': {}};
+          }
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: data,
+              headers: headers,
+            ),
+          );
+        },
+      ),
+    );
+  });
+
+  Future<void> open(
+    WidgetTester tester,
+    Widget screen, {
+    bool superAdmin = false,
+    Brightness brightness = Brightness.light,
+    double scale = 1,
+  }) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final preferences = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          dioClientProvider.overrideWithValue(client),
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          authStateProvider.overrideWith(
+            (ref) => _Auth(_user(1, [superAdmin ? 'super_admin' : 'admin'])),
+          ),
+        ],
+        child: MaterialApp(
+          theme: ThemeData(brightness: brightness),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: screen,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+    if (finder.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        finder,
+        180,
+        scrollable: find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            )
+            .first,
+      );
+    } else {
+      await tester.ensureVisible(finder);
+    }
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'owner evidence review works in $brightness at larger text size',
+      (tester) async {
+        await open(
+          tester,
+          const AdminReviewScreen(),
+          brightness: brightness,
+          scale: 2,
+        );
+        expect(requests.first.queryParameters['kind'], 'identity');
+        await tapVisible(tester, find.text('Evidence 1'));
+        expect(find.text('Private identity evidence'), findsOneWidget);
+        expect(find.byType(Image), findsOneWidget);
+        await tapVisible(tester, find.text('Close'));
+        await tapVisible(
+          tester,
+          find.text('I reviewed all identity/supporting evidence'),
+        );
+        await tapVisible(tester, find.text('Approve owner/review'));
+        expect(
+          requests
+              .where((request) => request.method == 'PATCH')
+              .single
+              .data['status'],
+          'approved',
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+    testWidgets(
+      'super admin approves deletion in $brightness after explicit confirmation',
+      (tester) async {
+        await open(
+          tester,
+          const AdminReviewScreen(deletions: true),
+          superAdmin: true,
+          brightness: brightness,
+          scale: 2,
+        );
+        await tapVisible(tester, find.text('Approve deletion'));
+        expect(requests.where((request) => request.method == 'PATCH'), isEmpty);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.widgetWithText(FilledButton, 'Approve deletion'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          requests
+              .where((request) => request.method == 'PATCH')
+              .single
+              .data['status'],
+          'approved',
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('ordinary admin cannot promote users or decide deletions', (
+    tester,
+  ) async {
+    await open(tester, const UserManagementScreen());
+    await tester.tap(find.byTooltip('Manage account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Promote to admin'), findsNothing);
+    expect(find.text('Request deletion'), findsOneWidget);
+    await open(tester, const AdminReviewScreen(deletions: true));
+    expect(find.text('Approve deletion'), findsNothing);
+    expect(find.text('Reject'), findsNothing);
+    expect(requests.where((request) => request.method != 'GET'), isEmpty);
+  });
+
+  testWidgets(
+    'super admin promotes an existing account while retaining its owner role',
+    (tester) async {
+      await open(tester, const UserManagementScreen(), superAdmin: true);
+      await tester.tap(find.byTooltip('Manage account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Promote to admin'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Promote'));
+      await tester.pumpAndSettle();
+      expect(
+        requests.where((request) => request.path.endsWith('/7/promote')).length,
+        1,
+      );
+      expect(target.roles, ['seller', 'admin']);
+    },
+  );
+
+  testWidgets(
+    'deletion request submits a reason and keeps failed requests retryable',
+    (tester) async {
+      await open(
+        tester,
+        Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => requestAdminDeletion(
+                context,
+                'lodging',
+                'lodge-1',
+                'Demo lodge',
+              ),
+              child: const Text('Request deletion'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Request deletion'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Submit request'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.enterText(
+        find.byType(TextField),
+        'Duplicate lodging record.',
+      );
+      await tester.pumpAndSettle();
+      fail = true;
+      await tester.tap(find.text('Submit request'));
+      await tester.pumpAndSettle();
+      expect(find.text('This request needs another review.'), findsOneWidget);
+      fail = false;
+      await tester.tap(find.text('Submit request'));
+      await tester.pumpAndSettle();
+      expect(requests.where((request) => request.method == 'POST').last.data, {
+        'target_type': 'lodging',
+        'target_key': 'lodge-1',
+        'reason': 'Duplicate lodging record.',
+      });
+      expect(
+        find.text('Deletion requested. Awaiting super-admin approval.'),
+        findsOneWidget,
+      );
+      expect(find.byType(AlertDialog), findsNothing);
+    },
+  );
+
+  testWidgets('owner review pagination and type filters reach the server', (
+    tester,
+  ) async {
+    await open(tester, const AdminReviewScreen());
+    await tapVisible(tester, find.text('Next'));
+    expect(requests.last.queryParameters['page'], 2);
+    await tester.tap(find.text('Owner identity'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ownership').last);
+    await tester.pumpAndSettle();
+    expect(requests.last.queryParameters['page'], 1);
+    expect(requests.last.queryParameters['kind'], 'ownership');
+  });
+}

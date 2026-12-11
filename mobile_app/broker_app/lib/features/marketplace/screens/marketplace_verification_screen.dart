@@ -278,6 +278,13 @@ class _MarketplaceVerificationScreenState
               'Owner verification is under review. Properties remain pending until approval.',
             ),
           ] else ...[
+            if (personal)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 16),
+                child: Text(
+                  'Request owner verification by uploading clear identity evidence, such as your national ID or passport. Your profile name should match the documents. An administrator will review your request; return here to check the decision.',
+                ),
+              ),
             const SizedBox(height: 16),
             Text(switch (widget.kind) {
               'identity' => 'Identity evidence',

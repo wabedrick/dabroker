@@ -1,6 +1,7 @@
 // ignore_for_file: unused_import, unused_result
 
 import 'package:flutter/material.dart';
+import 'admin_review_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -67,6 +68,40 @@ class AdminDashboardScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.verified_user_outlined),
+                      title: const Text('Owner verification'),
+                      subtitle: const Text(
+                        'Review identity documents and approve owners',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AdminReviewScreen(),
+                        ),
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.delete_outline),
+                      title: const Text('Deletion requests'),
+                      subtitle: const Text(
+                        'Super-admin approval for users and listings',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              const AdminReviewScreen(deletions: true),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -87,7 +122,10 @@ class AdminDashboardScreen extends ConsumerWidget {
                 cards: [
                   _StatCard(label: 'Total Users', value: stats.users.total),
                   _StatCard(label: 'New Today', value: stats.users.newToday),
-                  _StatCard(label: 'Legacy broker accounts', value: stats.users.brokers),
+                  _StatCard(
+                    label: 'Legacy broker accounts',
+                    value: stats.users.brokers,
+                  ),
                 ],
               ),
               const SizedBox(height: 24),

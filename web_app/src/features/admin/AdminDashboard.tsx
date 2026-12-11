@@ -41,7 +41,8 @@ export default function AdminDashboard() {
               { to: '/admin/marketplace-rollout', label: 'Marketplace Rollout' },
               { to: '/admin/marketplace-catalog', label: 'Marketplace Catalog' },
               { to: '/admin/billing', label: 'Billing records' },
-              { to: '/admin/verifications', label: 'Marketplace Verification' },
+              { to: '/admin/verifications', label: 'Owner verification' },
+              { to: '/admin/deletion-requests', label: 'Deletion requests' },
               { to: '/admin/logs', label: 'Moderation Logs' },
             ].map(({ to, label, end }) => (
               <NavLink key={to} to={to} end={end} className={({ isActive }) => `tab-btn${isActive ? ' active' : ''}`}>{label}</NavLink>

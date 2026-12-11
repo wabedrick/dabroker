@@ -45,6 +45,7 @@ export default function OwnerVerificationPage() {
     <h1>Owner verification</h1>
     <p>Verify your owner account once. After approval, new properties are approved automatically, subject to your listing allowance and organization authorization.</p>
     <p>Basic verification is free. Owner verification does not mean each property has been physically inspected.</p>
+    <p>Upload clear identity evidence, such as a national ID or passport, with a name matching your profile. Submit the request for administrator review and check the status here.</p>
     {query.isLoading ? <p>Loading verification status…</p> : query.isError ?
       <button className="btn btn-secondary" onClick={() => query.refetch()}>Could not load verification. Retry</button> :
       query.data?.owner_verified && !updateIdentity ? <div className="card" style={{ padding: 24 }}>Your owner account is verified. You do not need to submit owner evidence for every property.

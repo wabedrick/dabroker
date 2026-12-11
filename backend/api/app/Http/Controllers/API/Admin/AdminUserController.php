@@ -42,6 +42,7 @@ class AdminUserController extends Controller
         DB::transaction(function () use ($request, $user): void {
             $this->applyUserUpdate(User::whereKey($user->id)->lockForUpdate()->firstOrFail(), $request->validated());
         }, 3);
+
         return new UserResource($user->fresh(['roles', 'permissions', 'properties']));
     }
 
@@ -52,6 +53,11 @@ class AdminUserController extends Controller
         $originalRoles = $user->getRoleNames()->values()->all();
 
         $this->authorizePrivilegedTarget($user);
+
+        if ($user->id === Auth::id()) {
+            abort_if(isset($data['status']) && $data['status'] !== 'active', 403, 'You cannot disable your own administrator account.');
+            abort_if(isset($data['roles']) && $user->hasRole('super_admin') && ! in_array('super_admin', $data['roles'], true), 403, 'You cannot remove your own super-admin role.');
+        }
 
         $newLegacyRoles = array_intersect(array_diff($data['roles'] ?? [], $originalRoles), User::LEGACY_BROKER_ROLES);
         if ($newLegacyRoles || (isset($data['preferred_role']) && $data['preferred_role'] !== $user->preferred_role
@@ -73,14 +79,17 @@ class AdminUserController extends Controller
                 $data['roles'][] = 'buyer';
             }
             $restrictedRoles = ['admin', 'super_admin'];
-            $targetHasRestrictedRole = !empty(array_intersect($originalRoles, $restrictedRoles));
-            $newHasRestrictedRole = !empty(array_intersect($data['roles'], $restrictedRoles));
+            $targetHasRestrictedRole = ! empty(array_intersect($originalRoles, $restrictedRoles));
+            $newHasRestrictedRole = ! empty(array_intersect($data['roles'], $restrictedRoles));
 
             /** @var \App\Models\User $currentUser */
             $currentUser = Auth::user();
 
-            if (($targetHasRestrictedRole || $newHasRestrictedRole) && !$currentUser->can('admin.manage_admins')) {
+            if (($targetHasRestrictedRole || $newHasRestrictedRole) && ! $currentUser->hasRole('super_admin')) {
                 abort(403, 'You do not have permission to manage admin roles.');
+            }
+            if (in_array('admin', $data['roles'], true) && ! in_array('admin', $originalRoles, true)) {
+                abort_unless($user->status === 'active' && $user->email_verified_at, 409, 'Activate and email-verify the account before promotion.');
             }
         }
 
@@ -127,6 +136,7 @@ class AdminUserController extends Controller
     public function ban(User $user): UserResource
     {
         $this->authorizePrivilegedTarget($user);
+        abort_if($user->id === Auth::id(), 403, 'You cannot ban your own account.');
 
         $previousStatus = $user->status;
 
@@ -163,28 +173,35 @@ class AdminUserController extends Controller
         return new UserResource($user->load(['roles', 'permissions']));
     }
 
-    public function destroy(User $user): \Illuminate\Http\JsonResponse
+    public function promote(Request $request, User $user): UserResource
     {
-        $targetRoles = $user->getRoleNames()->values()->all();
-        $restrictedRoles = ['admin', 'super_admin'];
-        $isTargetAdmin = !empty(array_intersect($targetRoles, $restrictedRoles));
+        abort_unless($request->user()->hasRole('super_admin'), 403, 'Only a super admin can promote administrators.');
+        DB::transaction(function () use ($user): void {
+            $target = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            abort_unless($target->status === 'active' && $target->email_verified_at, 409, 'Activate and email-verify the account before promotion.');
+            abort_if($target->hasRole('super_admin'), 409, 'This account is already a super admin.');
+            $before = $target->getRoleNames()->all();
+            if (! $target->hasRole('admin')) {
+                $target->assignRole('admin');
+                $this->logUserModeration($target, 'user_promoted_to_admin', null, ['roles' => $before], ['roles' => $target->getRoleNames()->all()]);
+            }
+        }, 3);
 
-        /** @var \App\Models\User $currentUser */
-        $currentUser = Auth::user();
+        return new UserResource($user->fresh(['roles', 'permissions']));
+    }
 
-        if ($isTargetAdmin && !$currentUser->can('admin.manage_admins')) {
-            abort(403, 'You do not have permission to delete admin users.');
-        }
+    public function destroy(Request $request, User $user, \App\Services\ModerationDeletionService $service): \Illuminate\Http\JsonResponse
+    {
+        $data = $request->validate(['reason' => 'required|string|min:5|max:1000']);
+        $case = $service->request($request->user(), 'user', (string) $user->id, $data['reason']);
 
-        $user->delete();
-
-        return response()->json(['message' => 'User deleted successfully.']);
+        return response()->json(['message' => 'Deletion requested. A super admin must approve it.', 'data' => $case], 202);
     }
 
     private function authorizePrivilegedTarget(User $user): void
     {
         abort_if(
-            $user->hasAnyRole(['admin', 'super_admin']) && ! Auth::user()->can('admin.manage_admins'),
+            $user->hasAnyRole(['admin', 'super_admin']) && ! Auth::user()->hasRole('super_admin'),
             403,
             'You do not have permission to manage this account.',
         );

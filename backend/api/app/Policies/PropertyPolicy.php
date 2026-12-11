@@ -29,7 +29,8 @@ class PropertyPolicy
 
     public function delete(User $user, Property $property): bool
     {
-        return $property->owner_id === $user->id || $user->can('properties.approve');
+        // Staff deleting someone else's listing must use the super-admin approval queue.
+        return $property->owner_id === $user->id;
     }
 
     public function updateAvailability(User $user, Property $property): bool

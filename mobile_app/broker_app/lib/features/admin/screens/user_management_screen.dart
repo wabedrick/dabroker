@@ -1,6 +1,8 @@
 import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/features/admin/providers/user_management_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
+import '../widgets/request_deletion_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
@@ -31,6 +33,8 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final actor = ref.watch(authStateProvider).user;
+    final isSuper = actor?.roles.contains('super_admin') == true;
     final state = ref.watch(userManagementProvider);
     final notifier = ref.read(userManagementProvider.notifier);
 
@@ -56,39 +60,33 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    const Text('Filter by Role: '),
-                    const SizedBox(width: 8),
-                    DropdownButton<String>(
-                      value: state.filter.role ?? 'all',
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'all',
-                          child: Text('All Roles'),
-                        ),
-                        DropdownMenuItem(value: 'admin', child: Text('Admin')),
-                        DropdownMenuItem(value: 'buyer', child: Text('Buyer')),
-                        DropdownMenuItem(
-                          value: 'seller',
-                          child: Text('Seller'),
-                        ),
-                        DropdownMenuItem(value: 'host', child: Text('Host')),
-                        DropdownMenuItem(
-                          value: 'professional',
-                          child: Text('Professional'),
-                        ),
-                      ],
-                      onChanged: (value) {
-                        notifier.setFilter(
-                          state.filter.copyWith(
-                            role: value == 'all' ? null : value,
-                            page: 1,
-                          ),
-                        );
-                      },
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Filter by role'),
+                ),
+                DropdownButton<String>(
+                  isExpanded: true,
+                  itemHeight: null,
+                  value: state.filter.role ?? 'all',
+                  items: const [
+                    DropdownMenuItem(value: 'all', child: Text('All Roles')),
+                    DropdownMenuItem(value: 'admin', child: Text('Admin')),
+                    DropdownMenuItem(value: 'buyer', child: Text('Buyer')),
+                    DropdownMenuItem(value: 'seller', child: Text('Seller')),
+                    DropdownMenuItem(value: 'host', child: Text('Host')),
+                    DropdownMenuItem(
+                      value: 'professional',
+                      child: Text('Professional'),
                     ),
                   ],
+                  onChanged: (value) {
+                    notifier.setFilter(
+                      UserManagementFilter(
+                        role: value == 'all' ? null : value,
+                        search: state.filter.search,
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -100,23 +98,33 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
           else if (state.data?.data.isEmpty ?? true)
             Expanded(
               child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.people_outline,
-                      size: 64,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'No users found',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                  ],
-                ).animate().fade(duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad),
+                child:
+                    Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.people_outline,
+                              size: 64,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant
+                                  .withValues(alpha: 0.35),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'No users found',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                          ],
+                        )
+                        .animate()
+                        .fade(duration: 400.ms)
+                        .slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad),
               ),
             )
           else
@@ -126,75 +134,123 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
                 itemBuilder: (context, index) {
                   final user = state.data!.data[index];
                   return ListTile(
-                    title: Text(user.name),
-                    subtitle: Text(
-                      '${user.email ?? user.phone ?? ""}\nRoles: ${user.roles.join(", ")}',
-                    ),
-                    isThreeLine: true,
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.edit),
-                          onPressed: () =>
-                              _showEditRoleDialog(context, user, notifier),
+                        title: Text(user.name),
+                        subtitle: Text(
+                          '${user.email ?? user.phone ?? ""}\nRoles: ${user.roles.join(", ")}',
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.delete, color: Colors.red),
-                          onPressed: () =>
-                              _confirmDelete(context, user, notifier),
+                        isThreeLine: true,
+                        trailing: PopupMenuButton<String>(
+                          tooltip: 'Manage account',
+                          onSelected: (action) async {
+                            if (action == 'roles')
+                              _showEditRoleDialog(
+                                context,
+                                user,
+                                notifier,
+                                isSuper,
+                              );
+                            if (action == 'delete')
+                              await requestAdminDeletion(
+                                context,
+                                'user',
+                                user.id.toString(),
+                                user.name,
+                              );
+                            if (action == 'promote') {
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (context) => AlertDialog(
+                                  title: const Text('Promote to admin?'),
+                                  content: Text(
+                                    'Grant administrator access to ${user.name}?',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(context, false),
+                                      child: const Text('Cancel'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () =>
+                                          Navigator.pop(context, true),
+                                      child: const Text('Promote'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed != true) return;
+                              try {
+                                await notifier.promoteAdmin(user.id);
+                              } catch (error) {
+                                if (context.mounted)
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(adminError(error))),
+                                  );
+                              }
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            if (isSuper ||
+                                !user.roles.any(
+                                  const {'admin', 'super_admin'}.contains,
+                                ))
+                              const PopupMenuItem(
+                                value: 'roles',
+                                child: Text('Edit marketplace roles'),
+                              ),
+                            if (isSuper &&
+                                !user.roles.any(
+                                  const {'admin', 'super_admin'}.contains,
+                                ))
+                              PopupMenuItem(
+                                value: 'promote',
+                                enabled:
+                                    user.status == 'active' &&
+                                    user.emailVerifiedAt != null,
+                                child: const Text('Promote to admin'),
+                              ),
+                            if (actor?.id != user.id &&
+                                !user.roles.contains('super_admin') &&
+                                (isSuper || !user.roles.contains('admin')))
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Text('Request deletion'),
+                              ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ).animate(delay: (index * 50).ms).fade(duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad);
+                      )
+                      .animate(delay: (index * 50).ms)
+                      .fade(duration: 400.ms)
+                      .slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad);
                 },
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  void _confirmDelete(
-    BuildContext context,
-    User user,
-    UserManagementNotifier notifier,
-  ) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete User'),
-        content: Text(
-          'Are you sure you want to delete ${user.name}? This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              try {
-                await notifier.deleteUser(user.id.toString());
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('User deleted successfully')),
-                  );
-                }
-              } catch (e) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed to delete user: $e')),
-                  );
-                }
-              }
-            },
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
+          if (state.data != null)
+            SafeArea(
+              top: false,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  TextButton(
+                    onPressed: !state.isLoading && state.filter.page > 1
+                        ? () => notifier.setFilter(
+                            state.filter.copyWith(page: state.filter.page - 1),
+                          )
+                        : null,
+                    child: const Text('Previous'),
+                  ),
+                  Text('Page ${state.filter.page}'),
+                  TextButton(
+                    onPressed: !state.isLoading && state.data!.meta.hasMore
+                        ? () => notifier.setFilter(
+                            state.filter.copyWith(page: state.filter.page + 1),
+                          )
+                        : null,
+                    child: const Text('Next'),
+                  ),
+                ],
+              ),
             ),
-            child: const Text('Delete'),
-          ),
         ],
       ),
     );
@@ -204,10 +260,15 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
     BuildContext context,
     User user,
     UserManagementNotifier notifier,
+    bool isSuper,
   ) {
     showDialog(
       context: context,
-      builder: (context) => _EditRoleDialog(user: user, notifier: notifier),
+      builder: (context) => _EditRoleDialog(
+        user: user,
+        notifier: notifier,
+        canManageAdmins: isSuper,
+      ),
     );
   }
 }
@@ -215,8 +276,13 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
 class _EditRoleDialog extends StatefulWidget {
   final User user;
   final UserManagementNotifier notifier;
+  final bool canManageAdmins;
 
-  const _EditRoleDialog({required this.user, required this.notifier});
+  const _EditRoleDialog({
+    required this.user,
+    required this.notifier,
+    required this.canManageAdmins,
+  });
 
   @override
   State<_EditRoleDialog> createState() => _EditRoleDialogState();
@@ -234,8 +300,15 @@ class _EditRoleDialogState extends State<_EditRoleDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final allRoles = {'buyer', 'seller', 'host', 'professional', 'admin',
-      ...widget.user.roles.where((role) => ['broker', 'traditional_broker', 'agent'].contains(role)),
+    final allRoles = {
+      'buyer',
+      'seller',
+      'host',
+      'professional',
+      if (widget.canManageAdmins) 'admin',
+      ...widget.user.roles.where(
+        (role) => ['broker', 'traditional_broker', 'agent'].contains(role),
+      ),
     };
 
     return AlertDialog(

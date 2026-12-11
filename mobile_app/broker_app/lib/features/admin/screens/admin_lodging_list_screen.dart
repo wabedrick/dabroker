@@ -1,3 +1,4 @@
+import '../widgets/request_deletion_dialog.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/features/admin/providers/admin_lodging_provider.dart';
 import 'package:broker_app/features/lodgings/screens/lodging_detail_screen.dart';
@@ -77,23 +78,37 @@ class _LodgingList extends ConsumerWidget {
                 SizedBox(
                   height: MediaQuery.of(context).size.height * 0.7,
                   child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.hotel_outlined,
-                          size: 64,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No lodgings found',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                      ],
-                    ).animate().fade(duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad),
+                    child:
+                        Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.hotel_outlined,
+                                  size: 64,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant
+                                      .withValues(alpha: 0.35),
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'No lodgings found',
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
+                              ],
+                            )
+                            .animate()
+                            .fade(duration: 400.ms)
+                            .slideY(
+                              begin: 0.1,
+                              end: 0,
+                              curve: Curves.easeOutQuad,
+                            ),
                   ),
                 ),
               ],
@@ -178,6 +193,19 @@ class _AdminLodgingTile extends ConsumerWidget {
                 ),
               );
             },
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => requestAdminDeletion(
+                context,
+                'lodging',
+                lodging.id,
+                lodging.title,
+              ),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Request deletion'),
+            ),
           ),
           if (status == 'pending')
             Padding(

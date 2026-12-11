@@ -1,13 +1,18 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
+import { useAuthStore } from '@/store/authStore';
+import DeletionRequestButton from './DeletionRequestButton';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, Ban, CheckCircle, Trash2, Shield } from 'lucide-react';
+import { Search, Ban, CheckCircle, Shield } from 'lucide-react';
 import { adminApi } from '@/api/admin';
-import { formatDate, getInitials } from '@/lib/utils';
+import { extractApiError, formatDate, getInitials } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import type { User } from '@/types';
 
 export default function AdminUsers() {
   const qc = useQueryClient();
+  const actor = useAuthStore(state => state.user);
+  const isSuper = actor?.roles.includes('super_admin') ?? false;
   const [search, setSearch] = React.useState('');
   const [debouncedSearch, setDebouncedSearch] = React.useState('');
   const observerRef = React.useRef<HTMLDivElement>(null);
@@ -44,10 +49,10 @@ export default function AdminUsers() {
     onError: () => toast.error('Failed'),
   });
 
-  const { mutate: deleteUser } = useMutation({
-    mutationFn: (id: number) => adminApi.deleteUser(id),
-    onSuccess: () => { toast.success('User deleted'); qc.invalidateQueries({ queryKey: ['admin-users'] }); },
-    onError: () => toast.error('Failed'),
+  const promotion = useMutation({
+    mutationFn: (id: number) => adminApi.promoteAdmin(id),
+    onSuccess: () => { toast.success('Administrator access granted'); void qc.invalidateQueries({ queryKey: ['admin-users'] }); },
+    onError: error => toast.error(extractApiError(error)),
   });
 
   const all = data?.pages.flatMap((p) => p.data) ?? [];
@@ -56,7 +61,7 @@ export default function AdminUsers() {
     <div className="page-content page-enter">
       <div className="container">
         <div style={{ padding: '16px 0 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-          <h2 style={{ fontSize: '1.4rem' }}>Users</h2>
+          <h2 style={{ fontSize: '1.4rem' }}>Users</h2><Link to="/admin/deletion-requests">Deletion requests</Link>
           <div className="search-bar" style={{ maxWidth: 320 }}>
             <Search size={16} style={{ color: 'var(--color-text-faint)', flexShrink: 0 }} />
             <input placeholder="Search users…" value={search} onChange={(e) => setSearch(e.target.value)} id="users-search" />
@@ -96,14 +101,18 @@ export default function AdminUsers() {
                       </td>
                       <td style={{ padding: '12px 16px', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>{formatDate(user.created_at)}</td>
                       <td style={{ padding: '12px 16px' }}>
-                        <span className={`badge ${user.is_banned ? 'badge-danger' : 'badge-success'}`}>{user.is_banned ? 'Banned' : 'Active'}</span>
+                        <span className={`badge ${user.status !== 'active' ? 'badge-warning' : 'badge-success'}`}>{user.status ?? 'active'}</span>
                       </td>
                       <td style={{ padding: '12px 16px' }}>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          {user.is_banned
-                            ? <button className="icon-btn" style={{ color: 'var(--color-success)' }} onClick={() => activate(user.id)} title="Activate" id={`activate-${user.id}`}><CheckCircle size={16} /></button>
-                            : <button className="icon-btn" style={{ color: 'var(--color-warning)' }} onClick={() => { if (confirm(`Ban ${user.name}?`)) ban(user.id); }} title="Ban" id={`ban-${user.id}`}><Ban size={16} /></button>}
-                          <button className="icon-btn" style={{ color: 'var(--color-danger)' }} onClick={() => { if (confirm(`Delete ${user.name}? This is irreversible.`)) deleteUser(user.id); }} title="Delete" id={`delete-user-${user.id}`}><Trash2 size={16} /></button>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {actor?.id !== user.id && (isSuper || !user.roles.some(role => ['admin', 'super_admin'].includes(role))) && <>
+                            {user.status !== 'active'
+                              ? <button className="icon-btn" onClick={() => activate(user.id)} title="Activate"><CheckCircle size={16} /></button>
+                              : <button className="icon-btn" onClick={() => { if (confirm(`Ban ${user.name}?`)) ban(user.id); }} title="Ban"><Ban size={16} /></button>}
+                            {!user.roles.includes('super_admin') && <DeletionRequestButton kind="user" targetKey={String(user.id)} label={user.name} />}
+                          </>}
+                          {isSuper && !user.roles.some(role => ['admin', 'super_admin'].includes(role)) && <button className="btn btn-sm" disabled={promotion.isPending || user.status !== 'active' || !user.email_verified_at}
+                            onClick={() => { if (confirm(`Grant administrator access to ${user.name}?`)) promotion.mutate(user.id); }}><Shield size={16} /> Promote to admin</button>}
                         </div>
                       </td>
                     </tr>

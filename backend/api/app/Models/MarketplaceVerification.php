@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 class MarketplaceVerification extends Model
@@ -34,6 +34,11 @@ class MarketplaceVerification extends Model
     public function property()
     {
         return $this->belongsTo(Property::class);
+    }
+
+    public function applicant()
+    {
+        return $this->belongsTo(User::class, 'submitted_by');
     }
 
     public function lodging()

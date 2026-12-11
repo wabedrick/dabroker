@@ -1,3 +1,4 @@
+import '../widgets/request_deletion_dialog.dart';
 // ignore: unused_import
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/admin/providers/admin_property_provider.dart';
@@ -79,23 +80,37 @@ class _PropertyList extends ConsumerWidget {
                 SizedBox(
                   height: MediaQuery.of(context).size.height * 0.7,
                   child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.domain_disabled,
-                          size: 64,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No properties found',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                      ],
-                    ).animate().fade(duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad),
+                    child:
+                        Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.domain_disabled,
+                                  size: 64,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant
+                                      .withValues(alpha: 0.35),
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'No properties found',
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
+                              ],
+                            )
+                            .animate()
+                            .fade(duration: 400.ms)
+                            .slideY(
+                              begin: 0.1,
+                              end: 0,
+                              curve: Curves.easeOutQuad,
+                            ),
                   ),
                 ),
               ],
@@ -159,61 +174,81 @@ class _AdminPropertyTile extends ConsumerWidget {
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: ListTile(
-        leading: imageUrl != null && imageUrl.isNotEmpty
-            ? Image.network(
-                ImageHelper.fixUrl(imageUrl),
-                width: 50,
-                height: 50,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
+      child: Column(
+        children: [
+          ListTile(
+            leading: imageUrl != null && imageUrl.isNotEmpty
+                ? Image.network(
+                    ImageHelper.fixUrl(imageUrl),
+                    width: 50,
+                    height: 50,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Container(
+                        width: 50,
+                        height: 50,
+                        color: Colors.grey[300],
+                        child: const Icon(Icons.broken_image),
+                      );
+                    },
+                  )
+                : Container(
                     width: 50,
                     height: 50,
                     color: Colors.grey[300],
-                    child: const Icon(Icons.broken_image),
-                  );
-                },
-              )
-            : Container(
-                width: 50,
-                height: 50,
-                color: Colors.grey[300],
-                child: const Icon(Icons.home),
-              ),
-        title: Text(
-          property.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(
-          location.isNotEmpty ? location : 'No location',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: status == 'pending'
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.check, color: Colors.green),
-                    onPressed: () => _approve(context, ref),
+                    child: const Icon(Icons.home),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close, color: Colors.red),
-                    onPressed: () => _reject(context, ref),
-                  ),
-                ],
-              )
-            : null,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => PropertyDetailScreen(propertyId: property.id),
+            title: Text(
+              property.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-          );
-        },
+            subtitle: Text(
+              location.isNotEmpty ? location : 'No location',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: status == 'pending'
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.check, color: Colors.green),
+                        onPressed: () => _approve(context, ref),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, color: Colors.red),
+                        onPressed: () => _reject(context, ref),
+                      ),
+                    ],
+                  )
+                : null,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PropertyDetailScreen(propertyId: property.id),
+                ),
+              );
+            },
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8, bottom: 8),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => requestAdminDeletion(
+                  context,
+                  'property',
+                  property.id,
+                  property.title,
+                ),
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Request deletion'),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

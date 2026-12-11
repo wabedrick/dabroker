@@ -9,6 +9,7 @@ interface Verification {
   kind: string;
   status: string;
   submitted_by: number;
+  applicant?: { id: number; name: string; email: string };
   property_id?: number;
   lodging_id?: number;
   organization_id?: number;
@@ -59,7 +60,7 @@ function CaseReview({ item }: { item: Verification }) {
 
   return <section className="card" style={{ padding: 20, marginBottom: 16 }}>
     <h3>{item.kind} · {item.status.replaceAll('_', ' ')}</h3>
-    <p>Submitted by account {item.submitted_by}{item.property_id ? ' · Property ' + item.property_id : ''}
+    <p>Submitted by {item.applicant ? `${item.applicant.name} (${item.applicant.email})` : `account ${item.submitted_by}`}{item.property_id ? ' · Property ' + item.property_id : ''}
       {item.lodging_id ? ' · Lodging ' + item.lodging_id : ''}{item.organization_id ? ' · Organization ' + item.organization_id : ''}</p>
     {item.listing && <p>{item.listing.title} · {item.listing.address || item.listing.city}, {item.listing.country}</p>}
     {item.possible_duplicates.length > 0 && <details>
@@ -99,16 +100,22 @@ function CaseReview({ item }: { item: Verification }) {
 export default function AdminVerifications() {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState('pending');
+  const [kind, setKind] = useState('identity');
   const cases = useQuery({
-    queryKey: ['marketplace-verifications', page, status],
+    queryKey: ['marketplace-verifications', page, status, kind],
     queryFn: async () => (await api.get<{ data: Verification[]; last_page: number }>(
-      '/admin/marketplace/verifications', { params: { page, status: status || undefined } },
+      '/admin/marketplace/verifications', { params: { page, status: status || undefined, kind: kind || undefined } },
     )).data,
   });
 
   return <main className="page-content container">
-    <h1>Marketplace verification</h1>
+    <h1>Owner and marketplace verification</h1>
+    <p>Review the owner's identity evidence and approve their account once. Their eligible pending properties are released automatically.</p>
     <Link to="/admin/property-reports">Investigate property reports</Link>
+    <label>Review type <select value={kind} onChange={event => { setKind(event.target.value); setPage(1); }}>
+      <option value="identity">Owner identity</option><option value="">All review types</option>
+      {['ownership', 'organization', 'authorization'].map(value => <option key={value}>{value}</option>)}
+    </select></label>
     <label>Status <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
       <option value="">All statuses</option>
       {['pending', 'under_review', 'approved', 'rejected', 'expired', 'suspended'].map((value) =>

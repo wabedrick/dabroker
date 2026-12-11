@@ -335,12 +335,17 @@ Route::prefix('v1')->group(function (): void {
                 Route::get('dashboard/stats', [App\Http\Controllers\API\Admin\AdminDashboardController::class, 'stats']);
                 Route::get('dashboard/analytics', [App\Http\Controllers\API\Admin\AdminDashboardController::class, 'analytics']);
 
+                Route::get('deletion-requests', [App\Http\Controllers\API\Admin\DeletionRequestController::class, 'index']);
+                Route::post('deletion-requests', [App\Http\Controllers\API\Admin\DeletionRequestController::class, 'store'])->middleware('throttle:20,1');
+                Route::patch('deletion-requests/{id}', [App\Http\Controllers\API\Admin\DeletionRequestController::class, 'decide'])->middleware('throttle:20,1');
+
                 Route::middleware('can:admin.manage_users')->group(function (): void {
                     Route::apiResource('users', App\Http\Controllers\API\Admin\AdminUserController::class)
                         ->only(['index', 'show', 'destroy']);
                     Route::match(['put', 'patch'], 'users/{user}', [App\Http\Controllers\API\Admin\AdminUserController::class, 'update']);
                     Route::post('users/{user}/ban', [App\Http\Controllers\API\Admin\AdminUserController::class, 'ban']);
                     Route::post('users/{user}/activate', [App\Http\Controllers\API\Admin\AdminUserController::class, 'activate']);
+                    Route::post('users/{user}/promote', [App\Http\Controllers\API\Admin\AdminUserController::class, 'promote']);
                 });
 
                 Route::apiResource('properties', App\Http\Controllers\API\Admin\AdminPropertyController::class)->only(['index', 'show']);

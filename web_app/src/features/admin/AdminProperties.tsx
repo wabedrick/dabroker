@@ -1,4 +1,5 @@
 import React from 'react';
+import DeletionRequestButton from './DeletionRequestButton';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle, XCircle, MapPin } from 'lucide-react';
 import { adminApi } from '@/api/admin';
@@ -63,7 +64,7 @@ export default function AdminProperties() {
             {all.map((property) => {
               const thumb = property.gallery?.[0]?.thumbnail_url ?? property.gallery?.[0]?.preview_url ?? property.gallery?.[0]?.url;
               return (
-                <div key={property.id} className="card" style={{ padding: 16, display: 'flex', gap: 16, alignItems: 'center' }}>
+                <div key={property.id} className="card" style={{ padding: 16, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
                   <div style={{ width: 72, height: 72, borderRadius: 10, overflow: 'hidden', background: 'var(--color-surface-2)', flexShrink: 0 }}>
                     {thumb ? <img src={thumb} alt={property.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.8rem' }}>🏠</div>}
                   </div>
@@ -76,10 +77,11 @@ export default function AdminProperties() {
                     </div>
                     {property.owner && <div style={{ fontSize: '0.78rem', color: 'var(--color-text-faint)', marginTop: 3 }}>By {property.owner.name}</div>}
                   </div>
-                  <span className={`badge ${property.approval_status === 'approved' ? 'badge-success' : property.approval_status === 'rejected' ? 'badge-danger' : 'badge-warning'}`}>
-                    {property.approval_status ?? 'pending'}
+                  <span className={`badge ${property.status === 'approved' ? 'badge-success' : property.status === 'rejected' ? 'badge-danger' : 'badge-warning'}`}>
+                    {property.status ?? 'pending'}
                   </span>
-                  {(property.approval_status === 'pending' || !property.approval_status) && (
+                  <DeletionRequestButton kind="property" targetKey={String(property.id)} label={property.title} />
+                  {(property.status === 'pending' || !property.status) && (
                     <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
                       <button className="btn btn-sm" style={{ background: 'var(--color-success)', color: '#fff' }} onClick={() => approve(property.id)} id={`approve-prop-${property.id}`}>
                         <CheckCircle size={14} /> Approve

@@ -1,4 +1,5 @@
 import React from 'react';
+import DeletionRequestButton from './DeletionRequestButton';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle, XCircle, MapPin } from 'lucide-react';
 import { adminApi } from '@/api/admin';
@@ -63,7 +64,7 @@ export default function AdminLodgings() {
             {all.map((lodging) => {
               const thumb = lodging.media?.[0]?.url;
               return (
-                <div key={lodging.slug} className="card" style={{ padding: 16, display: 'flex', gap: 16, alignItems: 'center' }}>
+                <div key={lodging.slug} className="card" style={{ padding: 16, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
                   <div style={{ width: 72, height: 72, borderRadius: 10, overflow: 'hidden', background: 'var(--color-surface-2)', flexShrink: 0 }}>
                     {thumb ? <img src={thumb} alt={lodging.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.8rem' }}>🏨</div>}
                   </div>
@@ -76,15 +77,16 @@ export default function AdminLodgings() {
                     </div>
                     {lodging.host && <div style={{ fontSize: '0.78rem', color: 'var(--color-text-faint)', marginTop: 3 }}>By {lodging.host.name}</div>}
                   </div>
-                  <span className={`badge ${lodging.approval_status === 'approved' ? 'badge-success' : lodging.approval_status === 'rejected' ? 'badge-danger' : 'badge-warning'}`}>
-                    {lodging.approval_status ?? 'pending'}
+                  <span className={`badge ${lodging.status === 'approved' ? 'badge-success' : lodging.status === 'rejected' ? 'badge-danger' : 'badge-warning'}`}>
+                    {lodging.status ?? 'pending'}
                   </span>
-                  {(lodging.approval_status === 'pending' || !lodging.approval_status) && (
+                  <DeletionRequestButton kind="lodging" targetKey={String(lodging.id)} label={lodging.title} />
+                  {(lodging.status === 'pending' || !lodging.status) && (
                     <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                      <button className="btn btn-sm" style={{ background: 'var(--color-success)', color: '#fff' }} onClick={() => approve(lodging.slug)} id={`approve-lodge-${lodging.slug}`}>
+                      <button className="btn btn-sm" style={{ background: 'var(--color-success)', color: '#fff' }} onClick={() => approve(String(lodging.id))} id={`approve-lodge-${lodging.slug}`}>
                         <CheckCircle size={14} /> Approve
                       </button>
-                      <button className="btn btn-danger btn-sm" onClick={() => { if (confirm('Reject?')) reject(lodging.slug); }} id={`reject-lodge-${lodging.slug}`}>
+                      <button className="btn btn-danger btn-sm" onClick={() => { if (confirm('Reject?')) reject(String(lodging.id)); }} id={`reject-lodge-${lodging.slug}`}>
                         <XCircle size={14} /> Reject
                       </button>
                     </div>
