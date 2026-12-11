@@ -24,12 +24,33 @@ The result must be `true`. Without GD/WebP, photo upload returns HTTP 503 withou
 Optional `.env` settings (defaults shown):
 
 ```dotenv
+LISTING_PHOTO_DISK=public
 PHOTO_MAX_EDGE=1920
 PHOTO_WEBP_QUALITY=78
 PHOTO_MAX_INPUT_PIXELS=24000000
 ```
 
 After deploying the backend changes, run `php artisan config:cache` and reload PHP-FPM. No database migration is needed. Release the updated Flutter app for picker compression and the Properties header change.
+
+## Gallery photo returns 404 after upload
+
+Public gallery storage is configured separately through `LISTING_PHOTO_DISK`. Property, lodging and both room galleries use `photos.disk`; private identity evidence keeps its existing private storage. If the new variable is absent, a legacy `MEDIA_DISK` of `private`, `local` or `evidence_s3` falls back to `public` for galleries. Existing public/cloud media disk names remain supported. The uploader rejects an explicitly configured non-public photo disk rather than claiming success for an inaccessible public photo.
+
+Older uploads may still have media rows pointing to `private` even though their files exist. The hosted demo seeders explicitly used the public disk, so demo images can work while real uploads return 404. A plain SSH-user `is_file` check can return false when PHP owns the private directory; check the specific file with administrator access before concluding it was lost.
+
+After pulling this fix and clearing Laravel configuration, preview recovery of the affected media ID (replace `14` as appropriate):
+
+```bash
+cd /var/www/dabroker/dabroker/backend/api
+php artisan optimize:clear
+sudo -u www-data php artisan media:recover-listing-photos --id=14 --dry-run
+sudo -u www-data php artisan media:recover-listing-photos --id=14
+sudo systemctl reload php8.3-fpm
+```
+
+Use the actual PHP-FPM account if it differs from `www-data`. The recovery command copies only canonical image files from `gallery` collections belonging to properties, lodgings or their rooms, and updates their media disk after verifying matching SHA-256 hashes. It retains the source file, media ID, caption and any old conversions. It excludes other media collections, user avatars and private verification evidence. Missing files and conflicting destination files are reported without changing the corresponding media row or overwriting the destination. Repeating the command is safe. Omitting `--id` scans all eligible listing galleries; preview before doing a broader recovery.
+
+Flutter now keeps the saved upload IDs and URLs in the returned property gallery, refreshes the owner's property lists, and uploads replacement images before deleting selected old photos. Failed replacements retain the old photos. Rebuild/restart the app after pulling the client changes. Confirm the recovered image URL responds successfully and refresh the gallery; no owner re-upload is needed when the original is present.
 
 ## Verification
 

@@ -16,6 +16,9 @@ class ListingPhotoStorage
 {
     public function store(Model&HasMedia $model, UploadedFile $upload, ?string $caption = null): Media
     {
+        $disk = config('photos.disk', 'public');
+        abort_unless(config("filesystems.disks.{$disk}.visibility") === 'public', 503,
+            'Listing photo storage is unavailable. Please contact support.');
         abort_unless(extension_loaded('gd') && function_exists('imagewebp'), 503, 'Photo processing is temporarily unavailable. Please try again later.');
         $input = $upload->getRealPath();
         $dimensions = @getimagesize($input);

@@ -35,6 +35,7 @@ Use this guide to populate `.env` files (local, staging, production) securely. N
 |-----|-------------|
 | `FILESYSTEM_DISK` | Default disk (`private`, `s3`, etc.) |
 | `MEDIA_DISK` | Disk used by MediaLibrary |
+| `LISTING_PHOTO_DISK` | Public property/lodging/room gallery disk; defaults to public when the general media disk is private |
 | `MEDIA_LIBRARY_MAX_FILE_SIZE`, `MEDIA_LIBRARY_ALLOWED_MIME` | Upload enforcement |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET`, `AWS_DEFAULT_REGION`, `AWS_URL`, `AWS_USE_PATH_STYLE_ENDPOINT` |
 

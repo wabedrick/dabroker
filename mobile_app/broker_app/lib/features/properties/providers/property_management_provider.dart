@@ -23,15 +23,18 @@ class PropertyManagementNotifier extends StateNotifier<AsyncValue<void>> {
     state = const AsyncValue.loading();
     try {
       final property = await _repository.createProperty(data);
+      final gallery = [...?property.gallery];
 
       if (images != null && images.isNotEmpty) {
         for (final image in images) {
-          await _repository.uploadPropertyMedia(property.id, image);
+          gallery.add(
+            await _repository.uploadPropertyMedia(property.id, image),
+          );
         }
       }
 
       state = const AsyncValue.data(null);
-      return property;
+      return property.copyWith(gallery: gallery);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
       return null;
@@ -46,23 +49,25 @@ class PropertyManagementNotifier extends StateNotifier<AsyncValue<void>> {
   }) async {
     state = const AsyncValue.loading();
     try {
-      await _repository.updateProperty(id, data);
-
-      if (deletedImageIds != null && deletedImageIds.isNotEmpty) {
-        for (final mediaId in deletedImageIds) {
-          await _repository.deletePropertyMedia(id, mediaId);
-        }
-      }
+      final property = await _repository.updateProperty(id, data);
+      final gallery = [...?property.gallery];
 
       if (newImages != null && newImages.isNotEmpty) {
         for (final image in newImages) {
-          await _repository.uploadPropertyMedia(id, image);
+          gallery.add(await _repository.uploadPropertyMedia(id, image));
+        }
+      }
+
+      // Keep existing photos until every replacement has uploaded successfully.
+      if (deletedImageIds != null && deletedImageIds.isNotEmpty) {
+        for (final mediaId in deletedImageIds) {
+          await _repository.deletePropertyMedia(id, mediaId);
+          gallery.removeWhere((media) => media.id == mediaId);
         }
       }
 
       state = const AsyncValue.data(null);
-      final updatedProperty = await _repository.fetchPropertyDetail(id);
-      return updatedProperty;
+      return property.copyWith(gallery: gallery);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
       return null;

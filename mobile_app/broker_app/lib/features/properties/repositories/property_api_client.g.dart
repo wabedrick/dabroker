@@ -182,7 +182,7 @@ class _PropertyApiClient implements PropertyApiClient {
   }
 
   @override
-  Future<void> uploadPropertyMedia(String propertyId, File file) async {
+  Future<dynamic> uploadPropertyMedia(String propertyId, File file) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
     final _headers = <String, dynamic>{};
@@ -196,7 +196,7 @@ class _PropertyApiClient implements PropertyApiClient {
         ),
       ),
     );
-    final _options = _setStreamType<void>(
+    final _options = _setStreamType<dynamic>(
       Options(
             method: 'POST',
             headers: _headers,
@@ -211,7 +211,9 @@ class _PropertyApiClient implements PropertyApiClient {
           )
           .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
     );
-    await _dio.fetch<void>(_options);
+    final _result = await _dio.fetch(_options);
+    final _value = _result.data;
+    return _value;
   }
 
   @override

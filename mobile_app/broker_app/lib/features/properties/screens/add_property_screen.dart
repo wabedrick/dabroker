@@ -1,6 +1,7 @@
 import 'dart:io';
 import '../models/property_listing_form.dart';
 import '../models/land_plot_area.dart';
+import '../providers/owner_property_provider.dart';
 import '../models/property_amenities.dart';
 import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
 
@@ -284,6 +285,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
     final success = property != null;
 
     if (mounted && success) {
+      ref.invalidate(ownerPropertiesProvider);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

@@ -92,9 +92,13 @@ class PropertyRepository {
     }
   }
 
-  Future<void> uploadPropertyMedia(String propertyId, File file) async {
+  Future<PropertyMedia> uploadPropertyMedia(
+    String propertyId,
+    File file,
+  ) async {
     try {
-      await _apiClient.uploadPropertyMedia(propertyId, file);
+      final response = await _apiClient.uploadPropertyMedia(propertyId, file);
+      return PropertyMedia.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
       throw ApiErrorHandler.getErrorMessage(error);
     }
@@ -129,7 +133,9 @@ class PropertyRepository {
     try {
       final response = await _apiClient.getRoomsRaw(propertyId);
       final List<dynamic> data = response['data'];
-      return data.map((json) => Room.fromJson(json as Map<String, dynamic>)).toList();
+      return data
+          .map((json) => Room.fromJson(json as Map<String, dynamic>))
+          .toList();
     } catch (error) {
       throw ApiErrorHandler.getErrorMessage(error);
     }
@@ -144,7 +150,11 @@ class PropertyRepository {
     }
   }
 
-  Future<Room> updateRoom(String propertyId, String roomId, Map<String, dynamic> data) async {
+  Future<Room> updateRoom(
+    String propertyId,
+    String roomId,
+    Map<String, dynamic> data,
+  ) async {
     try {
       final response = await _apiClient.updateRoomRaw(propertyId, roomId, data);
       return Room.fromJson(response['data'] as Map<String, dynamic>);

@@ -41,7 +41,7 @@ abstract class PropertyApiClient {
 
   @POST('/owner/properties/{id}/media')
   @MultiPart()
-  Future<void> uploadPropertyMedia(
+  Future<dynamic> uploadPropertyMedia(
     @Path('id') String propertyId,
     @Part(name: "file") File file,
   );

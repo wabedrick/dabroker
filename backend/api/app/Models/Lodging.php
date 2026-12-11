@@ -151,7 +151,7 @@ class Lodging extends Model implements HasMedia
         $this
             ->addMediaCollection('gallery')
             ->useFallbackUrl(asset('images/placeholders/lodging.jpg'))
-            ->useDisk(config('media-library.disk_name', config('filesystems.default', 'public')));
+            ->useDisk(config('photos.disk', 'public'));
     }
 
     public function registerMediaConversions(?Media $media = null): void
