@@ -325,6 +325,11 @@ export interface Auction {
   current_price?: number | string | null;
   currency?: string;
   end_time?: string;
+  start_time?: string;
+  seller_id?: number;
+  server_time?: string;
+  minimum_next_bid?: number | string;
+  bid_increment?: number | string;
   status?: string;
   bids?: AuctionBid[];
   bid_count?: number;

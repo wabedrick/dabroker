@@ -1,4 +1,4 @@
-import 'package:broker_app/core/theme/app_theme.dart';
+import 'package:broker_app/core/widgets/marketplace_status_view.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/data/models/property.dart';
@@ -6,7 +6,6 @@ import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/bookings/screens/booking_detail_screen.dart';
 import 'package:broker_app/features/inquiries/screens/chat_screen.dart';
 import 'package:broker_app/features/notifications/models/notification_item.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:broker_app/features/notifications/providers/notification_counters_provider.dart';
 import 'package:broker_app/features/notifications/providers/notification_list_provider.dart';
 import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
@@ -32,7 +31,11 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen>
     final user = ref.read(authStateProvider).user;
     final isHost = user?.roles.contains('host') ?? false;
     final isSeller = user?.roles.contains('seller') ?? false;
-    final isOwner = isHost || isSeller;
+    final isOwner =
+        isHost ||
+        isSeller ||
+        user?.roles.any(const {'owner', 'admin', 'super_admin'}.contains) ==
+            true;
 
     // For buyers (non-owners), show: Chats, Bookings, Favourites
     // For owners/hosts, show: Inquiries (received), Interested Buyers, Reservations
@@ -87,10 +90,6 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen>
       ),
       body: Column(
         children: [
-          _NavigationChips(
-            categories: _categories,
-            tabController: _tabController,
-          ),
           Expanded(
             child: TabBarView(
               controller: _tabController,
@@ -116,69 +115,6 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen>
     if (_tabController.indexIsChanging) return;
     final category = _categories[_tabController.index];
     ref.read(notificationListProvider.notifier).load(category);
-  }
-}
-
-class _NavigationChips extends StatelessWidget {
-  const _NavigationChips({
-    required this.categories,
-    required this.tabController,
-  });
-
-  final List<NotificationCategory> categories;
-  final TabController tabController;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: List.generate(categories.length, (index) {
-            final category = categories[index];
-            final isSelected = tabController.index == index;
-            final color = switch (category) {
-              NotificationCategory.inquiries => colorScheme.primary,
-              NotificationCategory.bookings => colorScheme.tertiary,
-              NotificationCategory.favorites => colorScheme.error,
-              NotificationCategory.reservations => colorScheme.secondary,
-            };
-
-            return Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: GestureDetector(
-                onTap: () {
-                  tabController.animateTo(index);
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? color
-                        : color.withAlpha((0.1 * 255).round()),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: color, width: isSelected ? 0 : 1),
-                  ),
-                  child: Text(
-                    category.label,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: isSelected ? colorScheme.onPrimary : color,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }),
-        ),
-      ),
-    );
   }
 }
 
@@ -218,16 +154,12 @@ class _NotificationListView extends ConsumerWidget {
                 ),
                 physics: const AlwaysScrollableScrollPhysics(),
                 itemBuilder: (_, index) =>
-                    _NotificationTile(item: items[index])
-                        .animate(delay: (index * 50).ms)
-                        .fade(duration: 400.ms)
-                        .slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad),
+                    _NotificationTile(item: items[index]),
                 separatorBuilder: (_, __) => const SizedBox(height: 12),
                 itemCount: items.length,
               );
             },
-            error: (error, _) =>
-                _ErrorState(message: error.toString(), category: category),
+            error: (error, _) => _ErrorState(category: category),
             loading: () => const _NotificationSkeletonList(),
           );
         },
@@ -312,215 +244,205 @@ class _NotificationTile extends ConsumerWidget {
             ).colorScheme.primary.withAlpha((0.05 * 255).round()),
       child: InkWell(
         onTap: () {
-        if ((item.category == NotificationCategory.bookings ||
-                item.category == NotificationCategory.reservations) &&
-            item.metadata != null) {
-          try {
-            final booking = Booking.fromJson(item.metadata!);
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => BookingDetailScreen(
-                  booking: booking,
-                  isHost: item.category == NotificationCategory.reservations,
-                ),
-              ),
-            );
-          } catch (e) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Could not open booking details: $e')),
-            );
-          }
-        } else if (item.category == NotificationCategory.inquiries &&
-            item.metadata != null) {
-          try {
-            final inquiryId = item.metadata!['inquiry_id'] as String?;
-            if (inquiryId != null) {
+          if ((item.category == NotificationCategory.bookings ||
+                  item.category == NotificationCategory.reservations) &&
+              item.metadata != null) {
+            try {
+              final booking = Booking.fromJson(item.metadata!);
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) =>
-                      ChatScreen(inquiryId: inquiryId, title: item.title),
+                  builder: (_) => BookingDetailScreen(
+                    booking: booking,
+                    isHost: item.category == NotificationCategory.reservations,
+                  ),
                 ),
               );
+            } catch (e) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Could not open booking details: $e')),
+              );
             }
-          } catch (e) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('Could not open chat: $e')));
-          }
-        } else if (item.category == NotificationCategory.favorites &&
-            item.relatedPropertyId != null) {
-          try {
-            // Try to deserialize the property from metadata to avoid re-fetching
-            Property? initialProperty;
-            if (item.metadata != null) {
-              try {
-                initialProperty = Property.fromJson(item.metadata!);
-              } catch (e) {
-                // If deserialization fails, we'll fetch it by ID
-                debugPrint('Could not deserialize property from metadata: $e');
+          } else if (item.category == NotificationCategory.inquiries &&
+              item.metadata != null) {
+            try {
+              final inquiryId = item.metadata!['inquiry_id'] as String?;
+              if (inquiryId != null) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ChatScreen(inquiryId: inquiryId, title: item.title),
+                  ),
+                );
               }
+            } catch (e) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Could not open chat: $e')),
+              );
             }
+          } else if (item.category == NotificationCategory.favorites &&
+              item.relatedPropertyId != null) {
+            try {
+              // Try to deserialize the property from metadata to avoid re-fetching
+              Property? initialProperty;
+              if (item.metadata != null) {
+                try {
+                  initialProperty = Property.fromJson(item.metadata!);
+                } catch (e) {
+                  // If deserialization fails, we'll fetch it by ID
+                  debugPrint(
+                    'Could not deserialize property from metadata: $e',
+                  );
+                }
+              }
 
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => PropertyDetailScreen(
-                  propertyId: item.relatedPropertyId!,
-                  initialProperty: initialProperty,
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PropertyDetailScreen(
+                    propertyId: item.relatedPropertyId!,
+                    initialProperty: initialProperty,
+                  ),
                 ),
-              ),
-            );
-          } catch (e) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Could not open property: $e')),
-            );
+              );
+            } catch (e) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Could not open property: $e')),
+              );
+            }
           }
-        }
-      },
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: accent.withAlpha((0.15 * 255).round()),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(switch (item.category) {
-                    NotificationCategory.favorites => Icons.favorite_outline,
-                    NotificationCategory.bookings => Icons.calendar_today,
-                    NotificationCategory.reservations =>
-                      Icons.bedroom_parent_outlined,
-                    _ => Icons.chat_bubble_outline,
-                  }, color: accent),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              item.title,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                          Text(
-                            formatter.format(item.createdAt),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        item.body,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      if (item.relatedPropertyId != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          'Property #${item.relatedPropertyId}',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.labelMedium?.copyWith(color: accent),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (isPendingReservation) ...[
-              const SizedBox(height: 16),
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        try {
-                          final bookingId =
-                              item.metadata?['public_id']?.toString() ??
-                              item.id;
-                          await ref
-                              .read(notificationListProvider.notifier)
-                              .rejectBooking(bookingId);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Booking rejected')),
-                            );
-                          }
-                        } catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Error: $e')),
-                            );
-                          }
-                        }
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.error,
-                        side: BorderSide(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                      child: const Text('Reject'),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: accent.withAlpha((0.15 * 255).round()),
+                      borderRadius: BorderRadius.circular(14),
                     ),
+                    child: Icon(switch (item.category) {
+                      NotificationCategory.favorites => Icons.favorite_outline,
+                      NotificationCategory.bookings => Icons.calendar_today,
+                      NotificationCategory.reservations =>
+                        Icons.bedroom_parent_outlined,
+                      _ => Icons.chat_bubble_outline,
+                    }, color: accent),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: ElevatedButton(
-                      onPressed: () async {
-                        try {
-                          final bookingId =
-                              item.metadata?['public_id']?.toString() ??
-                              item.id;
-                          await ref
-                              .read(notificationListProvider.notifier)
-                              .approveBooking(bookingId);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Booking approved')),
-                            );
-                          }
-                        } catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Error: $e')),
-                            );
-                          }
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.primary,
-                        foregroundColor: Theme.of(
-                          context,
-                        ).colorScheme.onPrimary,
-                      ),
-                      child: const Text('Approve'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.title,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          formatter.format(item.createdAt),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colorScheme.onSurfaceVariant),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          item.body,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
+              if (isPendingReservation) ...[
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          try {
+                            final bookingId =
+                                item.metadata?['public_id']?.toString() ??
+                                item.id;
+                            await ref
+                                .read(notificationListProvider.notifier)
+                                .rejectBooking(bookingId);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Booking rejected'),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Error: $e')),
+                              );
+                            }
+                          }
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                          side: BorderSide(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                        child: const Text('Reject'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          try {
+                            final bookingId =
+                                item.metadata?['public_id']?.toString() ??
+                                item.id;
+                            await ref
+                                .read(notificationListProvider.notifier)
+                                .approveBooking(bookingId);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Booking approved'),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Error: $e')),
+                              );
+                            }
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Theme.of(
+                            context,
+                          ).colorScheme.primary,
+                          foregroundColor: Theme.of(
+                            context,
+                          ).colorScheme.onPrimary,
+                        ),
+                        child: const Text('Approve'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
-          ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -528,97 +450,28 @@ class _NotificationTile extends ConsumerWidget {
 
 class _EmptyState extends StatelessWidget {
   const _EmptyState({required this.category});
-
   final NotificationCategory category;
-
   @override
-  Widget build(BuildContext context) {
-    final (icon, message) = switch (category) {
-      NotificationCategory.inquiries => (Icons.chat_outlined, 'No chats yet'),
-      NotificationCategory.bookings => (
-        Icons.calendar_today_outlined,
-        'No bookings yet',
-      ),
-      NotificationCategory.favorites => (
-        Icons.favorite_border,
-        'No favourite properties yet',
-      ),
-      NotificationCategory.reservations => (
-        Icons.bedroom_parent_outlined,
-        'No reservations received yet',
-      ),
-    };
-
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 80),
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 64,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              style: Theme.of(context).textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Keep exploring properties and conversations. Updates will show up here.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ).animate().fade(duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => MarketplaceStatusView(
+    icon: switch (category) {
+      NotificationCategory.inquiries => Icons.chat_outlined,
+      NotificationCategory.favorites => Icons.favorite_border,
+      _ => Icons.calendar_month_outlined,
+    },
+    title: 'No ${category.label.toLowerCase()} updates yet',
+    message: 'Updates about your conversations and listings will appear here.',
+  );
 }
 
 class _ErrorState extends ConsumerWidget {
-  const _ErrorState({required this.message, required this.category});
-
-  final String message;
+  const _ErrorState({required this.category});
   final NotificationCategory category;
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 80),
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        const Icon(Icons.error_outline, size: 64, color: AppColors.error),
-        const SizedBox(height: 16),
-        Text(
-          'Unable to load ${category.label.toLowerCase()}',
-          style: Theme.of(context).textTheme.titleMedium,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          message,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 16),
-        ElevatedButton(
-          onPressed: () {
-            ref
-                .read(notificationListProvider.notifier)
-                .load(category, force: true);
-          },
-          child: const Text('Retry'),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => MarketplaceStatusView(
+    icon: Icons.cloud_off_outlined,
+    title: 'Could not load ${category.label.toLowerCase()}',
+    message: 'Check your connection and try again.',
+    onRetry: () =>
+        ref.read(notificationListProvider.notifier).load(category, force: true),
+  );
 }

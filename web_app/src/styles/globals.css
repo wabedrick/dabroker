@@ -2027,3 +2027,12 @@ p { color: var(--color-text-muted); line-height: 1.7; }
 @media (min-width: 769px) {
   .property-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 }
+
+/* Auction details retain readable prices and bid controls on narrow screens. */
+.auction-detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 32px; align-items: start; }
+.auction-detail-sidebar { position: sticky; top: calc(var(--navbar-height) + 16px); min-width: 0; }
+.auction-detail-layout .stat-card { overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .auction-detail-layout { grid-template-columns: minmax(0, 1fr); }
+  .auction-detail-sidebar { position: static; }
+}

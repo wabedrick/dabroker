@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/core/utils/status_badge.dart';
@@ -44,7 +45,10 @@ class BookingDetailScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _confirmCancelBooking(BuildContext context, WidgetRef ref) async {
+  Future<void> _confirmCancelBooking(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -167,9 +171,13 @@ class BookingDetailScreen extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        booking.status == 'cancelled' || booking.status == 'rejected' ? '❌' : '✨',
-                        style: const TextStyle(fontSize: 32),
+                      Icon(
+                        booking.status == 'cancelled' ||
+                                booking.status == 'rejected'
+                            ? Icons.cancel_outlined
+                            : Icons.event_available_outlined,
+                        size: 32,
+                        color: statusColors.foreground,
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -178,15 +186,19 @@ class BookingDetailScreen extends ConsumerWidget {
                           children: [
                             Text(
                               booking.status.toUpperCase(),
-                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                color: statusColors.foreground,
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(
+                                    color: statusColors.foreground,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                             ),
                             if (booking.status == 'pending' && isHost)
                               const Padding(
                                 padding: EdgeInsets.only(top: 4.0),
-                                child: Text('Action Required', style: TextStyle(fontWeight: FontWeight.bold)),
+                                child: Text(
+                                  'Action Required',
+                                  style: TextStyle(fontWeight: FontWeight.bold),
+                                ),
                               ),
                           ],
                         ),
@@ -236,7 +248,9 @@ class BookingDetailScreen extends ConsumerWidget {
                     children: [
                       Text(
                         booking.lodging?.title ?? 'Unknown Property',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -332,9 +346,9 @@ class BookingDetailScreen extends ConsumerWidget {
                     : booking.lodging?.host?.name ?? 'Unknown',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              subtitle: isHost
+              subtitle: isHost && booking.user != null
                   ? Text(
-                      'Member since ${DateFormat.y().format(DateTime.now())}',
+                      'Member since ${DateFormat.y().format(booking.user!.createdAt)}',
                     )
                   : null, // Placeholder date
               trailing: IconButton(
@@ -344,71 +358,23 @@ class BookingDetailScreen extends ConsumerWidget {
             ),
             const Divider(height: 32),
 
-            // Payment Info
-            Text(
-              'Payment Details',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
+            ListingDetailSection(
+              title: 'Booking total',
+              child: ListingDetailFacts(
+                facts: [
+                  (
+                    label: 'Amount recorded for this booking',
+                    value: formatMoney(
+                      booking.totalPrice,
+                      booking.priceCurrency ?? booking.lodging?.currency,
+                      compact: false,
+                      fractionDigits: booking.totalPrice.remainder(1) == 0
+                          ? 0
+                          : 2,
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Base price',
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-                Text(
-                  formatMoney(
-                    booking.totalPrice / 1.10, // Assuming total includes 10% fee
-                    booking.lodging?.currency,
-                    fractionDigits: 2,
-                  ),
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Service fee (10%)',
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-                Text(
-                  formatMoney(
-                    (booking.totalPrice / 1.10) * 0.10,
-                    booking.lodging?.currency,
-                    fractionDigits: 2,
-                  ),
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-              ],
-            ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Divider(),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Total (USD)',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  formatMoney(
-                    booking.totalPrice,
-                    booking.lodging?.currency,
-                    fractionDigits: 2,
-                  ),
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                ),
-              ],
             ),
 
             const SizedBox(height: 24),
@@ -455,7 +421,9 @@ class BookingDetailScreen extends ConsumerWidget {
             ],
 
             // Guest Cancel Action
-            if (!isHost && (booking.status == 'pending' || booking.status == 'confirmed')) ...[
+            if (!isHost &&
+                (booking.status == 'pending' ||
+                    booking.status == 'confirmed')) ...[
               const SizedBox(height: 32),
               SizedBox(
                 width: double.infinity,

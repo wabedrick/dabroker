@@ -2,7 +2,7 @@ import api from '@/lib/axios';
 import type { Auction } from '@/types';
 
 export const auctionsApi = {
-  list: (params?: { page?: number }) =>
+  list: (params?: { page?: number; status?: 'all' | 'live' | 'upcoming' | 'ended' }) =>
     api.get<{ data: Auction[]; current_page: number; last_page: number }>('/auctions', { params }),
 
   show: (publicId: string) =>

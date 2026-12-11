@@ -49,6 +49,7 @@ abstract class Booking with _$Booking {
     @JsonKey(fromJson: _intFromJson) required int guestsCount,
     @JsonKey(fromJson: _nullableIntFromJson) int? roomsCount,
     @JsonKey(fromJson: _doubleFromJson) required double totalPrice,
+    String? priceCurrency,
     @JsonKey(fromJson: _nullableIntFromJson) int? availableRooms,
     required String status,
     String? notes,

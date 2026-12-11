@@ -14,23 +14,52 @@ class AuctionRepository {
 
   AuctionRepository(this._dio);
 
-  Future<List<Auction>> getAuctions({int page = 1}) async {
-    try {
-      final response = await _dio.get('/auctions', queryParameters: {'page': page});
-      final raw = response.data;
-      final List items;
-      if (raw is Map<String, dynamic> && raw['data'] is List) {
-        items = raw['data'] as List;
-      } else if (raw is List) {
-        items = raw;
-      } else {
-        items = const [];
-      }
+  Future<List<Auction>> getAuctions({int page = 1}) async =>
+      (await getAuctionPage(page: page)).items;
 
-      return items
-          .whereType<Map<String, dynamic>>()
-          .map((json) => Auction.fromJson(json))
-          .toList();
+  Future<AuctionPage> getAuctionPage({
+    int page = 1,
+    String status = 'all',
+    String? propertyId,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '/auctions',
+        queryParameters: {
+          'page': page,
+          'status': status,
+          if (propertyId != null) 'property': propertyId,
+        },
+      );
+      final raw = response.data;
+      final map = raw is Map ? Map<String, dynamic>.from(raw) : null;
+      final data = raw is List ? raw : map?['data'];
+      if (data is! List)
+        throw const FormatException('Invalid auction list response');
+      final meta = map?['meta'] is Map ? map!['meta'] as Map : map;
+      return AuctionPage(
+        items: data
+            .map(
+              (item) =>
+                  Auction.fromJson(Map<String, dynamic>.from(item as Map)),
+            )
+            .toList(),
+        page: (meta?['current_page'] as num?)?.toInt() ?? page,
+        lastPage: (meta?['last_page'] as num?)?.toInt() ?? page,
+      );
+    } catch (e) {
+      throw ApiErrorHandler.getErrorMessage(e);
+    }
+  }
+
+  Future<Auction> createAuction(Map<String, dynamic> data) async {
+    try {
+      final response = await _dio.post('/auctions', data: data);
+      return Auction.fromJson(
+        Map<String, dynamic>.from(
+          response.data['data'] is Map ? response.data['data'] : response.data,
+        ),
+      );
     } catch (e) {
       throw ApiErrorHandler.getErrorMessage(e);
     }
@@ -58,7 +87,7 @@ class AuctionRepository {
     try {
       final response = await _dio.post(
         '/auctions/$publicId/bid',
-        data: {'amount': amount},
+        data: {'amount': amount.toStringAsFixed(2)},
       );
       final raw = response.data;
       final Map<String, dynamic> data;
@@ -70,8 +99,32 @@ class AuctionRepository {
         throw 'Invalid bid response format';
       }
       return Bid.fromJson(data);
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      final minimum = data is Map
+          ? double.tryParse('${data['minimum_next_bid']}')
+          : null;
+      throw AuctionBidRejected(ApiErrorHandler.getErrorMessage(e), minimum);
     } catch (e) {
       throw ApiErrorHandler.getErrorMessage(e);
     }
   }
+}
+
+class AuctionPage {
+  const AuctionPage({
+    required this.items,
+    required this.page,
+    required this.lastPage,
+  });
+  final List<Auction> items;
+  final int page, lastPage;
+}
+
+class AuctionBidRejected implements Exception {
+  const AuctionBidRejected(this.message, this.minimum);
+  final String message;
+  final double? minimum;
+  @override
+  String toString() => message;
 }

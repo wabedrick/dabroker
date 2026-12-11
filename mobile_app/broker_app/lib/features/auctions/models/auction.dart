@@ -8,7 +8,9 @@ class BidUser {
 
   factory BidUser.fromJson(Map<String, dynamic> json) {
     return BidUser(
-      id: json['id'] is int ? json['id'] as int : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+      id: json['id'] is int
+          ? json['id'] as int
+          : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
       name: json['name']?.toString() ?? 'Bidder',
     );
   }
@@ -37,14 +39,22 @@ class Bid {
 
   factory Bid.fromJson(Map<String, dynamic> json) {
     return Bid(
-      id: json['id'] is int ? json['id'] as int : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+      id: json['id'] is int
+          ? json['id'] as int
+          : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
       publicId: json['public_id']?.toString() ?? json['id']?.toString() ?? '',
-      auctionId: json['auction_id'] is int ? json['auction_id'] as int : int.tryParse(json['auction_id']?.toString() ?? '0') ?? 0,
-      userId: json['user_id'] is int ? json['user_id'] as int : int.tryParse(json['user_id']?.toString() ?? '0') ?? 0,
+      auctionId: json['auction_id'] is int
+          ? json['auction_id'] as int
+          : int.tryParse(json['auction_id']?.toString() ?? '0') ?? 0,
+      userId: json['user_id'] is int
+          ? json['user_id'] as int
+          : int.tryParse(json['user_id']?.toString() ?? '0') ?? 0,
       amount: (json['amount'] is num)
           ? (json['amount'] as num).toDouble()
           : double.tryParse(json['amount']?.toString() ?? '0') ?? 0.0,
-      createdAt: DateTime.tryParse(json['created_at']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
+      createdAt:
+          DateTime.tryParse(json['created_at']?.toString() ?? '')?.toLocal() ??
+          DateTime.now(),
       user: json['user'] != null && json['user'] is Map<String, dynamic>
           ? BidUser.fromJson(json['user'] as Map<String, dynamic>)
           : null,
@@ -78,6 +88,11 @@ class Auction {
   final Bid? highestBid;
   final List<Bid> bids;
   final DateTime createdAt;
+  final int? bidCount;
+  final double? serverMinimumNextBid;
+  final double? serverBidIncrement;
+  final String? auctionCurrency;
+  final Duration serverClockOffset;
 
   const Auction({
     required this.id,
@@ -95,43 +110,43 @@ class Auction {
     this.highestBid,
     this.bids = const [],
     required this.createdAt,
+    this.bidCount,
+    this.serverMinimumNextBid,
+    this.serverBidIncrement,
+    this.auctionCurrency,
+    this.serverClockOffset = Duration.zero,
   });
 
-  bool get isEnded {
-    final now = DateTime.now();
-    return status == 'ended' || status == 'cancelled' || endTime.isBefore(now);
-  }
+  DateTime get serverNow => DateTime.now().add(serverClockOffset);
+  int get totalBids => bidCount ?? bids.length;
+  double get bidIncrement =>
+      serverBidIncrement ?? (currency.toUpperCase() == 'UGX' ? 1000 : 1);
 
-  bool get isUpcoming {
-    final now = DateTime.now();
-    return status == 'scheduled' || startTime.isAfter(now);
-  }
-
-  bool get isLive {
-    return !isEnded && !isUpcoming && (status == 'active' || status == 'scheduled');
-  }
-
+  bool get isEnded =>
+      const {'ended', 'completed', 'unsold', 'cancelled'}.contains(status) ||
+      !endTime.isAfter(serverNow);
+  bool get isUpcoming =>
+      !isEnded &&
+      startTime.isAfter(serverNow) &&
+      const {'scheduled', 'active'}.contains(status);
+  bool get isLive =>
+      !isEnded && !isUpcoming && const {'active', 'scheduled'}.contains(status);
   Duration get timeRemaining {
-    final now = DateTime.now();
-    if (isUpcoming) {
-      return startTime.difference(now);
-    }
-    if (endTime.isAfter(now)) {
-      return endTime.difference(now);
-    }
-    return Duration.zero;
+    final remaining = (isUpcoming ? startTime : endTime).difference(serverNow);
+    return remaining.isNegative ? Duration.zero : remaining;
   }
 
   double get currentEffectivePrice {
-    return currentPrice ?? highestBid?.amount ?? startingPrice;
+    var value = startingPrice;
+    for (final price in [currentPrice, highestBid?.amount]) {
+      if (price != null && price > value) value = price;
+    }
+    return value;
   }
 
-  double get minimumNextBid {
-    // Standard increment: 1 unit or 1000 UGX
-    return currentEffectivePrice + 1000.0;
-  }
-
-  String get currency => property?.currency ?? 'UGX';
+  double get minimumNextBid =>
+      serverMinimumNextBid ?? currentEffectivePrice + bidIncrement;
+  String get currency => auctionCurrency ?? property?.currency ?? 'UGX';
 
   factory Auction.fromJson(Map<String, dynamic> json) {
     Property? prop;
@@ -144,7 +159,8 @@ class Auction {
     }
 
     Bid? highBid;
-    if (json['highest_bid'] != null && json['highest_bid'] is Map<String, dynamic>) {
+    if (json['highest_bid'] != null &&
+        json['highest_bid'] is Map<String, dynamic>) {
       try {
         highBid = Bid.fromJson(json['highest_bid'] as Map<String, dynamic>);
       } catch (_) {
@@ -167,31 +183,50 @@ class Auction {
     }
 
     return Auction(
-      id: json['id'] is int ? json['id'] as int : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+      id: json['id'] is int
+          ? json['id'] as int
+          : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
       publicId: json['public_id']?.toString() ?? json['id']?.toString() ?? '',
-      propertyId: json['property_id'] is int ? json['property_id'] as int : int.tryParse(json['property_id']?.toString() ?? '0') ?? 0,
-      sellerId: json['seller_id'] is int ? json['seller_id'] as int : int.tryParse(json['seller_id']?.toString() ?? '0') ?? 0,
-      startTime: DateTime.tryParse(json['start_time']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
-      endTime: DateTime.tryParse(json['end_time']?.toString() ?? '')?.toLocal() ?? DateTime.now().add(const Duration(days: 7)),
+      propertyId: json['property_id'] is int
+          ? json['property_id'] as int
+          : int.tryParse(json['property_id']?.toString() ?? '0') ?? 0,
+      sellerId: json['seller_id'] is int
+          ? json['seller_id'] as int
+          : int.tryParse(json['seller_id']?.toString() ?? '0') ?? 0,
+      startTime: DateTime.parse(json['start_time'].toString()).toLocal(),
+      endTime: DateTime.parse(json['end_time'].toString()).toLocal(),
       startingPrice: (json['starting_price'] is num)
           ? (json['starting_price'] as num).toDouble()
           : double.tryParse(json['starting_price']?.toString() ?? '0') ?? 0.0,
       reservePrice: json['reserve_price'] != null
           ? (json['reserve_price'] is num
-              ? (json['reserve_price'] as num).toDouble()
-              : double.tryParse(json['reserve_price'].toString()))
+                ? (json['reserve_price'] as num).toDouble()
+                : double.tryParse(json['reserve_price'].toString()))
           : null,
       currentPrice: json['current_price'] != null
           ? (json['current_price'] is num
-              ? (json['current_price'] as num).toDouble()
-              : double.tryParse(json['current_price'].toString()))
+                ? (json['current_price'] as num).toDouble()
+                : double.tryParse(json['current_price'].toString()))
           : null,
       status: json['status']?.toString() ?? 'active',
-      winningBidId: json['winning_bid_id'] is int ? json['winning_bid_id'] as int : int.tryParse(json['winning_bid_id']?.toString() ?? ''),
+      winningBidId: json['winning_bid_id'] is int
+          ? json['winning_bid_id'] as int
+          : int.tryParse(json['winning_bid_id']?.toString() ?? ''),
       property: prop,
       highestBid: highBid,
       bids: parsedBids,
-      createdAt: DateTime.tryParse(json['created_at']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
+      bidCount: int.tryParse('${json['bid_count']}'),
+      serverMinimumNextBid: double.tryParse('${json['minimum_next_bid']}'),
+      serverBidIncrement: double.tryParse('${json['bid_increment']}'),
+      auctionCurrency: json['currency']?.toString(),
+      serverClockOffset:
+          DateTime.tryParse(
+            '${json['server_time']}',
+          )?.difference(DateTime.now()) ??
+          Duration.zero,
+      createdAt:
+          DateTime.tryParse(json['created_at']?.toString() ?? '')?.toLocal() ??
+          DateTime.now(),
     );
   }
 }

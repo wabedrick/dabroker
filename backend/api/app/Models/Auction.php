@@ -38,6 +38,28 @@ class Auction extends Model
         });
     }
 
+    public function bidIncrement(): string
+    {
+        return strtoupper($this->property?->currency ?? 'UGX') === 'UGX' ? '1000.00' : '1.00';
+    }
+
+    public function effectivePrice(): string
+    {
+        $price = (string) $this->starting_price;
+        foreach ([$this->current_price, $this->highestBid?->amount] as $value) {
+            if ($value !== null && bccomp((string) $value, $price, 2) > 0) {
+                $price = (string) $value;
+            }
+        }
+
+        return $price;
+    }
+
+    public function minimumNextBid(): string
+    {
+        return bcadd($this->effectivePrice(), $this->bidIncrement(), 2);
+    }
+
     public function property()
     {
         return $this->belongsTo(Property::class);

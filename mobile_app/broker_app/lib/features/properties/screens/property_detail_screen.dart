@@ -1,3 +1,5 @@
+import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
+import 'package:broker_app/features/auctions/screens/create_auction_screen.dart';
 import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/features/properties/models/property_amenities.dart';
@@ -107,6 +109,13 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
 
   Future<void> _manageProperty(String action, Property property) async {
     switch (action) {
+      case 'auction':
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => CreateAuctionScreen(property: property),
+          ),
+        );
+        break;
       case 'boost':
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -207,6 +216,13 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
             onSelected: (value) => _manageProperty(value, property),
             itemBuilder: (_) => [
               if (isOwner) ...[
+                PopupMenuItem(
+                  value: 'auction',
+                  enabled:
+                      property.status == 'approved' &&
+                      property.isAvailable != false,
+                  child: const Text('Schedule auction'),
+                ),
                 const PopupMenuItem(
                   value: 'boost',
                   child: Text('Included property boost'),
@@ -464,6 +480,41 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                             ),
                           ],
 
+                          ListingDetailSection(
+                            title: 'Auctions',
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Text(
+                                  'View upcoming, live and past auctions for this property.',
+                                ),
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => AuctionListScreen(
+                                        propertyId: property.id,
+                                      ),
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.gavel_outlined),
+                                  label: const Text('View property auctions'),
+                                ),
+                                if (isOwner)
+                                  FilledButton(
+                                    onPressed:
+                                        property.status == 'approved' &&
+                                            property.isAvailable != false
+                                        ? () => _manageProperty(
+                                            'auction',
+                                            property,
+                                          )
+                                        : null,
+                                    child: const Text('Schedule auction'),
+                                  ),
+                              ],
+                            ),
+                          ),
                           VirtualTourSection(
                             videoUrl: property.videoUrl,
                             virtualTourUrl: property.virtualTourUrl,

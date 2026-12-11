@@ -71,6 +71,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _syncSearchField(state.params.search ?? '');
 
     final actions = <Widget>[
+      IconButton(
+        tooltip: 'Browse auctions',
+        icon: const Icon(Icons.gavel_outlined),
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const AuctionListScreen()),
+        ),
+      ),
       Consumer(
         builder: (context, ref, child) {
           final locState = ref.watch(locationProvider);

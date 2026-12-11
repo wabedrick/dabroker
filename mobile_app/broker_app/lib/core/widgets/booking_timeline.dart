@@ -31,6 +31,7 @@ class BookingTimeline extends StatelessWidget {
         case 'pending':
           currentIndex = 0;
           break;
+        case 'confirmed':
         case 'approved':
           currentIndex = 1;
           break;

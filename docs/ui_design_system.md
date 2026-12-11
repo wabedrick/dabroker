@@ -14,6 +14,7 @@ The existing Flutter typography pairs DM Sans for body/UI text with DM Serif Dis
 - Headers are compact and float back into view. Search scrolls away; category chips stay pinned and scroll horizontally.
 - Properties use All, For rent and For sale, with asset types in Filters. Lodgings use accommodation categories and exclude hostels/apartments.
 - Both feeds use a floating Map pill. Owner creation tools remain in Profile’s management screens.
+- Main navigation includes Properties, Lodgings, Auctions and Profile. Auctions also remain reachable from Properties and each property’s detail screen. See [auctions_restoration.md](auctions_restoration.md) for behavior and deployment.
 
 ## Cards and controls
 

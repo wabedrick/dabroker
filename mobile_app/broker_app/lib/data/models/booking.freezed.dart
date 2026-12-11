@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Booking {
 
-@JsonKey(fromJson: _intFromJson) int get id; String get publicId;@JsonKey(fromJson: _intFromJson) int get userId;@JsonKey(fromJson: _intFromJson) int get lodgingId; DateTime get checkIn; DateTime get checkOut;@JsonKey(fromJson: _intFromJson) int get guestsCount;@JsonKey(fromJson: _nullableIntFromJson) int? get roomsCount;@JsonKey(fromJson: _doubleFromJson) double get totalPrice;@JsonKey(fromJson: _nullableIntFromJson) int? get availableRooms; String get status; String? get notes; Lodging? get lodging; User? get user; DateTime? get createdAt; DateTime? get updatedAt;
+@JsonKey(fromJson: _intFromJson) int get id; String get publicId;@JsonKey(fromJson: _intFromJson) int get userId;@JsonKey(fromJson: _intFromJson) int get lodgingId; DateTime get checkIn; DateTime get checkOut;@JsonKey(fromJson: _intFromJson) int get guestsCount;@JsonKey(fromJson: _nullableIntFromJson) int? get roomsCount;@JsonKey(fromJson: _doubleFromJson) double get totalPrice; String? get priceCurrency;@JsonKey(fromJson: _nullableIntFromJson) int? get availableRooms; String get status; String? get notes; Lodging? get lodging; User? get user; DateTime? get createdAt; DateTime? get updatedAt;
 /// Create a copy of Booking
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +28,16 @@ $BookingCopyWith<Booking> get copyWith => _$BookingCopyWithImpl<Booking>(this as
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Booking&&(identical(other.id, id) || other.id == id)&&(identical(other.publicId, publicId) || other.publicId == publicId)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.lodgingId, lodgingId) || other.lodgingId == lodgingId)&&(identical(other.checkIn, checkIn) || other.checkIn == checkIn)&&(identical(other.checkOut, checkOut) || other.checkOut == checkOut)&&(identical(other.guestsCount, guestsCount) || other.guestsCount == guestsCount)&&(identical(other.roomsCount, roomsCount) || other.roomsCount == roomsCount)&&(identical(other.totalPrice, totalPrice) || other.totalPrice == totalPrice)&&(identical(other.availableRooms, availableRooms) || other.availableRooms == availableRooms)&&(identical(other.status, status) || other.status == status)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.lodging, lodging) || other.lodging == lodging)&&(identical(other.user, user) || other.user == user)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Booking&&(identical(other.id, id) || other.id == id)&&(identical(other.publicId, publicId) || other.publicId == publicId)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.lodgingId, lodgingId) || other.lodgingId == lodgingId)&&(identical(other.checkIn, checkIn) || other.checkIn == checkIn)&&(identical(other.checkOut, checkOut) || other.checkOut == checkOut)&&(identical(other.guestsCount, guestsCount) || other.guestsCount == guestsCount)&&(identical(other.roomsCount, roomsCount) || other.roomsCount == roomsCount)&&(identical(other.totalPrice, totalPrice) || other.totalPrice == totalPrice)&&(identical(other.priceCurrency, priceCurrency) || other.priceCurrency == priceCurrency)&&(identical(other.availableRooms, availableRooms) || other.availableRooms == availableRooms)&&(identical(other.status, status) || other.status == status)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.lodging, lodging) || other.lodging == lodging)&&(identical(other.user, user) || other.user == user)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,publicId,userId,lodgingId,checkIn,checkOut,guestsCount,roomsCount,totalPrice,availableRooms,status,notes,lodging,user,createdAt,updatedAt);
+int get hashCode => Object.hash(runtimeType,id,publicId,userId,lodgingId,checkIn,checkOut,guestsCount,roomsCount,totalPrice,priceCurrency,availableRooms,status,notes,lodging,user,createdAt,updatedAt);
 
 @override
 String toString() {
-  return 'Booking(id: $id, publicId: $publicId, userId: $userId, lodgingId: $lodgingId, checkIn: $checkIn, checkOut: $checkOut, guestsCount: $guestsCount, roomsCount: $roomsCount, totalPrice: $totalPrice, availableRooms: $availableRooms, status: $status, notes: $notes, lodging: $lodging, user: $user, createdAt: $createdAt, updatedAt: $updatedAt)';
+  return 'Booking(id: $id, publicId: $publicId, userId: $userId, lodgingId: $lodgingId, checkIn: $checkIn, checkOut: $checkOut, guestsCount: $guestsCount, roomsCount: $roomsCount, totalPrice: $totalPrice, priceCurrency: $priceCurrency, availableRooms: $availableRooms, status: $status, notes: $notes, lodging: $lodging, user: $user, createdAt: $createdAt, updatedAt: $updatedAt)';
 }
 
 
@@ -48,7 +48,7 @@ abstract mixin class $BookingCopyWith<$Res>  {
   factory $BookingCopyWith(Booking value, $Res Function(Booking) _then) = _$BookingCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(fromJson: _intFromJson) int id, String publicId,@JsonKey(fromJson: _intFromJson) int userId,@JsonKey(fromJson: _intFromJson) int lodgingId, DateTime checkIn, DateTime checkOut,@JsonKey(fromJson: _intFromJson) int guestsCount,@JsonKey(fromJson: _nullableIntFromJson) int? roomsCount,@JsonKey(fromJson: _doubleFromJson) double totalPrice,@JsonKey(fromJson: _nullableIntFromJson) int? availableRooms, String status, String? notes, Lodging? lodging, User? user, DateTime? createdAt, DateTime? updatedAt
+@JsonKey(fromJson: _intFromJson) int id, String publicId,@JsonKey(fromJson: _intFromJson) int userId,@JsonKey(fromJson: _intFromJson) int lodgingId, DateTime checkIn, DateTime checkOut,@JsonKey(fromJson: _intFromJson) int guestsCount,@JsonKey(fromJson: _nullableIntFromJson) int? roomsCount,@JsonKey(fromJson: _doubleFromJson) double totalPrice, String? priceCurrency,@JsonKey(fromJson: _nullableIntFromJson) int? availableRooms, String status, String? notes, Lodging? lodging, User? user, DateTime? createdAt, DateTime? updatedAt
 });
 
 
@@ -65,7 +65,7 @@ class _$BookingCopyWithImpl<$Res>
 
 /// Create a copy of Booking
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? publicId = null,Object? userId = null,Object? lodgingId = null,Object? checkIn = null,Object? checkOut = null,Object? guestsCount = null,Object? roomsCount = freezed,Object? totalPrice = null,Object? availableRooms = freezed,Object? status = null,Object? notes = freezed,Object? lodging = freezed,Object? user = freezed,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? publicId = null,Object? userId = null,Object? lodgingId = null,Object? checkIn = null,Object? checkOut = null,Object? guestsCount = null,Object? roomsCount = freezed,Object? totalPrice = null,Object? priceCurrency = freezed,Object? availableRooms = freezed,Object? status = null,Object? notes = freezed,Object? lodging = freezed,Object? user = freezed,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,publicId: null == publicId ? _self.publicId : publicId // ignore: cast_nullable_to_non_nullable
@@ -76,7 +76,8 @@ as DateTime,checkOut: null == checkOut ? _self.checkOut : checkOut // ignore: ca
 as DateTime,guestsCount: null == guestsCount ? _self.guestsCount : guestsCount // ignore: cast_nullable_to_non_nullable
 as int,roomsCount: freezed == roomsCount ? _self.roomsCount : roomsCount // ignore: cast_nullable_to_non_nullable
 as int?,totalPrice: null == totalPrice ? _self.totalPrice : totalPrice // ignore: cast_nullable_to_non_nullable
-as double,availableRooms: freezed == availableRooms ? _self.availableRooms : availableRooms // ignore: cast_nullable_to_non_nullable
+as double,priceCurrency: freezed == priceCurrency ? _self.priceCurrency : priceCurrency // ignore: cast_nullable_to_non_nullable
+as String?,availableRooms: freezed == availableRooms ? _self.availableRooms : availableRooms // ignore: cast_nullable_to_non_nullable
 as int?,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as String,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
 as String?,lodging: freezed == lodging ? _self.lodging : lodging // ignore: cast_nullable_to_non_nullable
@@ -192,10 +193,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(fromJson: _intFromJson)  int id,  String publicId, @JsonKey(fromJson: _intFromJson)  int userId, @JsonKey(fromJson: _intFromJson)  int lodgingId,  DateTime checkIn,  DateTime checkOut, @JsonKey(fromJson: _intFromJson)  int guestsCount, @JsonKey(fromJson: _nullableIntFromJson)  int? roomsCount, @JsonKey(fromJson: _doubleFromJson)  double totalPrice, @JsonKey(fromJson: _nullableIntFromJson)  int? availableRooms,  String status,  String? notes,  Lodging? lodging,  User? user,  DateTime? createdAt,  DateTime? updatedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(fromJson: _intFromJson)  int id,  String publicId, @JsonKey(fromJson: _intFromJson)  int userId, @JsonKey(fromJson: _intFromJson)  int lodgingId,  DateTime checkIn,  DateTime checkOut, @JsonKey(fromJson: _intFromJson)  int guestsCount, @JsonKey(fromJson: _nullableIntFromJson)  int? roomsCount, @JsonKey(fromJson: _doubleFromJson)  double totalPrice,  String? priceCurrency, @JsonKey(fromJson: _nullableIntFromJson)  int? availableRooms,  String status,  String? notes,  Lodging? lodging,  User? user,  DateTime? createdAt,  DateTime? updatedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Booking() when $default != null:
-return $default(_that.id,_that.publicId,_that.userId,_that.lodgingId,_that.checkIn,_that.checkOut,_that.guestsCount,_that.roomsCount,_that.totalPrice,_that.availableRooms,_that.status,_that.notes,_that.lodging,_that.user,_that.createdAt,_that.updatedAt);case _:
+return $default(_that.id,_that.publicId,_that.userId,_that.lodgingId,_that.checkIn,_that.checkOut,_that.guestsCount,_that.roomsCount,_that.totalPrice,_that.priceCurrency,_that.availableRooms,_that.status,_that.notes,_that.lodging,_that.user,_that.createdAt,_that.updatedAt);case _:
   return orElse();
 
 }
@@ -213,10 +214,10 @@ return $default(_that.id,_that.publicId,_that.userId,_that.lodgingId,_that.check
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(fromJson: _intFromJson)  int id,  String publicId, @JsonKey(fromJson: _intFromJson)  int userId, @JsonKey(fromJson: _intFromJson)  int lodgingId,  DateTime checkIn,  DateTime checkOut, @JsonKey(fromJson: _intFromJson)  int guestsCount, @JsonKey(fromJson: _nullableIntFromJson)  int? roomsCount, @JsonKey(fromJson: _doubleFromJson)  double totalPrice, @JsonKey(fromJson: _nullableIntFromJson)  int? availableRooms,  String status,  String? notes,  Lodging? lodging,  User? user,  DateTime? createdAt,  DateTime? updatedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(fromJson: _intFromJson)  int id,  String publicId, @JsonKey(fromJson: _intFromJson)  int userId, @JsonKey(fromJson: _intFromJson)  int lodgingId,  DateTime checkIn,  DateTime checkOut, @JsonKey(fromJson: _intFromJson)  int guestsCount, @JsonKey(fromJson: _nullableIntFromJson)  int? roomsCount, @JsonKey(fromJson: _doubleFromJson)  double totalPrice,  String? priceCurrency, @JsonKey(fromJson: _nullableIntFromJson)  int? availableRooms,  String status,  String? notes,  Lodging? lodging,  User? user,  DateTime? createdAt,  DateTime? updatedAt)  $default,) {final _that = this;
 switch (_that) {
 case _Booking():
-return $default(_that.id,_that.publicId,_that.userId,_that.lodgingId,_that.checkIn,_that.checkOut,_that.guestsCount,_that.roomsCount,_that.totalPrice,_that.availableRooms,_that.status,_that.notes,_that.lodging,_that.user,_that.createdAt,_that.updatedAt);case _:
+return $default(_that.id,_that.publicId,_that.userId,_that.lodgingId,_that.checkIn,_that.checkOut,_that.guestsCount,_that.roomsCount,_that.totalPrice,_that.priceCurrency,_that.availableRooms,_that.status,_that.notes,_that.lodging,_that.user,_that.createdAt,_that.updatedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -233,10 +234,10 @@ return $default(_that.id,_that.publicId,_that.userId,_that.lodgingId,_that.check
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(fromJson: _intFromJson)  int id,  String publicId, @JsonKey(fromJson: _intFromJson)  int userId, @JsonKey(fromJson: _intFromJson)  int lodgingId,  DateTime checkIn,  DateTime checkOut, @JsonKey(fromJson: _intFromJson)  int guestsCount, @JsonKey(fromJson: _nullableIntFromJson)  int? roomsCount, @JsonKey(fromJson: _doubleFromJson)  double totalPrice, @JsonKey(fromJson: _nullableIntFromJson)  int? availableRooms,  String status,  String? notes,  Lodging? lodging,  User? user,  DateTime? createdAt,  DateTime? updatedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(fromJson: _intFromJson)  int id,  String publicId, @JsonKey(fromJson: _intFromJson)  int userId, @JsonKey(fromJson: _intFromJson)  int lodgingId,  DateTime checkIn,  DateTime checkOut, @JsonKey(fromJson: _intFromJson)  int guestsCount, @JsonKey(fromJson: _nullableIntFromJson)  int? roomsCount, @JsonKey(fromJson: _doubleFromJson)  double totalPrice,  String? priceCurrency, @JsonKey(fromJson: _nullableIntFromJson)  int? availableRooms,  String status,  String? notes,  Lodging? lodging,  User? user,  DateTime? createdAt,  DateTime? updatedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _Booking() when $default != null:
-return $default(_that.id,_that.publicId,_that.userId,_that.lodgingId,_that.checkIn,_that.checkOut,_that.guestsCount,_that.roomsCount,_that.totalPrice,_that.availableRooms,_that.status,_that.notes,_that.lodging,_that.user,_that.createdAt,_that.updatedAt);case _:
+return $default(_that.id,_that.publicId,_that.userId,_that.lodgingId,_that.checkIn,_that.checkOut,_that.guestsCount,_that.roomsCount,_that.totalPrice,_that.priceCurrency,_that.availableRooms,_that.status,_that.notes,_that.lodging,_that.user,_that.createdAt,_that.updatedAt);case _:
   return null;
 
 }
@@ -248,7 +249,7 @@ return $default(_that.id,_that.publicId,_that.userId,_that.lodgingId,_that.check
 
 @JsonSerializable(fieldRename: FieldRename.snake, explicitToJson: true)
 class _Booking implements Booking {
-  const _Booking({@JsonKey(fromJson: _intFromJson) required this.id, required this.publicId, @JsonKey(fromJson: _intFromJson) required this.userId, @JsonKey(fromJson: _intFromJson) required this.lodgingId, required this.checkIn, required this.checkOut, @JsonKey(fromJson: _intFromJson) required this.guestsCount, @JsonKey(fromJson: _nullableIntFromJson) this.roomsCount, @JsonKey(fromJson: _doubleFromJson) required this.totalPrice, @JsonKey(fromJson: _nullableIntFromJson) this.availableRooms, required this.status, this.notes, this.lodging, this.user, this.createdAt, this.updatedAt});
+  const _Booking({@JsonKey(fromJson: _intFromJson) required this.id, required this.publicId, @JsonKey(fromJson: _intFromJson) required this.userId, @JsonKey(fromJson: _intFromJson) required this.lodgingId, required this.checkIn, required this.checkOut, @JsonKey(fromJson: _intFromJson) required this.guestsCount, @JsonKey(fromJson: _nullableIntFromJson) this.roomsCount, @JsonKey(fromJson: _doubleFromJson) required this.totalPrice, this.priceCurrency, @JsonKey(fromJson: _nullableIntFromJson) this.availableRooms, required this.status, this.notes, this.lodging, this.user, this.createdAt, this.updatedAt});
   factory _Booking.fromJson(Map<String, dynamic> json) => _$BookingFromJson(json);
 
 @override@JsonKey(fromJson: _intFromJson) final  int id;
@@ -260,6 +261,7 @@ class _Booking implements Booking {
 @override@JsonKey(fromJson: _intFromJson) final  int guestsCount;
 @override@JsonKey(fromJson: _nullableIntFromJson) final  int? roomsCount;
 @override@JsonKey(fromJson: _doubleFromJson) final  double totalPrice;
+@override final  String? priceCurrency;
 @override@JsonKey(fromJson: _nullableIntFromJson) final  int? availableRooms;
 @override final  String status;
 @override final  String? notes;
@@ -281,16 +283,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Booking&&(identical(other.id, id) || other.id == id)&&(identical(other.publicId, publicId) || other.publicId == publicId)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.lodgingId, lodgingId) || other.lodgingId == lodgingId)&&(identical(other.checkIn, checkIn) || other.checkIn == checkIn)&&(identical(other.checkOut, checkOut) || other.checkOut == checkOut)&&(identical(other.guestsCount, guestsCount) || other.guestsCount == guestsCount)&&(identical(other.roomsCount, roomsCount) || other.roomsCount == roomsCount)&&(identical(other.totalPrice, totalPrice) || other.totalPrice == totalPrice)&&(identical(other.availableRooms, availableRooms) || other.availableRooms == availableRooms)&&(identical(other.status, status) || other.status == status)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.lodging, lodging) || other.lodging == lodging)&&(identical(other.user, user) || other.user == user)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Booking&&(identical(other.id, id) || other.id == id)&&(identical(other.publicId, publicId) || other.publicId == publicId)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.lodgingId, lodgingId) || other.lodgingId == lodgingId)&&(identical(other.checkIn, checkIn) || other.checkIn == checkIn)&&(identical(other.checkOut, checkOut) || other.checkOut == checkOut)&&(identical(other.guestsCount, guestsCount) || other.guestsCount == guestsCount)&&(identical(other.roomsCount, roomsCount) || other.roomsCount == roomsCount)&&(identical(other.totalPrice, totalPrice) || other.totalPrice == totalPrice)&&(identical(other.priceCurrency, priceCurrency) || other.priceCurrency == priceCurrency)&&(identical(other.availableRooms, availableRooms) || other.availableRooms == availableRooms)&&(identical(other.status, status) || other.status == status)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.lodging, lodging) || other.lodging == lodging)&&(identical(other.user, user) || other.user == user)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,publicId,userId,lodgingId,checkIn,checkOut,guestsCount,roomsCount,totalPrice,availableRooms,status,notes,lodging,user,createdAt,updatedAt);
+int get hashCode => Object.hash(runtimeType,id,publicId,userId,lodgingId,checkIn,checkOut,guestsCount,roomsCount,totalPrice,priceCurrency,availableRooms,status,notes,lodging,user,createdAt,updatedAt);
 
 @override
 String toString() {
-  return 'Booking(id: $id, publicId: $publicId, userId: $userId, lodgingId: $lodgingId, checkIn: $checkIn, checkOut: $checkOut, guestsCount: $guestsCount, roomsCount: $roomsCount, totalPrice: $totalPrice, availableRooms: $availableRooms, status: $status, notes: $notes, lodging: $lodging, user: $user, createdAt: $createdAt, updatedAt: $updatedAt)';
+  return 'Booking(id: $id, publicId: $publicId, userId: $userId, lodgingId: $lodgingId, checkIn: $checkIn, checkOut: $checkOut, guestsCount: $guestsCount, roomsCount: $roomsCount, totalPrice: $totalPrice, priceCurrency: $priceCurrency, availableRooms: $availableRooms, status: $status, notes: $notes, lodging: $lodging, user: $user, createdAt: $createdAt, updatedAt: $updatedAt)';
 }
 
 
@@ -301,7 +303,7 @@ abstract mixin class _$BookingCopyWith<$Res> implements $BookingCopyWith<$Res> {
   factory _$BookingCopyWith(_Booking value, $Res Function(_Booking) _then) = __$BookingCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(fromJson: _intFromJson) int id, String publicId,@JsonKey(fromJson: _intFromJson) int userId,@JsonKey(fromJson: _intFromJson) int lodgingId, DateTime checkIn, DateTime checkOut,@JsonKey(fromJson: _intFromJson) int guestsCount,@JsonKey(fromJson: _nullableIntFromJson) int? roomsCount,@JsonKey(fromJson: _doubleFromJson) double totalPrice,@JsonKey(fromJson: _nullableIntFromJson) int? availableRooms, String status, String? notes, Lodging? lodging, User? user, DateTime? createdAt, DateTime? updatedAt
+@JsonKey(fromJson: _intFromJson) int id, String publicId,@JsonKey(fromJson: _intFromJson) int userId,@JsonKey(fromJson: _intFromJson) int lodgingId, DateTime checkIn, DateTime checkOut,@JsonKey(fromJson: _intFromJson) int guestsCount,@JsonKey(fromJson: _nullableIntFromJson) int? roomsCount,@JsonKey(fromJson: _doubleFromJson) double totalPrice, String? priceCurrency,@JsonKey(fromJson: _nullableIntFromJson) int? availableRooms, String status, String? notes, Lodging? lodging, User? user, DateTime? createdAt, DateTime? updatedAt
 });
 
 
@@ -318,7 +320,7 @@ class __$BookingCopyWithImpl<$Res>
 
 /// Create a copy of Booking
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? publicId = null,Object? userId = null,Object? lodgingId = null,Object? checkIn = null,Object? checkOut = null,Object? guestsCount = null,Object? roomsCount = freezed,Object? totalPrice = null,Object? availableRooms = freezed,Object? status = null,Object? notes = freezed,Object? lodging = freezed,Object? user = freezed,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? publicId = null,Object? userId = null,Object? lodgingId = null,Object? checkIn = null,Object? checkOut = null,Object? guestsCount = null,Object? roomsCount = freezed,Object? totalPrice = null,Object? priceCurrency = freezed,Object? availableRooms = freezed,Object? status = null,Object? notes = freezed,Object? lodging = freezed,Object? user = freezed,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
   return _then(_Booking(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,publicId: null == publicId ? _self.publicId : publicId // ignore: cast_nullable_to_non_nullable
@@ -329,7 +331,8 @@ as DateTime,checkOut: null == checkOut ? _self.checkOut : checkOut // ignore: ca
 as DateTime,guestsCount: null == guestsCount ? _self.guestsCount : guestsCount // ignore: cast_nullable_to_non_nullable
 as int,roomsCount: freezed == roomsCount ? _self.roomsCount : roomsCount // ignore: cast_nullable_to_non_nullable
 as int?,totalPrice: null == totalPrice ? _self.totalPrice : totalPrice // ignore: cast_nullable_to_non_nullable
-as double,availableRooms: freezed == availableRooms ? _self.availableRooms : availableRooms // ignore: cast_nullable_to_non_nullable
+as double,priceCurrency: freezed == priceCurrency ? _self.priceCurrency : priceCurrency // ignore: cast_nullable_to_non_nullable
+as String?,availableRooms: freezed == availableRooms ? _self.availableRooms : availableRooms // ignore: cast_nullable_to_non_nullable
 as int?,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as String,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
 as String?,lodging: freezed == lodging ? _self.lodging : lodging // ignore: cast_nullable_to_non_nullable

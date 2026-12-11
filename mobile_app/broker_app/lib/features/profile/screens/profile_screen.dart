@@ -1,3 +1,4 @@
+import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
 import 'saved_listings_screen.dart';
 import 'package:broker_app/core/theme/theme_mode_tile.dart';
 import 'package:broker_app/features/marketplace/screens/marketplace_catalog_screen.dart';
@@ -27,6 +28,13 @@ class ProfileScreen extends ConsumerWidget {
         appBar: AppBar(title: const Text('Profile')),
         body: Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text(
+                'Account settings',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
             const ThemeModeTile(),
             Expanded(
               child: Center(
@@ -85,14 +93,7 @@ class ProfileScreen extends ConsumerWidget {
             margin: const EdgeInsets.all(16),
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  colorScheme.primaryContainer,
-                  colorScheme.surfaceContainerHighest,
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              color: colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: colorScheme.outlineVariant.withValues(alpha: 0.5),
@@ -106,7 +107,10 @@ class ProfileScreen extends ConsumerWidget {
                   foregroundColor: colorScheme.onPrimary,
                   child: Text(
                     user.name.isNotEmpty ? user.name[0].toUpperCase() : 'U',
-                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -131,21 +135,30 @@ class ProfileScreen extends ConsumerWidget {
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 6,
-                          children: user.roles.map((role) => Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: colorScheme.primary.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              role.toUpperCase(),
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                          )).toList(),
+                          children: user.roles
+                              .map(
+                                (role) => Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.primary.withValues(
+                                      alpha: 0.15,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    role.replaceAll('_', ' '),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: colorScheme.primary,
+                                    ),
+                                  ),
+                                ),
+                              )
+                              .toList(),
                         ),
                       ],
                     ],
@@ -155,7 +168,8 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
 
-          if (!user.roles.contains('admin') && !user.roles.contains('super_admin'))
+          if (!user.roles.contains('admin') &&
+              !user.roles.contains('super_admin'))
             for (final capability in ['seller', 'host', 'professional'])
               if (!user.roles.contains(capability))
                 ListTile(
@@ -171,12 +185,25 @@ class ProfileScreen extends ConsumerWidget {
                   }),
                   enabled: !authState.isLoading,
                   onTap: () async {
-                    final enabled = await ref.read(authStateProvider.notifier).enableOwnerCapability(capability);
+                    final enabled = await ref
+                        .read(authStateProvider.notifier)
+                        .enableOwnerCapability(capability);
                     if (!context.mounted) return;
-                    final message = enabled ? 'Account role added.' : ref.read(authStateProvider).error;
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message ?? 'Please try again.')));
+                    final message = enabled
+                        ? 'Account role added.'
+                        : ref.read(authStateProvider).error;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(message ?? 'Please try again.')),
+                    );
                   },
                 ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+            child: Text(
+              'Your marketplace',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
           ListTile(
             leading: const Icon(Icons.favorite_border),
             title: const Text('Saved listings'),
@@ -188,27 +215,50 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
           ListTile(
+            leading: const Icon(Icons.gavel_outlined),
+            title: const Text('Auctions'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const AuctionListScreen(),
+              ),
+            ),
+          ),
+          ListTile(
             leading: const Icon(Icons.business_outlined),
             title: const Text('Property-owning organizations'),
             subtitle: Text('My account ID: ${user.id}'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrganizationsScreen())),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const OrganizationsScreen()),
+            ),
           ),
           if (isHost) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+              child: Text(
+                'Manage your business',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
             ListTile(
-            leading: const Icon(Icons.list_alt_outlined),
-            title: const Text('Owner plans and promotions'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => const MarketplaceCatalogScreen(),
-            )),
-          ),
-          ListTile(
-            leading: const Icon(Icons.verified_user_outlined),
-            title: const Text('Owner verification'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => const MarketplaceVerificationScreen(),
-            )),
-          ),
-          ListTile(
+              leading: const Icon(Icons.list_alt_outlined),
+              title: const Text('Owner plans and promotions'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const MarketplaceCatalogScreen(),
+                ),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.verified_user_outlined),
+              title: const Text('Owner verification'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const MarketplaceVerificationScreen(),
+                ),
+              ),
+            ),
+            ListTile(
               leading: const Icon(Icons.hotel_outlined),
               title: const Text('My Lodgings'),
               trailing: const Icon(Icons.chevron_right),
