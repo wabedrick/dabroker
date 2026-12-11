@@ -10,8 +10,8 @@ import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dar
 import 'package:broker_app/features/lodgings/screens/add_lodging_screen.dart';
 import 'package:broker_app/features/lodgings/screens/host_lodging_room_list_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:broker_app/core/maps/listing_location_map.dart';
+import 'package:broker_app/core/maps/map_support.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/data/models/lodging_room.dart';
@@ -514,42 +514,10 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
     }
   }
 
-  Widget _locationMap(Lodging lodging) => ClipRRect(
-    borderRadius: BorderRadius.circular(20),
-    child: SizedBox(
-      height: 220,
-      child: FlutterMap(
-        options: MapOptions(
-          initialCenter: LatLng(lodging.latitude!, lodging.longitude!),
-          initialZoom: 13,
-        ),
-        children: [
-          TileLayer(
-            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-            userAgentPackageName: 'com.example.broker_app',
-          ),
-          MarkerLayer(
-            markers: [
-              Marker(
-                point: LatLng(lodging.latitude!, lodging.longitude!),
-                width: 40,
-                height: 40,
-                child: Icon(
-                  Icons.location_on,
-                  size: 40,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-            ],
-          ),
-          const RichAttributionWidget(
-            attributions: [
-              TextSourceAttribution('© OpenStreetMap contributors'),
-            ],
-          ),
-        ],
-      ),
-    ),
+  Widget _locationMap(Lodging lodging) => ListingLocationMap(
+    latitude: lodging.latitude,
+    longitude: lodging.longitude,
+    title: lodging.title,
   );
 
   @override
@@ -813,8 +781,10 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                             title: 'House rules',
                             child: ListingFeatureList(features: lodging.rules!),
                           ),
-                        if (lodging.latitude != null &&
-                            lodging.longitude != null)
+                        if (validMapCoordinates(
+                          lodging.latitude,
+                          lodging.longitude,
+                        ))
                           ListingDetailSection(
                             title: "Where you'll stay",
                             child: Column(

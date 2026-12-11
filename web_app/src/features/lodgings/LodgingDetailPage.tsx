@@ -1,3 +1,5 @@
+import PropertyMap from '@/components/shared/PropertyMap';
+import { validMapCoordinates } from '@/lib/mapCoordinates';
 import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -14,7 +16,7 @@ import { formatPrice, formatLocation, getLodgingTypeLabel, formatDate, extractAp
 import toast from 'react-hot-toast';
 import type { LodgingRoom } from '@/types';
 
-const PropertyMap = React.lazy(() => import('@/components/shared/PropertyMap'));
+
 
 // ─── Amenity icon map ─────────────────────────────────────────────
 const AMENITY_ICONS: Record<string, React.ReactNode> = {
@@ -469,11 +471,11 @@ export default function LodgingDetailPage() {
             )}
 
             {/* Map */}
-            {lodging.latitude && lodging.longitude && (
+            {validMapCoordinates(lodging.latitude, lodging.longitude) && (
               <div style={{ marginBottom: 28 }}>
                 <h3 style={{ marginBottom: 12 }}>Where you'll be</h3>
                 <React.Suspense fallback={<div className="skeleton" style={{ height: 300, borderRadius: 12 }} />}>
-                  <PropertyMap lat={lodging.latitude} lng={lodging.longitude} title={lodging.title} />
+                  <PropertyMap lat={lodging.latitude!} lng={lodging.longitude!} title={lodging.title} />
                 </React.Suspense>
                 {(lodging.city || lodging.state) && (
                   <p style={{ marginTop: 10, fontSize: '0.88rem', color: 'var(--color-text-muted)' }}>

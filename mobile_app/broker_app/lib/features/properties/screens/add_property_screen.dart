@@ -10,7 +10,7 @@ import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/properties/providers/property_management_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:broker_app/core/maps/map_support.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -32,6 +32,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
   final _addressController = TextEditingController();
   final _cityController = TextEditingController();
   final _countryController = TextEditingController();
+  bool _locating = false;
   final _latitudeController = TextEditingController();
   final _longitudeController = TextEditingController();
 
@@ -176,61 +177,20 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
   }
 
   Future<void> _getCurrentLocation() async {
-    try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text('Location services are disabled.'),
-              action: SnackBarAction(
-                label: 'Settings',
-                onPressed: () => Geolocator.openLocationSettings(),
-              ),
-            ),
-          );
-        }
-        return;
-      }
-
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Location permissions are denied')),
-            );
-          }
-          return;
-        }
-      }
-
-      if (permission == LocationPermission.deniedForever) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Location permissions are permanently denied, we cannot request permissions.',
-              ),
-            ),
-          );
-        }
-        return;
-      }
-
-      final position = await Geolocator.getCurrentPosition();
-      setState(() {
+    if (_locating) return;
+    final oldLat = _latitudeController.text, oldLng = _longitudeController.text;
+    setState(() => _locating = true);
+    final position = await requestMapLocation(context, ref);
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      if (position != null &&
+          _latitudeController.text == oldLat &&
+          _longitudeController.text == oldLng) {
         _latitudeController.text = position.latitude.toString();
         _longitudeController.text = position.longitude.toString();
-      });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error getting location: $e')));
       }
-    }
+    });
   }
 
   Future<void> _pickLocationOnMap() async {
@@ -630,9 +590,15 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
               Expanded(
                 child: TextFormField(
                   controller: _latitudeController,
+                  validator: (value) => mapCoordinateError(
+                    value,
+                    _longitudeController.text,
+                    latitude: true,
+                  ),
                   decoration: const InputDecoration(labelText: 'Latitude'),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
+                    signed: true,
                   ),
                 ),
               ),
@@ -640,9 +606,15 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
               Expanded(
                 child: TextFormField(
                   controller: _longitudeController,
+                  validator: (value) => mapCoordinateError(
+                    value,
+                    _latitudeController.text,
+                    latitude: false,
+                  ),
                   decoration: const InputDecoration(labelText: 'Longitude'),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
+                    signed: true,
                   ),
                 ),
               ),
@@ -656,12 +628,12 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
             children: [
               ElevatedButton.icon(
                 icon: const Icon(Icons.my_location),
-                onPressed: _getCurrentLocation,
-                label: const Text('Current Location'),
+                onPressed: _locating ? null : _getCurrentLocation,
+                label: Text(_locating ? 'Locating…' : 'Current Location'),
               ),
               ElevatedButton.icon(
                 icon: const Icon(Icons.map),
-                onPressed: _pickLocationOnMap,
+                onPressed: _locating ? null : _pickLocationOnMap,
                 label: const Text('Pick on Map'),
               ),
             ],

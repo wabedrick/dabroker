@@ -1,262 +1,239 @@
 import 'dart:async';
-
-import 'package:broker_app/core/theme/app_theme.dart';
+import 'package:broker_app/core/maps/map_support.dart';
+import 'package:broker_app/core/providers/location_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geocoding/geocoding.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
-class LocationPickerScreen extends StatefulWidget {
+final locationGeocoderProvider =
+    Provider<Future<List<Location>> Function(String)>(
+      (ref) =>
+          (query) => locationFromAddress(query),
+    );
+
+class LocationPickerScreen extends ConsumerStatefulWidget {
   const LocationPickerScreen({
     super.key,
     this.initialLatitude,
     this.initialLongitude,
   });
-
-  final double? initialLatitude;
-  final double? initialLongitude;
-
+  final double? initialLatitude, initialLongitude;
   @override
-  State<LocationPickerScreen> createState() => _LocationPickerScreenState();
+  ConsumerState<LocationPickerScreen> createState() =>
+      _LocationPickerScreenState();
 }
 
-class _LocationPickerScreenState extends State<LocationPickerScreen> {
-  final MapController _mapController = MapController();
-  final TextEditingController _searchController = TextEditingController();
-  LatLng _currentCenter = const LatLng(0, 0);
-  bool _isLoading = false;
-
+class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
+  final _mapController = MapController();
+  final _searchController = TextEditingController();
+  LatLng? _selected;
+  bool _ready = false, _busy = false;
+  int _selectionVersion = 0;
   @override
   void initState() {
     super.initState();
-    if (widget.initialLatitude != null && widget.initialLongitude != null) {
-      _currentCenter = LatLng(
-        widget.initialLatitude!,
-        widget.initialLongitude!,
-      );
-    } else {
-      _getCurrentLocation();
+    if (validMapCoordinates(widget.initialLatitude, widget.initialLongitude)) {
+      _selected = LatLng(widget.initialLatitude!, widget.initialLongitude!);
     }
   }
 
   @override
   void dispose() {
+    _mapController.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _getCurrentLocation() async {
-    setState(() => _isLoading = true);
-    try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Location services are disabled.'),
-            action: SnackBarAction(
-              label: 'Settings',
-              onPressed: () => Geolocator.openLocationSettings(),
-            ),
-          ),
-        );
-        return;
-      }
-
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Location permission denied.')),
-          );
-          return;
-        }
-      }
-
-      if (permission == LocationPermission.deniedForever) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Location permission is permanently denied.'),
-            action: SnackBarAction(
-              label: 'Settings',
-              onPressed: () => Geolocator.openAppSettings(),
-            ),
-          ),
-        );
-        return;
-      }
-
-      final position = await Geolocator.getCurrentPosition();
-      if (mounted) {
-        setState(() {
-          _currentCenter = LatLng(position.latitude, position.longitude);
-        });
-        _mapController.move(_currentCenter, 15);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Error getting location: $e')));
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+  void _select(LatLng point) {
+    if (!mounted || !validMapCoordinates(point.latitude, point.longitude)) {
+      return;
     }
+    setState(() {
+      _selected = point;
+      _selectionVersion++;
+    });
+    if (_ready) _mapController.move(point, 16);
   }
 
-  Future<void> _searchLocation(String query) async {
-    final trimmed = query.trim();
-    if (trimmed.isEmpty) return;
-    setState(() => _isLoading = true);
+  Future<void> _locate() async {
+    if (_busy || !_ready) return;
+    final version = _selectionVersion;
+    setState(() => _busy = true);
+    final notifier = ref.read(locationProvider.notifier);
+    final position = await notifier.getCurrentLocation();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (_selectionVersion != version) return;
+    if (position != null) {
+      _select(LatLng(position.latitude, position.longitude));
+      return;
+    }
+    final failure = ref.read(locationProvider);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(failure.error ?? 'Move the map or search for a place.'),
+        action:
+            failure.isServiceDisabled || failure.isPermissionPermanentlyDenied
+            ? SnackBarAction(
+                label: 'Settings',
+                onPressed: () => notifier.openSettings(),
+              )
+            : null,
+      ),
+    );
+  }
 
+  Future<void> _search(String value) async {
+    final query = value.trim();
+    if (_busy || query.isEmpty || !_ready) return;
+    FocusScope.of(context).unfocus();
+    final version = _selectionVersion;
+    setState(() => _busy = true);
     try {
-      List<Location> locations = await locationFromAddress(trimmed);
-      if (locations.isNotEmpty && mounted) {
-        final loc = locations.first;
-        final newCenter = LatLng(loc.latitude, loc.longitude);
-        setState(() {
-          _currentCenter = newCenter;
-        });
-        _mapController.move(newCenter, 15);
+      final places = await ref
+          .read(locationGeocoderProvider)(query)
+          .timeout(const Duration(seconds: 10));
+      if (!mounted || version != _selectionVersion) return;
+      final place = places
+          .where((p) => validMapCoordinates(p.latitude, p.longitude))
+          .firstOrNull;
+      if (place == null) {
+        _message('Place not found. Try a nearby area or move the pin.');
       } else {
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Location not found')));
-        }
+        _select(LatLng(place.latitude, place.longitude));
       }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error searching location: $e')));
+    } catch (_) {
+      if (mounted && version == _selectionVersion) {
+        _message('Could not find that place. Try again or move the map.');
       }
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
+  void _message(String message) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(message)));
   @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Pick Location'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.check),
-            onPressed: () {
-              Navigator.pop(context, _currentCenter);
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Choose location'),
+      actions: [
+        IconButton(
+          tooltip: 'Use my location',
+          onPressed: _busy ? null : _locate,
+          icon: const Icon(Icons.my_location),
+        ),
+      ],
+    ),
+    body: Stack(
+      children: [
+        FlutterMap(
+          mapController: _mapController,
+          options: MapOptions(
+            initialCenter: _selected ?? kampalaMapCenter,
+            initialZoom: _selected == null ? 12 : 16,
+            minZoom: 3,
+            maxZoom: 19,
+            interactionOptions: const InteractionOptions(
+              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+            ),
+            onMapReady: () {
+              _ready = true;
+              if (_selected == null) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _locate();
+                });
+              }
+            },
+            onPositionChanged: (camera, gesture) {
+              if (gesture &&
+                  validMapCoordinates(
+                    camera.center.latitude,
+                    camera.center.longitude,
+                  )) {
+                setState(() {
+                  _selected = camera.center;
+                  _selectionVersion++;
+                });
+              }
             },
           ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          FlutterMap(
-            mapController: _mapController,
-            options: MapOptions(
-              initialCenter: _currentCenter,
-              initialZoom: 15.0,
-              onPositionChanged: (position, hasGesture) {
-                if (hasGesture) {
-                  setState(() {
-                    _currentCenter = position.center;
-                  });
-                }
-              },
-            ),
-            children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.example.broker_app',
-              ),
-              RichAttributionWidget(
-                attributions: const [
-                  TextSourceAttribution('© OpenStreetMap contributors'),
-                ],
-              ),
-            ],
-          ),
-          // Center Marker
-          Center(
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: colorScheme.primary,
-                shape: BoxShape.circle,
-                border: Border.all(color: colorScheme.onPrimary, width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: Theme.of(
-                      context,
-                    ).shadowColor.withValues(alpha: 0.16),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
+          children: const [DaBrokerMapTiles(), MapAttribution()],
+        ),
+        Center(
+          child: IgnorePointer(
+            child: Transform.translate(
+              offset: const Offset(0, -20),
               child: Icon(
-                Icons.my_location,
-                color: colorScheme.onPrimary,
-                size: 22,
+                Icons.location_on,
+                size: 48,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
           ),
-          // Search Bar
-          Positioned(
-            top: AppSpacing.lg,
-            left: AppSpacing.lg,
-            right: AppSpacing.lg,
-            child: Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                side: BorderSide(color: colorScheme.outlineVariant),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                child: Row(
-                  children: [
-                    Icon(Icons.search, color: colorScheme.onSurfaceVariant),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _searchController,
-                        decoration: const InputDecoration(
-                          hintText: 'Search for a place...',
-                          border: InputBorder.none,
-                        ),
-                        textInputAction: TextInputAction.search,
-                        onSubmitted: _searchLocation,
-                      ),
-                    ),
-                    if (_isLoading)
-                      const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                  ],
+        ),
+        Positioned(
+          top: 12,
+          left: 12,
+          right: 12,
+          child: Material(
+            elevation: 2,
+            borderRadius: BorderRadius.circular(20),
+            child: TextField(
+              controller: _searchController,
+              enabled: !_busy,
+              textInputAction: TextInputAction.search,
+              onSubmitted: _search,
+              decoration: InputDecoration(
+                hintText: 'Search for a place',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  tooltip: 'Search place',
+                  onPressed: _busy
+                      ? null
+                      : () => _search(_searchController.text),
+                  icon: const Icon(Icons.arrow_forward),
                 ),
               ),
             ),
           ),
-          // Current Location Button
-          Positioned(
-            bottom: AppSpacing.xxl,
-            right: AppSpacing.lg,
-            child: FloatingActionButton(
-              onPressed: _getCurrentLocation,
-              child: const Icon(Icons.my_location),
-            ),
+        ),
+        if (_busy)
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(),
           ),
-        ],
+      ],
+    ),
+    bottomNavigationBar: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _selected == null
+                  ? 'Search, use your location, or move the map to place a pin.'
+                  : 'Move the map to fine-tune your pin.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _selected == null || _busy
+                  ? null
+                  : () => Navigator.pop(context, _mapController.camera.center),
+              icon: const Icon(Icons.check),
+              label: const Text('Confirm location'),
+            ),
+          ],
+        ),
       ),
-    );
-  }
+    ),
+  );
 }

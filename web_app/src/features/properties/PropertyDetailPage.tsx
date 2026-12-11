@@ -1,3 +1,5 @@
+import PropertyMap from '@/components/shared/PropertyMap';
+import { validMapCoordinates } from '@/lib/mapCoordinates';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -18,9 +20,7 @@ import type { Property } from '@/types';
 import toast from 'react-hot-toast';
 import { viewingRequestMessage } from './viewingRequest';
 
-const PropertyMap = React.lazy(() =>
-  import('@/components/shared/PropertyMap').catch(() => ({ default: () => <div style={{ height: 300, background: 'var(--color-surface-2)', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-faint)' }}>Map unavailable</div> }))
-);
+
 
 const normalizeMetadataKey = (raw: string) => raw.trim().toLowerCase().replace(/-/g, '_').replace(/\s+/g, '_');
 
@@ -484,12 +484,12 @@ export default function PropertyDetailPage() {
           )}
 
           {/* Map & Location */}
-          {property.latitude && property.longitude && (
+          {validMapCoordinates(property.latitude, property.longitude) && (
             <div style={{ marginBottom: 32 }}>
               <h3 style={{ fontSize: '1.25rem', marginBottom: 16, fontWeight: 700 }}>Location Map</h3>
               <div style={{ height: 300, borderRadius: 16, overflow: 'hidden' }}>
                 <React.Suspense fallback={<div className="skeleton" style={{ height: '100%', width: '100%' }} />}>
-                  <PropertyMap lat={property.latitude} lng={property.longitude} title={property.title} />
+                  <PropertyMap lat={property.latitude!} lng={property.longitude!} title={property.title} />
                 </React.Suspense>
               </div>
             </div>

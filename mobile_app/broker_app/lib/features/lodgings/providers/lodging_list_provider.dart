@@ -372,7 +372,8 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
       latitude: null,
       longitude: null,
       radius: null,
-      sortBy: state.sortBy,
+      sortBy: state.sortBy == 'nearest' ? null : state.sortBy,
+      clearSortBy: state.sortBy == 'nearest',
     );
   }
 

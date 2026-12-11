@@ -702,6 +702,41 @@ void main() {
     },
   );
 
+  test(
+    'map viewport search retains stay filters and clears coordinate-only nearest sorting',
+    () async {
+      final container = ProviderContainer(
+        overrides: [dioClientProvider.overrideWithValue(client)],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(lodgingListProvider.notifier);
+      await notifier.load(
+        latitude: .3,
+        longitude: 32.5,
+        radius: 50,
+        sortBy: 'nearest',
+        minPrice: 50000,
+        type: 'hotel',
+        guests: 3,
+        checkIn: DateTime(2027, 1, 10),
+        checkOut: DateTime(2027, 1, 13),
+      );
+      notifier.updateBoundsFilter(.4, .2, 32.6, 32.4);
+      await notifier.refresh();
+      final query = requests.last.queryParameters;
+      expect(query['latitude'], isNull);
+      expect(query['sort_by'], isNull);
+      expect(query['north'], .4);
+      expect(query['south'], .2);
+      expect(query['east'], 32.6);
+      expect(query['west'], 32.4);
+      expect(query['min_price'], 50000);
+      expect(query['guests'], 3);
+      expect(query['check_in'], '2027-01-10');
+      expect(query['check_out'], '2027-01-13');
+    },
+  );
+
   test('a slow old lodging request cannot overwrite a newer filter', () async {
     final pending = <RequestInterceptorHandler>[];
     dio.interceptors.clear();

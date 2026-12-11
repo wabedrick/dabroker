@@ -244,10 +244,6 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
     final state = ref.watch(lodgingListProvider);
 
     final colorScheme = Theme.of(context).colorScheme;
-    final hasMappableLodgings = state.items.any(
-      (l) => l.latitude != null && l.longitude != null,
-    );
-
     final hasFilter =
         state.searchQuery != null ||
         state.latitude != null ||
@@ -269,17 +265,15 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
         }
       },
       child: Scaffold(
-        floatingActionButton: hasMappableLodgings
-            ? BrowseMapButton(
-                heroTag: 'lodging_browse_map',
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const LodgingMapScreen()),
-                  );
-                },
-              )
-            : null,
+        floatingActionButton: BrowseMapButton(
+          heroTag: 'lodging_browse_map',
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const LodgingMapScreen()),
+            );
+          },
+        ),
         floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
         body: RefreshIndicator(
           onRefresh: () => ref.read(lodgingListProvider.notifier).refresh(),

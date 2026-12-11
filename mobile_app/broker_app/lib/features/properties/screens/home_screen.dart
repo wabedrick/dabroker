@@ -247,7 +247,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             if (_isMapView)
               SliverFillRemaining(
                 hasScrollBody: true,
-                child: PropertyMapScreen(properties: state.items),
+                child: PropertyMapScreen(
+                  properties: state.items,
+                  cameraKey: state.params,
+                  isLoading: state.isLoading || state.isRefreshing,
+                  hasMore: state.hasMore,
+                  error: state.error,
+                  onLoadMore: () =>
+                      ref.read(propertyListProvider.notifier).loadMore(),
+                  onRetry: () => ref
+                      .read(propertyListProvider.notifier)
+                      .refresh(params: state.params),
+                ),
               )
             else
               SliverPadding(

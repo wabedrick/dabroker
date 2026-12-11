@@ -1,3 +1,5 @@
+import 'package:broker_app/core/maps/listing_location_map.dart';
+import 'package:broker_app/core/maps/map_support.dart';
 import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
 import 'package:broker_app/features/auctions/screens/create_auction_screen.dart';
 import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
@@ -479,6 +481,19 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                               ),
                             ),
                           ],
+
+                          if (validMapCoordinates(
+                            property.latitude,
+                            property.longitude,
+                          ))
+                            ListingDetailSection(
+                              title: 'Location',
+                              child: ListingLocationMap(
+                                latitude: property.latitude,
+                                longitude: property.longitude,
+                                title: property.title,
+                              ),
+                            ),
 
                           ListingDetailSection(
                             title: 'Auctions',
