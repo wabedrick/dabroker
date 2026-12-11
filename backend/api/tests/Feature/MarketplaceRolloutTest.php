@@ -31,6 +31,9 @@ class MarketplaceRolloutTest extends TestCase
         $this->getJson('/api/v1/admin/marketplace/feature-flags')->assertUnauthorized();
         $operator = User::factory()->create();
         $operator->givePermissionTo('marketplace.manage_rollout');
+        $staffRole = \Spatie\Permission\Models\Role::findOrCreate('admin', 'web');
+        $staffRole->syncPermissions([]); // Keep this operator's direct permission narrowly scoped.
+        $operator->assignRole($staffRole);
         $this->actingAs($operator)->getJson('/api/v1/admin/marketplace/listing-allowances')->assertForbidden();
         $base = '/api/v1/admin/marketplace/feature-flags';
 
@@ -102,6 +105,9 @@ class MarketplaceRolloutTest extends TestCase
     {
         $operator = User::factory()->create();
         $operator->givePermissionTo('marketplace.manage_entitlements');
+        $staffRole = \Spatie\Permission\Models\Role::findOrCreate('admin', 'web');
+        $staffRole->syncPermissions([]); // Keep this operator's direct permission narrowly scoped.
+        $operator->assignRole($staffRole);
         $representative = User::factory()->create();
         $organization = PropertyOrganization::create(['representative_id' => $representative->id, 'legal_name' => 'Owner Co']);
         $this->actingAs($operator)->getJson('/api/v1/admin/marketplace/feature-flags')->assertForbidden();

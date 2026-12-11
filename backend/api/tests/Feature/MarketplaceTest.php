@@ -117,6 +117,7 @@ class MarketplaceTest extends TestCase
         $owner = User::factory()->create();
         $reviewer = User::factory()->create();
         $reviewer->givePermissionTo('admin.verify_users');
+        $reviewer->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         $this->actingAs($owner);
         $approved = $this->submit('identity');
         $pending = $this->submit('identity');

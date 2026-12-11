@@ -1,3 +1,6 @@
+import 'package:broker_app/core/auth/administration_access.dart';
+import '../widgets/admin_access_denied.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import '../widgets/request_deletion_dialog.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/features/admin/providers/admin_lodging_provider.dart';
@@ -33,6 +36,8 @@ class _AdminLodgingListScreenState extends ConsumerState<AdminLodgingListScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (!canAccessAdministration(ref.watch(authStateProvider).user))
+      return const AdminAccessDenied();
     return Scaffold(
       appBar: AppBar(
         title: const Text('Manage Lodgings'),

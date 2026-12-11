@@ -1,3 +1,4 @@
+import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/widgets/browse_controls.dart';
 import '../models/property_amenities.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
@@ -103,7 +104,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           );
         },
       ),
-      if (authState.user?.preferredRole == 'admin')
+      if (canAccessAdministration(authState.user))
         const _AdminDashboardAction(),
       const _NotificationAction(),
     ];

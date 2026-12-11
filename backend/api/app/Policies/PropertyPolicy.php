@@ -10,12 +10,12 @@ class PropertyPolicy
 {
     public function view(User $user, Property $property): bool
     {
-        return $property->owner_id === $user->id || $user->can('properties.approve');
+        return $property->owner_id === $user->id || $this->canModerate($user);
     }
 
     public function update(User $user, Property $property): bool
     {
-        if ($user->can('properties.approve')) {
+        if ($this->canModerate($user)) {
             return true;
         }
 
@@ -35,7 +35,7 @@ class PropertyPolicy
 
     public function updateAvailability(User $user, Property $property): bool
     {
-        return $property->owner_id === $user->id || $user->can('properties.approve');
+        return $property->owner_id === $user->id || $this->canModerate($user);
     }
 
     public function create(User $user): bool
@@ -45,6 +45,11 @@ class PropertyPolicy
 
     public function approve(User $user): bool
     {
-        return $user->can('properties.approve');
+        return $this->canModerate($user);
+    }
+
+    private function canModerate(User $user): bool
+    {
+        return $user->hasAnyRole(['admin', 'super_admin']) && $user->can('properties.approve');
     }
 }

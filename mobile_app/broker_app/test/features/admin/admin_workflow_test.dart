@@ -4,6 +4,12 @@ import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/features/admin/screens/admin_review_screen.dart';
+import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
+import 'package:broker_app/features/admin/screens/admin_property_list_screen.dart';
+import 'package:broker_app/features/admin/screens/admin_lodging_list_screen.dart';
+import 'package:broker_app/features/admin/screens/moderation_logs_screen.dart';
+import 'package:broker_app/features/properties/screens/home_screen.dart';
+import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/features/admin/screens/user_management_screen.dart';
 import 'package:broker_app/features/admin/widgets/request_deletion_dialog.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
@@ -20,6 +26,8 @@ class _Client extends Mock implements DioClient {}
 class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
   _Auth(User? user)
     : super(AuthState(user: user, isAuthenticated: user != null));
+  void setAccount(User user) =>
+      state = AuthState(user: user, isAuthenticated: true);
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -101,6 +109,26 @@ void main() {
           } else if (options.path.endsWith('/promote')) {
             target = target.copyWith(roles: [...target.roles, 'admin']);
             data = {'data': target.toJson()};
+          } else if (options.path == '/marketplace/verifications') {
+            data = {
+              'data': [],
+              'owner_verified': false,
+              'contact_verified': {'email': true},
+              'evidence_policy': {'version': 'v1', 'retention_days': 365},
+            };
+          } else if (options.path == '/properties' ||
+              options.path == '/properties/promoted') {
+            data = {
+              'data': [],
+              'meta': {
+                'current_page': 1,
+                'last_page': 1,
+                'per_page': 20,
+                'total': 0,
+              },
+            };
+          } else if (options.path.contains('counters')) {
+            data = <String, dynamic>{};
           } else if (options.path == '/admin/dashboard/stats') {
             data = {
               'users': {'total': 2, 'new_today': 0, 'brokers': 0},
@@ -178,6 +206,7 @@ void main() {
     bool superAdmin = false,
     bool guest = false,
     List<String>? roles,
+    User? accountOverride,
     Brightness brightness = Brightness.light,
     double scale = 1,
   }) async {
@@ -194,9 +223,13 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(preferences),
           authStateProvider.overrideWith(
             (ref) => _Auth(
-              guest
-                  ? null
-                  : _user(1, roles ?? [superAdmin ? 'super_admin' : 'admin']),
+              accountOverride ??
+                  (guest
+                      ? null
+                      : _user(
+                          1,
+                          roles ?? [superAdmin ? 'super_admin' : 'admin'],
+                        )),
             ),
           ),
         ],
@@ -235,6 +268,109 @@ void main() {
     await tester.tap(finder);
     await tester.pumpAndSettle();
   }
+
+  test('only active assigned staff roles grant administrative UI access', () {
+    expect(canAccessAdministration(null), isFalse);
+    expect(
+      canAccessAdministration(
+        _user(
+          1,
+          ['seller'],
+        ).copyWith(preferredRole: 'admin', permissions: ['admin.verify_users']),
+      ),
+      isFalse,
+    );
+    expect(
+      canAccessAdministration(_user(1, ['admin']).copyWith(status: 'banned')),
+      isFalse,
+    );
+    expect(
+      canAccessAdministration(
+        _user(1, ['super_admin']).copyWith(status: 'suspended'),
+      ),
+      isFalse,
+    );
+  });
+
+  testWidgets(
+    'non-staff cannot directly open any administrative mobile screen',
+    (tester) async {
+      final nonStaff = _user(1, ['seller', 'host', 'professional', 'buyer'])
+          .copyWith(
+            preferredRole: 'admin',
+            permissions: ['admin.verify_users', 'properties.approve'],
+          );
+      for (final screen in const [
+        AdminDashboardScreen(),
+        AdminReviewScreen(),
+        AdminReviewScreen(deletions: true),
+        UserManagementScreen(),
+        AdminPropertyListScreen(),
+        AdminLodgingListScreen(),
+        ModerationLogsScreen(),
+      ]) {
+        await open(tester, screen, accountOverride: nonStaff);
+        expect(find.text('Administrator access required'), findsOneWidget);
+        expect(
+          requests.where((request) => request.path.startsWith('/admin/')),
+          isEmpty,
+        );
+      }
+    },
+  );
+
+  testWidgets(
+    'preferred admin role cannot expose the Properties header admin action',
+    (tester) async {
+      await open(
+        tester,
+        const HomeScreen(),
+        accountOverride: _user(1, ['buyer']).copyWith(preferredRole: 'admin'),
+      );
+      expect(find.byTooltip('Admin dashboard'), findsNothing);
+      expect(
+        requests.where((request) => request.path.startsWith('/admin/')),
+        isEmpty,
+      );
+    },
+  );
+
+  testWidgets(
+    'role revocation closes the review UI without another admin request',
+    (tester) async {
+      await open(tester, const AdminReviewScreen());
+      final before = requests.length;
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AdminReviewScreen)),
+      );
+      (container.read(authStateProvider.notifier) as _Auth).setAccount(
+        _user(1, ['buyer']),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Administrator access required'), findsOneWidget);
+      expect(requests.length, before);
+      expect(find.text('Approve owner/review'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'owner can request personal verification without gaining review controls',
+    (tester) async {
+      await open(tester, const ProfileScreen(), roles: ['seller']);
+      await tapVisible(tester, find.text('My owner verification'));
+      expect(
+        find.textContaining(
+          'Submit your own documents for administrator review.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Approve owner/review'), findsNothing);
+      expect(
+        requests.where((request) => request.path.startsWith('/admin/')),
+        isEmpty,
+      );
+    },
+  );
 
   for (final role in ['admin', 'super_admin']) {
     testWidgets(

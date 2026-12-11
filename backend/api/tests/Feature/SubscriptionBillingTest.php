@@ -121,6 +121,7 @@ class SubscriptionBillingTest extends TestCase
         $this->getJson('/api/v1/admin/marketplace/payments')->assertForbidden();
         $reviewer = User::factory()->create();
         $reviewer->givePermissionTo('marketplace.manage_billing');
+        $reviewer->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         $this->actingAs($reviewer)->getJson('/api/v1/admin/marketplace/payments')->assertOk()->assertJsonCount(1, 'data');
         $this->actingAs($reviewer)->postJson($path, $payload)->assertOk()->assertJsonPath('data.sandbox', true);
         $this->postJson($path, $payload)->assertOk();
@@ -158,6 +159,7 @@ class SubscriptionBillingTest extends TestCase
         $this->assertDatabaseCount('marketplace_subscriptions', 0);
         $reviewer = User::factory()->create();
         $reviewer->givePermissionTo('marketplace.manage_billing');
+        $reviewer->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         $this->actingAs($reviewer)->postJson("/api/v1/admin/marketplace/payments/$id/refunds", [
             'amount_minor' => 5000, 'reason' => 'Sandbox refund', 'idempotency_key' => (string) Str::uuid(),
         ])->assertOk();

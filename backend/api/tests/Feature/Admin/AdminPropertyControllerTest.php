@@ -26,6 +26,7 @@ class AdminPropertyControllerTest extends TestCase
     {
         $admin = User::factory()->create();
         $admin->givePermissionTo('properties.approve');
+        $admin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         Property::factory()->count(2)->create();
 
         Sanctum::actingAs($admin, ['*']);
@@ -40,6 +41,7 @@ class AdminPropertyControllerTest extends TestCase
     {
         $admin = User::factory()->create();
         $admin->givePermissionTo('properties.approve');
+        $admin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
 
         Property::factory()->create(['status' => PropertyStatus::Pending]);
         Property::factory()->create(['status' => PropertyStatus::Approved]);

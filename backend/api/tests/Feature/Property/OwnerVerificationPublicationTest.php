@@ -176,6 +176,7 @@ class OwnerVerificationPublicationTest extends TestCase
     {
         $owner = $this->owner();
         $owner->givePermissionTo('admin.verify_users');
+        $owner->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         $case = $this->identity($owner, 'pending');
         $this->actingAs($owner, 'sanctum')->patchJson('/api/v1/admin/marketplace/verifications/'.$case->public_id, ['status' => 'approved'])->assertForbidden();
     }

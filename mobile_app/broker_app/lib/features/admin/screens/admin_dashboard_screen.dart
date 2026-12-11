@@ -1,3 +1,6 @@
+import 'package:broker_app/core/auth/administration_access.dart';
+import '../widgets/admin_access_denied.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
 // ignore_for_file: unused_import, unused_result
 
 import 'package:flutter/material.dart';
@@ -20,6 +23,8 @@ class AdminDashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!canAccessAdministration(ref.watch(authStateProvider).user))
+      return const AdminAccessDenied();
     final statsAsync = ref.watch(adminDashboardStatsProvider);
     final analyticsAsync = ref.watch(
       adminDashboardAnalyticsProvider(_analyticsRangeDays),

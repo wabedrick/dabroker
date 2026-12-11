@@ -15,9 +15,9 @@ Property publication uses one reusable, administrator-approved owner identity re
 
 ## Owner and admin interfaces
 
-In Flutter, use **Profile > Owner verification**, or **My Properties > Verify owner account**. Once approved, the verification screen confirms that another owner review is not required. It also has a status refresh action. Per-property documents are labeled optional.
+In Flutter, use **Profile > My owner verification**, or **My Properties > Verify owner account**. This is a personal submission/status screen, not an approval interface. Only an active administrator can review requests in **Admin Dashboard > Owner verification**. Once approved, the personal screen confirms that another owner review is not required. It also has a status refresh action. Per-property documents are labeled optional.
 
-On the website, use **Profile > Owner verification** (`/profile/verification`). Upload 1–4 identity documents, accept the current private evidence policy and submit. The screen shows pending/approved status and polls for decisions. The admin reviews identity requests in the existing verification queue; existing private evidence access and audit rules apply.
+On the website, use **Profile > My owner verification** (`/profile/verification`). Upload 1–4 identity documents, accept the current private evidence policy and submit. The screen shows pending/approved status and polls for decisions. The admin reviews identity requests in the existing verification queue; existing private evidence access and audit rules apply.
 
 The API `GET /api/v1/marketplace/verifications` includes `owner_verified`. Property creation and owner listing responses include owner identity checks and the actual publication status.
 

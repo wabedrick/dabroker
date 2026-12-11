@@ -25,6 +25,7 @@ class AdminUserControllerTest extends TestCase
     {
         $admin = User::factory()->create();
         $admin->givePermissionTo(['properties.approve', 'admin.manage_users']);
+        $admin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         $user = User::factory()->create(['status' => 'active']);
 
         Sanctum::actingAs($admin, ['*']);
@@ -41,6 +42,7 @@ class AdminUserControllerTest extends TestCase
     {
         $admin = User::factory()->create();
         $admin->givePermissionTo('properties.approve');
+        $admin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         $user = User::factory()->create();
 
         Sanctum::actingAs($admin, ['*']);

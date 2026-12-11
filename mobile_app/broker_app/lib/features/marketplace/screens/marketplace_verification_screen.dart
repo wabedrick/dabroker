@@ -193,7 +193,7 @@ class _MarketplaceVerificationScreenState
   Widget build(BuildContext context) {
     final personal = widget.kind == 'identity';
     final title = switch (widget.kind) {
-      'identity' => 'Owner verification',
+      'identity' => 'My owner verification',
       'organization' => 'Organization verification',
       'authorization' => 'Employee authorization',
       _ => 'Ownership evidence',
@@ -219,6 +219,13 @@ class _MarketplaceVerificationScreenState
           const Text(
             'Basic verification is free. Evidence review is not a legal guarantee of ownership.',
           ),
+          if (personal)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 16),
+              child: Text(
+                'Submit your own documents for administrator review. This screen shows your request and decision status.',
+              ),
+            ),
           if (personal) ...[
             const Text('Email verification'),
             if (_verifiedContacts.contains(_channel))

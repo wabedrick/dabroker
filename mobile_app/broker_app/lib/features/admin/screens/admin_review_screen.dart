@@ -1,3 +1,5 @@
+import 'package:broker_app/core/auth/administration_access.dart';
+import '../widgets/admin_access_denied.dart';
 import 'dart:typed_data';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/widgets/marketplace_status_view.dart';
@@ -43,6 +45,8 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
   int _page = 1;
   @override
   Widget build(BuildContext context) {
+    if (!canAccessAdministration(ref.watch(authStateProvider).user))
+      return const AdminAccessDenied();
     final query = (
       deletions: widget.deletions,
       status: _status,

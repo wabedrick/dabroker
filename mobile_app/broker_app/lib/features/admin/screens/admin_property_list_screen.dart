@@ -1,3 +1,6 @@
+import 'package:broker_app/core/auth/administration_access.dart';
+import '../widgets/admin_access_denied.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import '../widgets/request_deletion_dialog.dart';
 // ignore: unused_import
 import 'package:broker_app/data/models/property.dart';
@@ -35,6 +38,8 @@ class _AdminPropertyListScreenState
 
   @override
   Widget build(BuildContext context) {
+    if (!canAccessAdministration(ref.watch(authStateProvider).user))
+      return const AdminAccessDenied();
     return Scaffold(
       appBar: AppBar(
         title: const Text('Manage Properties'),

@@ -1,3 +1,6 @@
+import 'package:broker_app/core/auth/administration_access.dart';
+import '../widgets/admin_access_denied.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -10,6 +13,8 @@ class ModerationLogsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!canAccessAdministration(ref.watch(authStateProvider).user))
+      return const AdminAccessDenied();
     final state = ref.watch(moderationLogsNotifierProvider);
     final notifier = ref.read(moderationLogsNotifierProvider.notifier);
 

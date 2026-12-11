@@ -27,6 +27,7 @@ class AdminModerationLogControllerTest extends TestCase
     {
         $admin = User::factory()->create();
         $admin->givePermissionTo('properties.approve');
+        $admin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
 
         $property = Property::factory()->create([
             'status' => PropertyStatus::Pending,

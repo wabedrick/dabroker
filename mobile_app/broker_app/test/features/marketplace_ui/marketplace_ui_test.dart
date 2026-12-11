@@ -207,7 +207,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Auctions'), findsOneWidget);
         await tester.scrollUntilVisible(
-          find.text('Owner verification'),
+          find.text('My owner verification'),
           250,
           scrollable: find
               .byWidgetPredicate(
@@ -218,7 +218,7 @@ void main() {
               .first,
         );
         await tester.pumpAndSettle();
-        expect(find.text('Owner verification'), findsOneWidget);
+        expect(find.text('My owner verification'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Models\Property;
 use App\Models\Lodging;
 use App\Models\MarketplaceVerification;
+use App\Models\Property;
 use App\Models\User;
 use Database\Seeders\BasePermissionsSeeder;
 use Database\Seeders\UgandaMarketplaceSeeder;
@@ -22,6 +22,7 @@ class MarketplaceEvidenceRequirementTest extends TestCase
         $this->seed(BasePermissionsSeeder::class);
         $reviewer = User::factory()->create();
         $reviewer->givePermissionTo('admin.verify_users');
+        $reviewer->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         $listing = Property::factory()->create(['country' => 'Uganda', 'address' => null, 'latitude' => 0.3, 'longitude' => 32.5]);
         $match = Property::factory()->create(['country' => 'Uganda', 'latitude' => 0.3001, 'longitude' => 32.5001]);
         MarketplaceVerification::create(['kind' => 'ownership', 'submitted_by' => $listing->owner_id, 'property_id' => $listing->id]);
@@ -34,6 +35,7 @@ class MarketplaceEvidenceRequirementTest extends TestCase
         $this->seed(BasePermissionsSeeder::class);
         $admin = User::factory()->create();
         $admin->givePermissionTo('admin.verify_users');
+        $admin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         $address = ['country' => 'Uganda', 'city' => 'Kampala', 'address' => 'Lake Road'];
         $lodging = Lodging::factory()->create($address);
         $match = Lodging::factory()->create([...$address, 'address' => ' LAKE ROAD ']);
@@ -51,6 +53,7 @@ class MarketplaceEvidenceRequirementTest extends TestCase
         $owner = User::factory()->create();
         $admin = User::factory()->create();
         $admin->givePermissionTo('admin.manage_settings');
+        $admin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         $listing = Property::factory()->create(['owner_id' => $owner->id, 'type' => 'land', 'country' => 'Uganda']);
         $configure = '/api/v1/admin/marketplace/countries/UG/ownership-requirements';
         $lookup = "/api/v1/marketplace/ownership-requirements/property/{$listing->public_id}";

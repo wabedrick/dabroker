@@ -25,6 +25,7 @@ class AdminLodgingControllerTest extends TestCase
     {
         $admin = User::factory()->create();
         $admin->givePermissionTo('properties.approve');
+        $admin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         Lodging::factory()->count(2)->create();
 
         Sanctum::actingAs($admin, ['*']);
@@ -39,6 +40,7 @@ class AdminLodgingControllerTest extends TestCase
     {
         $admin = User::factory()->create();
         $admin->givePermissionTo('properties.approve');
+        $admin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
 
         Lodging::factory()->create(['status' => 'pending']);
         Lodging::factory()->create(['status' => 'approved']);

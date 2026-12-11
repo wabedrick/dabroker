@@ -232,32 +232,35 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('organizations/{id}/members/{userId}', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'revokeMember'])->whereNumber('userId');
         });
 
-        Route::prefix('admin/marketplace')->middleware(['can:marketplace.manage_rollout', 'throttle:30,1'])->group(function (): void {
-            Route::get('feature-flags', [\App\Http\Controllers\API\MarketplaceRolloutController::class, 'flags']);
-            Route::put('feature-flags/{scope}/{feature}', [\App\Http\Controllers\API\MarketplaceRolloutController::class, 'setFlag']);
-        });
-        Route::prefix('admin/marketplace')->middleware(['can:marketplace.manage_entitlements', 'throttle:30,1'])->group(function (): void {
-            Route::get('listing-allowances', [\App\Http\Controllers\API\MarketplaceRolloutController::class, 'allowances']);
-            Route::post('listing-allowances', [\App\Http\Controllers\API\MarketplaceRolloutController::class, 'grant']);
-            Route::delete('listing-allowances/{id}', [\App\Http\Controllers\API\MarketplaceRolloutController::class, 'revoke'])->whereUuid('id');
-        });
-        Route::post('admin/marketplace/payments/{payment:public_id}/refunds', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'refund'])
-            ->middleware(['can:marketplace.manage_billing', 'throttle:10,1']);
-        Route::get('admin/marketplace/payments', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'adminIndex'])
-            ->middleware(['can:marketplace.manage_billing', 'throttle:30,1']);
+        Route::middleware(\App\Http\Middleware\RequireAdministrator::class)->group(function (): void {
+            Route::prefix('admin/marketplace')->middleware(['can:marketplace.manage_rollout', 'throttle:30,1'])->group(function (): void {
+                Route::get('feature-flags', [\App\Http\Controllers\API\MarketplaceRolloutController::class, 'flags']);
+                Route::put('feature-flags/{scope}/{feature}', [\App\Http\Controllers\API\MarketplaceRolloutController::class, 'setFlag']);
+            });
+            Route::prefix('admin/marketplace')->middleware(['can:marketplace.manage_entitlements', 'throttle:30,1'])->group(function (): void {
+                Route::get('listing-allowances', [\App\Http\Controllers\API\MarketplaceRolloutController::class, 'allowances']);
+                Route::post('listing-allowances', [\App\Http\Controllers\API\MarketplaceRolloutController::class, 'grant']);
+                Route::delete('listing-allowances/{id}', [\App\Http\Controllers\API\MarketplaceRolloutController::class, 'revoke'])->whereUuid('id');
+            });
+            Route::post('admin/marketplace/payments/{payment:public_id}/refunds', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'refund'])
+                ->middleware(['can:marketplace.manage_billing', 'throttle:10,1']);
+            Route::get('admin/marketplace/payments', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'adminIndex'])
+                ->middleware(['can:marketplace.manage_billing', 'throttle:30,1']);
 
-        Route::prefix('admin/marketplace')->middleware('can:admin.manage_settings')->group(function (): void {
-            Route::get('catalog', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'adminIndex']);
-            Route::put('countries/{country}/ownership-requirements', [\App\Http\Controllers\API\MarketplaceEvidenceRequirementController::class, 'update']);
-            Route::put('countries/{country}', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'updateCountry']);
-            Route::put('countries/{country}/offers/{code}', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'updateOffer']);
-        });
-        Route::prefix('admin/marketplace')->middleware('can:admin.verify_users')->group(function (): void {
-            Route::get('reports', [\App\Http\Controllers\API\PropertyReportController::class, 'index']);
-            Route::patch('reports/{id}', [\App\Http\Controllers\API\PropertyReportController::class, 'review']);
-            Route::get('verifications', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'reviewQueue']);
-            Route::patch('verifications/{id}', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'decide']);
-            Route::get('verifications/{id}/documents/{evidence}', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'download']);
+            Route::prefix('admin/marketplace')->middleware('can:admin.manage_settings')->group(function (): void {
+                Route::get('catalog', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'adminIndex']);
+                Route::put('countries/{country}/ownership-requirements', [\App\Http\Controllers\API\MarketplaceEvidenceRequirementController::class, 'update']);
+                Route::put('countries/{country}', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'updateCountry']);
+                Route::put('countries/{country}/offers/{code}', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'updateOffer']);
+            });
+            Route::prefix('admin/marketplace')->middleware('can:admin.verify_users')->group(function (): void {
+                Route::get('reports', [\App\Http\Controllers\API\PropertyReportController::class, 'index']);
+                Route::patch('reports/{id}', [\App\Http\Controllers\API\PropertyReportController::class, 'review']);
+                Route::get('verifications', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'reviewQueue']);
+                Route::patch('verifications/{id}', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'decide']);
+                Route::get('verifications/{id}/documents/{evidence}', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'download']);
+            });
+
         });
 
         Route::post('auth/logout', [AuthController::class, 'logout']);
@@ -329,7 +332,7 @@ Route::prefix('v1')->group(function (): void {
         });
 
         Route::prefix('admin')
-            ->middleware('can:properties.approve')
+            ->middleware([\App\Http\Middleware\RequireAdministrator::class, 'can:properties.approve'])
             ->name('admin.')
             ->group(function (): void {
                 Route::get('dashboard/stats', [App\Http\Controllers\API\Admin\AdminDashboardController::class, 'stats']);

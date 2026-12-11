@@ -3,7 +3,7 @@
 ## How an owner requests verification
 
 1. Sign in with an active, email-verified owner account.
-2. Open **Profile → Owner verification** (also available from My Properties). On the website this is `/profile/verification`.
+2. Open **Profile → My owner verification** (also available from My Properties). On the website this is `/profile/verification`.
 3. Check that the profile name matches the identity evidence. Add clear national ID/passport photos; the website also accepts PDFs. Submit 1–4 files, at most 5 MB each, and accept the current private evidence policy.
 4. Submit and return here to refresh the decision. Pending/under-review requests remain visible; rejected requests show the reason and can be resubmitted with corrected evidence.
 5. After approval, eligible pending properties are published within the owner's allowance. Subsequent properties reuse that owner approval. Property inspection/ownership reviews and lodging requirements remain separate.
@@ -20,6 +20,8 @@ Start review, approve, or reject with a reason. Approved reviews can be suspende
 
 ## Administrator permissions
 
+Opening **My owner verification** only submits documents and shows that account's own request status. It does not let an owner approve themselves or review other accounts. Review/approval is in the separate administrative queue.
+
 | Action | Admin | Super admin |
 | --- | --- | --- |
 | Review owners, moderate listings, manage ordinary accounts | Yes | Yes |
@@ -27,6 +29,10 @@ Start review, approve, or reject with a reason. Approved reviews can be suspende
 | Change an administrator's roles/status | No | Yes |
 | Request ordinary user/property/lodging deletion | Yes | Yes |
 | Approve/reject deletion requests | No | Yes |
+
+All `/api/v1/admin/*` routes require an assigned `admin` or `super_admin` role, in addition to their existing permission checks and active-account authentication. A preferred-role label or mistakenly assigned direct permission alone cannot grant access. The same staff-role boundary applies to property moderation policy bypasses and billing refunds. Registration, profile edits and owner-capability requests cannot grant staff roles.
+
+Flutter checks active staff roles before building any administrative screen or starting its requests. Profile and Properties header links use the same check. Web routing uses active assigned staff roles too. Client guards improve navigation; the backend remains the authority even if a stale client still displays an old role. Signing out and back in refreshes client role information.
 
 To promote in Flutter: **Admin Dashboard → Manage Users → account menu → Promote to admin**. On the website: **Admin → Users → Promote to admin**. The target must be active and email-verified. Existing marketplace roles remain assigned. New admins inherit existing admin permissions, including owner verification. Promotion and deletion approval remain server-enforced super-admin operations, even if an ordinary admin has a directly assigned `admin.manage_admins` permission.
 
@@ -44,7 +50,7 @@ The old `DELETE /api/v1/admin/users/{id}` endpoint now requires a reason and ret
 
 ## Backend deployment
 
-This update introduces `2026_12_11_000001_add_moderation_deletion_requests.php`, adding `users.deleted_at` and the request table. It does not reset or seed the database. Deploy the backend before the updated clients:
+The original deletion workflow introduced `2026_12_11_000001_add_moderation_deletion_requests.php`, adding `users.deleted_at` and the request table. The later role-boundary hardening introduces no additional migration. No database reset or reseeding is required. Deploy the backend before the updated clients:
 
 ```bash
 cd /var/www/dabroker/dabroker/backend/api
@@ -70,10 +76,11 @@ Reload your installed PHP-FPM service and rebuild/distribute Flutter and web. Ex
 
 Automated checks use isolated SQLite and mocked Flutter HTTP. Live MySQL concurrency and physical-device checks remain deployment smoke tests.
 
-Validation: Laravel ran 305 tests with 2,051 assertions and one MySQL-only skip; Flutter passed all 141 tests, including eight new admin workflow tests; all 31 web tests and the TypeScript/Vite production build passed. Changed PHP files pass Pint, Flutter analysis has no errors/warnings (informational SDK/style notices only), and Git whitespace checks pass.
+Validation after role hardening: Laravel ran 313 tests with 2,146 assertions and one MySQL-only skip; Flutter passed all 155 tests; all 32 web tests and the TypeScript/Vite production build passed. The seven new backend boundary tests cover every admin route, mistakenly granted permissions, preferred-role spoofing and attempted self-promotion. Mobile tests also cover direct screen access and role revocation. Changed PHP files pass Pint, Flutter analysis has no errors/warnings (informational SDK/style notices only), and Git whitespace checks pass.
 
 ## Main implementation files
 
+- Role boundaries: backend `RequireAdministrator.php`, `PropertyPolicy.php`, `MarketplaceRefundService.php` and admin route groups; Flutter `administration_access.dart`, `admin_access_denied.dart` and all admin screen entry checks; web `administrationAccess.ts` and the auth store. `AdministratorBoundaryTest.php` checks every admin route and forged/direct permission cases, while mobile/web regressions cover role-based visibility and denied navigation.
 - Backend: `AdminUserController.php` enforces promotion/privileged-account rules; `DeletionRequestController.php`, `ModerationDeletionService.php` and `ModerationDeletionRequest.php` implement the approval queue. `User.php` adds soft deletion, `PropertyPolicy.php` closes staff deletion bypasses, and the additive migration creates its storage.
 - Owner review: `MarketplaceVerificationController.php` and `MarketplaceVerification.php` add applicant details/type filters to the existing private review flow.
 - Flutter: `admin_review_screen.dart` adds review/approval queues; `request_deletion_dialog.dart` collects reasons; admin dashboard, user management, property/lodging lists and repository/provider files expose the controls. `marketplace_verification_screen.dart` explains how to request verification.

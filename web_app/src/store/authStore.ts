@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { queryClient } from '@/lib/queryClient';
+import { canAccessAdministration } from '@/lib/administrationAccess';
 import type { User } from '@/types';
 
 interface AuthStore {
@@ -34,8 +35,7 @@ export const useAuthStore = create<AuthStore>()(
         get().user?.permissions.includes(permission) ?? false,
 
       isAdmin: () => {
-        const roles = get().user?.roles ?? [];
-        return roles.includes('admin') || roles.includes('super_admin');
+        return canAccessAdministration(get().user);
       },
 
       isOwner: () => {

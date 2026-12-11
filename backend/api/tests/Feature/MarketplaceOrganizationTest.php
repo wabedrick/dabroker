@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\PropertyOrganization;
-use App\Models\Property;
-use App\Models\Lodging;
 use App\Models\Booking;
+use App\Models\Lodging;
+use App\Models\Property;
+use App\Models\PropertyOrganization;
 use App\Models\User;
 use Database\Seeders\BasePermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,8 +81,10 @@ class MarketplaceOrganizationTest extends TestCase
         $representative = User::factory()->create();
         $employee = User::factory()->create();
         $employee->givePermissionTo('admin.verify_users');
+        $employee->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         $reviewer = User::factory()->create();
         $reviewer->givePermissionTo('admin.verify_users');
+        $reviewer->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         $org = PropertyOrganization::create(['legal_name' => 'Example Owners Ltd', 'representative_id' => $representative->id]);
         $base = '/api/v1/marketplace';
         $members = "$base/organizations/{$org->public_id}/members";
@@ -113,6 +115,7 @@ class MarketplaceOrganizationTest extends TestCase
         ])->assertCreated()->json('data');
         $review = "/api/v1/admin/marketplace/verifications/{$case['id']}";
         $representative->givePermissionTo('admin.verify_users');
+        $representative->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         $this->actingAs($representative)->get("$review/documents/{$case['documents'][0]}")->assertForbidden();
         $this->patchJson($review, ['status' => 'approved', 'location_confirmed' => true])->assertForbidden();
         $seeker = User::factory()->create();

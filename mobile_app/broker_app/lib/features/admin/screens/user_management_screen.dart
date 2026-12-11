@@ -1,3 +1,5 @@
+import 'package:broker_app/core/auth/administration_access.dart';
+import '../widgets/admin_access_denied.dart';
 import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/features/admin/providers/user_management_provider.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +23,10 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(userManagementProvider.notifier).loadUsers();
+      if (mounted &&
+          canAccessAdministration(ref.read(authStateProvider).user)) {
+        ref.read(userManagementProvider.notifier).loadUsers();
+      }
     });
   }
 
@@ -33,6 +38,8 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!canAccessAdministration(ref.watch(authStateProvider).user))
+      return const AdminAccessDenied();
     final actor = ref.watch(authStateProvider).user;
     final isSuper = actor?.roles.contains('super_admin') == true;
     final state = ref.watch(userManagementProvider);

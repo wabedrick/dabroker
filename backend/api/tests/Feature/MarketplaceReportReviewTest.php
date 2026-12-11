@@ -24,6 +24,7 @@ class MarketplaceReportReviewTest extends TestCase
         $reviewer = User::factory()->create();
         foreach ([$owner, $reporter, $representative, $employee, $reviewer] as $user) {
             $user->givePermissionTo('admin.verify_users');
+            $user->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         }
         $organization = PropertyOrganization::create(['legal_name' => 'Example Owners', 'representative_id' => $representative->id]);
         $organization->members()->create(['user_id' => $employee->id]);

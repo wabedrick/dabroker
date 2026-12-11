@@ -1,3 +1,4 @@
+import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
 import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
 import 'saved_listings_screen.dart';
@@ -54,7 +55,7 @@ class ProfileScreen extends ConsumerWidget {
       );
     }
 
-    final isAdmin = user.roles.any(const {'admin', 'super_admin'}.contains);
+    final isAdmin = canAccessAdministration(user);
     final isHost =
         user.roles.contains('host') ||
         user.roles.contains('seller') ||
@@ -268,7 +269,10 @@ class ProfileScreen extends ConsumerWidget {
             ),
             ListTile(
               leading: const Icon(Icons.verified_user_outlined),
-              title: const Text('Owner verification'),
+              title: const Text('My owner verification'),
+              subtitle: const Text(
+                'Submit documents and check your review status',
+              ),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => const MarketplaceVerificationScreen(),
