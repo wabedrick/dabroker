@@ -1,5 +1,6 @@
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/widgets/browse_controls.dart';
+import 'package:broker_app/core/widgets/marketplace_search.dart';
 import '../models/property_amenities.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
 import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
@@ -29,7 +30,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen>
     with WidgetsBindingObserver {
   final _scrollController = ScrollController();
-  final _searchController = TextEditingController();
+  MarketplaceSearchSelection _lastSearch = const MarketplaceSearchSelection();
   bool _isMapView = false;
 
   @override
@@ -48,7 +49,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _scrollController
       ..removeListener(_handleScroll)
       ..dispose();
-    _searchController.dispose();
     super.dispose();
   }
 
@@ -69,7 +69,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     });
     final state = ref.watch(propertyListProvider);
     final authState = ref.watch(authStateProvider);
-    _syncSearchField(state.params.search ?? '');
+    final placeLabel = _lastSearch.labelForLocation(
+      state.params.latitude,
+      state.params.longitude,
+    );
 
     final actions = <Widget>[
       IconButton(
@@ -139,32 +142,49 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               backgroundColor: Theme.of(context).scaffoldBackgroundColor,
               surfaceTintColor: Colors.transparent,
             ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _SearchBar(
-                        controller: _searchController,
-                        padding: EdgeInsets.zero,
-                        onSubmitted: (value) => _applyFilters(
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: BrowsePinnedFilters(
+                height: MarketplaceSearchBar.extent(context),
+                child: MarketplaceSearchBar(
+                  title:
+                      state.params.search ??
+                      (state.params.latitude != null
+                          ? (placeLabel.isEmpty
+                                ? 'Nearby properties'
+                                : placeLabel)
+                          : 'Where are you looking?'),
+                  summary:
+                      '${state.params.category == 'rent'
+                          ? 'Rent · Monthly prices'
+                          : state.params.category == 'sale'
+                          ? 'Buy a property'
+                          : 'Buy or rent'} · ${state.params.currency ?? 'UGX'}',
+                  onSearch: () => _showPropertySearch(state.params),
+                  onFilters: () =>
+                      _showFiltersBottomSheet(context, state.params),
+                  filterTooltip: 'Filter properties',
+                  filtersActive:
+                      state.params.type != null ||
+                      state.params.priceMin != null ||
+                      state.params.priceMax != null ||
+                      state.params.amenities?.isNotEmpty == true ||
+                      state.params.sort != null,
+                  onClear:
+                      state.params.search != null ||
+                          state.params.latitude != null
+                      ? () => _applyFilters(
                           state.params.copyWith(
-                            search: value.trim().isEmpty ? null : value.trim(),
+                            search: null,
+                            latitude: null,
+                            longitude: null,
+                            radiusKm: null,
+                            sort: state.params.sort == 'nearest'
+                                ? null
+                                : state.params.sort,
                           ),
-                        ),
-                        onClear: () =>
-                            _applyFilters(state.params.copyWith(search: null)),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.filledTonal(
-                      tooltip: 'Filter properties',
-                      icon: const Icon(Icons.tune),
-                      onPressed: () =>
-                          _showFiltersBottomSheet(context, state.params),
-                    ),
-                  ],
+                        )
+                      : null,
                 ),
               ),
             ),
@@ -212,16 +232,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         ),
                       ),
                       BrowseFilterChip(
-                        label: state.params.type == null
-                            ? 'Filters'
-                            : state.params.type!.replaceAll('_', ' '),
-                        icon: Icons.tune,
+                        label:
+                            state.params.type?.replaceAll('_', ' ') ??
+                            'Property type',
+                        icon: Icons.home_work_outlined,
+                        selected: state.params.type != null,
+                        onPressed: () =>
+                            _showFiltersBottomSheet(context, state.params),
+                      ),
+                      BrowseFilterChip(
+                        label:
+                            state.params.priceMin == null &&
+                                state.params.priceMax == null
+                            ? (state.params.category == 'rent'
+                                  ? 'Monthly budget'
+                                  : 'Budget')
+                            : searchBudgetLabel(
+                                state.params.priceMin,
+                                state.params.priceMax,
+                                state.params.currency ?? 'UGX',
+                                state.params.category == 'rent' ? 'month' : '',
+                              ),
+                        icon: Icons.payments_outlined,
                         selected:
-                            state.params.type != null ||
                             state.params.priceMin != null ||
-                            state.params.priceMax != null ||
-                            state.params.amenities?.isNotEmpty == true ||
-                            state.params.sort != null,
+                            state.params.priceMax != null,
                         onPressed: () =>
                             _showFiltersBottomSheet(context, state.params),
                       ),
@@ -257,11 +292,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  void _syncSearchField(String value) {
-    if (_searchController.text == value) return;
-    _searchController.value = TextEditingValue(
-      text: value,
-      selection: TextSelection.collapsed(offset: value.length),
+  Future<void> _showPropertySearch(PropertyQueryParams params) async {
+    final selection = await showModalBottomSheet<MarketplaceSearchSelection>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => MarketplaceSearchSheet(
+        isStay: false,
+        onResetFilters: () => _applyFilters(const PropertyQueryParams()),
+        initial: MarketplaceSearchSelection(
+          query:
+              params.search ??
+              _lastSearch.labelForLocation(params.latitude, params.longitude),
+          category: params.category,
+          latitude: params.latitude,
+          longitude: params.longitude,
+        ),
+        locate: () async {
+          final position = await ref
+              .read(locationProvider.notifier)
+              .getCurrentLocation();
+          return position == null
+              ? null
+              : (latitude: position.latitude, longitude: position.longitude);
+        },
+      ),
+    );
+    if (!mounted || selection == null) return;
+    _lastSearch = selection;
+    _applyFilters(
+      params.copyWith(
+        search: selection.latitude != null || selection.query.isEmpty
+            ? null
+            : selection.query,
+        latitude: selection.latitude,
+        longitude: selection.longitude,
+        radiusKm: selection.latitude == null ? null : 50,
+        sort: selection.latitude != null
+            ? 'nearest'
+            : params.sort == 'nearest'
+            ? null
+            : params.sort,
+        category: selection.category,
+        type: selection.category == 'rent' && params.type == 'bank_property'
+            ? null
+            : params.type,
+      ),
     );
   }
 
@@ -317,6 +394,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
 
     if (position != null) {
+      _lastSearch = const MarketplaceSearchSelection();
       notifier.updateFilters(
         state.params.copyWith(
           latitude: position.latitude,
@@ -518,50 +596,6 @@ class _PropertyFeedSliver extends ConsumerWidget {
             ),
           );
         }, childCount: state.items.length + extraCount),
-      ),
-    );
-  }
-}
-
-class _SearchBar extends StatelessWidget {
-  const _SearchBar({
-    required this.controller,
-    required this.onSubmitted,
-    required this.onClear,
-    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 8),
-  });
-
-  final TextEditingController controller;
-  final ValueChanged<String> onSubmitted;
-  final VoidCallback onClear;
-  final EdgeInsets padding;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: padding,
-      child: ValueListenableBuilder<TextEditingValue>(
-        valueListenable: controller,
-        builder: (_, value, __) {
-          return TextField(
-            controller: controller,
-            textInputAction: TextInputAction.search,
-            onSubmitted: onSubmitted,
-            decoration: InputDecoration(
-              hintText: 'Area, landmark or property',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: value.text.isEmpty
-                  ? null
-                  : IconButton(
-                      onPressed: () {
-                        controller.clear();
-                        onClear();
-                      },
-                      icon: const Icon(Icons.close),
-                    ),
-            ),
-          );
-        },
       ),
     );
   }

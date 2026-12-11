@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:broker_app/core/widgets/marketplace_search.dart';
 
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
@@ -12,6 +14,7 @@ import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dar
 import 'package:broker_app/features/lodgings/screens/lodging_list_screen.dart';
 import 'package:broker_app/features/lodgings/widgets/lodging_card.dart';
 import 'package:broker_app/features/properties/screens/home_screen.dart';
+import 'package:broker_app/features/properties/models/property_query_params.dart';
 import 'package:broker_app/features/properties/providers/property_list_provider.dart';
 import 'package:broker_app/features/profile/screens/saved_listings_screen.dart';
 import 'package:broker_app/features/auth/screens/login_screen.dart';
@@ -82,6 +85,7 @@ void main() {
   late _Auth auth;
   late List<RequestOptions> requests;
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     dio = Dio(BaseOptions(baseUrl: 'https://example.test/api/v1'));
     client = _Client();
     when(() => client.dio).thenReturn(dio);
@@ -214,6 +218,143 @@ void main() {
       expect(find.textContaining('Bank-owned'), findsOneWidget);
       expect(find.textContaining('beds'), findsNothing);
       expect(find.textContaining('/ month'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final brightness in Brightness.values) {
+    for (final stay in [false, true]) {
+      testWidgets(
+        'search draft applies once and preserves filters: stay=$stay $brightness',
+        (tester) async {
+          await open(
+            tester,
+            stay ? const LodgingListScreen() : const HomeScreen(),
+            brightness: brightness,
+            scale: 2,
+          );
+          final container = ProviderScope.containerOf(
+            tester.element(find.byType(stay ? LodgingListScreen : HomeScreen)),
+          );
+          await tester.runAsync(() async {
+            if (stay) {
+              await container
+                  .read(lodgingListProvider.notifier)
+                  .load(
+                    type: 'hotel',
+                    minPrice: 50000,
+                    latitude: 0.3,
+                    longitude: 32.5,
+                    radius: 50,
+                  );
+            } else {
+              await container
+                  .read(propertyListProvider.notifier)
+                  .updateFilters(
+                    const PropertyQueryParams(
+                      type: 'bank_property',
+                      category: 'sale',
+                      priceMin: 50000,
+                    ),
+                  );
+            }
+          });
+          await tester.pumpAndSettle();
+          final before = requests
+              .where((r) => r.path == (stay ? '/lodgings' : '/properties'))
+              .length;
+          await tester.tap(find.byType(MarketplaceSearchBar));
+          await tester.pumpAndSettle();
+          await tester.enterText(
+            find.widgetWithText(TextField, 'Destination'),
+            'Entebbe',
+          );
+          if (stay) {
+            await tester.ensureVisible(find.byTooltip('More guests'));
+            await tester.tap(find.byTooltip('More guests'));
+          } else {
+            await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Rent'));
+            await tester.tap(find.widgetWithText(ChoiceChip, 'Rent'));
+          }
+          expect(tester.takeException(), isNull);
+          expect(
+            requests
+                .where((r) => r.path == (stay ? '/lodgings' : '/properties'))
+                .length,
+            before,
+          );
+          final search = find.widgetWithText(
+            FilledButton,
+            stay ? 'Search stays' : 'Search properties',
+          );
+          await tester.ensureVisible(search);
+          await tester.tap(search);
+          await tester.pumpAndSettle();
+          final calls = requests
+              .where((r) => r.path == (stay ? '/lodgings' : '/properties'))
+              .toList();
+          expect(calls.length, before + 1);
+          final query = calls.last.queryParameters;
+          expect(query[stay ? 'search' : 'q'], 'Entebbe');
+          expect(query[stay ? 'min_price' : 'price_min'], 50000);
+          if (stay) {
+            expect(query['type'], 'hotel');
+            expect(query['guests'], 2);
+            expect(query['latitude'], isNull);
+          } else {
+            expect(query['category'], 'rent');
+            expect(query['type'], isNull);
+          }
+          final prefs = await SharedPreferences.getInstance();
+          expect(
+            prefs.getStringList(
+              'search_history_${stay ? 'stays' : 'properties'}',
+            ),
+            ['Entebbe'],
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+
+  testWidgets(
+    'closing search discards its draft; clearing search preserves budget',
+    (tester) async {
+      await open(tester, const LodgingListScreen());
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(LodgingListScreen)),
+      );
+      await tester.runAsync(() async {
+        await container
+            .read(lodgingListProvider.notifier)
+            .load(search: 'Kampala', minPrice: 90000, guests: 3);
+      });
+      await tester.pumpAndSettle();
+      final before = requests.length;
+      await tester.tap(find.byType(MarketplaceSearchBar));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Destination'),
+        'Discard me',
+      );
+      await tester.tap(find.byTooltip('Close search'));
+      await tester.pumpAndSettle();
+      expect(requests.length, before);
+      expect(container.read(lodgingListProvider).searchQuery, 'Kampala');
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+      final state = container.read(lodgingListProvider);
+      expect(state.searchQuery, isNull);
+      expect(state.guests, 1);
+      expect(state.minPrice, 90000);
+      await tester.tap(find.byType(MarketplaceSearchBar));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Reset search and filters'));
+      await tester.tap(find.text('Reset search and filters'));
+      await tester.pumpAndSettle();
+      expect(container.read(lodgingListProvider).minPrice, isNull);
+
       expect(tester.takeException(), isNull);
     },
   );

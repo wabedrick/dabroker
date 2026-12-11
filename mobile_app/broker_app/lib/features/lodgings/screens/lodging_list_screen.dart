@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
 import 'package:broker_app/features/lodgings/screens/lodging_map_screen.dart';
-import 'package:broker_app/features/lodgings/widgets/location_search_dialog.dart';
+import 'package:broker_app/core/widgets/marketplace_search.dart';
 import 'package:broker_app/core/providers/location_provider.dart';
 import 'package:flutter/material.dart';
 import '../../../core/widgets/app_error_view.dart';
@@ -76,6 +76,7 @@ class LodgingListScreen extends ConsumerStatefulWidget {
 
 class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
   final _scrollController = ScrollController();
+  MarketplaceSearchSelection _lastSearch = const MarketplaceSearchSelection();
 
   @override
   void initState() {
@@ -137,6 +138,7 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
     }
 
     if (position != null) {
+      _lastSearch = const MarketplaceSearchSelection();
       notifier.updateLocationFilter(
         position.latitude,
         position.longitude,
@@ -167,310 +169,104 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
     );
   }
 
-  void _showLocationSearch() {
-    // Capture the parent's ScaffoldMessenger BEFORE opening dialog,
-    // so fallback snackbar still shows after the dialog is popped.
-    final messenger = ScaffoldMessenger.of(context);
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) => LocationSearchDialog(
-        onSearch: ({lat, lng, query}) {
-          if (lat != null && lng != null) {
-            ref
-                .read(lodgingListProvider.notifier)
-                .updateLocationFilter(lat, lng, 50);
-          } else if (query != null) {
-            ref.read(lodgingListProvider.notifier).updateSearchQuery(query);
-          }
-        },
-        onFallbackMessage: (msg) {
-          // Show snackbar on the parent scaffold, safe after dialog pop
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(msg),
-              duration: const Duration(seconds: 4),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Future<void> _showDatePicker() async {
-    final currentState = ref.read(lodgingListProvider);
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-      initialDateRange:
-          currentState.checkIn != null && currentState.checkOut != null
-          ? DateTimeRange(
-              start: currentState.checkIn!,
-              end: currentState.checkOut!,
-            )
-          : null,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            appBarTheme: AppBarTheme(
-              backgroundColor: Theme.of(context).colorScheme.surface,
-              iconTheme: IconThemeData(
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-              titleTextStyle: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-
-    if (picked != null && !picked.end.isAfter(picked.start)) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Choose a checkout date after check-in.'),
-          ),
-        );
-      }
-      return;
-    }
-    if (picked != null) {
-      ref
-          .read(lodgingListProvider.notifier)
-          .updateDateFilter(picked.start, picked.end, currentState.guests);
-    }
-  }
-
-  void _showGuestPicker() {
-    final currentState = ref.read(lodgingListProvider);
-    int tempGuests = currentState.guests;
-
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setState) {
-            return Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Who\'s coming?',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Guests',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          Text(
-                            'Ages 13 or above',
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.remove_circle_outline),
-                            onPressed: tempGuests > 1
-                                ? () => setState(() => tempGuests--)
-                                : null,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                            iconSize: 32,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '$tempGuests',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton(
-                            icon: const Icon(Icons.add_circle_outline),
-                            onPressed: () => setState(() => tempGuests++),
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                            iconSize: 32,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 32),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () {
-                        ref
-                            .read(lodgingListProvider.notifier)
-                            .updateDateFilter(
-                              currentState.checkIn,
-                              currentState.checkOut,
-                              tempGuests,
-                            );
-                        Navigator.pop(context);
-                      },
-                      child: const Text('Apply'),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
   String _datesLabel(LodgingListState state) =>
       state.checkIn == null || state.checkOut == null
-      ? 'Add dates'
+      ? 'Any dates'
       : '${DateFormat('MMM d').format(state.checkIn!)}–${DateFormat('MMM d').format(state.checkOut!)}';
 
-  Widget _searchSummary(LodgingListState state) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-    child: Row(
-      children: [
-        Expanded(
-          child: Material(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(
-                color: Theme.of(context).colorScheme.outlineVariant,
-              ),
-            ),
-            color: Theme.of(context).colorScheme.surface,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => _showStaySearch(state),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    const Icon(Icons.search),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            state.searchQuery?.isNotEmpty == true
-                                ? state.searchQuery!
-                                : state.latitude != null
-                                ? 'Nearby stays'
-                                : 'Where would you like to stay?',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            '${_datesLabel(state)} · ${state.guests} ${state.guests == 1 ? 'guest' : 'guests'}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        IconButton.filledTonal(
-          tooltip: 'Filter lodgings',
-          onPressed: () => _showFiltersBottomSheet(context, state),
-          icon: const Icon(Icons.tune),
-        ),
-      ],
-    ),
+  Widget _searchSummary(LodgingListState state) => MarketplaceSearchBar(
+    title: state.searchQuery?.isNotEmpty == true
+        ? state.searchQuery!
+        : state.latitude != null
+        ? (_lastSearch.labelForLocation(state.latitude, state.longitude).isEmpty
+              ? 'Nearby stays'
+              : _lastSearch.labelForLocation(state.latitude, state.longitude))
+        : 'Where would you like to stay?',
+    summary:
+        '${_datesLabel(state)} · ${state.guests} ${state.guests == 1 ? 'guest' : 'guests'}',
+    onSearch: () => _showStaySearch(state),
+    onFilters: () => _showFiltersBottomSheet(context, state),
+    filterTooltip: 'Filter lodgings',
+    filtersActive:
+        state.minPrice != null ||
+        state.maxPrice != null ||
+        state.typeFilter != null ||
+        state.sortBy != null,
+    onClear:
+        state.searchQuery != null ||
+            state.latitude != null ||
+            state.checkIn != null ||
+            state.guests != 1
+        ? () => ref
+              .read(lodgingListProvider.notifier)
+              .load(
+                clearSearchQuery: true,
+                clearLatLng: true,
+                clearBounds: true,
+                clearDates: true,
+                guests: 1,
+                clearSortBy: state.sortBy == 'nearest',
+              )
+        : null,
   );
 
-  void _showStaySearch(LodgingListState state) {
-    showModalBottomSheet<void>(
+  Future<void> _showStaySearch(LodgingListState state) async {
+    final selection = await showModalBottomSheet<MarketplaceSearchSelection>(
       context: context,
+      isScrollControlled: true,
       useSafeArea: true,
-      builder: (sheetContext) => SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Find your next stay'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.search),
-              title: const Text('Destination'),
-              subtitle: Text(state.searchQuery ?? 'City, area or lodging name'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _showLocationSearch();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.calendar_month_outlined),
-              title: const Text('Dates'),
-              subtitle: Text(_datesLabel(state)),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _showDatePicker();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.people_outline),
-              title: const Text('Guests'),
-              subtitle: Text('${state.guests}'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _showGuestPicker();
-              },
-            ),
-            if (state.checkIn != null)
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(sheetContext);
-                  ref
-                      .read(lodgingListProvider.notifier)
-                      .updateDateFilter(null, null, state.guests);
-                },
-                child: const Text('Clear dates'),
-              ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(sheetContext);
-                ref.read(lodgingListProvider.notifier).resetFilters();
-              },
-              child: const Text('Reset search and filters'),
-            ),
-          ],
+      showDragHandle: true,
+      builder: (_) => MarketplaceSearchSheet(
+        isStay: true,
+        onResetFilters: () =>
+            ref.read(lodgingListProvider.notifier).resetFilters(),
+        initial: MarketplaceSearchSelection(
+          query:
+              state.searchQuery ??
+              (state.latitude != null
+                  ? _lastSearch.labelForLocation(
+                      state.latitude,
+                      state.longitude,
+                    )
+                  : ''),
+          latitude: state.latitude,
+          longitude: state.longitude,
+          checkIn: state.checkIn,
+          checkOut: state.checkOut,
+          guests: state.guests,
         ),
+        locate: () async {
+          final position = await ref
+              .read(locationProvider.notifier)
+              .getCurrentLocation();
+          return position == null
+              ? null
+              : (latitude: position.latitude, longitude: position.longitude);
+        },
       ),
     );
+    if (!mounted || selection == null) return;
+    _lastSearch = selection;
+    // One load commits the whole draft and preserves type and price filters.
+    ref
+        .read(lodgingListProvider.notifier)
+        .load(
+          search: selection.latitude != null || selection.query.isEmpty
+              ? null
+              : selection.query,
+          clearSearchQuery:
+              selection.latitude != null || selection.query.isEmpty,
+          latitude: selection.latitude,
+          longitude: selection.longitude,
+          radius: selection.latitude == null ? null : 50,
+          clearLatLng: selection.latitude == null,
+          clearBounds: true,
+          clearSortBy: selection.latitude == null && state.sortBy == 'nearest',
+          checkIn: selection.checkIn,
+          checkOut: selection.checkOut,
+          clearDates: selection.checkIn == null,
+          guests: selection.guests,
+        );
   }
 
   @override
@@ -616,7 +412,13 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
                 backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                 surfaceTintColor: Colors.transparent,
               ),
-              SliverToBoxAdapter(child: _searchSummary(state)),
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: BrowsePinnedFilters(
+                  height: MarketplaceSearchBar.extent(context),
+                  child: _searchSummary(state),
+                ),
+              ),
               SliverPersistentHeader(
                 pinned: true,
                 delegate: BrowsePinnedFilters(
@@ -628,6 +430,15 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
                       ),
                   child: _LodgingFilterTabs(
                     selectedType: state.typeFilter,
+                    budgetLabel: searchBudgetLabel(
+                      state.minPrice,
+                      state.maxPrice,
+                      state.currency ?? 'UGX',
+                      'night',
+                    ),
+                    budgetActive:
+                        state.minPrice != null || state.maxPrice != null,
+                    onBudget: () => _showFiltersBottomSheet(context, state),
                     onFilterSelected: (type) => ref
                         .read(lodgingListProvider.notifier)
                         .updateTypeFilter(type),
@@ -703,8 +514,14 @@ class _LodgingFilterTabs extends StatelessWidget {
   const _LodgingFilterTabs({
     required this.selectedType,
     required this.onFilterSelected,
+    required this.budgetLabel,
+    required this.budgetActive,
+    required this.onBudget,
   });
   final String? selectedType;
+  final String budgetLabel;
+  final bool budgetActive;
+  final VoidCallback onBudget;
   final ValueChanged<String?> onFilterSelected;
   static const tabs = [
     (label: 'All', value: null, icon: Icons.apps_outlined),
@@ -723,6 +540,12 @@ class _LodgingFilterTabs extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 16),
     child: Row(
       children: [
+        BrowseFilterChip(
+          label: budgetLabel,
+          icon: Icons.payments_outlined,
+          selected: budgetActive,
+          onPressed: onBudget,
+        ),
         for (final tab in tabs)
           BrowseFilterChip(
             label: tab.label,
@@ -787,6 +610,7 @@ class _LodgingList extends ConsumerWidget {
             : 'Lodging';
 
         return SliverFillRemaining(
+          hasScrollBody: false,
           child: Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -838,6 +662,7 @@ class _LodgingList extends ConsumerWidget {
           : 'Lodging';
 
       return SliverFillRemaining(
+        hasScrollBody: false,
         child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
