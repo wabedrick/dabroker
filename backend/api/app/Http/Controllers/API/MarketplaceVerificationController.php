@@ -43,13 +43,21 @@ class MarketplaceVerificationController extends Controller
         return response()->json($cases)->header('Cache-Control', 'private, no-store');
     }
 
-    public function reviewQueue(Request $request)
+    public function reviewQueue(Request $request, MarketplaceVerificationService $verification)
     {
         $request->validate(['status' => 'nullable|in:pending,under_review,approved,rejected,expired,suspended',
-            'kind' => 'nullable|in:identity,ownership,organization,authorization']);
+            'kind' => 'nullable|in:identity,ownership,organization,authorization', 'property' => 'nullable|uuid']);
+        $property = $request->filled('property')
+            ? Property::where('public_id', $request->string('property')->toString())->firstOrFail() : null;
+        $owner = $property ? User::findOrFail($property->owner_id) : null;
+        $identity = $owner ? MarketplaceVerification::where('submitted_by', $owner->id)->where('kind', 'identity')
+            ->with('evidence:public_id,verification_id')->latest('id')->first() : null;
         $cases = MarketplaceVerification::query()
-            ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')->toString()))
-            ->when($request->filled('kind'), fn ($query) => $query->where('kind', $request->string('kind')->toString()))
+            // A property review always resolves its owner's latest identity case,
+            // even when an old queue filter would otherwise hide it.
+            ->when($property, fn ($query) => $query->whereKey($identity?->id ?? 0))
+            ->when(! $property && $request->filled('status'), fn ($query) => $query->where('status', $request->string('status')->toString()))
+            ->when(! $property && $request->filled('kind'), fn ($query) => $query->where('kind', $request->string('kind')->toString()))
             ->whereHas('applicant')
             ->with(['evidence:public_id,verification_id', 'property', 'lodging', 'applicant:id,name,email'])->latest('id')->paginate(20)
             ->through(function (MarketplaceVerification $case): array {
@@ -67,7 +75,28 @@ class MarketplaceVerificationController extends Controller
                 ];
             });
 
-        return response()->json($cases)->header('Cache-Control', 'private, no-store');
+        $payload = $cases->toArray();
+        if ($owner) {
+            $blocker = match (true) {
+                $owner->id === $request->user()->id => 'A separate administrator must review your identity evidence.',
+                $identity === null => 'The owner has not submitted identity documents. Ask them to open Profile → My owner verification and submit their documents.',
+                in_array($identity->status, ['rejected', 'expired', 'suspended'], true) => 'A new identity submission is required. Ask the owner to open Profile → My owner verification and upload their documents again.',
+                $identity->subject_fingerprint !== $verification->identityFingerprint($owner) => 'The owner’s identity details changed after submission. Ask them to submit updated identity documents.',
+                $identity->status === 'approved' => null,
+                ! $identity->evidenceRetained() => 'The evidence retention period has ended. Ask the owner to submit new identity documents.',
+                $identity->evidence->isEmpty() => 'No identity documents are attached to this request. Ask the owner to submit their documents.',
+                default => null,
+            };
+            $payload['owner_review'] = [
+                'owner' => $owner->only(['id', 'name', 'email', 'phone', 'status', 'email_verified_at']),
+                'property' => $property->only(['public_id', 'title', 'city', 'country']),
+                'owner_verified' => $verification->propertyOwnerApproval($owner) !== null,
+                'can_review' => $blocker === null && in_array($identity?->status, ['pending', 'under_review'], true),
+                'review_blocker' => $blocker,
+            ];
+        }
+
+        return response()->json($payload)->header('Cache-Control', 'private, no-store');
     }
 
     private function duplicateCandidates(Property|Lodging $listing): array

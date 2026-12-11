@@ -16,6 +16,7 @@ import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/profile/screens/profile_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -52,12 +53,14 @@ void main() {
   bool fail = false;
   Map<String, dynamic>? propertyApprovalFailure;
   var propertyApproved = false;
+  var ownerCaseSubmitted = true;
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     requests = [];
     fail = false;
     propertyApprovalFailure = null;
     propertyApproved = false;
+    ownerCaseSubmitted = true;
     target = _user(7, ['seller']);
     verification = {
       'id': 'case-1',
@@ -215,8 +218,39 @@ void main() {
             };
           } else if (options.path == '/admin/marketplace/verifications') {
             data = {
-              'data': [verification],
+              'data': [if (ownerCaseSubmitted) verification],
               'last_page': 2,
+              if (options.queryParameters['property'] != null)
+                'owner_review': {
+                  'owner': {
+                    'id': target.id,
+                    'name': target.name,
+                    'email': target.email,
+                    'phone': '+256700000007',
+                    'status': target.status,
+                    'email_verified_at': target.emailVerifiedAt
+                        ?.toIso8601String(),
+                  },
+                  'property': {
+                    'public_id': 'property-1',
+                    'title': 'Demo property',
+                    'city': 'Kampala',
+                    'country': 'Uganda',
+                  },
+                  'owner_verified': propertyApproved,
+                  'can_review':
+                      ownerCaseSubmitted &&
+                      target.id != 1 &&
+                      [
+                        'pending',
+                        'under_review',
+                      ].contains(verification['status']),
+                  'review_blocker': target.id == 1
+                      ? 'A separate administrator must review your identity evidence.'
+                      : ownerCaseSubmitted
+                      ? null
+                      : 'The owner has not submitted identity documents. Ask them to open Profile → My owner verification and submit their documents.',
+                },
             };
           } else if (options.path == '/admin/deletion-requests') {
             data = {
@@ -345,11 +379,14 @@ void main() {
         expect(find.text('Property approved'), findsNothing);
         await tapVisible(tester, find.text('Review owner verification'));
         expect(find.byType(AdminReviewScreen), findsOneWidget);
+        expect(find.text('Demo property owner'), findsOneWidget);
+        expect(find.text(target.email!), findsOneWidget);
+        expect(requests.last.queryParameters['property'], 'property-1');
         await tapVisible(
           tester,
           find.text('I reviewed all identity/supporting evidence'),
         );
-        await tapVisible(tester, find.text('Approve owner/review'));
+        await tapVisible(tester, find.text('Approve owner'));
         await tester.pageBack();
         await tester.pumpAndSettle();
         // Identity approval can publish the listing; returning refreshes both tabs.
@@ -360,6 +397,96 @@ void main() {
       },
     );
   }
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'focused review shows an owner without documents in $brightness at larger text size',
+      (tester) async {
+        String? copiedText;
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copiedText = (call.arguments as Map)['text'] as String;
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+        ownerCaseSubmitted = false;
+        await open(
+          tester,
+          const AdminReviewScreen(propertyId: 'property-1'),
+          superAdmin: true,
+          brightness: brightness,
+          scale: 2,
+        );
+        expect(find.text('Demo property owner'), findsOneWidget);
+        expect(find.text(target.email!), findsOneWidget);
+        await tapVisible(tester, find.text('Copy next steps'));
+        expect(find.text('Next steps copied'), findsOneWidget);
+        expect(copiedText, contains('Profile → My owner verification'));
+        expect(find.text('Identity documents not submitted'), findsOneWidget);
+        expect(find.text('Approve owner'), findsNothing);
+        expect(find.text('No matching requests.'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'focused review finds an owner already under review and approves the correct case',
+    (tester) async {
+      verification = {...verification, 'status': 'under_review'};
+      await open(
+        tester,
+        const AdminReviewScreen(propertyId: 'property-1'),
+        superAdmin: true,
+      );
+      expect(requests.first.queryParameters['property'], 'property-1');
+      expect(requests.first.queryParameters.containsKey('status'), isFalse);
+      expect(find.text('Demo property owner'), findsOneWidget);
+      await tapVisible(
+        tester,
+        find.text('I reviewed all identity/supporting evidence'),
+      );
+      await tapVisible(tester, find.text('Approve owner'));
+      expect(
+        requests.where((request) => request.method == 'PATCH').single.path,
+        '/admin/marketplace/verifications/case-1',
+      );
+      expect(find.text('This owner is verified'), findsOneWidget);
+      expect(find.text('Approve owner'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('focused review cannot approve the reviewing administrator', (
+    tester,
+  ) async {
+    target = _user(1, ['super_admin']);
+    verification = {
+      ...verification,
+      'submitted_by': 1,
+      'applicant': {'id': 1, 'name': target.name, 'email': target.email},
+    };
+    await open(
+      tester,
+      const AdminReviewScreen(propertyId: 'property-1'),
+      superAdmin: true,
+    );
+    expect(find.text(target.name), findsOneWidget);
+    expect(find.textContaining('A separate administrator'), findsWidgets);
+    expect(find.text('Approve owner'), findsNothing);
+    expect(find.text('Evidence 1'), findsNothing);
+    expect(requests.where((request) => request.method == 'PATCH'), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'approval shows the actual listing limit error without verification controls',
@@ -434,6 +561,7 @@ void main() {
       for (final screen in const [
         AdminDashboardScreen(),
         AdminReviewScreen(),
+        AdminReviewScreen(propertyId: 'property-1'),
         AdminReviewScreen(deletions: true),
         UserManagementScreen(),
         AdminPropertyListScreen(),

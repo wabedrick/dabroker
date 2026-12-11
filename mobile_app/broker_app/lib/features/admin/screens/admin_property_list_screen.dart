@@ -42,8 +42,9 @@ class _AdminPropertyListScreenState
 
   @override
   Widget build(BuildContext context) {
-    if (!canAccessAdministration(ref.watch(authStateProvider).user))
+    if (!canAccessAdministration(ref.watch(authStateProvider).user)) {
       return const AdminAccessDenied();
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('Manage Properties'),
@@ -337,9 +338,11 @@ class _AdminPropertyTile extends ConsumerWidget {
       ),
     );
     if (review != true || !context.mounted) return;
-    await Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: (_) => const AdminReviewScreen()));
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AdminReviewScreen(propertyId: property.id),
+      ),
+    );
     if (!context.mounted) return;
     // Owner approval can automatically publish pending properties.
     ref.invalidate(adminPropertiesProvider);

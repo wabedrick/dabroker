@@ -1,4 +1,6 @@
 import 'package:broker_app/core/auth/administration_access.dart';
+import 'package:broker_app/core/utils/api_error_handler.dart';
+import '../widgets/owner_verification_overview.dart';
 import '../widgets/admin_access_denied.dart';
 import 'dart:typed_data';
 import 'package:broker_app/core/providers/app_providers.dart';
@@ -14,6 +16,7 @@ typedef AdminReviewQuery = ({
   String status,
   String kind,
   int page,
+  String? propertyId,
 });
 final adminReviewProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, AdminReviewQuery>((ref, query) async {
@@ -26,7 +29,9 @@ final adminReviewProvider = FutureProvider.autoDispose
                 : '/admin/marketplace/verifications',
             queryParameters: {
               'page': query.page,
-              if (query.status != 'all') 'status': query.status,
+              if (query.propertyId != null) 'property': query.propertyId,
+              if (query.propertyId == null && query.status != 'all')
+                'status': query.status,
               if (!query.deletions && query.kind != 'all') 'kind': query.kind,
             },
           );
@@ -34,8 +39,10 @@ final adminReviewProvider = FutureProvider.autoDispose
     });
 
 class AdminReviewScreen extends ConsumerStatefulWidget {
-  const AdminReviewScreen({super.key, this.deletions = false});
+  const AdminReviewScreen({super.key, this.deletions = false, this.propertyId})
+    : assert(!deletions || propertyId == null);
   final bool deletions;
+  final String? propertyId;
   @override
   ConsumerState<AdminReviewScreen> createState() => _AdminReviewScreenState();
 }
@@ -45,13 +52,15 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
   int _page = 1;
   @override
   Widget build(BuildContext context) {
-    if (!canAccessAdministration(ref.watch(authStateProvider).user))
+    if (!canAccessAdministration(ref.watch(authStateProvider).user)) {
       return const AdminAccessDenied();
+    }
     final query = (
       deletions: widget.deletions,
       status: _status,
       kind: _kind,
       page: _page,
+      propertyId: widget.propertyId,
     );
     final result = ref.watch(adminReviewProvider(query));
     return Scaffold(
@@ -69,78 +78,89 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Wrap(
-              spacing: 16,
-              runSpacing: 8,
-              children: [
-                DropdownButton<String>(
-                  isExpanded: true,
-                  itemHeight: null,
-                  value: _status,
-                  items: [
-                    for (final status
-                        in widget.deletions
-                            ? ['pending', 'approved', 'rejected', 'all']
-                            : [
-                                'pending',
-                                'under_review',
-                                'approved',
-                                'rejected',
-                                'suspended',
-                                'all',
-                              ])
-                      DropdownMenuItem(
-                        value: status,
-                        child: Text(status.replaceAll('_', ' ')),
-                      ),
-                  ],
-                  onChanged: (value) => setState(() {
-                    _status = value!;
-                    _page = 1;
-                  }),
-                ),
-                if (!widget.deletions)
+          if (widget.propertyId == null)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Wrap(
+                spacing: 16,
+                runSpacing: 8,
+                children: [
                   DropdownButton<String>(
                     isExpanded: true,
                     itemHeight: null,
-                    value: _kind,
+                    value: _status,
                     items: [
-                      for (final kind in [
-                        'identity',
-                        'ownership',
-                        'organization',
-                        'authorization',
-                        'all',
-                      ])
+                      for (final status
+                          in widget.deletions
+                              ? ['pending', 'approved', 'rejected', 'all']
+                              : [
+                                  'pending',
+                                  'under_review',
+                                  'approved',
+                                  'rejected',
+                                  'suspended',
+                                  'all',
+                                ])
                         DropdownMenuItem(
-                          value: kind,
-                          child: Text(
-                            kind == 'identity' ? 'Owner identity' : kind,
-                          ),
+                          value: status,
+                          child: Text(status.replaceAll('_', ' ')),
                         ),
                     ],
                     onChanged: (value) => setState(() {
-                      _kind = value!;
+                      _status = value!;
                       _page = 1;
                     }),
                   ),
-              ],
+                  if (!widget.deletions)
+                    DropdownButton<String>(
+                      isExpanded: true,
+                      itemHeight: null,
+                      value: _kind,
+                      items: [
+                        for (final kind in [
+                          'identity',
+                          'ownership',
+                          'organization',
+                          'authorization',
+                          'all',
+                        ])
+                          DropdownMenuItem(
+                            value: kind,
+                            child: Text(
+                              kind == 'identity' ? 'Owner identity' : kind,
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) => setState(() {
+                        _kind = value!;
+                        _page = 1;
+                      }),
+                    ),
+                ],
+              ),
             ),
-          ),
           Expanded(
             child: result.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, __) => MarketplaceStatusView(
+              error: (error, __) => MarketplaceStatusView(
                 icon: Icons.cloud_off_outlined,
                 title: 'Could not load requests',
-                message: 'Please check your connection and retry.',
+                message: ApiErrorHandler.getErrorMessage(error),
                 onRetry: () => ref.invalidate(adminReviewProvider(query)),
               ),
               data: (page) {
                 final items = (page['data'] as List)
                     .cast<Map<String, dynamic>>();
+                final ownerReview = page['owner_review'];
+                if (widget.propertyId != null && ownerReview is! Map) {
+                  return MarketplaceStatusView(
+                    icon: Icons.person_search_outlined,
+                    title: 'Owner information unavailable',
+                    message:
+                        'Please refresh to load the owner’s verification details.',
+                    onRetry: () => ref.invalidate(adminReviewProvider(query)),
+                  );
+                }
                 return RefreshIndicator(
                   onRefresh: () async {
                     await ref
@@ -151,13 +171,22 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
                     padding: const EdgeInsets.all(16),
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
-                      Text(
-                        widget.deletions
-                            ? 'Records are removed only after a super admin approves the request.'
-                            : 'Review identity evidence once to verify an owner. Eligible pending properties are approved automatically.',
-                      ),
+                      if (ownerReview is Map)
+                        OwnerVerificationOverview(
+                          review: Map<String, dynamic>.from(ownerReview),
+                          identityStatus: items.isEmpty
+                              ? null
+                              : items.first['status'] as String?,
+                        )
+                      else
+                        Text(
+                          widget.deletions
+                              ? 'Records are removed only after a super admin approves the request.'
+                              : 'Review identity evidence once to verify an owner. Eligible pending properties are approved automatically.',
+                        ),
                       const SizedBox(height: 16),
-                      if (items.isEmpty) const Text('No matching requests.'),
+                      if (items.isEmpty && widget.propertyId == null)
+                        const Text('No matching requests.'),
                       for (final item in items)
                         _ReviewCard(
                           key: ValueKey(
@@ -165,25 +194,32 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
                           ),
                           item: item,
                           deletions: widget.deletions,
+                          focusedOwner: widget.propertyId != null,
+                          allowDecisions:
+                              widget.propertyId == null ||
+                              (ownerReview is Map &&
+                                  ownerReview['can_review'] == true),
                         ),
-                      Wrap(
-                        spacing: 12,
-                        children: [
-                          TextButton(
-                            onPressed: _page > 1
-                                ? () => setState(() => _page--)
-                                : null,
-                            child: const Text('Previous'),
-                          ),
-                          Text('Page $_page'),
-                          TextButton(
-                            onPressed: _page < (page['last_page'] as int? ?? 1)
-                                ? () => setState(() => _page++)
-                                : null,
-                            child: const Text('Next'),
-                          ),
-                        ],
-                      ),
+                      if (widget.propertyId == null)
+                        Wrap(
+                          spacing: 12,
+                          children: [
+                            TextButton(
+                              onPressed: _page > 1
+                                  ? () => setState(() => _page--)
+                                  : null,
+                              child: const Text('Previous'),
+                            ),
+                            Text('Page $_page'),
+                            TextButton(
+                              onPressed:
+                                  _page < (page['last_page'] as int? ?? 1)
+                                  ? () => setState(() => _page++)
+                                  : null,
+                              child: const Text('Next'),
+                            ),
+                          ],
+                        ),
                     ],
                   ),
                 );
@@ -197,9 +233,16 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
 }
 
 class _ReviewCard extends ConsumerStatefulWidget {
-  const _ReviewCard({super.key, required this.item, required this.deletions});
+  const _ReviewCard({
+    super.key,
+    required this.item,
+    required this.deletions,
+    this.focusedOwner = false,
+    this.allowDecisions = true,
+  });
   final Map<String, dynamic> item;
   final bool deletions;
+  final bool focusedOwner, allowDecisions;
   @override
   ConsumerState<_ReviewCard> createState() => _ReviewCardState();
 }
@@ -264,11 +307,12 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
         context,
       ).showSnackBar(const SnackBar(content: Text('Decision saved.')));
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _error = adminError(error);
           _busy = false;
         });
+      }
     }
   }
 
@@ -343,7 +387,9 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
         ref.watch(authStateProvider).user?.roles.contains('super_admin') ==
         true;
     final self = item['submitted_by'] == ref.watch(authStateProvider).user?.id;
-    final decisions = widget.deletions
+    final decisions = !widget.allowDecisions
+        ? <String>[]
+        : widget.deletions
         ? (superAdmin && status == 'pending'
               ? ['approved', 'rejected']
               : <String>[])
@@ -365,6 +411,8 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
             Text(
               widget.deletions
                   ? item['target_label'].toString()
+                  : widget.focusedOwner
+                  ? 'Identity evidence'
                   : (item['applicant']?['name'] ??
                             'Account ${item['submitted_by']}')
                         .toString(),
@@ -377,7 +425,7 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
               Text(
                 'Requested by ${item['requester']?['name'] ?? item['requested_by']}',
               ),
-            if (item['applicant']?['email'] != null)
+            if (!widget.focusedOwner && item['applicant']?['email'] != null)
               Text(item['applicant']['email'].toString()),
             if (item['listing'] != null)
               Text(item['listing']['title'].toString()),
@@ -459,6 +507,8 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
                         'approved' =>
                           widget.deletions
                               ? 'Approve deletion'
+                              : widget.focusedOwner
+                              ? 'Approve owner'
                               : 'Approve owner/review',
                         'rejected' => 'Reject',
                         'under_review' => 'Start review',
