@@ -365,7 +365,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                                   (
                                     label: 'Size',
                                     value:
-                                        '${formatNumber(property.size, fractionDigits: property.size!.remainder(1) == 0 ? 0 : 2)} ${property.sizeUnit ?? ''}'
+                                        '${formatArea(property.size)} ${property.sizeUnit ?? ''}'
                                             .trim(),
                                   ),
                                 if (asset != 'land' &&

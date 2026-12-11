@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useQueries } from '@tanstack/react-query';
 import { propertiesApi } from '@/api/properties';
 import { Property } from '@/types';
-import { formatPrice, formatLocation } from '@/lib/utils';
+import { formatArea, formatPrice, formatLocation } from '@/lib/utils';
 import { ArrowLeft, CheckCircle, MapPin } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 
@@ -140,7 +140,7 @@ function ComparisonRow({ label, val1, val2, style }: { label: string, val1: Reac
 
 function formatSize(p: Property) {
   if (!p.size) return '-';
-  return `${p.size.toLocaleString()} ${p.size_unit ?? 'sqft'}`;
+  return `${formatArea(p.size)} ${p.size_unit ?? 'sqft'}`;
 }
 
 function formatCategory(cat?: string) {

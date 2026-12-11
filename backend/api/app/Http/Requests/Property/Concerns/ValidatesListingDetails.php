@@ -4,6 +4,7 @@ namespace App\Http\Requests\Property\Concerns;
 
 use App\Models\Property;
 use App\Support\PropertyListingForm;
+use App\Support\LandPlotArea;
 use Illuminate\Validation\Rule;
 
 trait ValidatesListingDetails
@@ -68,6 +69,32 @@ trait ValidatesListingDetails
         // Metadata also contains custom contact/integration fields. Active managed
         // fields are validated below; hidden managed fields were removed above.
         $validator->excludeUnvalidatedArrayKeys = false;
+        $validator->after(function ($validator) {
+            if ($validator->errors()->hasAny(['type', 'metadata', 'country', 'size', 'size_unit'])) {
+                return;
+            }
+            $property = $this->route('property');
+            $property = $property instanceof Property ? $property : null;
+            // Keep withdrawal available for an older undersized listing.
+            if ($property && $this->exists('is_available') && ! $this->boolean('is_available')
+                && array_diff(array_keys($this->all()), ['is_available', '_method']) === []) {
+                return;
+            }
+            $type = $this->input('type', $property?->type);
+            $metadata = $this->input('metadata', $property?->metadata ?? []);
+            $metadata = is_array($metadata) ? $metadata : ($property?->metadata ?? []);
+            if (! is_string($type) || PropertyListingForm::assetType($type, $metadata) !== 'land'
+                || ! LandPlotArea::isUganda($this->input('country', $property?->country))) {
+                return;
+            }
+            $size = $this->input('size', $property?->size);
+            $unit = $this->input('size_unit', $property?->size_unit);
+            if (! is_string($unit) || LandPlotArea::minimum($unit) === null) {
+                $validator->errors()->add('size_unit', 'Select a supported plot area unit.');
+            } elseif (! is_numeric($size) || ! is_finite((float) $size) || (float) $size < LandPlotArea::minimum($unit)) {
+                $validator->errors()->add('size', LandPlotArea::message($unit));
+            }
+        });
     }
 
     protected function listingDetailRules(): array

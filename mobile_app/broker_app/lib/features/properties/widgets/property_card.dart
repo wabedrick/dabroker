@@ -23,8 +23,7 @@ class PropertyCard extends StatelessWidget {
       if (!land && metadata['bathrooms'] != null)
         '${metadata['bathrooms']} baths',
       if (property.size != null)
-        '${formatNumber(property.size, fractionDigits: 0)} ${property.sizeUnit ?? ''}'
-            .trim(),
+        '${formatArea(property.size)} ${property.sizeUnit ?? ''}'.trim(),
       if (land && metadata['tenure'] != null)
         _label(metadata['tenure'].toString()),
     ];

@@ -1,5 +1,11 @@
 // Utility helpers for the DaBroker web app
 
+export function formatArea(value: number | string | null | undefined): string {
+  if (value == null || value === '') return '';
+  const area = Number(value);
+  return Number.isFinite(area) ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 }).format(area) : '';
+}
+
 // ─── Currency / number formatting ────────────────────────────────
 export function formatPrice(priceValue?: number | string | null, currency = 'USD'): string {
   if (priceValue == null) return 'Price on request';

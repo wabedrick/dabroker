@@ -1,4 +1,5 @@
 import { amenityOptions, cleanAmenities } from './propertyAmenities';
+import { ugandaLand, minimumLandArea, landAreaGuidance } from './landPlotArea';
 import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -47,7 +48,7 @@ export default function AddPropertyPage() {
         city: existing.city,
         state: existing.state,
         country: existing.country,
-        size: existing.size ?? undefined,
+        size: existing.size == null ? undefined : Number(existing.size),
         size_unit: (existing.size_unit as FormValues['size_unit']) ?? 'sqm',
         metadata: { ...existing.metadata, ...(existing.category === 'rent' ? { rent_period: 'monthly' } : {}) },
       });
@@ -59,6 +60,8 @@ export default function AddPropertyPage() {
   const category = watch('category');
   const metadata = watch('metadata') ?? {};
   const fields = listingFields(type, category, metadata);
+  const areaUnit = watch('size_unit') ?? 'sqm';
+  const minimumAreaApplies = ugandaLand(watch('country') ?? '', assetType(type, metadata));
   React.useEffect(() => {
     if (type === 'bank_property') setValue('category', 'sale');
     if (type === 'rental') setValue('category', 'rent');
@@ -166,7 +169,8 @@ export default function AddPropertyPage() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
                 <div className="form-group">
                   <label className="form-label" htmlFor="prop-size">{assetType(type, metadata) === 'land' ? 'Plot area *' : 'Floor area (optional)'}</label>
-                  <input id="prop-size" className="form-control" type="number" step="any" {...register('size', { setValueAs: value => value === '' ? null : Number(value) })} />
+                  <input id="prop-size" className="form-control" type="number" step="any" min={minimumAreaApplies ? minimumLandArea(areaUnit) : 0} {...register('size', { setValueAs: value => value === '' ? null : Number(value) })} />
+                  {minimumAreaApplies && <p style={{ marginTop: 8, fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>{landAreaGuidance(areaUnit)}</p>}
                   {errors.size && <span className="form-error">{errors.size.message}</span>}
                 </div>
                 <div className="form-group">

@@ -62,7 +62,7 @@ class Property extends Model implements HasMedia
 
     protected $casts = [
         'price' => 'decimal:2',
-        'size' => 'decimal:2',
+        'size' => 'decimal:8',
         'house_age' => 'integer',
         'latitude' => 'decimal:7',
         'longitude' => 'decimal:7',

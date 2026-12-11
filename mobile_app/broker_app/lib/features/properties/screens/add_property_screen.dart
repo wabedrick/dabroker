@@ -1,5 +1,6 @@
 import 'dart:io';
 import '../models/property_listing_form.dart';
+import '../models/land_plot_area.dart';
 import '../models/property_amenities.dart';
 import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
 
@@ -659,20 +660,18 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                     labelText: _asset == 'land'
                         ? 'Plot area *'
                         : 'Floor area (optional)',
+                    errorMaxLines: 4,
                   ),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) {
-                      return _asset == 'land' ? 'Required for land' : null;
-                    }
-                    if ((double.tryParse(v) ?? 0) <= 0 ||
-                        !double.parse(v).isFinite) {
-                      return 'Enter a positive size';
-                    }
-                    return null;
-                  },
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  validator: (v) => LandPlotArea.validate(
+                    v,
+                    country: _countryController.text,
+                    asset: _asset,
+                    unit: _sizeUnit,
+                  ),
                 ),
               ),
               const SizedBox(width: 16),
@@ -703,6 +702,14 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
               ),
             ],
           ),
+          if (LandPlotArea.applies(_countryController.text, _asset))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                LandPlotArea.guidance(_sizeUnit),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
           if (_asset != 'land') ...[
             const SizedBox(height: 16),
             TextFormField(

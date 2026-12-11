@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { listingSchema, listingFields, cleanMetadata, appendFormValue } from '../src/features/properties/propertyListingForm.ts';
-const common = { title: 'Demo property', price: 100000, currency: 'UGX', size: 100, size_unit: 'sqm', city: 'Kampala', country: 'Uganda' };
+const common = { title: 'Demo property', price: 100000, currency: 'UGX', size: 500, size_unit: 'sqm', city: 'Kampala', country: 'Uganda' };
 const sale = { tenure: 'mailo', title_status: 'available' };
 const rent = { rent_period: 'monthly', min_lease_months: 6 };
 const profiles = {
@@ -70,6 +70,6 @@ test('land and bank-owned land require plot area while other assets do not', () 
   const { size, ...base } = common;
   const data = { ...base, type: 'land', category: 'sale', metadata: { ...sale, land_use: 'residential' } };
   assert.equal(listingSchema.safeParse(data).success, false);
-  assert.equal(listingSchema.safeParse({ ...data, size: 1 }).success, true);
+  assert.equal(listingSchema.safeParse({ ...data, size: 450 }).success, true);
   assert.equal(listingSchema.safeParse({ ...data, type: 'bank_property', metadata: { ...data.metadata, asset_type: 'land', bank_name: 'Demo', bank_reference: 'D-1', sale_method: 'direct_sale' } }).success, false);
 });

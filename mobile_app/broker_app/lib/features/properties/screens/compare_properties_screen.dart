@@ -1,3 +1,4 @@
+import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/data/models/property.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -122,7 +123,9 @@ class _PropertyHeaderCard extends StatelessWidget {
     final outline = colorScheme.outlineVariant;
     final coverUrl = property.gallery?.isNotEmpty == true
         ? ImageHelper.fixUrl(
-            property.gallery!.first.previewUrl ?? property.gallery!.first.url ?? '',
+            property.gallery!.first.previewUrl ??
+                property.gallery!.first.url ??
+                '',
           )
         : null;
 
@@ -269,7 +272,7 @@ String _formatSize(Property property) {
   final size = property.size;
   if (size == null) return '-';
   final unit = property.sizeUnit?.trim();
-  final formatted = NumberFormat('#,##0', 'en_US').format(size);
+  final formatted = formatArea(size);
   return unit == null || unit.isEmpty ? formatted : '$formatted $unit';
 }
 

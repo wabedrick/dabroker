@@ -27,7 +27,7 @@ class PropertyListingFormTest extends TestCase
     {
         return [
             'title' => 'Test listing', 'type' => $type, 'category' => $category,
-            'price' => 100000, 'currency' => 'UGX', 'size' => 150, 'size_unit' => 'sqm',
+            'price' => 100000, 'currency' => 'UGX', 'size' => 500, 'size_unit' => 'sqm',
             'city' => 'Kampala', 'country' => 'Uganda',
             'metadata' => $details + ($category === 'sale'
                 ? ['tenure' => 'mailo', 'title_status' => 'available']
@@ -89,7 +89,7 @@ class PropertyListingFormTest extends TestCase
         $owner = auth()->user();
         $property = Property::factory()->for($owner, 'owner')->create([
             'type' => 'apartment', 'category' => 'rent', 'status' => PropertyStatus::Pending,
-            'house_age' => 5, 'available_from' => now(),
+            'size' => 500, 'house_age' => 5, 'available_from' => now(),
             'metadata' => ['bedrooms' => 2, 'bathrooms' => 1, 'floor_number' => 3,
                 'rent_period' => 'monthly', 'min_lease_months' => 6, 'security_deposit' => 100,
                 'whatsapp' => '+256700000000', 'listing_form_version' => 2],
@@ -147,7 +147,7 @@ class PropertyListingFormTest extends TestCase
     {
         $property = Property::factory()->for(auth()->user(), 'owner')->create([
             'type' => 'bank_property', 'category' => 'sale', 'status' => PropertyStatus::Pending,
-            'house_age' => 10,
+            'size' => 500, 'house_age' => 10,
             'metadata' => ['asset_type' => 'house', 'bedrooms' => 2, 'bathrooms' => 1,
                 'bank_name' => 'Demo Bank', 'bank_reference' => 'DEMO-1', 'sale_method' => 'direct_sale',
                 'tenure' => 'mailo', 'title_status' => 'available', 'listing_form_version' => 2],

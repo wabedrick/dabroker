@@ -98,6 +98,7 @@ void main() {
       tester,
       house.copyWith(
         type: 'land',
+        size: 500,
         category: 'rent',
         amenities: [
           'Self-Contained',
@@ -154,6 +155,44 @@ void main() {
     expect((notifier.payload!['metadata'] as Map)['rent_period'], 'monthly');
   });
 
+  testWidgets('Uganda land shows the minimum and blocks undersized plots', (
+    tester,
+  ) async {
+    final notifier = _Notifier();
+    await _open(
+      tester,
+      house.copyWith(
+        type: 'land',
+        category: 'sale',
+        size: 449.99,
+        metadata: {
+          'land_use': 'residential',
+          'tenure': 'mailo',
+          'title_status': 'available',
+        },
+      ),
+      notifier,
+    );
+    await _next(tester);
+    await _next(tester);
+    expect(find.textContaining('Uganda land: minimum 450'), findsOneWidget);
+    await _next(tester);
+    expect(
+      find.textContaining('Minimum 450 sqm for Uganda land'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Plot area *'),
+      '450',
+    );
+    await _next(tester);
+    expect(
+      find.textContaining('Minimum 450 sqm for Uganda land'),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('land still requires size', (tester) async {
     await _open(
       tester,
@@ -171,7 +210,7 @@ void main() {
     await _next(tester);
     await _next(tester);
     await _next(tester);
-    expect(find.text('Required for land'), findsOneWidget);
+    expect(find.text('Plot area is required for land'), findsOneWidget);
   });
 
   testWidgets(

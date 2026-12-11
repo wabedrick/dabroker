@@ -5,6 +5,8 @@ namespace Database\Factories;
 use App\Enums\PropertyStatus;
 use App\Models\Property;
 use App\Models\User;
+use App\Support\LandPlotArea;
+use App\Support\PropertyListingForm;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -26,7 +28,11 @@ class PropertyFactory extends Factory
             'status' => PropertyStatus::Approved,
             'price' => fake()->numberBetween(20000, 250000),
             'currency' => 'USD',
-            'size' => fake()->numberBetween(50, 800),
+            'size' => fn (array $attributes) => fake()->numberBetween(
+                LandPlotArea::isUganda($attributes['country'] ?? null)
+                    && PropertyListingForm::assetType($attributes['type'] ?? 'house', $attributes['metadata'] ?? []) === 'land' ? 450 : 50,
+                800,
+            ),
             'size_unit' => 'sqm',
             'house_age' => fn (array $attributes) => ($attributes['type'] ?? 'house') === 'land' ? null : fake()->numberBetween(0, 20),
             'address' => fake()->streetAddress(),

@@ -42,7 +42,7 @@ jobs:
           DB_PASSWORD: test-password
         run: |
           php artisan migrate --force
-          php vendor/bin/phpunit --filter 'MySqlBookingConcurrencyTest|MarketplaceRolloutTest|HostLodgingEditTest|MarketplaceOrganizationTest|MarketplaceSubscriptionTest|ListingPromotionTest'
+          php vendor/bin/phpunit --filter 'UgandaLandPlotTest|MySqlBookingConcurrencyTest|MarketplaceRolloutTest|HostLodgingEditTest|MarketplaceOrganizationTest|MarketplaceSubscriptionTest|ListingPromotionTest'
 
   web:
     runs-on: ubuntu-latest

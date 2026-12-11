@@ -15,7 +15,7 @@ import 'swiper/css/navigation';
 import 'swiper/css/pagination';
 import { propertiesApi } from '@/api/properties';
 import { useAuthStore } from '@/store/authStore';
-import { formatPrice, formatTimeAgo, extractApiError, capitalize } from '@/lib/utils';
+import { formatArea, formatPrice, formatTimeAgo, extractApiError, capitalize } from '@/lib/utils';
 import type { Property } from '@/types';
 import toast from 'react-hot-toast';
 import { viewingRequestMessage } from './viewingRequest';
@@ -376,7 +376,7 @@ export default function PropertyDetailPage() {
             {property.size != null && property.size_unit != null && (
               <div style={{ background: 'var(--color-surface-2)', padding: '10px 14px', borderRadius: 10 }}>
                 <div style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem', marginBottom: 2 }}>Size</div>
-                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{property.size} {property.size_unit}</div>
+                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{formatArea(property.size)} {property.size_unit}</div>
               </div>
             )}
             {property.type?.toLowerCase() !== 'land' && property.house_age != null && (

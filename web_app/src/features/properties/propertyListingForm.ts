@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ugandaLand, minimumLandArea, landAreaGuidance } from './landPlotArea.ts';
 
 export const PROPERTY_TYPES = ['house', 'apartment', 'land', 'commercial', 'office', 'studio', 'warehouse', 'rental', 'hostel', 'bank_property'];
 export const ASSET_TYPES = PROPERTY_TYPES.filter(t => !['rental', 'bank_property'].includes(t));
@@ -64,12 +65,16 @@ export const listingSchema = z.object({
   city: z.string().trim().min(1, 'City is required').max(120),
   state: z.string().optional(),
   country: z.string().trim().min(1, 'Country is required').max(120),
-  size: z.number({ invalid_type_error: 'Enter a positive area' }).positive('Enter a positive area').nullable().optional(),
+  size: z.number({ invalid_type_error: 'Enter a positive area' }).finite('Enter a finite area').positive('Enter a positive area').nullable().optional(),
   size_unit: z.enum(['sqm', 'sqft', 'acres', 'hectares']).nullable().optional(),
   metadata: z.record(z.unknown()).default({}),
 }).superRefine((data, ctx) => {
   if (assetType(data.type, data.metadata) === 'land' && data.size == null) ctx.addIssue({ code: 'custom', path: ['size'], message: 'Plot area is required for land' });
   if (data.size != null && !data.size_unit) ctx.addIssue({ code: 'custom', path: ['size_unit'], message: 'Select an area unit' });
+  if (data.size != null && data.size_unit && ugandaLand(data.country, assetType(data.type, data.metadata))) {
+    const minimum = minimumLandArea(data.size_unit);
+    if (minimum !== undefined && data.size < minimum) ctx.addIssue({ code: 'custom', path: ['size'], message: landAreaGuidance(data.size_unit) });
+  }
   if (data.category === 'rent' && data.metadata.rent_period != null && data.metadata.rent_period !== 'monthly') ctx.addIssue({ code: 'custom', path: ['metadata', 'rent_period'], message: 'Enter rent per month' });
   if ((data.type === 'bank_property' && data.category !== 'sale') || (data.type === 'rental' && data.category !== 'rent')) {
     ctx.addIssue({ code: 'custom', path: ['category'], message: data.type === 'bank_property' ? 'Bank properties must be for sale' : 'Rental properties must be for rent' });

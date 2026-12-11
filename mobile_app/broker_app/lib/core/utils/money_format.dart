@@ -1,5 +1,14 @@
 import 'package:intl/intl.dart';
 
+/// Keep small plots in acres/hectares visible without rounding their area to zero.
+String formatArea(num? value) {
+  if (value == null || !value.isFinite) return '';
+  final formatter = NumberFormat.decimalPattern('en_US')
+    ..minimumFractionDigits = 0
+    ..maximumFractionDigits = 8;
+  return formatter.format(value);
+}
+
 /// Consistent formatting for currency/price values across the app.
 ///
 /// Examples:

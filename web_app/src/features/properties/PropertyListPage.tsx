@@ -6,7 +6,7 @@ import { Search, SlidersHorizontal, MapPin, Plus, Heart, HeartOff, Bed, Bath, Ru
 import { propertiesApi } from '@/api/properties';
 import { useAuthStore } from '@/store/authStore';
 import type { Property, PropertyQueryParams } from '@/types';
-import { formatPrice, formatLocation, getPropertyTypeLabel, extractApiError } from '@/lib/utils';
+import { formatArea, formatPrice, formatLocation, getPropertyTypeLabel, extractApiError } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
 // ─── Skeleton ──────────────────────────────────────────────────────
@@ -104,7 +104,7 @@ function PropertyCard({ property, onTap, isComparing, onCompareToggle }: { prope
             <span className="meta-item"><Bath size={13} /> {property.metadata.bathrooms} ba</span>
           )}
           {property.size && (
-            <span className="meta-item"><Ruler size={13} /> {property.size} {property.size_unit ?? 'sqft'}</span>
+            <span className="meta-item"><Ruler size={13} /> {formatArea(property.size)} {property.size_unit ?? 'sqft'}</span>
           )}
           <span className="meta-item" style={{ marginLeft: 'auto' }}>
             <span className="badge badge-muted">{getPropertyTypeLabel(property.type)}</span>
