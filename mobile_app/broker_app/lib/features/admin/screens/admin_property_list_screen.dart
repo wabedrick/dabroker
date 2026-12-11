@@ -1,4 +1,8 @@
 import 'package:broker_app/core/auth/administration_access.dart';
+import 'package:broker_app/core/utils/api_error_handler.dart';
+import 'package:dio/dio.dart';
+import '../providers/admin_dashboard_provider.dart';
+import 'admin_review_screen.dart';
 import '../widgets/admin_access_denied.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import '../widgets/request_deletion_dialog.dart';
@@ -144,7 +148,10 @@ class _PropertyList extends ConsumerWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text('Error: $e', textAlign: TextAlign.center),
+              Text(
+                ApiErrorHandler.getErrorMessage(e),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () =>
@@ -218,10 +225,12 @@ class _AdminPropertyTile extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
+                        tooltip: 'Approve property',
                         icon: const Icon(Icons.check, color: Colors.green),
                         onPressed: () => _approve(context, ref),
                       ),
                       IconButton(
+                        tooltip: 'Reject property',
                         icon: const Icon(Icons.close, color: Colors.red),
                         onPressed: () => _reject(context, ref),
                       ),
@@ -289,12 +298,52 @@ class _AdminPropertyTile extends ConsumerWidget {
         }
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Error: $e')));
+          await _showApprovalError(context, ref, e);
         }
       }
     }
+  }
+
+  Future<void> _showApprovalError(
+    BuildContext context,
+    WidgetRef ref,
+    Object error,
+  ) async {
+    final data = error is DioException ? error.response?.data : null;
+    final errors = data is Map ? data['errors'] : null;
+    final needsVerification =
+        error is DioException &&
+        error.response?.statusCode == 422 &&
+        errors is Map &&
+        errors.containsKey('verification');
+    final review = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Property could not be approved'),
+        content: SingleChildScrollView(
+          child: Text(ApiErrorHandler.getErrorMessage(error)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Close'),
+          ),
+          if (needsVerification)
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Review owner verification'),
+            ),
+        ],
+      ),
+    );
+    if (review != true || !context.mounted) return;
+    await Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const AdminReviewScreen()));
+    if (!context.mounted) return;
+    // Owner approval can automatically publish pending properties.
+    ref.invalidate(adminPropertiesProvider);
+    ref.invalidate(adminDashboardStatsProvider);
   }
 
   Future<void> _reject(BuildContext context, WidgetRef ref) async {
@@ -338,9 +387,9 @@ class _AdminPropertyTile extends ConsumerWidget {
         }
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Error: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(ApiErrorHandler.getErrorMessage(e))),
+          );
         }
       }
     }

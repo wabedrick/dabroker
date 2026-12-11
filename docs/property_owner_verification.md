@@ -23,6 +23,12 @@ The API `GET /api/v1/marketplace/verifications` includes `owner_verified`. Prope
 
 Administrators can now use **Flutter → Admin Dashboard → Owner verification**, or **Web → Admin → Owner verification**. The queue defaults to owner identity, shows applicant details, and supports filters and pagination. Private photo evidence can be previewed in Flutter; PDFs can be downloaded through authenticated web admin. Approval verifies the owner once and releases eligible pending properties.
 
+## Flutter property approval returns HTTP 422
+
+This is a publication requirement failure, rather than evidence that the reviewer lacks the administrator role. Both administrators and super administrators must satisfy the same owner-verification and listing-limit checks. The Flutter property approval dialog displays the server's validation messages instead of a raw Dio exception. A verification error offers **Review owner verification**, which opens the administrator review queue. Review the correct applicant's evidence there; an owner cannot approve their own identity. When returning, the property lists and dashboard counts refresh because owner approval can automatically publish eligible pending listings.
+
+An active-listing-limit error displays the allowance message and does not offer an unrelated verification action. The property remains pending after any failed approval. Eligible properties can still be approved directly. This Flutter correction requires rebuilding the mobile app; it introduces no backend runtime change or database migration.
+
 ## Applying this to older pending listings
 
 After the owner authorizes deployment, pull the updated backend and clear Laravel caches. Rebuild/distribute the mobile and web clients. No new schema migration is needed for this policy.

@@ -116,10 +116,28 @@ class OwnerVerificationPublicationTest extends TestCase
     {
         $owner = $this->owner();
         $property = Property::factory()->create(['owner_id' => $owner->id, 'status' => 'pending']);
-        $reviewer = User::factory()->create();
-        $reviewer->assignRole('admin');
-        $this->actingAs($reviewer, 'sanctum')->postJson('/api/v1/admin/properties/'.$property->public_id.'/approve')
-            ->assertUnprocessable()->assertJsonValidationErrors('verification');
+        foreach (['admin', 'super_admin'] as $role) {
+            $reviewer = User::factory()->create();
+            $reviewer->assignRole($role);
+            $this->actingAs($reviewer, 'sanctum')->postJson('/api/v1/admin/properties/'.$property->public_id.'/approve')
+                ->assertUnprocessable()->assertJsonValidationErrors('verification')
+                ->assertJsonPath('errors.verification.0', 'Approve the listing manager’s identity evidence.');
+            $this->assertSame('pending', $property->fresh()->status->value);
+        }
+    }
+
+    public function test_admin_and_super_admin_can_approve_a_verified_owners_pending_property(): void
+    {
+        $owner = $this->owner();
+        $this->identity($owner);
+        foreach (['admin', 'super_admin'] as $role) {
+            $property = Property::factory()->create(['owner_id' => $owner->id, 'status' => 'pending']);
+            $reviewer = User::factory()->create();
+            $reviewer->assignRole($role);
+            $this->actingAs($reviewer, 'sanctum')->postJson('/api/v1/admin/properties/'.$property->public_id.'/approve')
+                ->assertOk()->assertJsonPath('data.status', 'approved');
+            $this->assertSame($reviewer->id, $property->fresh()->approved_by);
+        }
     }
 
     public function test_a_later_rejection_or_identity_change_does_not_reuse_old_approval(): void

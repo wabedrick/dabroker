@@ -50,10 +50,14 @@ void main() {
   late Map<String, dynamic> verification, deletion;
   late User target;
   bool fail = false;
+  Map<String, dynamic>? propertyApprovalFailure;
+  var propertyApproved = false;
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     requests = [];
     fail = false;
+    propertyApprovalFailure = null;
+    propertyApproved = false;
     target = _user(7, ['seller']);
     verification = {
       'id': 'case-1',
@@ -81,6 +85,21 @@ void main() {
       InterceptorsWrapper(
         onRequest: (options, handler) {
           requests.add(options);
+          if (options.path == '/admin/properties/property-1/approve' &&
+              propertyApprovalFailure != null) {
+            handler.reject(
+              DioException(
+                requestOptions: options,
+                response: Response(
+                  requestOptions: options,
+                  statusCode: 422,
+                  data: propertyApprovalFailure,
+                ),
+                type: DioExceptionType.badResponse,
+              ),
+            );
+            return;
+          }
           if (fail && options.method != 'GET') {
             handler.reject(
               DioException(
@@ -156,6 +175,34 @@ void main() {
               'lodgings': {'pending': 0, 'daily_new': [], 'daily_approved': []},
               'moderation': {'top_actions': []},
             };
+          } else if (options.path == '/admin/properties') {
+            final status = propertyApproved ? 'approved' : 'pending';
+            data = {
+              'data': [
+                if (options.queryParameters['status'] == status)
+                  {
+                    'id': 'property-1',
+                    'title': 'Demo property',
+                    'status': status,
+                  },
+              ],
+              'meta': {
+                'current_page': 1,
+                'last_page': 1,
+                'per_page': 20,
+                'total': 1,
+              },
+              'links': {'first': '', 'last': ''},
+            };
+          } else if (options.path == '/admin/properties/property-1/approve') {
+            propertyApproved = true;
+            data = {
+              'data': {
+                'id': 'property-1',
+                'title': 'Demo property',
+                'status': 'approved',
+              },
+            };
           } else if (options.path == '/admin/users') {
             data = {
               'data': [target.toJson()],
@@ -182,6 +229,7 @@ void main() {
               deletion = {...deletion, 'status': values['status']};
             } else {
               verification = {...verification, 'status': values['status']};
+              if (values['status'] == 'approved') propertyApproved = true;
             }
             data = {'data': {}};
           } else {
@@ -268,6 +316,89 @@ void main() {
     await tester.tap(finder);
     await tester.pumpAndSettle();
   }
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'super admin sees verification blocker and can review it in $brightness',
+      (tester) async {
+        propertyApprovalFailure = {
+          'message': 'The given data was invalid.',
+          'errors': {
+            'verification': [
+              'Approve the listing manager’s identity evidence.',
+            ],
+          },
+        };
+        await open(
+          tester,
+          const AdminPropertyListScreen(),
+          superAdmin: true,
+          brightness: brightness,
+        );
+        await tapVisible(tester, find.byTooltip('Approve property').first);
+        await tapVisible(tester, find.widgetWithText(TextButton, 'Approve'));
+        expect(
+          find.text('Approve the listing manager’s identity evidence.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('DioException'), findsNothing);
+        expect(find.text('Property approved'), findsNothing);
+        await tapVisible(tester, find.text('Review owner verification'));
+        expect(find.byType(AdminReviewScreen), findsOneWidget);
+        await tapVisible(
+          tester,
+          find.text('I reviewed all identity/supporting evidence'),
+        );
+        await tapVisible(tester, find.text('Approve owner/review'));
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        // Identity approval can publish the listing; returning refreshes both tabs.
+        expect(find.text('Demo property'), findsNothing);
+        await tapVisible(tester, find.text('Approved'));
+        expect(find.text('Demo property'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'approval shows the actual listing limit error without verification controls',
+    (tester) async {
+      const message =
+          'The owner has reached the active listing limit for this market.';
+      propertyApprovalFailure = {
+        'message': 'The given data was invalid.',
+        'errors': {
+          'listing_limit': [message],
+        },
+      };
+      await open(tester, const AdminPropertyListScreen(), superAdmin: true);
+      await tapVisible(tester, find.byTooltip('Approve property').first);
+      await tapVisible(tester, find.widgetWithText(TextButton, 'Approve'));
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('Review owner verification'), findsNothing);
+      expect(find.textContaining('DioException'), findsNothing);
+      await tapVisible(tester, find.text('Close'));
+      expect(find.text('Demo property'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('super admin can approve an eligible property', (tester) async {
+    await open(tester, const AdminPropertyListScreen(), superAdmin: true);
+    await tapVisible(tester, find.byTooltip('Approve property').first);
+    await tapVisible(tester, find.widgetWithText(TextButton, 'Approve'));
+    expect(find.text('Property approved'), findsOneWidget);
+    expect(find.text('Property could not be approved'), findsNothing);
+    expect(find.text('Demo property'), findsNothing);
+    expect(
+      requests.where(
+        (request) => request.path == '/admin/properties/property-1/approve',
+      ),
+      hasLength(1),
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   test('only active assigned staff roles grant administrative UI access', () {
     expect(canAccessAdministration(null), isFalse);
