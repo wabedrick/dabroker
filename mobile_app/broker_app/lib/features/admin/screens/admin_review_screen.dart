@@ -1,6 +1,8 @@
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import '../widgets/owner_verification_overview.dart';
+import '../widgets/in_person_owner_review.dart';
+import '../providers/admin_dashboard_provider.dart';
 import '../widgets/admin_access_denied.dart';
 import 'dart:typed_data';
 import 'package:broker_app/core/providers/app_providers.dart';
@@ -185,6 +187,23 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
                               : 'Review identity evidence once to verify an owner. Eligible pending properties are approved automatically.',
                         ),
                       const SizedBox(height: 16),
+                      if (widget.propertyId != null &&
+                          ownerReview is Map &&
+                          ownerReview['can_verify_in_person'] == true &&
+                          ref
+                                  .watch(authStateProvider)
+                                  .user
+                                  ?.roles
+                                  .contains('super_admin') ==
+                              true)
+                        InPersonOwnerReview(
+                          propertyId: widget.propertyId!,
+                          ownerName: ownerReview['owner']['name'].toString(),
+                          onVerified: () {
+                            ref.invalidate(adminReviewProvider);
+                            ref.invalidate(adminDashboardStatsProvider);
+                          },
+                        ),
                       if (items.isEmpty && widget.propertyId == null)
                         const Text('No matching requests.'),
                       for (final item in items)
@@ -421,6 +440,8 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
             Text(
               '${item['kind'] ?? item['target_type']} · ${status.replaceAll('_', ' ')}',
             ),
+            if (item['verification_method'] == 'in_person')
+              const Text('Verified through an in-person super admin review'),
             if (widget.deletions)
               Text(
                 'Requested by ${item['requester']?['name'] ?? item['requested_by']}',

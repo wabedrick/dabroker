@@ -92,6 +92,9 @@ class MarketplaceVerificationController extends Controller
                 'property' => $property->only(['public_id', 'title', 'city', 'country']),
                 'owner_verified' => $verification->propertyOwnerApproval($owner) !== null,
                 'can_review' => $blocker === null && in_array($identity?->status, ['pending', 'under_review'], true),
+                'can_verify_in_person' => $request->user()->hasRole('super_admin') && (int) $owner->id !== (int) $request->user()->id
+                    && ! ($identity && $identity->status === 'approved' && $identity->reviewed_at
+                        && $identity->subject_fingerprint === $verification->identityFingerprint($owner)),
                 'review_blocker' => $blocker,
             ];
         }
@@ -242,6 +245,9 @@ class MarketplaceVerificationController extends Controller
                     409, 'The listing changed after this evidence was submitted.');
             }
             if ($data['status'] === 'approved' && $case->kind === 'identity') {
+                if (! $case->evidence()->exists()) {
+                    throw ValidationException::withMessages(['documents' => 'Identity documents are required for document review. Only a super admin can use in-person verification.']);
+                }
                 $owner = User::findOrFail($case->submitted_by);
                 abort_unless($case->subject_fingerprint === $verification->identityFingerprint($owner), 409,
                     'The owner identity changed after this evidence was submitted.');
@@ -383,6 +389,7 @@ class MarketplaceVerificationController extends Controller
     {
         return [
             'id' => $case->public_id, 'kind' => $case->kind, 'status' => $case->status,
+            'verification_method' => $case->verification_method ?? 'documents',
             'submitted_by' => $case->submitted_by, 'property_id' => $case->property_id,
             'lodging_id' => $case->lodging_id, 'organization_id' => $case->organization_id,
             'member_id' => $case->member_id, 'notes' => $case->notes, 'decision_reason' => $case->decision_reason,

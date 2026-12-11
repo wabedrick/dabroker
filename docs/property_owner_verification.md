@@ -31,9 +31,29 @@ An active-listing-limit error displays the allowance message and does not offer 
 
 The focused view calls `GET /api/v1/admin/marketplace/verifications?property=<property-public-id>`. This administrator-only query resolves the owner on the server and returns only their latest identity case, regardless of old queue kind/status filters. It includes `owner_review` context and `can_review`; the unfiltered review queue retains its existing behavior. Decisions and private evidence still use the existing protected endpoints. No password, private storage path or unrelated owner's case is returned.
 
-Under-review requests remain actionable. No submission, rejected/suspended requests, changed identity details, missing documents and expired evidence have explicit next steps and no approval controls. Owners must submit genuine evidence through **Profile → My owner verification**; admins can copy the displayed instructions without sending a message automatically. An administrator cannot review their own evidence. Previously verified owners retain their one-time verification even after old evidence reaches its retention limit.
+Under-review requests remain actionable. No submission, rejected/suspended requests, changed identity details, missing documents and expired evidence have explicit next steps. Regular admins require submitted identity documents; the separate in-person exception below is restricted to super admins. Admins can copy the displayed instructions without sending a message automatically. An administrator cannot review their own evidence. Previously verified owners retain their one-time verification even after old evidence reaches its retention limit.
 
-Deploy the updated backend and Flutter app together for the focused profile. On the Droplet, pull the completed commit in `/var/www/dabroker/dabroker/backend/api`, run `php artisan optimize:clear`, then reload `php8.3-fpm` for the supplied Nginx setup. Rebuild/restart Flutter. This change adds no migration. Regression coverage includes exact owner selection beyond the first queue page, under-review approval by both staff roles, missing/stale evidence, self-review restrictions, non-staff access, light/dark themes and larger text.
+Deploy the updated backend and Flutter app together. The focused profile itself added no migration, but the in-person method below requires one. Regression coverage includes exact owner selection beyond the first queue page, under-review approval by both staff roles, missing/stale evidence, self-review restrictions, non-staff access, light/dark themes and larger text.
+
+## Super-admin in-person verification
+
+From a property's **Review owner verification** screen, a super admin can choose **Verify owner in person** even without uploaded identity documents or a previous request. Enter a reason of 10–1000 characters and confirm the in-person identity review. Regular admins never see this option, and the API checks the assigned `super_admin` role independently of permissions. Self-verification remains blocked.
+
+`POST /api/v1/admin/marketplace/properties/{property-public-id}/verify-owner-in-person` accepts `reason` and `in_person_confirmed`. It creates an approved reusable identity record with `verification_method=in_person`, the current identity fingerprint, reviewer and review time. Its `consent_version=not-applicable` avoids claiming that the owner uploaded documents or accepted an upload consent form. Existing evidence and older decisions remain intact. An `owner_verified_in_person` moderation log records the reviewer, reason, owner, originating property and superseded request. Retrying an already completed review creates no duplicate approval or audit event.
+
+This verifies the owner account. It does not create a formal property inspection, ownership-document approval or public inspection badge. Email verification, active account status, listing permissions, organization authorization and listing allowances still apply. Eligible pending properties are automatically published through the existing publication service; later properties reuse the owner's approval. The document-review endpoint requires at least one identity document for either staff role; a document-free decision must use the explicit super-admin route.
+
+Migration `2026_12_12_000001_add_verification_method_to_marketplace_verifications.php` adds the method field with `documents` as its default. On the Droplet:
+
+```bash
+cd /var/www/dabroker/dabroker/backend/api
+git pull --ff-only origin main
+php artisan migrate --force
+php artisan optimize:clear
+sudo systemctl reload php8.3-fpm
+```
+
+Rebuild/restart Flutter afterward. Test a super-admin review with no documents, missing reason/confirmation, a failed request and retry, an ordinary admin's direct API attempt, self-review, an email-unverified owner and an owner at their listing limit.
 
 ## Applying this to older pending listings
 

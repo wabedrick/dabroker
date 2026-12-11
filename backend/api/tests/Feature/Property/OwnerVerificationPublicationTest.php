@@ -32,9 +32,12 @@ class OwnerVerificationPublicationTest extends TestCase
 
     private function identity(User $owner, string $status = 'approved', int $ageDays = 0): MarketplaceVerification
     {
-        return MarketplaceVerification::create(['submitted_by' => $owner->id, 'kind' => 'identity',
+        $case = MarketplaceVerification::create(['submitted_by' => $owner->id, 'kind' => 'identity',
             'subject_fingerprint' => app(MarketplaceVerificationService::class)->identityFingerprint($owner),
             'status' => $status, 'reviewed_at' => $status === 'approved' ? now()->subDays($ageDays) : null]);
+        $case->evidence()->create(['disk' => 'private', 'path' => 'test-owner-identity.encrypted', 'content_type' => 'image/png']);
+
+        return $case;
     }
 
     private function payload(): array

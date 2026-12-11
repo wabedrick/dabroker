@@ -128,6 +128,16 @@ void main() {
             headers = Headers.fromMap({
               'content-type': ['application/octet-stream'],
             });
+          } else if (options.path.endsWith('/verify-owner-in-person')) {
+            propertyApproved = true;
+            ownerCaseSubmitted = true;
+            verification = {
+              ...verification,
+              'status': 'approved',
+              'verification_method': 'in_person',
+              'documents': <String>[],
+            };
+            data = {'data': verification};
           } else if (options.path.endsWith('/promote')) {
             target = target.copyWith(roles: [...target.roles, 'admin']);
             data = {'data': target.toJson()};
@@ -238,6 +248,7 @@ void main() {
                     'country': 'Uganda',
                   },
                   'owner_verified': propertyApproved,
+                  'can_verify_in_person': target.id != 1 && !propertyApproved,
                   'can_review':
                       ownerCaseSubmitted &&
                       target.id != 1 &&
@@ -438,6 +449,89 @@ void main() {
       },
     );
   }
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'super admin verifies in person with a reason and confirmation in $brightness',
+      (tester) async {
+        ownerCaseSubmitted = false;
+        await open(
+          tester,
+          const AdminReviewScreen(propertyId: 'property-1'),
+          superAdmin: true,
+          brightness: brightness,
+          scale: 1.5,
+        );
+        await tapVisible(tester, find.text('Verify owner in person'));
+        final confirm = find.widgetWithText(
+          FilledButton,
+          'Confirm verification',
+        );
+        expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Review reason'),
+          'Met the owner during a site visit and confirmed their identity.',
+        );
+        await tester.pumpAndSettle();
+        expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+        await tapVisible(
+          tester,
+          find.text(
+            'I reviewed this owner in person and confirm their identity.',
+          ),
+        );
+        await tapVisible(tester, find.text('Confirm verification'));
+        final posted = requests
+            .where(
+              (request) => request.path.endsWith('/verify-owner-in-person'),
+            )
+            .single;
+        expect(posted.data['in_person_confirmed'], isTrue);
+        expect(posted.data['reason'], contains('site visit'));
+        expect(propertyApproved, isTrue);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'regular admin never sees in-person override even when a response advertises it',
+    (tester) async {
+      ownerCaseSubmitted = false;
+      await open(tester, const AdminReviewScreen(propertyId: 'property-1'));
+      expect(find.text('Verify owner in person'), findsNothing);
+      expect(requests.where((request) => request.method == 'POST'), isEmpty);
+    },
+  );
+
+  testWidgets('failed in-person verification stays open and retryable', (
+    tester,
+  ) async {
+    ownerCaseSubmitted = false;
+    await open(
+      tester,
+      const AdminReviewScreen(propertyId: 'property-1'),
+      superAdmin: true,
+    );
+    await tapVisible(tester, find.text('Verify owner in person'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Review reason'),
+      'Confirmed the owner identity during an in-person meeting.',
+    );
+    await tapVisible(
+      tester,
+      find.text('I reviewed this owner in person and confirm their identity.'),
+    );
+    fail = true;
+    await tapVisible(tester, find.text('Confirm verification'));
+    expect(find.text('This request needs another review.'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    fail = false;
+    await tapVisible(tester, find.text('Confirm verification'));
+    expect(propertyApproved, isTrue);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'focused review finds an owner already under review and approves the correct case',
