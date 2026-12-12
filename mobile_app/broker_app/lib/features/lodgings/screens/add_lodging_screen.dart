@@ -1,3 +1,6 @@
+import 'package:broker_app/core/widgets/listing_wizard_widgets.dart';
+import 'package:broker_app/core/validation/listing_amount.dart';
+import 'package:flutter/foundation.dart';
 import 'dart:io';
 import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
 
@@ -22,7 +25,31 @@ class AddLodgingScreen extends ConsumerStatefulWidget {
 
 class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
   ListingOrganization? _organization;
-  final _formKey = GlobalKey<FormState>();
+  final _formKeys = List.generate(5, (_) => GlobalKey<FormState>());
+  bool _saving = false, _changingStep = false, _saved = false;
+  late final List<String> _initialDraft;
+  late final Listenable _draftChanges;
+  List<TextEditingController> get _controllers => [
+    _titleController,
+    _priceController,
+    _descriptionController,
+    _addressController,
+    _cityController,
+    _countryController,
+    _latitudeController,
+    _longitudeController,
+    _maxGuestsController,
+    _totalRoomsController,
+  ];
+  List<String> _draftValues() => [
+    ..._controllers.map((c) => c.text),
+    _type,
+    _currency,
+    _organization?.id ?? '',
+    ..._selectedImages.map((f) => 'new:${f.path}'),
+    ..._existingImages.map((m) => 'existing:${m.id}:${m.url}'),
+    ..._deletedImageIds.map((id) => 'deleted:$id'),
+  ];
   final _typeFieldKey = GlobalKey<FormFieldState<String>>();
 
   // Controllers
@@ -40,7 +67,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
 
   // State
   String _type = 'hotel';
-  String _currency = 'USD';
+  String _currency = 'UGX';
   final List<File> _selectedImages = [];
   final List<LodgingMedia> _existingImages = [];
   final List<String> _deletedImageIds = [];
@@ -64,19 +91,27 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
       _totalRoomsController.text = l.totalRooms?.toString() ?? '1';
       _latitudeController.text = l.latitude?.toString() ?? '';
       _longitudeController.text = l.longitude?.toString() ?? '';
-      if (['hostel', 'hostels', 'apartment', 'apartments',
-          'furnished_apartment', 'furnished-apartment'].contains(l.type)) {
+      if ([
+        'hostel',
+        'hostels',
+        'apartment',
+        'apartments',
+        'furnished_apartment',
+        'furnished-apartment',
+      ].contains(l.type)) {
         _type = '';
       } else {
         _type = l.type == 'guesthouse' ? 'guest_house' : l.type ?? 'hotel';
       }
-      _currency = l.currency ?? 'USD';
+      _currency = l.currency ?? 'UGX';
       if (l.media != null) {
         _existingImages.addAll(l.media!);
       }
     } else {
       _totalRoomsController.text = '1';
     }
+    _initialDraft = _draftValues();
+    _draftChanges = Listenable.merge(_controllers);
   }
 
   Future<void> _pickImages() async {
@@ -85,7 +120,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
       maxHeight: 1920,
       imageQuality: 82,
     );
-    if (images.isNotEmpty) {
+    if (mounted && images.isNotEmpty) {
       setState(() {
         _selectedImages.addAll(images.map((xFile) => File(xFile.path)));
       });
@@ -152,7 +187,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
       ),
     );
 
-    if (result != null) {
+    if (mounted && result != null) {
       setState(() {
         _latitudeController.text = result.latitude.toString();
         _longitudeController.text = result.longitude.toString();
@@ -160,66 +195,180 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
     }
   }
 
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+  String? _required(String? value) =>
+      value == null || value.trim().isEmpty ? 'Required' : null;
+  String? _count(String? value) => (int.tryParse(value?.trim() ?? '') ?? 0) < 1
+      ? 'Enter a whole number of at least 1'
+      : null;
+  String? _priceError(String? value) {
+    final amount = parseListingAmount(value ?? '');
+    return amount == null || amount < 0
+        ? 'Enter a valid nightly rate of 0 or more'
+        : null;
+  }
 
-    final data = {
-      'title': _titleController.text,
-      'type': _type,
-      'currency': _currency,
-      'price_per_night': double.tryParse(_priceController.text),
-      'max_guests': int.tryParse(_maxGuestsController.text),
-      'total_rooms': int.tryParse(_totalRoomsController.text),
-      'description': _descriptionController.text,
-      'address': _addressController.text,
-      'city': _cityController.text,
-      'country': _countryController.text,
-      if (widget.lodging == null && _organization != null) 'organization': _organization!.id,
-      'latitude': double.tryParse(_latitudeController.text),
-      'longitude': double.tryParse(_longitudeController.text),
-      'amenities': [],
-    };
-
-    final notifier = ref.read(lodgingManagementProvider.notifier);
-    bool success;
-
-    if (widget.lodging != null) {
-      success = await notifier.updateLodging(
-        widget.lodging!.id,
-        data,
-        newImages: _selectedImages,
-        deletedImageIds: _deletedImageIds,
-      );
-    } else {
-      success = await notifier.createLodging(data, images: _selectedImages);
+  int? _invalidStep() {
+    if (!const [
+      'hotel',
+      'guest_house',
+      'lodge',
+      'resort',
+      'villa',
+      'cabin',
+      'campsite',
+      'bnb',
+    ].contains(_type)) {
+      return 0;
     }
+    if (_required(_countryController.text) != null ||
+        _required(_cityController.text) != null ||
+        mapCoordinateError(
+              _latitudeController.text,
+              _longitudeController.text,
+              latitude: true,
+            ) !=
+            null ||
+        mapCoordinateError(
+              _longitudeController.text,
+              _latitudeController.text,
+              latitude: false,
+            ) !=
+            null) {
+      return 1;
+    }
+    if (_count(_totalRoomsController.text) != null ||
+        _count(_maxGuestsController.text) != null ||
+        _required(_descriptionController.text) != null) {
+      return 2;
+    }
+    if (_required(_titleController.text) != null ||
+        _titleController.text.trim().length > 255 ||
+        _priceError(_priceController.text) != null) {
+      return 4;
+    }
+    return null;
+  }
 
-    if (mounted && success) {
+  Future<void> _goToStep(int step) async {
+    if (_changingStep || _saving || !mounted) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _currentStep = step;
+      _changingStep = true;
+    });
+    try {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _pageController.jumpToPage(step);
+      } else {
+        await _pageController.animateToPage(
+          step,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeInOut,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _changingStep = false);
+    }
+  }
+
+  void _continue() {
+    if (_changingStep || _saving) return;
+    if (_formKeys[_currentStep].currentState?.validate() != true) {
+      revealListingError(_formKeys[_currentStep]);
+      return;
+    }
+    if (_currentStep == 4) {
+      _submit();
+    } else {
+      _goToStep(_currentStep + 1);
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_saving || ref.read(lodgingManagementProvider).isLoading) return;
+    final invalidStep = _invalidStep();
+    if (invalidStep != null) {
+      setState(() {
+        _currentStep = invalidStep;
+      });
+      _pageController.jumpToPage(invalidStep);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _formKeys[invalidStep].currentState?.validate();
+        revealListingError(_formKeys[invalidStep]);
+      });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            widget.lodging != null
-                ? 'Lodging updated successfully'
-                : 'Lodging created successfully',
-          ),
-        ),
+        const SnackBar(content: Text('Please complete the required details.')),
       );
-      Navigator.pop(context);
-    } else if (mounted) {
-      final error = ref.read(lodgingManagementProvider).error;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to save lodging: $error')));
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final data = {
+        'title': _titleController.text.trim(),
+        'type': _type,
+        'currency': _currency,
+        'price_per_night': parseListingAmount(_priceController.text),
+        'max_guests': int.tryParse(_maxGuestsController.text),
+        'total_rooms': int.tryParse(_totalRoomsController.text),
+        'description': _descriptionController.text.trim(),
+        'address': _addressController.text.trim(),
+        'city': _cityController.text.trim(),
+        'country': _countryController.text.trim(),
+        if (widget.lodging == null && _organization != null)
+          'organization': _organization!.id,
+        'latitude': double.tryParse(_latitudeController.text),
+        'longitude': double.tryParse(_longitudeController.text),
+        'amenities': widget.lodging?.amenities ?? [],
+      };
+
+      final notifier = ref.read(lodgingManagementProvider.notifier);
+      bool success;
+
+      if (widget.lodging != null) {
+        success = await notifier.updateLodging(
+          widget.lodging!.id,
+          data,
+          newImages: _selectedImages,
+          deletedImageIds: _deletedImageIds,
+        );
+      } else {
+        success = await notifier.createLodging(data, images: _selectedImages);
+      }
+
+      if (mounted && success) {
+        _saved = true;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              widget.lodging != null
+                  ? 'Lodging updated successfully'
+                  : 'Lodging created successfully',
+            ),
+          ),
+        );
+        Navigator.pop(context);
+      } else if (mounted) {
+        final error = ref.read(lodgingManagementProvider).error;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not save this lodging. ${error ?? 'Please try again.'} Your changes are still here.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(lodgingManagementProvider);
-    final isLoading = state.isLoading;
-    final isEditing = widget.lodging != null;
-    final colorScheme = Theme.of(context).colorScheme;
-
+    final loading = ref.watch(
+      lodgingManagementProvider.select((state) => state.isLoading),
+    );
+    final isLoading = _saving || loading;
     final steps = [
       _buildStep1Type(),
       _buildStep2Location(),
@@ -227,104 +376,52 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
       _buildStep4Photos(),
       _buildStep5NamePrice(),
     ];
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isEditing ? 'Edit Lodging' : 'Add Lodging'),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(4),
-          child: LinearProgressIndicator(
-            value: (_currentStep + 1) / steps.length,
-            backgroundColor: colorScheme.surfaceContainerHighest,
-            valueColor: AlwaysStoppedAnimation(colorScheme.primary),
+    return ListingDraftGuard(
+      changes: _draftChanges,
+      hasChanges: () => !_saved && !listEquals(_initialDraft, _draftValues()),
+      isSaving: isLoading,
+      onPreviousStep: _currentStep == 0
+          ? null
+          : () => _goToStep(_currentStep - 1),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.lodging != null ? 'Edit Lodging' : 'Add Lodging'),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(4),
+            child: LinearProgressIndicator(value: (_currentStep + 1) / 5),
           ),
         ),
-      ),
-      body: Form(
-        key: _formKey,
-        child: Column(
-          children: [
-            Expanded(
-              child: PageView(
-                controller: _pageController,
-                physics: const NeverScrollableScrollPhysics(),
-                children: steps,
-              ),
-            ),
-            SafeArea(
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: colorScheme.surface,
-                  border: Border(top: BorderSide(color: colorScheme.outlineVariant.withAlpha(50))),
+        body: AbsorbPointer(
+          absorbing: isLoading,
+          child: PageView(
+            controller: _pageController,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              for (var i = 0; i < steps.length; i++)
+                Form(
+                  key: _formKeys[i],
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  child: steps[i],
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    if (_currentStep > 0)
-                      TextButton(
-                        onPressed: isLoading
-                            ? null
-                            : () {
-                                setState(() => _currentStep--);
-                                _pageController.previousPage(
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.easeInOut,
-                                );
-                              },
-                        child: const Text('Back'),
-                      )
-                    else
-                      const SizedBox(width: 64),
-                    Row(
-                      children: List.generate(
-                        steps.length,
-                        (index) => Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: _currentStep == index
-                                ? colorScheme.primary
-                                : colorScheme.surfaceContainerHighest,
-                          ),
-                        ),
-                      ),
-                    ),
-                    FilledButton(
-                      onPressed: isLoading
-                          ? null
-                          : () {
-                              if (_currentStep == 0 && !_typeFieldKey.currentState!.validate()) {
-                                return;
-                              }
-                              if (_currentStep < steps.length - 1) {
-                                // Basic validation for current step could go here
-                                setState(() => _currentStep++);
-                                _pageController.nextPage(
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.easeInOut,
-                                );
-                              } else {
-                                if (_formKey.currentState!.validate()) {
-                                  _submit();
-                                }
-                              }
-                            },
-                      child: isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                            )
-                          : Text(_currentStep < steps.length - 1 ? 'Next' : (isEditing ? 'Update' : 'Publish')),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
+        ),
+        bottomNavigationBar: ListingWizardFooter(
+          step: _currentStep,
+          steps: 5,
+          label: const [
+            'Lodging type',
+            'Location',
+            'Details',
+            'Photos',
+            'Title & price',
+          ][_currentStep],
+          isEditing: widget.lodging != null,
+          isSaving: isLoading,
+          onBack: isLoading || _changingStep
+              ? null
+              : () => _goToStep(_currentStep - 1),
+          onContinue: isLoading || _changingStep ? null : _continue,
         ),
       ),
     );
@@ -334,24 +431,32 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text('What kind of place will you host?', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-        if (widget.lodging == null) ListingOwnerField(
-          value: _organization, onChanged: (value) => setState(() => _organization = value),
+        Text(
+          'What kind of place will you host?',
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
         ),
+        if (widget.lodging == null)
+          ListingOwnerField(
+            value: _organization,
+            onChanged: (value) => setState(() => _organization = value),
+          ),
         const SizedBox(height: 24),
         DropdownButtonFormField<String>(
           key: _typeFieldKey,
+          isExpanded: true,
           initialValue: _type.isEmpty ? null : _type,
           decoration: const InputDecoration(
             labelText: 'Property Type',
             border: OutlineInputBorder(),
           ),
           items: const [
-            DropdownMenuItem(value: 'hotel', child: Text('Hotel 🏨')),
-            DropdownMenuItem(value: 'guest_house', child: Text('Guest House 🏠')),
-            DropdownMenuItem(value: 'lodge', child: Text('Lodge 🏕️')),
-            DropdownMenuItem(value: 'resort', child: Text('Resort 🌴')),
-            DropdownMenuItem(value: 'villa', child: Text('Villa 🏡')),
+            DropdownMenuItem(value: 'hotel', child: Text('Hotel')),
+            DropdownMenuItem(value: 'guest_house', child: Text('Guest House')),
+            DropdownMenuItem(value: 'lodge', child: Text('Lodge')),
+            DropdownMenuItem(value: 'resort', child: Text('Resort')),
+            DropdownMenuItem(value: 'villa', child: Text('Villa')),
             DropdownMenuItem(value: 'cabin', child: Text('Cabin')),
             DropdownMenuItem(value: 'campsite', child: Text('Campsite')),
             DropdownMenuItem(value: 'bnb', child: Text('Bed & Breakfast')),
@@ -369,23 +474,37 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text('Where is your place located?', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        Text(
+          'Where is your place located?',
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 24),
         TextFormField(
           controller: _countryController,
-          decoration: const InputDecoration(labelText: 'Country', border: OutlineInputBorder()),
-          validator: (v) => v?.isEmpty == true ? 'Required' : null,
+          decoration: const InputDecoration(
+            labelText: 'Country',
+            border: OutlineInputBorder(),
+          ),
+          validator: _required,
         ),
         const SizedBox(height: 16),
         TextFormField(
           controller: _cityController,
-          decoration: const InputDecoration(labelText: 'City', border: OutlineInputBorder()),
-          validator: (v) => v?.isEmpty == true ? 'Required' : null,
+          decoration: const InputDecoration(
+            labelText: 'City',
+            border: OutlineInputBorder(),
+          ),
+          validator: _required,
         ),
         const SizedBox(height: 16),
         TextFormField(
           controller: _addressController,
-          decoration: const InputDecoration(labelText: 'Street address', border: OutlineInputBorder()),
+          decoration: const InputDecoration(
+            labelText: 'Street address',
+            border: OutlineInputBorder(),
+          ),
         ),
         const SizedBox(height: 24),
         Text('Map Pin', style: Theme.of(context).textTheme.titleMedium),
@@ -395,18 +514,38 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
             Expanded(
               child: TextFormField(
                 controller: _latitudeController,
-                validator: (value) => mapCoordinateError(value, _longitudeController.text, latitude: true),
-                decoration: const InputDecoration(labelText: 'Latitude', border: OutlineInputBorder()),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                validator: (value) => mapCoordinateError(
+                  value,
+                  _longitudeController.text,
+                  latitude: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Latitude',
+                  border: OutlineInputBorder(),
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
               ),
             ),
             const SizedBox(width: 16),
             Expanded(
               child: TextFormField(
                 controller: _longitudeController,
-                validator: (value) => mapCoordinateError(value, _latitudeController.text, latitude: false),
-                decoration: const InputDecoration(labelText: 'Longitude', border: OutlineInputBorder()),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                validator: (value) => mapCoordinateError(
+                  value,
+                  _latitudeController.text,
+                  latitude: false,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Longitude',
+                  border: OutlineInputBorder(),
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
               ),
             ),
           ],
@@ -439,33 +578,49 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text('Share some basics about your place', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        Text(
+          'Share some basics about your place',
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 24),
         Row(
           children: [
             Expanded(
               child: TextFormField(
                 controller: _totalRoomsController,
-                decoration: const InputDecoration(labelText: 'Total Rooms', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                  labelText: 'Total Rooms',
+                  border: OutlineInputBorder(),
+                ),
                 keyboardType: TextInputType.number,
-                validator: (v) => v?.isEmpty == true ? 'Required' : null,
+                validator: _count,
               ),
             ),
             const SizedBox(width: 16),
             Expanded(
               child: TextFormField(
                 controller: _maxGuestsController,
-                decoration: const InputDecoration(labelText: 'Guests per room', border: OutlineInputBorder()),
+                validator: _count,
+                decoration: const InputDecoration(
+                  labelText: 'Guests per room',
+                  border: OutlineInputBorder(),
+                ),
                 keyboardType: TextInputType.number,
               ),
             ),
           ],
         ),
         const SizedBox(height: 24),
-        Text('Describe your place', style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          'Describe your place',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         const SizedBox(height: 8),
         TextFormField(
           controller: _descriptionController,
+          validator: _required,
           decoration: const InputDecoration(
             labelText: 'Description',
             border: OutlineInputBorder(),
@@ -482,9 +637,19 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text('Add some photos of your place', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        Text(
+          'Add some photos of your place',
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 8),
-        Text('You can add more or make changes later.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant)),
+        Text(
+          'You can add more or make changes later.',
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+        ),
         const SizedBox(height: 24),
         Wrap(
           spacing: 12,
@@ -502,7 +667,11 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
                       width: 100,
                       height: 100,
                       fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(width: 100, height: 100, color: Colors.grey[300]),
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        width: 100,
+                        height: 100,
+                        color: Colors.grey[300],
+                      ),
                     ),
                   ),
                   Positioned(
@@ -512,8 +681,15 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
                       onTap: () => _removeExistingImage(index),
                       child: Container(
                         padding: const EdgeInsets.all(2),
-                        decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                        child: const Icon(Icons.close, color: Colors.white, size: 16),
+                        decoration: const BoxDecoration(
+                          color: Colors.black54,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.close,
+                          color: Colors.white,
+                          size: 16,
+                        ),
                       ),
                     ),
                   ),
@@ -527,7 +703,12 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.file(file, width: 100, height: 100, fit: BoxFit.cover),
+                    child: Image.file(
+                      file,
+                      width: 100,
+                      height: 100,
+                      fit: BoxFit.cover,
+                    ),
                   ),
                   Positioned(
                     right: 4,
@@ -536,8 +717,15 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
                       onTap: () => _removeImage(index),
                       child: Container(
                         padding: const EdgeInsets.all(2),
-                        decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                        child: const Icon(Icons.close, color: Colors.white, size: 16),
+                        decoration: const BoxDecoration(
+                          color: Colors.black54,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.close,
+                          color: Colors.white,
+                          size: 16,
+                        ),
                       ),
                     ),
                   ),
@@ -551,13 +739,20 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
                 width: 100,
                 height: 100,
                 decoration: BoxDecoration(
-                  border: Border.all(color: colorScheme.outlineVariant, style: BorderStyle.solid),
+                  border: Border.all(
+                    color: colorScheme.outlineVariant,
+                    style: BorderStyle.solid,
+                  ),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.add_photo_alternate_outlined, size: 32, color: colorScheme.primary),
+                    Icon(
+                      Icons.add_photo_alternate_outlined,
+                      size: 32,
+                      color: colorScheme.primary,
+                    ),
                     const SizedBox(height: 4),
                     Text('Add', style: TextStyle(color: colorScheme.primary)),
                   ],
@@ -574,18 +769,36 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text('Now, let\'s give your place a title', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        Text(
+          'Now, let\'s give your place a title',
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 8),
-        Text('Short titles work best. Have fun with it—you can always change it later.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text(
+          'Short titles work best. Have fun with it—you can always change it later.',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
         const SizedBox(height: 24),
         TextFormField(
           controller: _titleController,
-          decoration: const InputDecoration(labelText: 'Title', border: OutlineInputBorder()),
-          maxLength: 50,
-          validator: (v) => v?.isEmpty == true ? 'Required' : null,
+          decoration: const InputDecoration(
+            labelText: 'Title',
+            border: OutlineInputBorder(),
+          ),
+          maxLength: 255,
+          validator: _required,
         ),
         const SizedBox(height: 32),
-        Text('Now, set your price', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        Text(
+          'Now, set your price',
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 24),
         Row(
           children: [
@@ -593,10 +806,21 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
               flex: 1,
               child: DropdownButtonFormField<String>(
                 initialValue: _currency,
-                decoration: const InputDecoration(labelText: 'Currency', border: OutlineInputBorder()),
-                items: const [
-                  DropdownMenuItem(value: 'USD', child: Text('USD')),
-                  DropdownMenuItem(value: 'UGX', child: Text('UGX')),
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Currency',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final currency in {
+                    'UGX',
+                    'USD',
+                    'KES',
+                    'EUR',
+                    'GBP',
+                    _currency,
+                  })
+                    DropdownMenuItem(value: currency, child: Text(currency)),
                 ],
                 onChanged: (v) => setState(() => _currency = v!),
               ),
@@ -612,7 +836,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
                   prefixIcon: Icon(Icons.payments_outlined),
                 ),
                 keyboardType: TextInputType.number,
-                validator: (v) => v?.isEmpty == true ? 'Required' : null,
+                validator: _priceError,
               ),
             ),
           ],

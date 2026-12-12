@@ -1,3 +1,6 @@
+import 'package:broker_app/core/widgets/listing_wizard_widgets.dart';
+import 'package:broker_app/core/validation/listing_amount.dart';
+import 'package:flutter/foundation.dart';
 import 'dart:io';
 import '../models/property_listing_form.dart';
 import '../models/land_plot_area.dart';
@@ -27,6 +30,35 @@ class AddPropertyScreen extends ConsumerStatefulWidget {
 
 class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
   ListingOrganization? _organization;
+  bool _saving = false, _changingStep = false, _saved = false;
+  late final List<String> _initialDraft;
+  late final Listenable _draftChanges;
+  List<TextEditingController> get _controllers => [
+    _titleController,
+    _priceController,
+    _descriptionController,
+    _addressController,
+    _cityController,
+    _countryController,
+    _latitudeController,
+    _longitudeController,
+    _sizeController,
+    _houseAgeController,
+    ..._details.values,
+  ];
+  List<String> _draftValues() => [
+    ..._controllers.map((c) => c.text),
+    _type,
+    _category,
+    _currency,
+    _sizeUnit,
+    _availableFrom?.toIso8601String() ?? '',
+    _organization?.id ?? '',
+    ..._selectedAmenities.map((a) => 'amenity:$a'),
+    ..._selectedImages.map((f) => 'new:${f.path}'),
+    ..._existingImages.map((m) => 'existing:${m.id}:${m.url}'),
+    ..._deletedImageIds.map((id) => 'deleted:$id'),
+  ];
   // Controllers
   final _titleController = TextEditingController();
   final _priceController = TextEditingController();
@@ -107,29 +139,12 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         _selectedAmenities.addAll(p.amenities!);
       }
     }
+    _initialDraft = _draftValues();
+    _draftChanges = Listenable.merge(_controllers);
   }
 
-  double? _parsePrice(String value) {
-    value = value.trim().toUpperCase();
-    if (value.isEmpty) return null;
-
-    double multiplier = 1.0;
-    if (value.endsWith('K')) {
-      multiplier = 1000.0;
-      value = value.substring(0, value.length - 1);
-    } else if (value.endsWith('M')) {
-      multiplier = 1000000.0;
-      value = value.substring(0, value.length - 1);
-    } else if (value.endsWith('B')) {
-      multiplier = 1000000000.0;
-      value = value.substring(0, value.length - 1);
-    }
-
-    final number = double.tryParse(value);
-    if (number == null || !number.isFinite) return null;
-    final amount = number * multiplier;
-    return amount.isFinite ? amount : null;
-  }
+  double? _parsePrice(String value) =>
+      parseListingAmount(value, allowSuffix: true);
 
   Future<void> _pickImages() async {
     final List<XFile> images = await _picker.pickMultiImage(
@@ -137,7 +152,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
       maxHeight: 1920,
       imageQuality: 82,
     );
-    if (images.isNotEmpty) {
+    if (mounted && images.isNotEmpty) {
       setState(() {
         _selectedImages.addAll(images.map((xFile) => File(xFile.path)));
       });
@@ -207,7 +222,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
       ),
     );
 
-    if (result != null) {
+    if (mounted && result != null) {
       setState(() {
         _latitudeController.text = result.latitude.toString();
         _longitudeController.text = result.longitude.toString();
@@ -225,91 +240,144 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
     GlobalKey<FormState>(),
   ];
 
+  Future<void> _goToStep(int step) async {
+    if (_changingStep || _saving || !mounted) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _currentStep = step;
+      _changingStep = true;
+    });
+    try {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _pageController.jumpToPage(step);
+      } else {
+        await _pageController.animateToPage(
+          step,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeInOut,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _changingStep = false);
+    }
+  }
+
+  void _continue() {
+    if (_changingStep || _saving) return;
+    if (_formKeys[_currentStep].currentState?.validate() != true) {
+      revealListingError(_formKeys[_currentStep]);
+      return;
+    }
+    if (_currentStep == 4) {
+      _submit();
+    } else {
+      _goToStep(_currentStep + 1);
+    }
+  }
+
   Future<void> _submit() async {
+    if (_saving || ref.read(propertyManagementProvider).isLoading) return;
     // Check controllers as well as mounted forms: earlier wizard pages may be disposed.
     final invalidStep = _invalidStep();
     if (invalidStep != null) {
-      setState(() => _currentStep = invalidStep);
+      setState(() {
+        _currentStep = invalidStep;
+      });
       _pageController.jumpToPage(invalidStep);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _formKeys[invalidStep].currentState?.validate();
+        revealListingError(_formKeys[invalidStep]);
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please complete the required details.')),
       );
       return;
     }
 
-    final data = {
-      'title': _titleController.text,
-      'type': _type,
-      'category': _category,
-      'currency': _currency,
-      'price': _parsePrice(_priceController.text) ?? 0,
-      'description': _descriptionController.text,
-      'address': _addressController.text,
-      'city': _cityController.text,
-      'country': _countryController.text,
-      if (widget.property == null && _organization != null)
-        'organization': _organization!.id,
-      'latitude': double.tryParse(_latitudeController.text),
-      'longitude': double.tryParse(_longitudeController.text),
-      'amenities': PropertyAmenities.clean(_asset, _selectedAmenities),
-      'metadata': PropertyListingForm.metadata(
-        _type,
-        _category,
-        widget.property?.metadata ?? {},
-        _detailValues,
-      ),
-      'size': double.tryParse(_sizeController.text),
-      'size_unit': _sizeUnit,
-      'house_age': _asset == 'land'
-          ? null
-          : int.tryParse(_houseAgeController.text),
-      'available_from': _category == 'rent'
-          ? _availableFrom?.toIso8601String()
-          : null,
-    };
-
-    final Property? property;
-    final notifier = ref.read(propertyManagementProvider.notifier);
-
-    if (widget.property != null) {
-      property = await notifier.updateProperty(
-        widget.property!.id,
-        data,
-        newImages: _selectedImages,
-        deletedImageIds: _deletedImageIds,
-      );
-    } else {
-      property = await notifier.createProperty(data, images: _selectedImages);
-    }
-
-    final success = property != null;
-
-    if (mounted && success) {
-      ref.invalidate(ownerPropertiesProvider);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            widget.property != null
-                ? 'Property updated successfully'
-                : 'Property created successfully',
-          ),
+    setState(() => _saving = true);
+    try {
+      final data = {
+        'title': _titleController.text.trim(),
+        'type': _type,
+        'category': _category,
+        'currency': _currency,
+        'price': _parsePrice(_priceController.text) ?? 0,
+        'description': _descriptionController.text.trim(),
+        'address': _addressController.text.trim(),
+        'city': _cityController.text.trim(),
+        'country': _countryController.text.trim(),
+        if (widget.property == null && _organization != null)
+          'organization': _organization!.id,
+        'latitude': double.tryParse(_latitudeController.text),
+        'longitude': double.tryParse(_longitudeController.text),
+        'amenities': PropertyAmenities.clean(_asset, _selectedAmenities),
+        'metadata': PropertyListingForm.metadata(
+          _type,
+          _category,
+          widget.property?.metadata ?? {},
+          _detailValues,
         ),
-      );
-      if (_asset != 'land' && (_type == 'apartment' || _category == 'rent')) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ManageRoomsScreen(property: property!),
-          ),
+        'size': double.tryParse(_sizeController.text),
+        'size_unit': _sizeUnit,
+        'house_age': _asset == 'land'
+            ? null
+            : int.tryParse(_houseAgeController.text),
+        'available_from': _category == 'rent'
+            ? _availableFrom?.toIso8601String()
+            : null,
+      };
+
+      final Property? property;
+      final notifier = ref.read(propertyManagementProvider.notifier);
+
+      if (widget.property != null) {
+        property = await notifier.updateProperty(
+          widget.property!.id,
+          data,
+          newImages: _selectedImages,
+          deletedImageIds: _deletedImageIds,
         );
       } else {
-        Navigator.pop(context);
+        property = await notifier.createProperty(data, images: _selectedImages);
       }
-    } else if (mounted) {
-      final error = ref.read(propertyManagementProvider).error;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to save property: $error')),
-      );
+
+      final success = property != null;
+
+      if (mounted && success) {
+        _saved = true;
+        ref.invalidate(ownerPropertiesProvider);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              widget.property != null
+                  ? 'Property updated successfully'
+                  : 'Property created successfully',
+            ),
+          ),
+        );
+        if (_asset != 'land' && (_type == 'apartment' || _category == 'rent')) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => ManageRoomsScreen(property: property!),
+            ),
+          );
+        } else {
+          Navigator.pop(context);
+        }
+      } else if (mounted) {
+        final error = ref.read(propertyManagementProvider).error;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not save this property. ${error ?? 'Please try again.'} Your changes are still here.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -319,11 +387,30 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
       return 0;
     }
     if (_cityController.text.trim().isEmpty ||
-        _countryController.text.trim().isEmpty) {
+        _countryController.text.trim().isEmpty ||
+        mapCoordinateError(
+              _latitudeController.text,
+              _longitudeController.text,
+              latitude: true,
+            ) !=
+            null ||
+        mapCoordinateError(
+              _longitudeController.text,
+              _latitudeController.text,
+              latitude: false,
+            ) !=
+            null) {
       return 1;
     }
     final size = double.tryParse(_sizeController.text);
-    if ((_asset == 'land' && size == null) ||
+    if (LandPlotArea.validate(
+              _sizeController.text,
+              country: _countryController.text,
+              asset: _asset,
+              unit: _sizeUnit,
+            ) !=
+            null ||
+        (_asset == 'land' && size == null) ||
         (_sizeController.text.trim().isNotEmpty &&
             (size == null || !size.isFinite || size <= 0)) ||
         _fields.any(
@@ -389,112 +476,58 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(propertyManagementProvider);
-    final isLoading = state.isLoading;
+    final loading = ref.watch(
+      propertyManagementProvider.select((state) => state.isLoading),
+    );
+    final isLoading = loading || _saving;
     final colorScheme = Theme.of(context).colorScheme;
     final steps = _getSteps();
-    final isLastStep = _currentStep == steps.length - 1;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.property != null ? 'Edit Property' : 'Add Property'),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(4),
-          child: LinearProgressIndicator(
-            value: (_currentStep + 1) / steps.length,
-            backgroundColor: colorScheme.surfaceContainerHighest,
-            valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
+    return ListingDraftGuard(
+      changes: _draftChanges,
+      hasChanges: () => !_saved && !listEquals(_initialDraft, _draftValues()),
+      isSaving: isLoading,
+      onPreviousStep: _currentStep == 0
+          ? null
+          : () => _goToStep(_currentStep - 1),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            widget.property != null ? 'Edit Property' : 'Add Property',
           ),
-        ),
-      ),
-      body: PageView(
-        controller: _pageController,
-        physics: const NeverScrollableScrollPhysics(),
-        children: steps,
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            border: Border(
-              top: BorderSide(
-                color: colorScheme.outlineVariant.withAlpha(
-                  (0.5 * 255).round(),
-                ),
-              ),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(4),
+            child: LinearProgressIndicator(
+              value: (_currentStep + 1) / steps.length,
+              backgroundColor: colorScheme.surfaceContainerHighest,
+              valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
             ),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              if (_currentStep > 0)
-                TextButton(
-                  onPressed: isLoading
-                      ? null
-                      : () {
-                          _pageController.previousPage(
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeInOut,
-                          );
-                          setState(() => _currentStep--);
-                        },
-                  child: const Text('Back'),
-                )
-              else
-                const SizedBox.shrink(),
-              Row(
-                children: List.generate(
-                  steps.length,
-                  (index) => Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    width: _currentStep == index ? 16 : 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: _currentStep == index
-                          ? colorScheme.primary
-                          : colorScheme.onSurfaceVariant.withAlpha(
-                              (0.3 * 255).round(),
-                            ),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                ),
-              ),
-              FilledButton(
-                onPressed: isLoading
-                    ? null
-                    : () {
-                        if (!_formKeys[_currentStep].currentState!.validate()) {
-                          return;
-                        }
-                        if (isLastStep) {
-                          _submit();
-                        } else {
-                          _pageController.nextPage(
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeInOut,
-                          );
-                          setState(() => _currentStep++);
-                        }
-                      },
-                child: isLoading && isLastStep
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Text(
-                        isLastStep
-                            ? (widget.property != null ? 'Update' : 'Publish')
-                            : 'Next',
-                      ),
-              ),
-            ],
+        ),
+        body: AbsorbPointer(
+          absorbing: isLoading,
+          child: PageView(
+            controller: _pageController,
+            physics: const NeverScrollableScrollPhysics(),
+            children: steps,
           ),
+        ),
+        bottomNavigationBar: ListingWizardFooter(
+          step: _currentStep,
+          steps: 5,
+          label: const [
+            'Property type',
+            'Location',
+            'Details',
+            'Photos',
+            'Title & price',
+          ][_currentStep],
+          isEditing: widget.property != null,
+          isSaving: isLoading,
+          onBack: isLoading || _changingStep
+              ? null
+              : () => _goToStep(_currentStep - 1),
+          onContinue: isLoading || _changingStep ? null : _continue,
         ),
       ),
     );
@@ -750,7 +783,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                   firstDate: DateTime.now(),
                   lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
                 );
-                if (date != null) {
+                if (mounted && date != null) {
                   setState(() => _availableFrom = date);
                 }
               },
@@ -984,6 +1017,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
       padding: const EdgeInsets.all(24),
       child: Form(
         key: formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
