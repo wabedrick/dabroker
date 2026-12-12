@@ -148,14 +148,14 @@ class PropertyListNotifier extends StateNotifier<PropertyListState> {
   }
 
   void updateFavoriteStatus(String propertyId, bool isFavorited) {
-    final updatedItems = state.items
-        .map(
-          (property) => property.id == propertyId
-              ? property.copyWith(isFavorited: isFavorited)
-              : property,
-        )
-        .toList();
-
+    final index = state.items.indexWhere(
+      (property) => property.id == propertyId,
+    );
+    if (index < 0 || state.items[index].isFavorited == isFavorited) return;
+    final updatedItems = List<Property>.of(state.items);
+    updatedItems[index] = updatedItems[index].copyWith(
+      isFavorited: isFavorited,
+    );
     state = state.copyWith(items: updatedItems);
   }
 }

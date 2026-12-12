@@ -68,11 +68,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     ) {
       if (previous != next) ref.read(propertyListProvider.notifier).refresh();
     });
-    final state = ref.watch(propertyListProvider);
-    final authState = ref.watch(authStateProvider);
+    final params = ref.watch(
+      propertyListProvider.select((state) => state.params),
+    );
+    final canAdminister = ref.watch(
+      authStateProvider.select((state) => canAccessAdministration(state.user)),
+    );
     final placeLabel = _lastSearch.labelForLocation(
-      state.params.latitude,
-      state.params.longitude,
+      params.latitude,
+      params.longitude,
     );
 
     final actions = <Widget>[
@@ -84,7 +88,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         ),
       ),
       BrowseLocationButton(
-        active: state.params.latitude != null,
+        active: params.latitude != null,
         onClear: () {
           final params = ref.read(propertyListProvider).params;
           _applyFilters(
@@ -110,8 +114,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           );
         },
       ),
-      if (canAccessAdministration(authState.user))
-        const _AdminDashboardAction(),
+      if (canAdminister) const _AdminDashboardAction(),
       const _NotificationAction(),
     ];
 
@@ -122,11 +125,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ? (_) => false
             : defaultScrollNotificationPredicate,
         onRefresh: () async {
-          refreshPromotedProperties(ref, state.params);
+          refreshPromotedProperties(ref, params);
           await Future.wait([
-            ref
-                .read(propertyListProvider.notifier)
-                .refresh(params: state.params),
+            ref.read(propertyListProvider.notifier).refresh(params: params),
             ref.read(notificationCountersProvider.notifier).refresh(),
           ]);
         },
@@ -151,40 +152,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 height: MarketplaceSearchBar.extent(context),
                 child: MarketplaceSearchBar(
                   title:
-                      state.params.search ??
-                      (state.params.latitude != null
+                      params.search ??
+                      (params.latitude != null
                           ? (placeLabel.isEmpty
                                 ? 'Nearby properties'
                                 : placeLabel)
                           : 'Where are you looking?'),
                   summary:
-                      '${state.params.category == 'rent'
+                      '${params.category == 'rent'
                           ? 'Rent · Monthly prices'
-                          : state.params.category == 'sale'
+                          : params.category == 'sale'
                           ? 'Buy a property'
-                          : 'Buy or rent'} · ${state.params.currency ?? 'UGX'}',
-                  onSearch: () => _showPropertySearch(state.params),
-                  onFilters: () =>
-                      _showFiltersBottomSheet(context, state.params),
+                          : 'Buy or rent'} · ${params.currency ?? 'UGX'}',
+                  onSearch: () => _showPropertySearch(params),
+                  onFilters: () => _showFiltersBottomSheet(context, params),
                   filterTooltip: 'Filter properties',
                   filtersActive:
-                      state.params.type != null ||
-                      state.params.priceMin != null ||
-                      state.params.priceMax != null ||
-                      state.params.amenities?.isNotEmpty == true ||
-                      state.params.sort != null,
-                  onClear:
-                      state.params.search != null ||
-                          state.params.latitude != null
+                      params.type != null ||
+                      params.priceMin != null ||
+                      params.priceMax != null ||
+                      params.amenities?.isNotEmpty == true ||
+                      params.sort != null,
+                  onClear: params.search != null || params.latitude != null
                       ? () => _applyFilters(
-                          state.params.copyWith(
+                          params.copyWith(
                             search: null,
                             latitude: null,
                             longitude: null,
                             radiusKm: null,
-                            sort: state.params.sort == 'nearest'
-                                ? null
-                                : state.params.sort,
+                            sort: params.sort == 'nearest' ? null : params.sort,
                           ),
                         )
                       : null,
@@ -208,31 +204,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       BrowseFilterChip(
                         label: 'All',
                         icon: Icons.apps_outlined,
-                        selected: state.params.category == null,
-                        onPressed: () => _applyFilters(
-                          state.params.copyWith(category: null),
-                        ),
+                        selected: params.category == null,
+                        onPressed: () =>
+                            _applyFilters(params.copyWith(category: null)),
                       ),
                       BrowseFilterChip(
                         label: 'For rent',
                         icon: Icons.key_outlined,
-                        selected: state.params.category == 'rent',
+                        selected: params.category == 'rent',
                         onPressed: () => _applyFilters(
-                          state.params.copyWith(
+                          params.copyWith(
                             category: 'rent',
-                            type: state.params.type == 'bank_property'
+                            type: params.type == 'bank_property'
                                 ? null
-                                : state.params.type,
+                                : params.type,
                           ),
                         ),
                       ),
                       BrowseFilterChip(
                         label: 'For sale',
                         icon: Icons.sell_outlined,
-                        selected: state.params.category == 'sale',
-                        onPressed: () => _applyFilters(
-                          state.params.copyWith(category: 'sale'),
-                        ),
+                        selected: params.category == 'sale',
+                        onPressed: () =>
+                            _applyFilters(params.copyWith(category: 'sale')),
                       ),
                     ],
                   ),
@@ -241,29 +235,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ),
             // The Property Feed or Interactive Map View
             if (!_isMapView)
-              SliverToBoxAdapter(
-                child: PromotedPropertyStrip(params: state.params),
-              ),
+              SliverToBoxAdapter(child: PromotedPropertyStrip(params: params)),
             if (_isMapView)
               SliverFillRemaining(
                 hasScrollBody: true,
-                child: PropertyMapScreen(
-                  properties: state.items,
-                  cameraKey: state.params,
-                  isLoading: state.isLoading || state.isRefreshing,
-                  hasMore: state.hasMore,
-                  error: state.error,
-                  onLoadMore: () =>
-                      ref.read(propertyListProvider.notifier).loadMore(),
-                  onRetry: () => ref
-                      .read(propertyListProvider.notifier)
-                      .refresh(params: state.params),
-                ),
+                child: const _PropertyBrowseMap(),
               )
             else
-              SliverPadding(
+              const SliverPadding(
                 padding: EdgeInsets.zero,
-                sliver: _PropertyFeedSliver(state: state),
+                sliver: _PropertyFeedSliver(),
               ),
           ],
         ),
@@ -370,12 +351,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 }
 
 class _PropertyFeedSliver extends ConsumerWidget {
-  const _PropertyFeedSliver({required this.state});
-
-  final PropertyListState state;
+  const _PropertyFeedSliver();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(propertyListProvider);
     if (state.isRefreshing && state.items.isEmpty) {
       return const _PropertyFeedSkeletonSliver();
     }
@@ -487,46 +467,74 @@ class _PropertyFeedSliver extends ConsumerWidget {
     final showLoader = state.isLoading;
     final showInlineError = state.error != null && state.items.isNotEmpty;
     final extraCount = (showLoader ? 1 : 0) + (showInlineError ? 1 : 0);
+    final indexById = {
+      for (var index = 0; index < state.items.length; index++)
+        state.items[index].id: index,
+    };
 
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
       sliver: SliverList(
-        delegate: SliverChildBuilderDelegate((context, index) {
-          if (index >= state.items.length) {
-            final extraIndex = index - state.items.length;
-            if (showInlineError && extraIndex == 0) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: _InlineError(message: state.error!),
+        delegate: SliverChildBuilderDelegate(
+          (context, index) {
+            if (index >= state.items.length) {
+              final extraIndex = index - state.items.length;
+              if (showInlineError && extraIndex == 0) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: _InlineError(message: state.error!),
+                );
+              }
+
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: CircularProgressIndicator()),
               );
             }
 
-            return const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: CircularProgressIndicator()),
-            );
-          }
-
-          final property = state.items[index];
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: PropertyCard(
+            final property = state.items[index];
+            return Padding(
               key: ValueKey(property.id),
-              property: property,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => PropertyDetailScreen(
-                      propertyId: property.id,
-                      initialProperty: property,
+              padding: const EdgeInsets.only(bottom: 16),
+              child: PropertyCard(
+                property: property,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => PropertyDetailScreen(
+                        propertyId: property.id,
+                        initialProperty: property,
+                      ),
                     ),
-                  ),
-                );
-              },
-            ),
-          );
-        }, childCount: state.items.length + extraCount),
+                  );
+                },
+              ),
+            );
+          },
+          childCount: state.items.length + extraCount,
+          findChildIndexCallback: (key) =>
+              key is ValueKey<String> ? indexById[key.value] : null,
+        ),
       ),
+    );
+  }
+}
+
+class _PropertyBrowseMap extends ConsumerWidget {
+  const _PropertyBrowseMap();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(propertyListProvider);
+    return PropertyMapScreen(
+      properties: state.items,
+      cameraKey: state.params,
+      isLoading: state.isLoading || state.isRefreshing,
+      hasMore: state.hasMore,
+      error: state.error,
+      onLoadMore: () => ref.read(propertyListProvider.notifier).loadMore(),
+      onRetry: () =>
+          ref.read(propertyListProvider.notifier).refresh(params: state.params),
     );
   }
 }
@@ -581,8 +589,10 @@ class _NotificationAction extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final authState = ref.watch(authStateProvider);
-    if (authState.user == null) return const SizedBox.shrink();
+    final signedIn = ref.watch(
+      authStateProvider.select((state) => state.user != null),
+    );
+    if (!signedIn) return const SizedBox.shrink();
 
     final state = ref.watch(notificationCountersProvider);
     final tooltip = _NotificationBadge.buildTooltip(state);

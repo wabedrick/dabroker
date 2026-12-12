@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 
 class BrowseListingCard extends StatelessWidget {
   const BrowseListingCard({
@@ -162,11 +163,21 @@ class BrowseImageCarousel extends StatefulWidget {
 }
 
 class _BrowseImageCarouselState extends State<BrowseImageCarousel> {
-  int _index = 0;
+  final _index = ValueNotifier<int>(0);
+  Key _galleryKey = UniqueKey();
   @override
   void didUpdateWidget(covariant BrowseImageCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_index >= widget.images.length) _index = 0;
+    if (!listEquals(oldWidget.images, widget.images)) {
+      _index.value = 0;
+      _galleryKey = UniqueKey();
+    }
+  }
+
+  @override
+  void dispose() {
+    _index.dispose();
+    super.dispose();
   }
 
   @override
@@ -190,19 +201,31 @@ class _BrowseImageCarouselState extends State<BrowseImageCarousel> {
           if (widget.images.isEmpty)
             placeholder()
           else
-            PageView.builder(
-              itemCount: widget.images.length,
-              onPageChanged: (index) => setState(() => _index = index),
-              itemBuilder: (_, index) => CachedNetworkImage(
-                imageUrl: widget.images[index],
-                fit: BoxFit.cover,
-                memCacheWidth: 1000,
-                fadeInDuration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 120),
-                placeholder: (_, __) => placeholder(),
-                errorWidget: (_, __, ___) => placeholder(),
-              ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                // Bucket physical pixel widths to reuse decodes across similar slots.
+                final physicalWidth =
+                    constraints.maxWidth *
+                    MediaQuery.devicePixelRatioOf(context);
+                final decodeWidth = ((physicalWidth / 128).ceil() * 128)
+                    .clamp(128, 2048)
+                    .toInt();
+                return PageView.builder(
+                  key: _galleryKey,
+                  itemCount: widget.images.length,
+                  onPageChanged: (index) => _index.value = index,
+                  itemBuilder: (_, index) => CachedNetworkImage(
+                    imageUrl: widget.images[index],
+                    fit: BoxFit.cover,
+                    memCacheWidth: decodeWidth,
+                    fadeInDuration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 120),
+                    placeholder: (_, __) => placeholder(),
+                    errorWidget: (_, __, ___) => placeholder(),
+                  ),
+                );
+              },
             ),
           if (widget.images.length > 1)
             Positioned(
@@ -218,9 +241,12 @@ class _BrowseImageCarouselState extends State<BrowseImageCarousel> {
                     color: Colors.black.withValues(alpha: .65),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(
-                    '${_index + 1}/${widget.images.length}',
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: _index,
+                    builder: (context, index, child) => Text(
+                      '${index + 1}/${widget.images.length}',
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
                   ),
                 ),
               ),

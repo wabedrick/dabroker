@@ -8,6 +8,7 @@ import 'package:broker_app/core/widgets/marketplace_search.dart';
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/widgets/browse_controls.dart';
+import 'package:broker_app/core/widgets/browse_listing_card.dart';
 import 'package:broker_app/core/widgets/saved_listing_button.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/data/models/property.dart';
@@ -155,6 +156,154 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('property header stays intact during a favourite update', (
+    tester,
+  ) async {
+    dio.interceptors.insert(
+      0,
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          if (request.path != '/properties') return handler.next(request);
+          handler.resolve(
+            Response(
+              requestOptions: request,
+              data: {
+                ..._page(),
+                'data': [_property.toJson()],
+              },
+            ),
+          );
+        },
+      ),
+    );
+    await open(tester, const HomeScreen());
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HomeScreen)),
+    );
+    final header = tester.widget(find.byType(MarketplaceSearchBar));
+    container
+        .read(propertyListProvider.notifier)
+        .updateFavoriteStatus(_property.id, true);
+    await tester.pumpAndSettle();
+    expect(
+      identical(header, tester.widget(find.byType(MarketplaceSearchBar))),
+      isTrue,
+    );
+    expect(
+      container.read(propertyListProvider).items.single.isFavorited,
+      isTrue,
+    );
+  });
+
+  test(
+    'unchanged or absent favourite updates do not publish feed state',
+    () async {
+      dio.interceptors.insert(
+        0,
+        InterceptorsWrapper(
+          onRequest: (request, handler) {
+            handler.resolve(
+              Response(
+                requestOptions: request,
+                data: {
+                  ..._page(),
+                  'data': [_property.copyWith(isFavorited: false).toJson()],
+                },
+              ),
+            );
+          },
+        ),
+      );
+      final container = ProviderContainer(
+        overrides: [dioClientProvider.overrideWithValue(client)],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(propertyListProvider.notifier);
+      await notifier.initialize();
+      final before = container.read(propertyListProvider);
+      notifier.updateFavoriteStatus('missing', true);
+      notifier.updateFavoriteStatus(_property.id, false);
+      expect(identical(before, container.read(propertyListProvider)), isTrue);
+      notifier.updateFavoriteStatus(_property.id, true);
+      expect(
+        container.read(propertyListProvider).items.single.isFavorited,
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets('reordered results keep each property gallery position', (
+    tester,
+  ) async {
+    var reversed = false;
+    final property = _property.copyWith(
+      gallery: const [
+        PropertyMedia(url: 'https://example.test/a.png'),
+        PropertyMedia(url: 'https://example.test/b.png'),
+      ],
+    );
+    final other = property.copyWith(id: 'other', title: 'Another property');
+    dio.interceptors.insert(
+      0,
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          if (request.path != '/properties') return handler.next(request);
+          handler.resolve(
+            Response(
+              requestOptions: request,
+              data: {
+                ..._page(),
+                'data': (reversed ? [other, property] : [property, other])
+                    .map((item) => item.toJson())
+                    .toList(),
+                'meta': {
+                  'current_page': 1,
+                  'last_page': 1,
+                  'per_page': 15,
+                  'total': 2,
+                },
+              },
+            ),
+          );
+        },
+      ),
+    );
+    await open(tester, const HomeScreen(), width: 600);
+    final original = find.descendant(
+      of: find.byKey(ValueKey(property.id)),
+      matching: find.byType(BrowseImageCarousel),
+    );
+    final galleryState = tester.state(original);
+    await tester.drag(
+      find.descendant(of: original, matching: find.byType(PageView)),
+      const Offset(-600, 0),
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HomeScreen)),
+    );
+    reversed = true;
+    final refreshed = container.read(propertyListProvider.notifier).refresh();
+    await tester.pumpAndSettle();
+    await refreshed;
+    await tester.scrollUntilVisible(
+      original,
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    expect(identical(galleryState, tester.state(original)), isTrue);
+    expect(
+      find.descendant(of: original, matching: find.text('2/2')),
+      findsOneWidget,
+    );
+  });
 
   for (final stay in [false, true]) {
     testWidgets(
