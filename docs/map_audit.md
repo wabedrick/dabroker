@@ -47,3 +47,13 @@ Manual checklist:
 4. Disable connectivity to check tile feedback and retry; confirm attribution stays visible above other controls.
 5. Create/edit a listing with location permission denied. The picker must not confirm the default centre. Search for a place, move the pin, confirm, save, and reopen to verify persistence.
 6. Test zero and negative coordinates, blocked permission → Settings → retry, larger text, fullscreen detail maps and directions.
+
+## Flutter refinement, stage 5 (12 December 2026)
+
+The owner picker now keeps its FlutterMap widget stable during manual panning and updates the confirmation area independently. Manual placement immediately abandons the local busy state of an older GPS/geocoding request. Late results cannot move the pin or clear the busy state of a newer place search. Native work may still finish; no OS cancellation is claimed. The picker footer scrolls within a bounded height on short screens or with large text.
+
+Browse-map zoom buttons now expose the existing explicit Search this area action where supported. External destination/filter changes refit matching pins even if the returned listing coordinates are unchanged. Viewport searches still preserve their camera and filters. Coincident-location choosers build their row widgets on demand and guard against duplicate sheets. Preview thumbnails decode to their 64-logical-pixel display slot, capped at 512 physical pixels. The Lodgings map header now observes destination changes through the same location-button contract as its browse header, so late GPS cannot replace a newer destination.
+
+No property viewport-search API was added: Properties retains its existing filter/nearby map behavior, and Lodgings retains bounds search. Existing listing selection, explicit pagination, tile failure/retry, attribution, directions, GPS permission/settings handling, and zero-coordinate validation remain covered. Native GPS, real geocoding, public tile connectivity and external directions launches still require manual device checks; the performance fixture uses local tiles and an initial pin.
+
+All 78 affected map/GPS/browse tests passed, including short-screen/large-text layout, stale/replacement lookups, unchanged-pin refitting, zoom-triggered area search, large choosers and physical thumbnail sizing. Device measurements and build results are recorded in [the Flutter performance guide](flutter_properties_performance.md). These changes require an updated Flutter app and no backend deployment or migration.

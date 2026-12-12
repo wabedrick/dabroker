@@ -51,6 +51,7 @@ class _ListingMapState extends State<ListingMap> {
   final _controller = MapController();
   bool _ready = false, _moved = false, _preserveViewport = false;
   bool _areaSearchPending = false;
+  bool _choosing = false;
   String? _selectedId;
   List<MapListing> get _valid => widget.listings
       .where((l) => validMapCoordinates(l.point.latitude, l.point.longitude))
@@ -64,7 +65,9 @@ class _ListingMapState extends State<ListingMap> {
   @override
   void didUpdateWidget(covariant ListingMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.cameraKey != widget.cameraKey && !_areaSearchPending) {
+    final destinationChanged =
+        oldWidget.cameraKey != widget.cameraKey && !_areaSearchPending;
+    if (destinationChanged) {
       _moved = false;
       _preserveViewport = false;
     }
@@ -73,7 +76,9 @@ class _ListingMapState extends State<ListingMap> {
         .map((l) => '${l.id}:${l.point}')
         .join('|');
     final points = widget.listings.map((l) => '${l.id}:${l.point}').join('|');
-    if (oldPoints != points && !_moved && !_preserveViewport) {
+    if ((destinationChanged || oldPoints != points) &&
+        !_moved &&
+        !_preserveViewport) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _ready) _fit();
       });
@@ -93,42 +98,53 @@ class _ListingMapState extends State<ListingMap> {
   }
 
   Future<void> _choose(List<MapListing> group) async {
-    var id = group.first.id;
-    if (group.length > 1) {
-      final chosen = await showModalBottomSheet<String>(
-        context: context,
-        useSafeArea: true,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (sheetContext) => ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(sheetContext).height * .65,
-          ),
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(
-                'Choose a listing',
-                style: Theme.of(sheetContext).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              for (final listing in group)
-                ListTile(
+    if (_choosing) return;
+    _choosing = true;
+    try {
+      var id = group.first.id;
+      if (group.length > 1) {
+        final chosen = await showModalBottomSheet<String>(
+          context: context,
+          useSafeArea: true,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (sheetContext) => ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * .65,
+            ),
+            child: ListView.builder(
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(16),
+              itemCount: group.length + 1,
+              itemBuilder: (_, index) {
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Choose a listing',
+                      style: Theme.of(sheetContext).textTheme.titleLarge,
+                    ),
+                  );
+                }
+                final listing = group[index - 1];
+                return ListTile(
                   title: Text(listing.title),
                   subtitle: Text(listing.price),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.pop(sheetContext, listing.id),
-                ),
-            ],
+                );
+              },
+            ),
           ),
-        ),
-      );
-      if (!mounted || chosen == null) return;
-      id = chosen;
-    }
-    if (_valid.any((listing) => listing.id == id)) {
-      setState(() => _selectedId = id);
+        );
+        if (!mounted || chosen == null) return;
+        id = chosen;
+      }
+      if (_valid.any((listing) => listing.id == id)) {
+        setState(() => _selectedId = id);
+      }
+    } finally {
+      _choosing = false;
     }
   }
 
@@ -249,6 +265,7 @@ class _ListingMapState extends State<ListingMap> {
                     tooltip: 'Zoom in',
                     onPressed: () {
                       if (_ready) {
+                        setState(() => _moved = true);
                         _controller.move(
                           _controller.camera.center,
                           (_controller.camera.zoom + 1).clamp(3, 19),
@@ -261,6 +278,7 @@ class _ListingMapState extends State<ListingMap> {
                     tooltip: 'Zoom out',
                     onPressed: () {
                       if (_ready) {
+                        setState(() => _moved = true);
                         _controller.move(
                           _controller.camera.center,
                           (_controller.camera.zoom - 1).clamp(3, 19),
@@ -394,6 +412,13 @@ class _ListingMapState extends State<ListingMap> {
                                   width: 64,
                                   height: 64,
                                   fit: BoxFit.cover,
+                                  memCacheWidth:
+                                      (64 *
+                                              MediaQuery.devicePixelRatioOf(
+                                                context,
+                                              ))
+                                          .ceil()
+                                          .clamp(64, 512),
                                   errorWidget: (_, __, ___) =>
                                       const SizedBox.square(
                                         dimension: 64,

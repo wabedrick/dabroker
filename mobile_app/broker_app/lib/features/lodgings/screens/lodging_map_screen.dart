@@ -19,6 +19,18 @@ class LodgingMapScreen extends ConsumerWidget {
         title: const Text('Lodgings map'),
         actions: [
           BrowseLocationButton(
+            destination: lodgingListProvider.select(
+              (state) => (
+                state.searchQuery,
+                state.latitude,
+                state.longitude,
+                state.radius,
+                state.north,
+                state.south,
+                state.east,
+                state.west,
+              ),
+            ),
             active: state.latitude != null || state.north != null,
             onClear: notifier.clearLocationFilter,
             onLocated: (p) => notifier.load(

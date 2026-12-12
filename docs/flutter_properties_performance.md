@@ -144,3 +144,28 @@ The final sample used about 77% less decoded preview-image cache for the same im
 Raw measurements and traces are retained locally under ignored `.dart_tool/details_baseline_metrics.log`, `details_measurements.log`, `details_baseline_timeline.json` and `details_final_timeline.json`. The baseline trace belongs to the initial baseline sample. Android profile packaging passed; the normal hosted-staging app is rebuilt separately after profiling.
 
 Manual follow-up: swipe photos and open/close fullscreen using both Close and system Back; check pinch zoom; refresh cached details with slow/offline connectivity and retry; scroll a lodging with many rooms and open a specific room; verify guest sign-in, owner menus, favorites, contact, auctions and booking for the appropriate roles. Repeat on light/dark themes and large text. No server configuration changes are required.
+
+## Maps and location (stage 5)
+
+The owner location picker scopes manual-panning updates to its confirmation area. A moved pin can be confirmed immediately while an older GPS/place lookup finishes. Request generations prevent stale results from replacing the pin or clearing a newer request's busy state. The footer is bounded and scrollable for short screens and large text. Browse-map zoom controls expose the existing viewport search, external filter changes refit unchanged pins, coincident-listing sheets create rows lazily and avoid duplicate opens, and 64-logical-pixel preview thumbnails use bounded physical decode dimensions. The Lodgings map location button observes destination changes consistently with the browse header.
+
+All 78 affected map/GPS/browse tests passed; the eight new map cases passed again after preserving thumbnail aspect ratio with a width-only decode bound. Final analysis has no errors or warnings, with five Material import deprecation notices. Android profile packaging passed after retrying one Gradle TimeoutException; no source or dependency changes were needed for that retry. The normal hosted-staging app is rebuilt separately for restoration. No backend migration or deployment is required. Functional scope and the remaining live-device checklist are in [the map audit](map_audit.md).
+
+### Picker device sample: 12 December 2026
+
+```powershell
+flutter run --profile --no-enable-impeller -t tool/profile_map_picker.dart -d <device-id> --dart-define=PROFILE_LABEL=map_final
+```
+
+SM A107F, Android 10, ARMv7, Skia and identical `--no-tree-shake-icons` settings. Baseline application code was `aeae47b` plus the picker fixture. It starts with a valid pin and in-memory tiles, warms up for eight seconds, then performs 60 controlled camera moves and manual-position callbacks. It makes no GPS/geocoding, public tile or backend requests. The fixture counts FlutterMap widget replacements, rather than claiming that internal map layout/paint work disappears.
+
+| Measurement | Baseline | Final |
+|---|---:|---:|
+| Controlled moves | 60 | 60 |
+| Map widget replacements | 60 | 0 |
+| Frames | 69 | 68 |
+| UI build p95 | 11.570 ms | 3.988 ms |
+| Raster p95 | 17.499 ms | 5.302 ms |
+| Frames over 16 ms in either phase | 4 | 0 |
+
+This single pair supports reduced surrounding-widget rebuild work and lower frame costs in the controlled picker scenario. It does not guarantee frame rate on real basemaps, network conditions, large inventories, or other devices. Real GPS permissions/settings, native geocoding, public tile connectivity and external directions-app launch remain manual checks. Baseline/final raw measurements and VM traces are saved locally under ignored `.dart_tool/map_baseline_metrics.log`, `map_measurements.log`, `map_baseline_timeline.json` and `map_final_timeline.json`. Reinstall the normal app after running the fixture, as described above; the benchmark renderer flag does not change the app's default renderer.

@@ -24,14 +24,18 @@ class LocationPickerScreen extends ConsumerStatefulWidget {
 class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
   final _mapController = MapController();
   final _searchController = TextEditingController();
-  LatLng? _selected;
+  final _selected = ValueNotifier<LatLng?>(null);
   bool _ready = false, _busy = false;
   int _selectionVersion = 0;
+  int _requestVersion = 0;
   @override
   void initState() {
     super.initState();
     if (validMapCoordinates(widget.initialLatitude, widget.initialLongitude)) {
-      _selected = LatLng(widget.initialLatitude!, widget.initialLongitude!);
+      _selected.value = LatLng(
+        widget.initialLatitude!,
+        widget.initialLongitude!,
+      );
     }
   }
 
@@ -39,6 +43,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
   void dispose() {
     _mapController.dispose();
     _searchController.dispose();
+    _selected.dispose();
     super.dispose();
   }
 
@@ -46,20 +51,19 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
     if (!mounted || !validMapCoordinates(point.latitude, point.longitude)) {
       return;
     }
-    setState(() {
-      _selected = point;
-      _selectionVersion++;
-    });
+    _selected.value = point;
+    _selectionVersion++;
     if (_ready) _mapController.move(point, 16);
   }
 
   Future<void> _locate() async {
     if (_busy || !_ready) return;
     final version = _selectionVersion;
+    final request = ++_requestVersion;
     setState(() => _busy = true);
     final notifier = ref.read(locationProvider.notifier);
     final position = await notifier.getCurrentLocation();
-    if (!mounted) return;
+    if (!mounted || request != _requestVersion) return;
     setState(() => _busy = false);
     if (_selectionVersion != version) return;
     if (position != null) {
@@ -86,12 +90,17 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
     if (_busy || query.isEmpty || !_ready) return;
     FocusScope.of(context).unfocus();
     final version = _selectionVersion;
+    final request = ++_requestVersion;
     setState(() => _busy = true);
     try {
       final places = await ref
           .read(locationGeocoderProvider)(query)
           .timeout(const Duration(seconds: 10));
-      if (!mounted || version != _selectionVersion) return;
+      if (!mounted ||
+          request != _requestVersion ||
+          version != _selectionVersion) {
+        return;
+      }
       final place = places
           .where((p) => validMapCoordinates(p.latitude, p.longitude))
           .firstOrNull;
@@ -101,11 +110,15 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
         _select(LatLng(place.latitude, place.longitude));
       }
     } catch (_) {
-      if (mounted && version == _selectionVersion) {
+      if (mounted &&
+          request == _requestVersion &&
+          version == _selectionVersion) {
         _message('Could not find that place. Try again or move the map.');
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && request == _requestVersion) {
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -129,8 +142,8 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
-            initialCenter: _selected ?? kampalaMapCenter,
-            initialZoom: _selected == null ? 12 : 16,
+            initialCenter: _selected.value ?? kampalaMapCenter,
+            initialZoom: _selected.value == null ? 12 : 16,
             minZoom: 3,
             maxZoom: 19,
             interactionOptions: const InteractionOptions(
@@ -138,7 +151,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
             ),
             onMapReady: () {
               _ready = true;
-              if (_selected == null) {
+              if (_selected.value == null) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted) _locate();
                 });
@@ -150,10 +163,11 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
                     camera.center.latitude,
                     camera.center.longitude,
                   )) {
-                setState(() {
-                  _selected = camera.center;
-                  _selectionVersion++;
-                });
+                _selected.value = camera.center;
+                _selectionVersion++;
+                _requestVersion++;
+                // Manual placement wins immediately over pending GPS/geocoding.
+                if (_busy) setState(() => _busy = false);
               }
             },
           ),
@@ -207,27 +221,39 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
       ],
     ),
     bottomNavigationBar: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              _selected == null
-                  ? 'Search, use your location, or move the map to place a pin.'
-                  : 'Move the map to fine-tune your pin.',
-              textAlign: TextAlign.center,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * .4,
+        ),
+        child: SingleChildScrollView(
+          primary: false,
+          padding: const EdgeInsets.all(16),
+          child: ValueListenableBuilder<LatLng?>(
+            valueListenable: _selected,
+            builder: (context, selected, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  selected == null
+                      ? 'Search, use your location, or move the map to place a pin.'
+                      : 'Move the map to fine-tune your pin.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: selected == null || _busy
+                      ? null
+                      : () => Navigator.pop(
+                          context,
+                          _mapController.camera.center,
+                        ),
+                  icon: const Icon(Icons.check),
+                  label: const Text('Confirm location'),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: _selected == null || _busy
-                  ? null
-                  : () => Navigator.pop(context, _mapController.camera.center),
-              icon: const Icon(Icons.check),
-              label: const Text('Confirm location'),
-            ),
-          ],
+          ),
         ),
       ),
     ),
