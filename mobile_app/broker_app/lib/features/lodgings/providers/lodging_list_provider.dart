@@ -30,6 +30,26 @@ final hostLodgingListProvider = FutureProvider.autoDispose<List<Lodging>>((
   return response.data;
 });
 
+// Value equality keeps feed-only updates outside the header's rebuild scope.
+typedef LodgingBrowseFilters = ({
+  String? typeFilter,
+  String? searchQuery,
+  double? latitude,
+  double? longitude,
+  double? radius,
+  double? north,
+  double? south,
+  double? east,
+  double? west,
+  String? sortBy,
+  double? minPrice,
+  double? maxPrice,
+  String? currency,
+  DateTime? checkIn,
+  DateTime? checkOut,
+  int guests,
+});
+
 class LodgingListState {
   final List<Lodging> items;
   final bool isLoading;
@@ -38,6 +58,7 @@ class LodgingListState {
   final int currentPage;
   final int? totalResults;
   final String? error;
+  final int? failedPage;
   final String? typeFilter;
   final String? searchQuery;
   final double? latitude;
@@ -63,6 +84,7 @@ class LodgingListState {
     this.currentPage = 1,
     this.totalResults,
     this.error,
+    this.failedPage,
     this.typeFilter,
     this.searchQuery,
     this.latitude,
@@ -81,6 +103,25 @@ class LodgingListState {
     this.guests = 1,
   });
 
+  LodgingBrowseFilters get browseFilters => (
+    typeFilter: typeFilter,
+    searchQuery: searchQuery,
+    latitude: latitude,
+    longitude: longitude,
+    radius: radius,
+    north: north,
+    south: south,
+    east: east,
+    west: west,
+    sortBy: sortBy,
+    minPrice: minPrice,
+    maxPrice: maxPrice,
+    currency: currency,
+    checkIn: checkIn,
+    checkOut: checkOut,
+    guests: guests,
+  );
+
   LodgingListState copyWith({
     List<Lodging>? items,
     bool? isLoading,
@@ -89,6 +130,7 @@ class LodgingListState {
     int? currentPage,
     int? totalResults,
     String? error,
+    int? failedPage,
     String? typeFilter,
     String? searchQuery,
     double? latitude,
@@ -123,6 +165,7 @@ class LodgingListState {
       currentPage: currentPage ?? this.currentPage,
       totalResults: totalResults ?? this.totalResults,
       error: error,
+      failedPage: failedPage,
       typeFilter: clearTypeFilter ? null : (typeFilter ?? this.typeFilter),
       searchQuery: clearSearchQuery ? null : (searchQuery ?? this.searchQuery),
       latitude: clearLatLng ? null : (latitude ?? this.latitude),
@@ -149,6 +192,14 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
   final LodgingRepository _repository;
   static const int _perPage = 20;
   int _generation = 0;
+  List<Lodging> _unique(Iterable<Lodging> items) =>
+      {for (final item in items) item.id: item}.values.toList();
+
+  Future<void> retry() {
+    if (state.isLoading || state.isRefreshing) return Future<void>.value();
+    return (state.failedPage ?? 1) > 1 ? loadMore() : refresh();
+  }
+
   Future<LodgingListResponse> _fetch(int page, LodgingListState s) =>
       _repository.fetchLodgings(
         page: page,
@@ -249,7 +300,7 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
       final response = await _fetch(1, s);
       if (!mounted || generation != _generation) return;
       state = state.copyWith(
-        items: response.data,
+        items: _unique(response.data),
         isLoading: false,
         hasMore: response.meta.hasMore,
         currentPage: response.meta.currentPage,
@@ -257,7 +308,11 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
       );
     } catch (e) {
       if (!mounted || generation != _generation) return;
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        error: e.toString(),
+        failedPage: 1,
+      );
     }
   }
 
@@ -269,7 +324,7 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
       final response = await _fetch(1, s);
       if (!mounted || generation != _generation) return;
       state = state.copyWith(
-        items: response.data,
+        items: _unique(response.data),
         isRefreshing: false,
         hasMore: response.meta.hasMore,
         currentPage: response.meta.currentPage,
@@ -277,7 +332,11 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
       );
     } catch (e) {
       if (!mounted || generation != _generation) return;
-      state = state.copyWith(isRefreshing: false, error: e.toString());
+      state = state.copyWith(
+        isRefreshing: false,
+        error: e.toString(),
+        failedPage: 1,
+      );
     }
   }
 
@@ -293,7 +352,7 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
       if (!mounted || generation != _generation) return;
 
       state = state.copyWith(
-        items: [...state.items, ...response.data],
+        items: _unique([...state.items, ...response.data]),
         isLoading: false,
         hasMore: response.meta.hasMore,
         currentPage: response.meta.currentPage,
@@ -301,7 +360,11 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
       );
     } catch (e) {
       if (!mounted || generation != _generation) return;
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        error: e.toString(),
+        failedPage: s.currentPage + 1,
+      );
     }
   }
 

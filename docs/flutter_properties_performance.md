@@ -1,4 +1,4 @@
-# Properties browsing performance
+# Flutter browsing performance
 
 This is the first Flutter performance refinement stage. It covers the Properties header/feed and the shared browse-card photo carousel. Backend ranking, filters, auctions, owner actions, and listing data remain unchanged.
 
@@ -51,3 +51,34 @@ flutter test test/features/browse test/features/properties test/features/marketp
 The focused tests check that favourite changes preserve the header widget, image decode size follows physical display width, swipes only update the counter, and replacing gallery content resets its page. Existing browse tests cover location, filters, themes, larger text and saved-listing interactions.
 
 No backend deployment or database migration is needed for this stage. Distribute a rebuilt Flutter app after review.
+
+## Lodgings browsing (stage 2)
+
+The Lodgings header observes a value-equal projection of search settings, independently of feed items, loading flags and quote responses. The two pinned headers have repaint boundaries so the feed can repaint independently. Returning to the screen retains existing cards while page one revalidates availability/pricing for the selected dates and guests. Applying different filters still clears the previous query's cards. The initial empty load shows skeletons.
+
+Visible lodging cards keep their gallery state when reordered. Incoming pages merge by stay ID, retaining result order and replacing overlapping records with the latest server values. Failed pagination stops automatic scroll retries and offers **Retry loading stays** beside existing results. This retries the failed next page; a failed initial load or refresh retries page one. Repeated taps while a request is in progress create no additional retry. Query filters and stale-request generation guards apply to every retry. Pagination errors use the inline feedback so a snackbar does not cover its button; refresh errors retain snackbar feedback.
+
+The existing benchmark supports a separate Lodgings scenario:
+
+```powershell
+flutter run --profile --no-enable-impeller -t tool/profile_property_browse.dart -d <device-id> --dart-define=PROFILE_SCREEN=lodgings --dart-define=PROFILE_LABEL=lodgings_baseline
+```
+
+Repeat after refinement with `PROFILE_LABEL=lodgings_refined`. It uses 60 local fixture stays and requests a refresh before each of 40 scroll steps. This intentionally stresses feed/header updates; it does not simulate typical refresh frequency or hosted API latency. Compare Lodgings runs with each other, rather than with the earlier Properties favourite-update scenario. The default scenario remains Properties.
+
+Validation covers header stability during quote updates, retained cards during re-entry, page-specific and repeated-tap retries with dates/guests/type/budget, overlapping pages, late failed requests, and gallery identity. Across the Lodgings, browse, Properties and marketplace directories, 108 distinct tests passed: the full initial 107-test run plus the additional retry test, with all 45 Lodgings/browse tests rechecked after the final edits. Static analysis reported three existing Material import deprecation notices and no errors or warnings. Backend code, booking rules, prices and database schemas are unchanged.
+
+### Lodgings device measurements: 12 December 2026
+
+Same SM A107F, Android 10, ARMv7, Skia profile launch and icon settings as above. Baseline application code was `7af0a55` with the Lodgings fixture option added. The final implementation includes header repaint isolation. Two baseline runs and two final runs were recorded; these are small controlled samples, not a guarantee for real inventory or network conditions.
+
+| Run | Frames | UI build p95 | Raster p95 | Frames above 16 ms in either phase |
+|---|---:|---:|---:|---:|
+| Baseline 1 | 541 | 30.231 ms | 12.980 ms | 95 (17.6%) |
+| Baseline 2 | 557 | 25.361 ms | 11.994 ms | 87 (15.6%) |
+| Final 1 | 533 | 11.934 ms | 13.593 ms | 10 (1.9%) |
+| Final 2 | 547 | 14.808 ms | 14.402 ms | 36 (6.6%) |
+
+UI build cost and budget misses decreased in both final runs. Raster p95 increased relative to the baseline, but remained below the 16 ms phase target in the final samples. Occasional slow frames remain; do not claim universal 60 fps or a reduction in raster time. All four runs ended with 17,694,720 bytes of decoded image cache, so this stage does not claim additional image-memory savings over stage 1.
+
+Raw lines are retained in `.dart_tool/lodgings_measurements.log`. Final runs have the recorded label `lodgings_paint_candidate`; earlier exploratory runs without paint isolation have the label `lodgings_refined` and are not the final table entries. Baseline and final VM traces are saved locally as `.dart_tool/lodgings_baseline_timeline.json` and `.dart_tool/lodgings_final_timeline.json`. These are ignored artifacts. The updated normal debug app was rebuilt against the hosted staging backend for restoration after profiling.

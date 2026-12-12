@@ -10,6 +10,8 @@ import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/properties/providers/property_list_provider.dart';
 import 'package:broker_app/features/properties/screens/home_screen.dart';
+import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
+import 'package:broker_app/features/lodgings/screens/lodging_list_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -23,6 +25,7 @@ class _AnonymousAuth extends StateNotifier<AuthState>
 }
 
 Future<void> main() async {
+  const lodgings = String.fromEnvironment('PROFILE_SCREEN') == 'lodgings';
   WidgetsFlutterBinding.ensureInitialized();
   if (!kProfileMode) throw StateError('Run this fixture in profile mode.');
   // Initialize the raster surface before generating the large fixture image.
@@ -67,7 +70,7 @@ Future<void> main() async {
             requestOptions: request,
             statusCode: 200,
             data: {
-              'data': request.path == '/properties'
+              'data': request.path == (lodgings ? '/lodgings' : '/properties')
                   ? List.generate(
                       60,
                       (index) => {
@@ -76,12 +79,20 @@ Future<void> main() async {
                         'type': 'house',
                         'category': 'rent',
                         'price': 800000,
+                        if (lodgings) 'price_per_night': 150000,
                         'currency': 'UGX',
                         'city': 'Kampala',
                         'is_favorited': false,
                         'gallery': [
                           {'url': 'http://127.0.0.1:${server.port}/$index.png'},
                         ],
+                        if (lodgings)
+                          'media': [
+                            {
+                              'url':
+                                  'http://127.0.0.1:${server.port}/$index.png',
+                            },
+                          ],
                       },
                     )
                   : [],
@@ -108,7 +119,11 @@ Future<void> main() async {
   runApp(
     UncontrolledProviderScope(
       container: container,
-      child: MaterialApp(home: HomeScreen(key: homeKey)),
+      child: MaterialApp(
+        home: lodgings
+            ? LodgingListScreen(key: homeKey)
+            : HomeScreen(key: homeKey),
+      ),
     ),
   );
   await Future<void>.delayed(const Duration(seconds: 8));
@@ -130,9 +145,14 @@ Future<void> main() async {
   // Same workload before/after: state updates and two scroll passes.
   for (var pass = 0; pass < 2; pass++) {
     for (var step = 0; step < 20; step++) {
-      container
-          .read(propertyListProvider.notifier)
-          .updateFavoriteStatus('fixture-0', step.isEven);
+      if (lodgings) {
+        // Controlled refresh stress: preserve the same query while scrolling.
+        await container.read(lodgingListProvider.notifier).refresh();
+      } else {
+        container
+            .read(propertyListProvider.notifier)
+            .updateFavoriteStatus('fixture-0', step.isEven);
+      }
       final position = scrollable!.position;
       await position.animateTo(
         (position.pixels + (pass == 0 ? 180 : -180)).clamp(

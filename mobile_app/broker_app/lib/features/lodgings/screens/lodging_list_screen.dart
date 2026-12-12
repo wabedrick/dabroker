@@ -82,7 +82,9 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(() => ref.read(lodgingListProvider.notifier).load());
+    Future.microtask(() {
+      if (mounted) ref.read(lodgingListProvider.notifier).refresh();
+    });
     _scrollController.addListener(_handleScroll);
   }
 
@@ -98,14 +100,15 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
     if (!_scrollController.hasClients) return;
     final threshold = 200.0;
     final position = _scrollController.position;
-    if (position.maxScrollExtent - position.pixels <= threshold) {
+    if (position.maxScrollExtent - position.pixels <= threshold &&
+        ref.read(lodgingListProvider).error == null) {
       ref.read(lodgingListProvider.notifier).loadMore();
     }
   }
 
   void _showFiltersBottomSheet(
     BuildContext context,
-    LodgingListState currentState,
+    LodgingBrowseFilters currentState,
   ) {
     showModalBottomSheet(
       context: context,
@@ -125,12 +128,12 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
     );
   }
 
-  String _datesLabel(LodgingListState state) =>
+  String _datesLabel(LodgingBrowseFilters state) =>
       state.checkIn == null || state.checkOut == null
       ? 'Any dates'
       : '${DateFormat('MMM d').format(state.checkIn!)}–${DateFormat('MMM d').format(state.checkOut!)}';
 
-  Widget _searchSummary(LodgingListState state) => MarketplaceSearchBar(
+  Widget _searchSummary(LodgingBrowseFilters state) => MarketplaceSearchBar(
     title: state.searchQuery?.isNotEmpty == true
         ? state.searchQuery!
         : state.latitude != null
@@ -166,7 +169,7 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
         : null,
   );
 
-  Future<void> _showStaySearch(LodgingListState state) async {
+  Future<void> _showStaySearch(LodgingBrowseFilters state) async {
     final selection = await showModalBottomSheet<MarketplaceSearchSelection>(
       context: context,
       isScrollControlled: true,
@@ -233,15 +236,23 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
     ) {
       if (previous != next) ref.read(lodgingListProvider.notifier).refresh();
     });
-    ref.listen(lodgingListProvider, (previous, next) {
-      if (next.error != null && next.error != previous?.error) {
+    ref.listen(lodgingListProvider.select((state) => state.error), (
+      previous,
+      next,
+    ) {
+      if (next != null && next != previous) {
+        final feed = ref.read(lodgingListProvider);
+        // Pagination errors have an inline retry; a snackbar can cover it.
+        if ((feed.failedPage ?? 1) > 1 && feed.items.isNotEmpty) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(next.error!)));
+        ).showSnackBar(SnackBar(content: Text(next)));
       }
     });
 
-    final state = ref.watch(lodgingListProvider);
+    final state = ref.watch(
+      lodgingListProvider.select((state) => state.browseFilters),
+    );
 
     final colorScheme = Theme.of(context).colorScheme;
     final hasFilter =
@@ -357,7 +368,7 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
                 pinned: true,
                 delegate: BrowsePinnedFilters(
                   height: MarketplaceSearchBar.extent(context),
-                  child: _searchSummary(state),
+                  child: RepaintBoundary(child: _searchSummary(state)),
                 ),
               ),
               SliverPersistentHeader(
@@ -369,11 +380,13 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
                         0,
                         24,
                       ),
-                  child: _LodgingFilterTabs(
-                    selectedType: state.typeFilter,
-                    onFilterSelected: (type) => ref
-                        .read(lodgingListProvider.notifier)
-                        .updateTypeFilter(type),
+                  child: RepaintBoundary(
+                    child: _LodgingFilterTabs(
+                      selectedType: state.typeFilter,
+                      onFilterSelected: (type) => ref
+                          .read(lodgingListProvider.notifier)
+                          .updateTypeFilter(type),
+                    ),
                   ),
                 ),
               ),
@@ -430,9 +443,9 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
                     ),
                   ),
                 ),
-              SliverPadding(
+              const SliverPadding(
                 padding: EdgeInsets.zero,
-                sliver: _LodgingList(state: state),
+                sliver: _LodgingList(),
               ),
             ],
           ),
@@ -503,13 +516,12 @@ class _LodgingCardSkeleton extends StatelessWidget {
 }
 
 class _LodgingList extends ConsumerWidget {
-  const _LodgingList({required this.state});
-
-  final LodgingListState state;
+  const _LodgingList();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (state.isLoading && state.items.isEmpty) {
+    final state = ref.watch(lodgingListProvider);
+    if ((state.isLoading || state.isRefreshing) && state.items.isEmpty) {
       return const _LodgingFeedSkeletonSliver();
     }
 
@@ -605,16 +617,39 @@ class _LodgingList extends ConsumerWidget {
       );
     }
 
-    final showFooter = state.isLoading || state.hasMore;
+    final showFooter = state.isLoading || state.hasMore || state.error != null;
     final itemCount = state.items.length + (showFooter ? 1 : 0);
+    final indexById = {
+      for (var index = 0; index < state.items.length; index++)
+        state.items[index].id: index,
+    };
 
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
       sliver: SliverList.separated(
         itemCount: itemCount,
+        findItemIndexCallback: (key) =>
+            key is ValueKey<String> ? indexById[key.value] : null,
         separatorBuilder: (_, __) => const SizedBox(height: 16),
         itemBuilder: (context, index) {
           if (index >= state.items.length) {
+            if (state.error != null) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(
+                  children: [
+                    Text(state.error!, textAlign: TextAlign.center),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          ref.read(lodgingListProvider.notifier).retry(),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry loading stays'),
+                    ),
+                  ],
+                ),
+              );
+            }
             if (state.isLoading) {
               return const Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
@@ -634,7 +669,7 @@ class _LodgingList extends ConsumerWidget {
 }
 
 class _LodgingFiltersBottomSheet extends StatefulWidget {
-  final LodgingListState initialState;
+  final LodgingBrowseFilters initialState;
   final void Function(double? minPrice, double? maxPrice, String? currency)
   onApply;
 
