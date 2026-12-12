@@ -157,6 +157,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 
 Route::prefix('v1')->group(function (): void {
+    Route::get('photo-capabilities', fn () => response()->json(['ordering' => true, 'resumable_uploads' => true]));
     Route::get('marketplace/countries', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'countries']);
     Route::post('marketplace/webhooks/mock', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'webhook'])->middleware('throttle:60,1');
     Route::post('marketplace/webhooks/marzpay-sandbox', [\App\Http\Controllers\API\MarzPaySandboxController::class, 'webhook'])->middleware('throttle:60,1');
@@ -297,6 +298,7 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('lodgings/{lodging:public_id}', [App\Http\Controllers\API\HostLodgingController::class, 'destroy']);
 
             Route::post('lodgings/{lodging:public_id}/media', [App\Http\Controllers\API\HostLodgingMediaController::class, 'store']);
+            Route::put('lodgings/{lodging:public_id}/media/order', [App\Http\Controllers\API\HostLodgingMediaController::class, 'order']);
             Route::delete('lodgings/{lodging:public_id}/media/{media}', [App\Http\Controllers\API\HostLodgingMediaController::class, 'destroy']);
         });
 
@@ -310,6 +312,7 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('properties/{property:public_id}', [OwnerPropertyController::class, 'destroy']);
 
             Route::post('properties/{property:public_id}/media', [OwnerPropertyMediaController::class, 'store']);
+            Route::put('properties/{property:public_id}/media/order', [OwnerPropertyMediaController::class, 'order']);
             Route::delete('properties/{property:public_id}/media/{media}', [OwnerPropertyMediaController::class, 'destroy']);
 
             Route::get('properties/{property:public_id}/rooms', [OwnerPropertyRoomController::class, 'index']);

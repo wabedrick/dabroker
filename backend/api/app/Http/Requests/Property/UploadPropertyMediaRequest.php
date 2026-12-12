@@ -19,6 +19,7 @@ class UploadPropertyMediaRequest extends FormRequest
         return [
             'file' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'caption' => ['nullable', 'string', 'max:120'],
+            'upload_id' => ['nullable', 'uuid'],
         ];
     }
 }

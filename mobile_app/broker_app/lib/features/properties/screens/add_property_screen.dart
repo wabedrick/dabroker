@@ -1,3 +1,5 @@
+import 'package:broker_app/core/models/listing_photo_draft.dart';
+import 'package:broker_app/core/widgets/listing_photo_editor.dart';
 import 'package:broker_app/core/widgets/listing_wizard_widgets.dart';
 import 'package:broker_app/core/validation/listing_amount.dart';
 import 'package:flutter/foundation.dart';
@@ -8,7 +10,6 @@ import '../providers/owner_property_provider.dart';
 import '../models/property_amenities.dart';
 import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
 
-import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/widgets/location_picker_screen.dart';
 import 'package:broker_app/features/properties/screens/manage_rooms_screen.dart';
 import 'package:broker_app/data/models/property.dart';
@@ -55,9 +56,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
     _availableFrom?.toIso8601String() ?? '',
     _organization?.id ?? '',
     ..._selectedAmenities.map((a) => 'amenity:$a'),
-    ..._selectedImages.map((f) => 'new:${f.path}'),
-    ..._existingImages.map((m) => 'existing:${m.id}:${m.url}'),
-    ..._deletedImageIds.map((id) => 'deleted:$id'),
+    ..._photos.signature,
   ];
   // Controllers
   final _titleController = TextEditingController();
@@ -89,9 +88,8 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
   String _currency = 'UGX';
   String _sizeUnit = 'sqft';
   DateTime? _availableFrom;
-  final List<File> _selectedImages = [];
-  final List<PropertyMedia> _existingImages = [];
-  final List<String> _deletedImageIds = [];
+  late final ListingPhotoDraft _photos;
+  bool _pickingImages = false;
   final ImagePicker _picker = ImagePicker();
 
   final List<String> _selectedAmenities = [];
@@ -131,51 +129,61 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         entry.value.text = p.metadata?[entry.key]?.toString() ?? '';
       }
 
-      if (p.gallery != null) {
-        _existingImages.addAll(p.gallery!);
-      }
-
       if (p.amenities != null) {
         _selectedAmenities.addAll(p.amenities!);
       }
     }
+    _photos = ListingPhotoDraft(
+      listingId: widget.property?.id,
+      existing: [
+        for (final image in widget.property?.gallery ?? [])
+          PhotoReceipt(
+            image.id ?? '',
+            image.url ?? '',
+            thumbnail: image.thumbnailUrl,
+          ),
+      ],
+    );
+    ref.listenManual(photoOrderingProvider, (_, next) {
+      next.whenData(_photos.supportOrdering);
+    }, fireImmediately: true);
     _initialDraft = _draftValues();
-    _draftChanges = Listenable.merge(_controllers);
+    _draftChanges = Listenable.merge([..._controllers, _photos.edits]);
   }
 
   double? _parsePrice(String value) =>
       parseListingAmount(value, allowSuffix: true);
 
   Future<void> _pickImages() async {
-    final List<XFile> images = await _picker.pickMultiImage(
-      maxWidth: 1920,
-      maxHeight: 1920,
-      imageQuality: 82,
-    );
-    if (mounted && images.isNotEmpty) {
-      setState(() {
-        _selectedImages.addAll(images.map((xFile) => File(xFile.path)));
-      });
-    }
-  }
-
-  void _removeImage(int index) {
-    setState(() {
-      _selectedImages.removeAt(index);
-    });
-  }
-
-  void _removeExistingImage(int index) {
-    setState(() {
-      final image = _existingImages.removeAt(index);
-      if (image.id != null) {
-        _deletedImageIds.add(image.id!);
+    if (_pickingImages || _saving) return;
+    _pickingImages = true;
+    try {
+      final images = await _picker.pickMultiImage(
+        maxWidth: 1920,
+        maxHeight: 1920,
+        imageQuality: 82,
+      );
+      if (mounted && images.isNotEmpty) {
+        _photos.addFiles(images.map((image) => File(image.path)).toList());
       }
-    });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not open your photos. Check photo access and try again.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      _pickingImages = false;
+    }
   }
 
   @override
   void dispose() {
+    _photos.dispose();
     _titleController.dispose();
     _priceController.dispose();
     _descriptionController.dispose();
@@ -335,11 +343,10 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         property = await notifier.updateProperty(
           widget.property!.id,
           data,
-          newImages: _selectedImages,
-          deletedImageIds: _deletedImageIds,
+          photoDraft: _photos,
         );
       } else {
-        property = await notifier.createProperty(data, images: _selectedImages);
+        property = await notifier.createProperty(data, photoDraft: _photos);
       }
 
       final success = property != null;
@@ -485,6 +492,9 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
 
     return ListingDraftGuard(
       changes: _draftChanges,
+      discardNotice: _photos.error != null
+          ? 'This listing may already contain saved changes or photos. Leaving discards only unfinished changes.'
+          : null,
       hasChanges: () => !_saved && !listEquals(_initialDraft, _draftValues()),
       isSaving: isLoading,
       onPreviousStep: _currentStep == 0
@@ -512,22 +522,40 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
             children: steps,
           ),
         ),
-        bottomNavigationBar: ListingWizardFooter(
-          step: _currentStep,
-          steps: 5,
-          label: const [
-            'Property type',
-            'Location',
-            'Details',
-            'Photos',
-            'Title & price',
-          ][_currentStep],
-          isEditing: widget.property != null,
-          isSaving: isLoading,
-          onBack: isLoading || _changingStep
-              ? null
-              : () => _goToStep(_currentStep - 1),
-          onContinue: isLoading || _changingStep ? null : _continue,
+        bottomNavigationBar: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .5,
+          ),
+          child: SingleChildScrollView(
+            primary: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListingPhotoSaveStatus(
+                  draft: _photos,
+                  onRetry: _submit,
+                  isSaving: isLoading,
+                ),
+                ListingWizardFooter(
+                  step: _currentStep,
+                  steps: 5,
+                  label: const [
+                    'Property type',
+                    'Location',
+                    'Details',
+                    'Photos',
+                    'Title & price',
+                  ][_currentStep],
+                  isEditing: widget.property != null,
+                  isSaving: isLoading,
+                  onBack: isLoading || _changingStep
+                      ? null
+                      : () => _goToStep(_currentStep - 1),
+                  onContinue: isLoading || _changingStep ? null : _continue,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -541,7 +569,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         subtitle: 'What kind of property are you listing?',
         formKey: _formKeys[0],
         children: [
-          if (widget.property == null)
+          if (widget.property == null && _photos.listingId == null)
             ListingOwnerField(
               value: _organization,
               onChanged: (value) => setState(() => _organization = value),
@@ -834,105 +862,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         title: 'Photos',
         subtitle: 'Show off your property.',
         formKey: _formKeys[3],
-        children: [
-          const Text(
-            'Upload photos of the property. The first photo will be the cover image.',
-            style: TextStyle(color: Colors.grey),
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ..._existingImages.asMap().entries.map((entry) {
-                final index = entry.key;
-                final image = entry.value;
-                return Stack(
-                  children: [
-                    Image.network(
-                      ImageHelper.fixUrl(image.thumbnailUrl ?? image.url ?? ''),
-                      width: 100,
-                      height: 100,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        width: 100,
-                        height: 100,
-                        color: Colors.grey[300],
-                        child: const Icon(Icons.broken_image),
-                      ),
-                    ),
-                    Positioned(
-                      right: 0,
-                      top: 0,
-                      child: GestureDetector(
-                        onTap: () => _removeExistingImage(index),
-                        child: Container(
-                          color: Colors.black54,
-                          child: const Icon(
-                            Icons.close,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              }),
-              ..._selectedImages.asMap().entries.map((entry) {
-                final index = entry.key;
-                final file = entry.value;
-                return Stack(
-                  children: [
-                    Image.file(
-                      file,
-                      width: 100,
-                      height: 100,
-                      fit: BoxFit.cover,
-                    ),
-                    Positioned(
-                      right: 0,
-                      top: 0,
-                      child: GestureDetector(
-                        onTap: () => _removeImage(index),
-                        child: Container(
-                          color: Colors.black54,
-                          child: const Icon(
-                            Icons.close,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              }),
-              InkWell(
-                onTap: _pickImages,
-                child: Container(
-                  width: 100,
-                  height: 100,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.add_a_photo, color: Colors.grey, size: 32),
-                      SizedBox(height: 8),
-                      Text(
-                        'Add Photo',
-                        style: TextStyle(color: Colors.grey, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
+        children: [ListingPhotoEditor(draft: _photos, onAdd: _pickImages)],
       ),
       // Step 5: Price & Title
       _buildStepWrapper(

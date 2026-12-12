@@ -101,7 +101,7 @@ class LodgingResource extends JsonResource
             'approver' => new UserResource($this->whenLoaded('approver')),
             'rooms' => LodgingRoomResource::collection($this->whenLoaded('rooms')),
             'media' => $this->whenLoaded('media', function () {
-                return $this->getMedia('gallery')->map(function ($media) {
+                return $this->getMedia('gallery')->sortBy('order_column')->values()->map(function ($media) {
                     try {
                         $url = $media->getFullUrl();
                     } catch (\Throwable $e) {

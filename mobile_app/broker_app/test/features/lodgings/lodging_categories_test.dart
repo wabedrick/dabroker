@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/listing_photo_editor.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_management_provider.dart';
 import 'package:broker_app/features/lodgings/repositories/lodging_repository.dart';
@@ -16,6 +17,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          photoOrderingProvider.overrideWith((ref) async => false),
           lodgingManagementProvider.overrideWith(
             (ref) => LodgingManagementNotifier(_Repository()),
           ),
@@ -46,6 +48,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          photoOrderingProvider.overrideWith((ref) async => false),
           lodgingManagementProvider.overrideWith(
             (ref) => LodgingManagementNotifier(_Repository()),
           ),

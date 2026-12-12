@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
-
 import 'package:broker_app/data/models/lodging_list_response.dart';
 
 part 'lodging_api_client.g.dart';
@@ -23,9 +22,7 @@ abstract class LodgingApiClient {
   );
 
   @GET('/ratings')
-  Future<dynamic> fetchRatings(
-    @Queries() Map<String, dynamic> queries,
-  );
+  Future<dynamic> fetchRatings(@Queries() Map<String, dynamic> queries);
 
   @POST('/ratings')
   Future<void> rateLodging(@Body() Map<String, dynamic> body);
@@ -44,9 +41,17 @@ abstract class LodgingApiClient {
 
   @POST('/host/lodgings/{id}/media')
   @MultiPart()
-  Future<void> uploadLodgingMedia(
+  Future<dynamic> uploadLodgingMedia(
     @Path('id') String id,
-    @Part(name: "file") File file,
+    @Part(name: "file") File file, {
+    @Part(name: 'upload_id') String? uploadId,
+    @SendProgress() ProgressCallback? onSendProgress,
+  });
+
+  @PUT('/host/lodgings/{id}/media/order')
+  Future<void> orderLodgingMedia(
+    @Path('id') String id,
+    @Body() Map<String, dynamic> body,
   );
 
   @DELETE('/host/lodgings/{id}/media/{mediaId}')

@@ -49,6 +49,8 @@ class OwnerPropertyController extends Controller
         abort_if($request->user()->hasLegacyListingRole(), 403, 'Complete the legacy account review before adding a listing.');
 
         $data = $request->validated();
+        $creationKey = $data['client_request_id'] ?? null;
+        unset($data['client_request_id']);
         $organizationId = $request->validate(['organization' => 'nullable|uuid'])['organization'] ?? null;
         if ($organizationId) {
             $organization = PropertyOrganization::where('public_id', $organizationId)->firstOrFail();
@@ -56,15 +58,17 @@ class OwnerPropertyController extends Controller
             $data['property_organization_id'] = $organization->id;
         }
 
-        $property = DB::transaction(function () use ($request, $data, $publication): Property {
-            $property = $request->user()->properties()->create([
-                ...$data, 'status' => PropertyStatus::Pending, 'approved_by' => null,
-                'approved_at' => null, 'rejection_reason' => null,
-            ]);
-            $publication->approvePending($property);
+        $property = app(\App\Services\ListingCreation::class)->once($request->user(), Property::class, 'owner_id', $creationKey,
+            fn (?string $key) => DB::transaction(function () use ($request, $data, $publication, $key): Property {
+                $property = $request->user()->properties()->create([
+                    'public_id' => $key,
+                    ...$data, 'status' => PropertyStatus::Pending, 'approved_by' => null,
+                    'approved_at' => null, 'rejection_reason' => null,
+                ]);
+                $publication->approvePending($property);
 
-            return $property->fresh('owner');
-        }, 3);
+                return $property->fresh('owner');
+            }, 3), $data['property_organization_id'] ?? null);
         $property->setAttribute('identity_checks', $verification->publicIdentityChecks($property));
 
         return (new PropertyResource($property))->response()->setStatusCode(201);

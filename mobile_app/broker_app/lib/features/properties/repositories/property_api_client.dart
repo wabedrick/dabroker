@@ -43,7 +43,15 @@ abstract class PropertyApiClient {
   @MultiPart()
   Future<dynamic> uploadPropertyMedia(
     @Path('id') String propertyId,
-    @Part(name: "file") File file,
+    @Part(name: "file") File file, {
+    @Part(name: 'upload_id') String? uploadId,
+    @SendProgress() ProgressCallback? onSendProgress,
+  });
+
+  @PUT('/owner/properties/{id}/media/order')
+  Future<void> orderPropertyMedia(
+    @Path('id') String id,
+    @Body() Map<String, dynamic> body,
   );
 
   @DELETE('/owner/properties/{id}/media/{mediaId}')

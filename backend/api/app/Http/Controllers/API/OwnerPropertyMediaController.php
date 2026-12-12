@@ -16,7 +16,7 @@ class OwnerPropertyMediaController extends Controller
         $this->authorize('update', $property);
 
         try {
-            $media = $photos->store($property, $request->file('file'), $request->input('caption'));
+            $media = $photos->store($property, $request->file('file'), $request->input('caption'), $request->input('upload_id'));
 
             return response()->json([
                 'message' => 'Photo uploaded successfully.',
@@ -37,8 +37,7 @@ class OwnerPropertyMediaController extends Controller
     {
         $this->authorize('update', $property);
 
-        $mediaItem = $property->media()->where('uuid', $media)->firstOrFail();
-        $mediaItem->delete();
+        $property->media()->where('collection_name', 'gallery')->where('uuid', $media)->first()?->delete();
 
         return response()->json([
             'message' => 'Media removed from gallery.',
@@ -57,5 +56,14 @@ class OwnerPropertyMediaController extends Controller
             'url' => $media->getFullUrl(),
             'thumbnail_url' => $media->getFullUrl(),
         ];
+    }
+
+    public function order(\Illuminate\Http\Request $request, Property $property, \App\Services\ListingPhotoOrder $order): JsonResponse
+    {
+        $this->authorize('update', $property);
+        $data = $request->validate(['ids' => ['present', 'array', 'list'], 'ids.*' => ['required', 'uuid', 'distinct']]);
+        $order->save($property, $data['ids']);
+
+        return response()->json(['message' => 'Photo order saved.']);
     }
 }

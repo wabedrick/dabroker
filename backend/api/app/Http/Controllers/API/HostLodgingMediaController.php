@@ -21,10 +21,11 @@ class HostLodgingMediaController extends Controller
         $request->validate([
             'file' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'caption' => ['nullable', 'string', 'max:120'],
+            'upload_id' => ['nullable', 'uuid'],
         ]);
 
         try {
-            $media = $photos->store($lodging, $request->file('file'), $request->input('caption'));
+            $media = $photos->store($lodging, $request->file('file'), $request->input('caption'), $request->input('upload_id'));
 
             return response()->json([
                 'message' => 'Media uploaded successfully.',
@@ -47,8 +48,7 @@ class HostLodgingMediaController extends Controller
             abort(403, 'Unauthorized');
         }
 
-        $mediaItem = $lodging->media()->where('uuid', $media)->firstOrFail();
-        $mediaItem->delete();
+        $lodging->media()->where('collection_name', 'gallery')->where('uuid', $media)->first()?->delete();
 
         return response()->json([
             'message' => 'Media removed from gallery.',
@@ -68,5 +68,14 @@ class HostLodgingMediaController extends Controller
             'size' => $media->size,
             'caption' => $media->getCustomProperty('caption'),
         ];
+    }
+
+    public function order(Request $request, Lodging $lodging, \App\Services\ListingPhotoOrder $order): JsonResponse
+    {
+        abort_unless($lodging->host_id === Auth::id(), 403);
+        $data = $request->validate(['ids' => ['present', 'array', 'list'], 'ids.*' => ['required', 'uuid', 'distinct']]);
+        $order->save($lodging, $data['ids']);
+
+        return response()->json(['message' => 'Photo order saved.']);
     }
 }

@@ -1,3 +1,5 @@
+import 'package:broker_app/core/models/listing_photo_draft.dart';
+import 'package:broker_app/core/widgets/listing_photo_editor.dart';
 import 'dart:io';
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/properties/providers/property_management_provider.dart';
@@ -19,6 +21,7 @@ class _Notifier extends PropertyManagementNotifier {
     Map<String, dynamic> data, {
     List<File>? newImages,
     List<String>? deletedImageIds,
+    ListingPhotoDraft? photoDraft,
   }) async {
     payload = data;
     return null;
@@ -32,7 +35,10 @@ Future<void> _open(
 ) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [propertyManagementProvider.overrideWith((ref) => notifier)],
+      overrides: [
+        photoOrderingProvider.overrideWith((ref) async => false),
+        propertyManagementProvider.overrideWith((ref) => notifier),
+      ],
       child: MaterialApp(home: AddPropertyScreen(property: property)),
     ),
   );

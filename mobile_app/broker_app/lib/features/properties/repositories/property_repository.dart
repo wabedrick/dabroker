@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:dio/dio.dart';
 
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/data/models/property.dart';
@@ -94,10 +95,17 @@ class PropertyRepository {
 
   Future<PropertyMedia> uploadPropertyMedia(
     String propertyId,
-    File file,
-  ) async {
+    File file, {
+    String? uploadId,
+    ProgressCallback? onSendProgress,
+  }) async {
     try {
-      final response = await _apiClient.uploadPropertyMedia(propertyId, file);
+      final response = await _apiClient.uploadPropertyMedia(
+        propertyId,
+        file,
+        uploadId: uploadId,
+        onSendProgress: onSendProgress,
+      );
       return PropertyMedia.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
       throw ApiErrorHandler.getErrorMessage(error);
@@ -107,6 +115,15 @@ class PropertyRepository {
   Future<void> deletePropertyMedia(String propertyId, String mediaId) async {
     try {
       await _apiClient.deletePropertyMedia(propertyId, mediaId);
+    } catch (error) {
+      if (error is DioException && error.response?.statusCode == 404) return;
+      throw ApiErrorHandler.getErrorMessage(error);
+    }
+  }
+
+  Future<void> orderPropertyMedia(String id, List<String> ids) async {
+    try {
+      await _apiClient.orderPropertyMedia(id, {'ids': ids});
     } catch (error) {
       throw ApiErrorHandler.getErrorMessage(error);
     }

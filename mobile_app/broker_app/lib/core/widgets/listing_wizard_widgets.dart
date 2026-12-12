@@ -9,11 +9,13 @@ class ListingDraftGuard extends StatefulWidget {
     required this.isSaving,
     required this.child,
     this.onPreviousStep,
+    this.discardNotice,
   });
   final Listenable changes;
   final bool Function() hasChanges;
   final bool isSaving;
   final VoidCallback? onPreviousStep;
+  final String? discardNotice;
   final Widget child;
 
   @override
@@ -45,8 +47,9 @@ class _ListingDraftGuardState extends State<ListingDraftGuard> {
                 context: context,
                 builder: (context) => AlertDialog(
                   title: const Text('Leave this listing?'),
-                  content: const Text(
-                    'Your changes have not been saved. Keep editing to continue working on this listing.',
+                  content: Text(
+                    widget.discardNotice ??
+                        'Your changes have not been saved. Keep editing to continue working on this listing.',
                   ),
                   actions: [
                     TextButton(

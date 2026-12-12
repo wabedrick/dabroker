@@ -41,6 +41,7 @@ class HostLodgingController extends Controller
     {
         abort_if($request->user()->hasLegacyListingRole(), 403, 'Complete the legacy account review before adding a lodging.');
         $validated = $request->validate([
+            'client_request_id' => ['nullable', 'uuid'],
             'title' => 'required|string|max:255',
             'type' => ['required', 'string', Rule::in(Lodging::TYPES)],
             'price_per_night' => 'required|numeric|min:0',
@@ -68,9 +69,12 @@ class HostLodgingController extends Controller
         $validated['host_id'] = Auth::id();
         $validated['status'] = 'pending';
 
-        $lodging = Lodging::create($validated);
+        $creationKey = $validated['client_request_id'] ?? null;
+        unset($validated['client_request_id']);
+        $lodging = app(\App\Services\ListingCreation::class)->once($request->user(), Lodging::class, 'host_id', $creationKey,
+            fn (?string $key) => Lodging::create([...$validated, 'public_id' => $key]), $validated['property_organization_id'] ?? null);
 
-        return new LodgingResource($lodging);
+        return (new LodgingResource($lodging))->response()->setStatusCode(201);
     }
 
     public function update(Request $request, Lodging $lodging, MarketplaceVerificationService $verification)

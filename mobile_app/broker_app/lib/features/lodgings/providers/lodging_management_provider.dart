@@ -1,3 +1,5 @@
+import 'package:broker_app/core/models/listing_photo_draft.dart';
+import 'package:broker_app/data/models/lodging.dart';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
@@ -18,9 +20,11 @@ class LodgingManagementNotifier extends StateNotifier<AsyncValue<void>> {
   Future<bool> createLodging(
     Map<String, dynamic> data, {
     List<File>? images,
+    ListingPhotoDraft? photoDraft,
   }) async {
     state = const AsyncValue.loading();
     try {
+      if (photoDraft != null) return await _saveDraft(photoDraft, data);
       final lodging = await _repository.createLodging(data);
 
       if (images != null && images.isNotEmpty) {
@@ -42,20 +46,22 @@ class LodgingManagementNotifier extends StateNotifier<AsyncValue<void>> {
     Map<String, dynamic> data, {
     List<File>? newImages,
     List<String>? deletedImageIds,
+    ListingPhotoDraft? photoDraft,
   }) async {
     state = const AsyncValue.loading();
     try {
+      if (photoDraft != null) return await _saveDraft(photoDraft, data);
       await _repository.updateLodging(id, data);
-
-      if (deletedImageIds != null && deletedImageIds.isNotEmpty) {
-        for (final mediaId in deletedImageIds) {
-          await _repository.deleteLodgingMedia(id, mediaId);
-        }
-      }
 
       if (newImages != null && newImages.isNotEmpty) {
         for (final image in newImages) {
           await _repository.uploadLodgingMedia(id, image);
+        }
+      }
+
+      if (deletedImageIds != null && deletedImageIds.isNotEmpty) {
+        for (final mediaId in deletedImageIds) {
+          await _repository.deleteLodgingMedia(id, mediaId);
         }
       }
 
@@ -78,7 +84,11 @@ class LodgingManagementNotifier extends StateNotifier<AsyncValue<void>> {
 
       if (images != null && images.isNotEmpty) {
         for (final image in images) {
-          await _repository.uploadLodgingRoomMedia(lodgingId, room['id'].toString(), image);
+          await _repository.uploadLodgingRoomMedia(
+            lodgingId,
+            room['id'].toString(),
+            image,
+          );
         }
       }
 
@@ -124,5 +134,35 @@ class LodgingManagementNotifier extends StateNotifier<AsyncValue<void>> {
       state = AsyncValue.error(e, st);
       return false;
     }
+  }
+
+  Future<bool> _saveDraft(
+    ListingPhotoDraft draft,
+    Map<String, dynamic> data,
+  ) async {
+    await draft.save<Lodging>(
+      create: (key) =>
+          _repository.createLodging({...data, 'client_request_id': key}),
+      update: (id) => _repository.updateLodging(id, data),
+      idOf: (l) => l.id,
+      upload: (id, file, token, progress) async {
+        final photo = await _repository.uploadLodgingMedia(
+          id,
+          file,
+          uploadId: token,
+          onSendProgress: progress,
+        );
+        if (photo.id == null) {
+          throw StateError(
+            'The server did not confirm this photo. Please retry.',
+          );
+        }
+        return PhotoReceipt(photo.id!, photo.url, thumbnail: photo.thumbUrl);
+      },
+      delete: _repository.deleteLodgingMedia,
+      order: _repository.orderLodgingMedia,
+    );
+    if (mounted) state = const AsyncValue.data(null);
+    return true;
   }
 }

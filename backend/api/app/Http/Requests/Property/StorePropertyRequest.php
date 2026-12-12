@@ -22,6 +22,7 @@ class StorePropertyRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'client_request_id' => ['nullable', 'uuid'],
             'title' => ['required', 'string', 'max:150'],
             'type' => ['required', Rule::in(PropertyListingForm::TYPES)],
             'category' => ['required', 'in:sale,rent'],

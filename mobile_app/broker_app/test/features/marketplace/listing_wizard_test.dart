@@ -1,3 +1,5 @@
+import 'package:broker_app/core/models/listing_photo_draft.dart';
+import 'package:broker_app/core/widgets/listing_photo_editor.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -30,6 +32,7 @@ class _PropertySave extends PropertyManagementNotifier {
     Map<String, dynamic> data, {
     List<File>? newImages,
     List<String>? deletedImageIds,
+    ListingPhotoDraft? photoDraft,
   }) async {
     calls++;
     payload = data;
@@ -48,6 +51,7 @@ class _LodgingSave extends LodgingManagementNotifier {
     Map<String, dynamic> data, {
     List<File>? newImages,
     List<String>? deletedImageIds,
+    ListingPhotoDraft? photoDraft,
   }) async {
     calls++;
     payload = data;
@@ -108,6 +112,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          photoOrderingProvider.overrideWith((ref) async => false),
           propertyManagementProvider.overrideWith((ref) => propertySave),
           lodgingManagementProvider.overrideWith((ref) => lodgingSave),
         ],

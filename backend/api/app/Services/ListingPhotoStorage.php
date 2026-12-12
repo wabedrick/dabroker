@@ -14,7 +14,23 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class ListingPhotoStorage
 {
-    public function store(Model&HasMedia $model, UploadedFile $upload, ?string $caption = null): Media
+    public function store(Model&HasMedia $model, UploadedFile $upload, ?string $caption = null, ?string $uploadId = null): Media
+    {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($model, $upload, $caption, $uploadId) {
+            $model->newQuery()->whereKey($model->getKey())->lockForUpdate()->firstOrFail();
+            if ($uploadId !== null) {
+                $existing = $model->media()->where('collection_name', 'gallery')
+                    ->where('custom_properties->upload_id', $uploadId)->first();
+                if ($existing) {
+                    return $existing;
+                }
+            }
+
+            return $this->storeFile($model, $upload, $caption, $uploadId);
+        }, 3);
+    }
+
+    private function storeFile(Model&HasMedia $model, UploadedFile $upload, ?string $caption, ?string $uploadId): Media
     {
         $disk = config('photos.disk', 'public');
         abort_unless(config("filesystems.disks.{$disk}.visibility") === 'public', 503,
@@ -60,11 +76,15 @@ class ListingPhotoStorage
                 'image/jpeg' => 'jpg', 'image/png' => 'png', default => 'webp',
             };
 
+            // Keep request input available for a database retry. Only the selected
+            // optimized image is copied to storage; temporary input is not a backup.
             return $model->addMedia($source)
+                ->preservingOriginal()
                 ->usingName(Str::limit(pathinfo($upload->getClientOriginalName(), PATHINFO_FILENAME), 200, ''))
                 ->usingFileName(Str::uuid().'.'.$extension)
                 ->withCustomProperties([
                     'caption' => $caption,
+                    'upload_id' => $uploadId,
                     'photo_optimization' => [
                         'version' => 1, 'upload_bytes' => $inputBytes,
                         'stored_bytes' => $useCompressed ? $outputBytes : $inputBytes,

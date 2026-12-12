@@ -1,10 +1,11 @@
+import 'package:broker_app/core/models/listing_photo_draft.dart';
+import 'package:broker_app/core/widgets/listing_photo_editor.dart';
 import 'package:broker_app/core/widgets/listing_wizard_widgets.dart';
 import 'package:broker_app/core/validation/listing_amount.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:io';
 import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
 
-import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/widgets/location_picker_screen.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_management_provider.dart';
@@ -46,9 +47,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
     _type,
     _currency,
     _organization?.id ?? '',
-    ..._selectedImages.map((f) => 'new:${f.path}'),
-    ..._existingImages.map((m) => 'existing:${m.id}:${m.url}'),
-    ..._deletedImageIds.map((id) => 'deleted:$id'),
+    ..._photos.signature,
   ];
   final _typeFieldKey = GlobalKey<FormFieldState<String>>();
 
@@ -68,9 +67,8 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
   // State
   String _type = 'hotel';
   String _currency = 'UGX';
-  final List<File> _selectedImages = [];
-  final List<LodgingMedia> _existingImages = [];
-  final List<String> _deletedImageIds = [];
+  late final ListingPhotoDraft _photos;
+  bool _pickingImages = false;
   final ImagePicker _picker = ImagePicker();
 
   final PageController _pageController = PageController();
@@ -104,46 +102,53 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
         _type = l.type == 'guesthouse' ? 'guest_house' : l.type ?? 'hotel';
       }
       _currency = l.currency ?? 'UGX';
-      if (l.media != null) {
-        _existingImages.addAll(l.media!);
-      }
     } else {
       _totalRoomsController.text = '1';
     }
+    _photos = ListingPhotoDraft(
+      listingId: widget.lodging?.id,
+      existing: [
+        for (final image in widget.lodging?.media ?? [])
+          PhotoReceipt(image.id!, image.url, thumbnail: image.thumbUrl),
+      ],
+    );
+    ref.listenManual(photoOrderingProvider, (_, next) {
+      next.whenData(_photos.supportOrdering);
+    }, fireImmediately: true);
     _initialDraft = _draftValues();
-    _draftChanges = Listenable.merge(_controllers);
+    _draftChanges = Listenable.merge([..._controllers, _photos.edits]);
   }
 
   Future<void> _pickImages() async {
-    final List<XFile> images = await _picker.pickMultiImage(
-      maxWidth: 1920,
-      maxHeight: 1920,
-      imageQuality: 82,
-    );
-    if (mounted && images.isNotEmpty) {
-      setState(() {
-        _selectedImages.addAll(images.map((xFile) => File(xFile.path)));
-      });
-    }
-  }
-
-  void _removeImage(int index) {
-    setState(() {
-      _selectedImages.removeAt(index);
-    });
-  }
-
-  void _removeExistingImage(int index) {
-    setState(() {
-      final image = _existingImages.removeAt(index);
-      if (image.id != null) {
-        _deletedImageIds.add(image.id!.toString());
+    if (_pickingImages || _saving) return;
+    _pickingImages = true;
+    try {
+      final images = await _picker.pickMultiImage(
+        maxWidth: 1920,
+        maxHeight: 1920,
+        imageQuality: 82,
+      );
+      if (mounted && images.isNotEmpty) {
+        _photos.addFiles(images.map((image) => File(image.path)).toList());
       }
-    });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not open your photos. Check photo access and try again.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      _pickingImages = false;
+    }
   }
 
   @override
   void dispose() {
+    _photos.dispose();
     _pageController.dispose();
     _titleController.dispose();
     _priceController.dispose();
@@ -329,11 +334,10 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
         success = await notifier.updateLodging(
           widget.lodging!.id,
           data,
-          newImages: _selectedImages,
-          deletedImageIds: _deletedImageIds,
+          photoDraft: _photos,
         );
       } else {
-        success = await notifier.createLodging(data, images: _selectedImages);
+        success = await notifier.createLodging(data, photoDraft: _photos);
       }
 
       if (mounted && success) {
@@ -378,6 +382,9 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
     ];
     return ListingDraftGuard(
       changes: _draftChanges,
+      discardNotice: _photos.error != null
+          ? 'This listing may already contain saved changes or photos. Leaving discards only unfinished changes.'
+          : null,
       hasChanges: () => !_saved && !listEquals(_initialDraft, _draftValues()),
       isSaving: isLoading,
       onPreviousStep: _currentStep == 0
@@ -406,22 +413,40 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
             ],
           ),
         ),
-        bottomNavigationBar: ListingWizardFooter(
-          step: _currentStep,
-          steps: 5,
-          label: const [
-            'Lodging type',
-            'Location',
-            'Details',
-            'Photos',
-            'Title & price',
-          ][_currentStep],
-          isEditing: widget.lodging != null,
-          isSaving: isLoading,
-          onBack: isLoading || _changingStep
-              ? null
-              : () => _goToStep(_currentStep - 1),
-          onContinue: isLoading || _changingStep ? null : _continue,
+        bottomNavigationBar: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .5,
+          ),
+          child: SingleChildScrollView(
+            primary: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListingPhotoSaveStatus(
+                  draft: _photos,
+                  onRetry: _submit,
+                  isSaving: isLoading,
+                ),
+                ListingWizardFooter(
+                  step: _currentStep,
+                  steps: 5,
+                  label: const [
+                    'Lodging type',
+                    'Location',
+                    'Details',
+                    'Photos',
+                    'Title & price',
+                  ][_currentStep],
+                  isEditing: widget.lodging != null,
+                  isSaving: isLoading,
+                  onBack: isLoading || _changingStep
+                      ? null
+                      : () => _goToStep(_currentStep - 1),
+                  onContinue: isLoading || _changingStep ? null : _continue,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -437,7 +462,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
             context,
           ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
         ),
-        if (widget.lodging == null)
+        if (widget.lodging == null && _photos.listingId == null)
           ListingOwnerField(
             value: _organization,
             onChanged: (value) => setState(() => _organization = value),
@@ -632,138 +657,14 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
     );
   }
 
-  Widget _buildStep4Photos() {
-    final colorScheme = Theme.of(context).colorScheme;
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Text(
-          'Add some photos of your place',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'You can add more or make changes later.',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: 24),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            ..._existingImages.asMap().entries.map((entry) {
-              final index = entry.key;
-              final image = entry.value;
-              return Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.network(
-                      ImageHelper.fixUrl(image.thumbUrl ?? image.url),
-                      width: 100,
-                      height: 100,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        width: 100,
-                        height: 100,
-                        color: Colors.grey[300],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 4,
-                    top: 4,
-                    child: GestureDetector(
-                      onTap: () => _removeExistingImage(index),
-                      child: Container(
-                        padding: const EdgeInsets.all(2),
-                        decoration: const BoxDecoration(
-                          color: Colors.black54,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.close,
-                          color: Colors.white,
-                          size: 16,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            }),
-            ..._selectedImages.asMap().entries.map((entry) {
-              final index = entry.key;
-              final file = entry.value;
-              return Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.file(
-                      file,
-                      width: 100,
-                      height: 100,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  Positioned(
-                    right: 4,
-                    top: 4,
-                    child: GestureDetector(
-                      onTap: () => _removeImage(index),
-                      child: Container(
-                        padding: const EdgeInsets.all(2),
-                        decoration: const BoxDecoration(
-                          color: Colors.black54,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.close,
-                          color: Colors.white,
-                          size: 16,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            }),
-            InkWell(
-              onTap: _pickImages,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                width: 100,
-                height: 100,
-                decoration: BoxDecoration(
-                  border: Border.all(
-                    color: colorScheme.outlineVariant,
-                    style: BorderStyle.solid,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.add_photo_alternate_outlined,
-                      size: 32,
-                      color: colorScheme.primary,
-                    ),
-                    const SizedBox(height: 4),
-                    Text('Add', style: TextStyle(color: colorScheme.primary)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
+  Widget _buildStep4Photos() => ListView(
+    padding: const EdgeInsets.all(24),
+    children: [
+      Text('Photos', style: Theme.of(context).textTheme.headlineSmall),
+      const SizedBox(height: 16),
+      ListingPhotoEditor(draft: _photos, onAdd: _pickImages),
+    ],
+  );
 
   Widget _buildStep5NamePrice() {
     return ListView(

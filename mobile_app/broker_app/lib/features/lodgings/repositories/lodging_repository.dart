@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:dio/dio.dart';
 
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/data/models/lodging.dart';
@@ -81,7 +82,9 @@ class LodgingRepository {
         'page': page,
       });
       final data = response['data'] as List<dynamic>;
-      return data.map((e) => Rating.fromJson(e as Map<String, dynamic>)).toList();
+      return data
+          .map((e) => Rating.fromJson(e as Map<String, dynamic>))
+          .toList();
     } catch (error) {
       throw ApiErrorHandler.getErrorMessage(error);
     }
@@ -127,9 +130,20 @@ class LodgingRepository {
     }
   }
 
-  Future<void> uploadLodgingMedia(String lodgingId, File file) async {
+  Future<LodgingMedia> uploadLodgingMedia(
+    String lodgingId,
+    File file, {
+    String? uploadId,
+    ProgressCallback? onSendProgress,
+  }) async {
     try {
-      await _apiClient.uploadLodgingMedia(lodgingId, file);
+      final response = await _apiClient.uploadLodgingMedia(
+        lodgingId,
+        file,
+        uploadId: uploadId,
+        onSendProgress: onSendProgress,
+      );
+      return LodgingMedia.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
       throw ApiErrorHandler.getErrorMessage(error);
     }
@@ -138,6 +152,15 @@ class LodgingRepository {
   Future<void> deleteLodgingMedia(String lodgingId, String mediaId) async {
     try {
       await _apiClient.deleteLodgingMedia(lodgingId, mediaId);
+    } catch (error) {
+      if (error is DioException && error.response?.statusCode == 404) return;
+      throw ApiErrorHandler.getErrorMessage(error);
+    }
+  }
+
+  Future<void> orderLodgingMedia(String id, List<String> ids) async {
+    try {
+      await _apiClient.orderLodgingMedia(id, {'ids': ids});
     } catch (error) {
       throw ApiErrorHandler.getErrorMessage(error);
     }
@@ -157,13 +180,10 @@ class LodgingRepository {
     DateTime checkOut,
   ) async {
     try {
-      final response = await _apiClient.fetchAvailability(
-        lodgingId,
-        {
-          'check_in': checkIn.toIso8601String(),
-          'check_out': checkOut.toIso8601String(),
-        },
-      );
+      final response = await _apiClient.fetchAvailability(lodgingId, {
+        'check_in': checkIn.toIso8601String(),
+        'check_out': checkOut.toIso8601String(),
+      });
 
       if (response is Map<String, dynamic> &&
           response.containsKey('available_rooms')) {
@@ -187,13 +207,18 @@ class LodgingRepository {
     try {
       final response = await _apiClient.fetchHostLodgingRoomsRaw(lodgingId);
       final data = response['data'] as List<dynamic>;
-      return data.map((e) => LodgingRoom.fromJson(e as Map<String, dynamic>)).toList();
+      return data
+          .map((e) => LodgingRoom.fromJson(e as Map<String, dynamic>))
+          .toList();
     } catch (error) {
       throw ApiErrorHandler.getErrorMessage(error);
     }
   }
 
-  Future<dynamic> createLodgingRoom(String lodgingId, Map<String, dynamic> data) async {
+  Future<dynamic> createLodgingRoom(
+    String lodgingId,
+    Map<String, dynamic> data,
+  ) async {
     try {
       final response = await _apiClient.createLodgingRoomRaw(lodgingId, data);
       return response['data'];
@@ -202,9 +227,17 @@ class LodgingRepository {
     }
   }
 
-  Future<dynamic> updateLodgingRoom(String lodgingId, String roomId, Map<String, dynamic> data) async {
+  Future<dynamic> updateLodgingRoom(
+    String lodgingId,
+    String roomId,
+    Map<String, dynamic> data,
+  ) async {
     try {
-      final response = await _apiClient.updateLodgingRoomRaw(lodgingId, roomId, data);
+      final response = await _apiClient.updateLodgingRoomRaw(
+        lodgingId,
+        roomId,
+        data,
+      );
       return response['data'];
     } catch (error) {
       throw ApiErrorHandler.getErrorMessage(error);
@@ -219,7 +252,11 @@ class LodgingRepository {
     }
   }
 
-  Future<void> uploadLodgingRoomMedia(String lodgingId, String roomId, File file) async {
+  Future<void> uploadLodgingRoomMedia(
+    String lodgingId,
+    String roomId,
+    File file,
+  ) async {
     try {
       await _apiClient.uploadLodgingRoomMedia(lodgingId, roomId, file);
     } catch (error) {
@@ -227,7 +264,11 @@ class LodgingRepository {
     }
   }
 
-  Future<void> deleteLodgingRoomMedia(String lodgingId, String roomId, String mediaId) async {
+  Future<void> deleteLodgingRoomMedia(
+    String lodgingId,
+    String roomId,
+    String mediaId,
+  ) async {
     try {
       await _apiClient.deleteLodgingRoomMedia(lodgingId, roomId, mediaId);
     } catch (error) {

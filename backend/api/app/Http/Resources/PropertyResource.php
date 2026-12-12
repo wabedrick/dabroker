@@ -134,6 +134,7 @@ class PropertyResource extends JsonResource
             : $this->getMedia('gallery');
 
         return $mediaItems
+            ->sortBy('order_column')
             ->map(fn (Media $media): array => [
                 'id' => $media->uuid,
                 'name' => $media->name,

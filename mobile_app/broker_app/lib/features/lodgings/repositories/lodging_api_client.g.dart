@@ -185,9 +185,15 @@ class _LodgingApiClient implements LodgingApiClient {
   }
 
   @override
-  Future<void> uploadLodgingMedia(String id, File file) async {
+  Future<dynamic> uploadLodgingMedia(
+    String id,
+    File file, {
+    String? uploadId,
+    void Function(int, int)? onSendProgress,
+  }) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
+    queryParameters.removeWhere((k, v) => v == null);
     final _headers = <String, dynamic>{};
     final _data = FormData();
     _data.files.add(
@@ -199,7 +205,10 @@ class _LodgingApiClient implements LodgingApiClient {
         ),
       ),
     );
-    final _options = _setStreamType<void>(
+    if (uploadId != null) {
+      _data.fields.add(MapEntry('upload_id', uploadId));
+    }
+    final _options = _setStreamType<dynamic>(
       Options(
             method: 'POST',
             headers: _headers,
@@ -209,6 +218,29 @@ class _LodgingApiClient implements LodgingApiClient {
           .compose(
             _dio.options,
             '/host/lodgings/${id}/media',
+            queryParameters: queryParameters,
+            data: _data,
+            onSendProgress: onSendProgress,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch(_options);
+    final _value = _result.data;
+    return _value;
+  }
+
+  @override
+  Future<void> orderLodgingMedia(String id, Map<String, dynamic> body) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{};
+    final _data = <String, dynamic>{};
+    _data.addAll(body);
+    final _options = _setStreamType<void>(
+      Options(method: 'PUT', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/host/lodgings/${id}/media/order',
             queryParameters: queryParameters,
             data: _data,
           )
