@@ -1,6 +1,8 @@
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/widgets/browse_controls.dart';
 import 'package:broker_app/core/widgets/browse_location_button.dart';
+import 'package:broker_app/core/validation/browse_price_range.dart';
+import 'package:broker_app/core/providers/geocoding_provider.dart';
 import 'package:broker_app/core/widgets/marketplace_search.dart';
 import '../models/property_amenities.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
@@ -88,6 +90,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         ),
       ),
       BrowseLocationButton(
+        destination: propertyListProvider.select(
+          (state) => (
+            state.params.search,
+            state.params.latitude,
+            state.params.longitude,
+            state.params.radiusKm,
+          ),
+        ),
         active: params.latitude != null,
         onClear: () {
           final params = ref.read(propertyListProvider).params;
@@ -265,8 +275,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       useSafeArea: true,
       showDragHandle: true,
       builder: (_) => MarketplaceSearchSheet(
+        geocode: ref.read(locationGeocoderProvider),
         isStay: false,
-        onResetFilters: () => _applyFilters(const PropertyQueryParams()),
+        onResetFilters: () {
+          ref.read(locationProvider.notifier).clearLocation();
+          _applyFilters(const PropertyQueryParams());
+        },
         initial: MarketplaceSearchSelection(
           query:
               params.search ??
@@ -757,6 +771,33 @@ class _FiltersBottomSheet extends StatefulWidget {
 }
 
 class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
+  String? _priceError;
+
+  void _clearPriceError(String value) {
+    if (_priceError != null) setState(() => _priceError = null);
+  }
+
+  void _apply() {
+    final price = parseBrowsePriceRange(
+      _minPriceController.text,
+      _maxPriceController.text,
+    );
+    if (price.error != null) {
+      setState(() => _priceError = price.error);
+      return;
+    }
+    widget.onApply(
+      _params.copyWith(
+        priceMin: price.minimum,
+        priceMax: price.maximum,
+        amenities: PropertyAmenities.clean(
+          _params.type,
+          _params.amenities ?? [],
+        ),
+      ),
+    );
+  }
+
   late PropertyQueryParams _params;
   final TextEditingController _minPriceController = TextEditingController();
   final TextEditingController _maxPriceController = TextEditingController();
@@ -943,14 +984,10 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
                           ? 'USh '
                           : '\$ ',
                     ),
-                    keyboardType: TextInputType.number,
-                    onChanged: (val) {
-                      setState(() {
-                        _params = _params.copyWith(
-                          priceMin: double.tryParse(val),
-                        );
-                      });
-                    },
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onChanged: _clearPriceError,
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -963,14 +1000,10 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
                           ? 'USh '
                           : '\$ ',
                     ),
-                    keyboardType: TextInputType.number,
-                    onChanged: (val) {
-                      setState(() {
-                        _params = _params.copyWith(
-                          priceMax: double.tryParse(val),
-                        );
-                      });
-                    },
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onChanged: _clearPriceError,
                   ),
                 ),
               ],
@@ -992,6 +1025,13 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
               }).toList(),
             ),
             const SizedBox(height: 24),
+            if (_priceError != null) ...[
+              Text(
+                _priceError!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              const SizedBox(height: 12),
+            ],
             Row(
               children: [
                 Expanded(
@@ -1008,6 +1048,7 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
                         );
                         _minPriceController.clear();
                         _maxPriceController.clear();
+                        _priceError = null;
                       });
                     },
                     child: const Text('Clear Filters'),
@@ -1016,14 +1057,7 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
                 const SizedBox(width: 16),
                 Expanded(
                   child: FilledButton(
-                    onPressed: () => widget.onApply(
-                      _params.copyWith(
-                        amenities: PropertyAmenities.clean(
-                          _params.type,
-                          _params.amenities ?? [],
-                        ),
-                      ),
-                    ),
+                    onPressed: _apply,
                     child: const Text('Apply'),
                   ),
                 ),

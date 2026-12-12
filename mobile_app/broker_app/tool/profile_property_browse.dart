@@ -16,6 +16,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../test/support/profile_marketplace_search.dart';
 
 class _AnonymousAuth extends StateNotifier<AuthState>
     implements AuthStateNotifier {
@@ -28,6 +29,10 @@ Future<void> main() async {
   const lodgings = String.fromEnvironment('PROFILE_SCREEN') == 'lodgings';
   WidgetsFlutterBinding.ensureInitialized();
   if (!kProfileMode) throw StateError('Run this fixture in profile mode.');
+  if (const String.fromEnvironment('PROFILE_SCREEN') == 'search') {
+    await profileMarketplaceSearch();
+    return;
+  }
   // Initialize the raster surface before generating the large fixture image.
   // Some older Android renderers cannot finish readback before the first frame.
   runApp(

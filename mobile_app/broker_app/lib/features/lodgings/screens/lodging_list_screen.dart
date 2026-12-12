@@ -1,5 +1,7 @@
 import 'package:broker_app/core/widgets/browse_controls.dart';
 import 'package:broker_app/core/widgets/browse_location_button.dart';
+import 'package:broker_app/core/validation/browse_price_range.dart';
+import 'package:broker_app/core/providers/geocoding_provider.dart';
 import 'package:broker_app/features/lodgings/widgets/lodging_card.dart';
 import 'package:intl/intl.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
@@ -176,9 +178,12 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
       useSafeArea: true,
       showDragHandle: true,
       builder: (_) => MarketplaceSearchSheet(
+        geocode: ref.read(locationGeocoderProvider),
         isStay: true,
-        onResetFilters: () =>
-            ref.read(lodgingListProvider.notifier).resetFilters(),
+        onResetFilters: () {
+          ref.read(locationProvider.notifier).clearLocation();
+          ref.read(lodgingListProvider.notifier).resetFilters();
+        },
         initial: MarketplaceSearchSelection(
           query:
               state.searchQuery ??
@@ -272,6 +277,7 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
       canPop: !hasFilter,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && hasFilter) {
+          ref.read(locationProvider.notifier).clearLocation();
           ref.read(lodgingListProvider.notifier).resetFilters();
         }
       },
@@ -299,6 +305,18 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
                 title: const Text('Lodgings'),
                 actions: [
                   BrowseLocationButton(
+                    destination: lodgingListProvider.select(
+                      (state) => (
+                        state.searchQuery,
+                        state.latitude,
+                        state.longitude,
+                        state.radius,
+                        state.north,
+                        state.south,
+                        state.east,
+                        state.west,
+                      ),
+                    ),
                     active: state.latitude != null || state.north != null,
                     onClear: () => ref
                         .read(lodgingListProvider.notifier)
@@ -685,6 +703,24 @@ class _LodgingFiltersBottomSheet extends StatefulWidget {
 
 class _LodgingFiltersBottomSheetState
     extends State<_LodgingFiltersBottomSheet> {
+  String? _priceError;
+
+  void _clearPriceError(String value) {
+    if (_priceError != null) setState(() => _priceError = null);
+  }
+
+  void _apply() {
+    final price = parseBrowsePriceRange(
+      _minPriceController.text,
+      _maxPriceController.text,
+    );
+    if (price.error != null) {
+      setState(() => _priceError = price.error);
+      return;
+    }
+    widget.onApply(price.minimum, price.maximum, _selectedCurrency);
+  }
+
   final TextEditingController _minPriceController = TextEditingController();
   final TextEditingController _maxPriceController = TextEditingController();
   String _selectedCurrency = 'UGX';
@@ -772,7 +808,10 @@ class _LodgingFiltersBottomSheetState
                       labelText: 'Min Price',
                       prefixText: _selectedCurrency == 'UGX' ? 'USh ' : '\$ ',
                     ),
-                    keyboardType: TextInputType.number,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onChanged: _clearPriceError,
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -783,20 +822,33 @@ class _LodgingFiltersBottomSheetState
                       labelText: 'Max Price',
                       prefixText: _selectedCurrency == 'UGX' ? 'USh ' : '\$ ',
                     ),
-                    keyboardType: TextInputType.number,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onChanged: _clearPriceError,
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 24),
+            if (_priceError != null) ...[
+              Text(
+                _priceError!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              const SizedBox(height: 12),
+            ],
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () {
-                      _minPriceController.clear();
-                      _maxPriceController.clear();
-                      widget.onApply(null, null, 'UGX');
+                      setState(() {
+                        _minPriceController.clear();
+                        _maxPriceController.clear();
+                        _selectedCurrency = 'UGX';
+                        _priceError = null;
+                      });
                     },
                     child: const Text('Clear Filters'),
                   ),
@@ -804,11 +856,7 @@ class _LodgingFiltersBottomSheetState
                 const SizedBox(width: 16),
                 Expanded(
                   child: FilledButton(
-                    onPressed: () {
-                      final min = double.tryParse(_minPriceController.text);
-                      final max = double.tryParse(_maxPriceController.text);
-                      widget.onApply(min, max, _selectedCurrency);
-                    },
+                    onPressed: _apply,
                     child: const Text('Apply'),
                   ),
                 ),

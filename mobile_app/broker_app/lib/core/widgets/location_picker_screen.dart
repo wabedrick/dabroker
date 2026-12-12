@@ -4,14 +4,10 @@ import 'package:broker_app/core/providers/location_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geocoding/geocoding.dart';
+import '../providers/geocoding_provider.dart';
 import 'package:latlong2/latlong.dart';
 
-final locationGeocoderProvider =
-    Provider<Future<List<Location>> Function(String)>(
-      (ref) =>
-          (query) => locationFromAddress(query),
-    );
+export '../providers/geocoding_provider.dart' show locationGeocoderProvider;
 
 class LocationPickerScreen extends ConsumerStatefulWidget {
   const LocationPickerScreen({

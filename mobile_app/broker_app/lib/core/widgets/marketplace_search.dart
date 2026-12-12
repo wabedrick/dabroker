@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
+import '../maps/map_support.dart' show validMapCoordinates;
 
 /// The search draft is committed only when the user confirms the sheet.
 class MarketplaceSearchSelection {
@@ -151,11 +153,13 @@ class MarketplaceSearchSheet extends StatefulWidget {
     required this.isStay,
     required this.locate,
     this.onResetFilters,
+    this.geocode = locationFromAddress,
   });
   final MarketplaceSearchSelection initial;
   final bool isStay;
   final Future<({double latitude, double longitude})?> Function() locate;
   final VoidCallback? onResetFilters;
+  final Future<List<Location>> Function(String) geocode;
 
   @override
   State<MarketplaceSearchSheet> createState() => _MarketplaceSearchSheetState();
@@ -179,9 +183,12 @@ class _MarketplaceSearchSheetState extends State<MarketplaceSearchSheet> {
     final initial = widget.initial;
     _query = TextEditingController(text: initial.query);
     _category = initial.category;
-    _guests = initial.guests;
-    _latitude = initial.latitude;
-    _longitude = initial.longitude;
+    _guests = initial.guests.clamp(1, 1000).toInt();
+    if (validMapCoordinates(initial.latitude, initial.longitude)) {
+      _latitude = initial.latitude;
+      _longitude = initial.longitude;
+      _area = initial.query.trim().isNotEmpty;
+    }
     if (initial.checkIn != null && initial.checkOut != null) {
       _dates = DateTimeRange(start: initial.checkIn!, end: initial.checkOut!);
     }
@@ -199,13 +206,13 @@ class _MarketplaceSearchSheetState extends State<MarketplaceSearchSheet> {
     }
   }
 
-  Future<void> _saveHistory(String query) async {
+  Future<void> _saveHistory(String query, String key) async {
     if (query.isEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final history = prefs.getStringList(_historyKey) ?? [];
+      final history = prefs.getStringList(key) ?? [];
       await prefs.setStringList(
-        _historyKey,
+        key,
         [
           query,
           ...history.where(
@@ -224,10 +231,14 @@ class _MarketplaceSearchSheetState extends State<MarketplaceSearchSheet> {
     super.dispose();
   }
 
-  void _changeQuery(String value) => setState(() {
-    _latitude = _longitude = null;
-    _error = null;
-  });
+  void _changeQuery(String value) {
+    // EditableText handles typing; only rebuild the draft when its meaning changes.
+    if (_latitude == null && _longitude == null && _error == null) return;
+    setState(() {
+      _latitude = _longitude = null;
+      _error = null;
+    });
+  }
 
   Future<void> _nearby() async {
     setState(() {
@@ -240,7 +251,8 @@ class _MarketplaceSearchSheetState extends State<MarketplaceSearchSheet> {
       );
       if (!mounted) return;
       setState(() {
-        if (position == null) {
+        if (position == null ||
+            !validMapCoordinates(position.latitude, position.longitude)) {
           _error =
               'Location is unavailable. Enable location access or enter an area.';
         } else {
@@ -296,6 +308,17 @@ class _MarketplaceSearchSheetState extends State<MarketplaceSearchSheet> {
 
   Future<void> _submit() async {
     if (_busy) return;
+    final dates = _dates;
+    if (widget.isStay &&
+        dates != null &&
+        (dates.start.isBefore(DateUtils.dateOnly(DateTime.now())) ||
+            !dates.end.isAfter(dates.start))) {
+      setState(
+        () => _error =
+            'Choose check-in today or later, with checkout after check-in.',
+      );
+      return;
+    }
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
@@ -304,12 +327,18 @@ class _MarketplaceSearchSheetState extends State<MarketplaceSearchSheet> {
     final query = _query.text.trim();
     if (_area && query.isNotEmpty && _latitude == null) {
       try {
-        final places = await locationFromAddress(
-          query,
-        ).timeout(const Duration(seconds: 10));
-        if (places.isEmpty) throw StateError('No location');
-        _latitude = places.first.latitude;
-        _longitude = places.first.longitude;
+        final places = await widget
+            .geocode(query)
+            .timeout(const Duration(seconds: 10));
+        if (!mounted) return;
+        final place = places
+            .where(
+              (place) => validMapCoordinates(place.latitude, place.longitude),
+            )
+            .firstOrNull;
+        if (place == null) throw StateError('No valid location');
+        _latitude = place.latitude;
+        _longitude = place.longitude;
       } catch (_) {
         if (mounted) {
           setState(() {
@@ -322,8 +351,7 @@ class _MarketplaceSearchSheetState extends State<MarketplaceSearchSheet> {
       }
     }
     if (!mounted) return;
-    await _saveHistory(query);
-    if (!mounted) return;
+    final historyKey = _historyKey;
     Navigator.pop(
       context,
       MarketplaceSearchSelection(
@@ -336,6 +364,7 @@ class _MarketplaceSearchSheetState extends State<MarketplaceSearchSheet> {
         guests: _guests,
       ),
     );
+    unawaited(_saveHistory(query, historyKey));
   }
 
   @override
@@ -343,7 +372,8 @@ class _MarketplaceSearchSheetState extends State<MarketplaceSearchSheet> {
     final theme = Theme.of(context);
     final dates = _dates;
     return PopScope(
-      canPop: !_busy,
+      // Dismissal cancels the draft; mounted checks discard late lookup results.
+      canPop: true,
       child: SafeArea(
         child: Padding(
           padding: EdgeInsets.only(
@@ -369,7 +399,7 @@ class _MarketplaceSearchSheetState extends State<MarketplaceSearchSheet> {
                     ),
                     IconButton(
                       tooltip: 'Close search',
-                      onPressed: _busy ? null : () => Navigator.pop(context),
+                      onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close),
                     ),
                   ],
@@ -413,7 +443,7 @@ class _MarketplaceSearchSheetState extends State<MarketplaceSearchSheet> {
                   children: [
                     ChoiceChip(
                       label: const Text('Name or keyword'),
-                      selected: !_area,
+                      selected: !_area && _latitude == null,
                       onSelected: _busy
                           ? null
                           : (_) => setState(() {
@@ -561,7 +591,7 @@ class _MarketplaceSearchSheetState extends State<MarketplaceSearchSheet> {
                           Text('$_guests', style: theme.textTheme.titleMedium),
                           IconButton(
                             tooltip: 'More guests',
-                            onPressed: !_busy
+                            onPressed: !_busy && _guests < 1000
                                 ? () => setState(() => _guests++)
                                 : null,
                             icon: const Icon(Icons.add_circle_outline),

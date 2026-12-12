@@ -305,7 +305,160 @@ void main() {
     );
   });
 
+  for (final isStay in [false, true]) {
+    for (final mode in ['invalid', 'grouped', 'clear_cancel', 'clear_apply']) {
+      testWidgets('price filter draft $mode: stay=$isStay', (tester) async {
+        await open(
+          tester,
+          isStay ? const LodgingListScreen() : const HomeScreen(),
+        );
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(isStay ? LodgingListScreen : HomeScreen)),
+        );
+        await tester.runAsync(
+          () => isStay
+              ? container
+                    .read(lodgingListProvider.notifier)
+                    .load(
+                      search: 'Entebbe',
+                      type: 'hotel',
+                      minPrice: 50000,
+                      guests: 2,
+                    )
+              : container
+                    .read(propertyListProvider.notifier)
+                    .updateFilters(
+                      const PropertyQueryParams(
+                        search: 'Entebbe',
+                        type: 'land',
+                        category: 'rent',
+                        priceMin: 50000,
+                      ),
+                    ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byTooltip(isStay ? 'Filter lodgings' : 'Filter properties'),
+        );
+        await tester.pumpAndSettle();
+        final endpoint = isStay ? '/lodgings' : '/properties';
+        final before = requests.where((r) => r.path == endpoint).length;
+        final min = find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.labelText == 'Min Price',
+        );
+        final max = find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.labelText == 'Max Price',
+        );
+        Future<void> apply() async {
+          await tester.ensureVisible(find.text('Apply'));
+          await tester.tap(find.text('Apply'));
+          await tester.pumpAndSettle();
+        }
+
+        if (mode.startsWith('clear')) {
+          await tester.ensureVisible(find.text('Clear Filters'));
+          await tester.tap(find.text('Clear Filters'));
+          await tester.pumpAndSettle();
+          expect(requests.where((r) => r.path == endpoint).length, before);
+          expect(find.text('Apply'), findsOneWidget);
+          if (mode == 'clear_cancel') {
+            final close = find.widgetWithIcon(IconButton, Icons.close);
+            await tester.ensureVisible(close);
+            await tester.tap(close);
+            await tester.pumpAndSettle();
+            expect(requests.where((r) => r.path == endpoint).length, before);
+            expect(
+              isStay
+                  ? container.read(lodgingListProvider).minPrice
+                  : container.read(propertyListProvider).params.priceMin,
+              50000,
+            );
+            return;
+          }
+        } else {
+          await tester.ensureVisible(min);
+          await tester.enterText(min, mode == 'invalid' ? '200000' : '50,000');
+          await tester.enterText(max, '100,000');
+          if (mode == 'invalid') {
+            await apply();
+            expect(requests.where((r) => r.path == endpoint).length, before);
+            expect(
+              find.text('Maximum price must be at least the minimum price.'),
+              findsOneWidget,
+            );
+            await tester.ensureVisible(max);
+            await tester.enterText(max, '300000');
+          }
+        }
+        await apply();
+        final calls = requests.where((r) => r.path == endpoint).toList();
+        expect(calls.length, before + 1);
+        final query = calls.last.queryParameters;
+        expect(query[isStay ? 'search' : 'q'], 'Entebbe');
+        expect(
+          query[isStay ? 'min_price' : 'price_min'],
+          mode == 'clear_apply'
+              ? null
+              : mode == 'invalid'
+              ? 200000
+              : 50000,
+        );
+        expect(
+          query[isStay ? 'max_price' : 'price_max'],
+          mode == 'clear_apply'
+              ? null
+              : mode == 'invalid'
+              ? 300000
+              : 100000,
+        );
+        if (isStay) expect(query['guests'], 2);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   for (final stay in [false, true]) {
+    for (final backToOriginal in [false, true]) {
+      testWidgets(
+        'late header GPS cannot replace a newer destination: stay=$stay return=$backToOriginal',
+        (tester) async {
+          final pending = Completer<Position>();
+          location.locate = () => pending.future;
+          await open(
+            tester,
+            stay ? const LodgingListScreen() : const HomeScreen(),
+          );
+          final container = ProviderScope.containerOf(
+            tester.element(find.byType(stay ? LodgingListScreen : HomeScreen)),
+          );
+          Future<void> destination(String name) => stay
+              ? container.read(lodgingListProvider.notifier).load(search: name)
+              : container
+                    .read(propertyListProvider.notifier)
+                    .updateFilters(PropertyQueryParams(search: name));
+          await tester.runAsync(() => destination('Kampala'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('Near me'));
+          await tester.pump();
+          await tester.runAsync(() async {
+            await destination('Entebbe');
+            if (backToOriginal) await destination('Kampala');
+          });
+          pending.complete(testPosition());
+          await tester.pumpAndSettle();
+          final query = requests
+              .where((r) => r.path == (stay ? '/lodgings' : '/properties'))
+              .last
+              .queryParameters;
+          expect(
+            query[stay ? 'search' : 'q'],
+            backToOriginal ? 'Kampala' : 'Entebbe',
+          );
+          expect(query[stay ? 'latitude' : 'lat'], isNull);
+          expect(query[stay ? 'sort_by' : 'sort'], isNot('nearest'));
+        },
+      );
+    }
     testWidgets(
       'header location loads once, clears text, uses nearest and preserves filters: stay=$stay',
       (tester) async {
@@ -903,7 +1056,7 @@ void main() {
     addTearDown(container.dispose);
     final notifier = container.read(lodgingListProvider.notifier);
     final old = notifier.load(type: 'hotel');
-    while (pending.length < 1) {
+    while (pending.isEmpty) {
       await Future<void>.delayed(const Duration(milliseconds: 1));
     }
     final fresh = notifier.load(type: 'villa');

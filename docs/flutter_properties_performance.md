@@ -82,3 +82,35 @@ Same SM A107F, Android 10, ARMv7, Skia profile launch and icon settings as above
 UI build cost and budget misses decreased in both final runs. Raster p95 increased relative to the baseline, but remained below the 16 ms phase target in the final samples. Occasional slow frames remain; do not claim universal 60 fps or a reduction in raster time. All four runs ended with 17,694,720 bytes of decoded image cache, so this stage does not claim additional image-memory savings over stage 1.
 
 Raw lines are retained in `.dart_tool/lodgings_measurements.log`. Final runs have the recorded label `lodgings_paint_candidate`; earlier exploratory runs without paint isolation have the label `lodgings_refined` and are not the final table entries. Baseline and final VM traces are saved locally as `.dart_tool/lodgings_baseline_timeline.json` and `.dart_tool/lodgings_final_timeline.json`. These are ignored artifacts. The updated normal debug app was rebuilt against the hosted staging backend for restoration after profiling.
+
+## Search, filters and location (stage 3)
+
+Properties and Lodgings retain confirmation-based search: typing, selecting dates/guests and editing filters do not issue listing requests. Ordinary typing now updates the text field without rebuilding the rest of the search draft. Coordinate/error changes still update the appropriate controls. Price drafts are parsed once on Apply, using the same validation on both screens. Empty bounds remain optional; grouped amounts such as `150,000.50` retain their numeric value. Invalid grouping, negative/nonfinite amounts and reversed ranges show local feedback without an API request. No currency conversion is performed.
+
+**Clear Filters** changes the open filter draft on both screens; Apply commits it and closing discards it. The separate **Reset search and filters** action still commits a complete reset. Local filter clearing preserves the destination and stay dates/guests. Properties clears the fields displayed in its richer filter panel; Lodgings clears its price/currency fields.
+
+Each header location button observes its destination independently of loading state. If the destination changes while GPS is pending, its old result is ignored, including a change away and back before the next frame. Budget/type/date/guest changes alone remain compatible with the lookup and are preserved when it succeeds. Resetting the complete search abandons pending location state. Native lookups may still finish; this does not claim cancellation of OS work.
+
+Search sheets can be dismissed during GPS/geocoding. Late responses cannot navigate, apply filters or save cancelled history. Area results must have valid coordinates, and timeout/error feedback allows an explicit keyword retry. Reopened named areas retain their mode and coordinates without another lookup. Search and map picking share the existing free native geocoder through a small provider; the picker retains its previous exported provider symbol, and the sheet remains usable standalone via an optional callback. Recent-history writes remain best effort and no longer delay navigation. Stay dates and the 1–1000 guest range follow the existing browse API rules.
+
+All 174 affected tests passed across core, browse, Lodgings, Properties and marketplace suites. After final lifecycle/lint cleanup, all 101 core/browse checks passed again. Original search coverage is retained alongside separate regression tests. Static analysis has no errors or warnings, with nine existing Material import deprecation notices. Android profile and normal debug builds were checked. This stage needs an updated Flutter app; no backend deployment, migration or new credentials are required.
+
+### Search typing device sample: 12 December 2026
+
+```powershell
+flutter run --profile --no-enable-impeller -t tool/profile_property_browse.dart -d <device-id> --dart-define=PROFILE_SCREEN=search --dart-define=PROFILE_LABEL=search_final
+```
+
+The search fixture lives under `test/support/profile_marketplace_search.dart` so its memory-only preferences stay test code. It never reads/writes real search history or calls the backend/geocoder/GPS. It performs 36 programmatic text changes with dates and guests selected, after warm-up. It counts replacements of an unchanged mode chip as a proxy for rebuilding unrelated draft controls. Native keyboard/IME behavior, real geocoding latency and live backend latency are excluded.
+
+Same SM A107F/Android 10/ARMv7, Skia profile launch and icon settings. Baseline application code was `941140c` plus the fixture. One visible baseline/final pair was recorded; a locked-phone run with zero frames was discarded.
+
+| Measurement | Baseline | Final |
+|---|---:|---:|
+| Input changes | 36 | 36 |
+| Unchanged mode-chip replacements | 36 | 0 |
+| Recorded frames | 45 | 45 |
+| UI build p95 | 19.995 ms | 7.530 ms |
+| Raster p95 | 6.287 ms | 6.853 ms |
+
+This supports reduced unrelated rebuild work in the controlled typing scenario. It does not establish a universal frame-rate, keyboard-latency or raster-time improvement. Raw lines and VM traces are retained locally as `.dart_tool/search_measurements.log`, `.dart_tool/search_baseline_timeline.json` and `.dart_tool/search_final_timeline.json`. The profiling launch flag does not change the app's default renderer. Reinstall the normal app after running the fixture, using the restoration command above.

@@ -5,24 +5,40 @@ import 'package:geolocator/geolocator.dart';
 import '../providers/location_provider.dart';
 
 /// Shared interaction for the Properties and Lodgings header location toggle.
-class BrowseLocationButton extends ConsumerWidget {
+class BrowseLocationButton extends ConsumerStatefulWidget {
   const BrowseLocationButton({
     super.key,
     required this.active,
     required this.onLocated,
     required this.onClear,
+    this.destination,
   });
   final bool active;
   final ValueChanged<Position> onLocated;
   final VoidCallback onClear;
+  final ProviderListenable<Object?>? destination;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BrowseLocationButton> createState() =>
+      _BrowseLocationButtonState();
+}
+
+class _BrowseLocationButtonState extends ConsumerState<BrowseLocationButton> {
+  int _requestVersion = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final destination = widget.destination;
+    if (destination != null) {
+      ref.listen<Object?>(destination, (previous, next) {
+        if (previous != next) _requestVersion++;
+      });
+    }
     final location = ref.watch(locationProvider);
     return IconButton(
       tooltip: location.isLoading
           ? 'Finding your location'
-          : active
+          : widget.active
           ? 'Clear location'
           : 'Near me',
       icon: location.isLoading
@@ -34,22 +50,25 @@ class BrowseLocationButton extends ConsumerWidget {
               ),
             )
           : Icon(
-              active ? Icons.location_on : Icons.location_on_outlined,
-              color: active ? Theme.of(context).colorScheme.primary : null,
+              widget.active ? Icons.location_on : Icons.location_on_outlined,
+              color: widget.active
+                  ? Theme.of(context).colorScheme.primary
+                  : null,
             ),
       onPressed: location.isLoading
           ? null
           : () async {
-              if (active) {
-                onClear();
+              if (widget.active) {
+                widget.onClear();
                 return;
               }
               final notifier = ref.read(locationProvider.notifier);
+              final version = ++_requestVersion;
               final position = await notifier.getCurrentLocation();
-              if (!context.mounted) return;
+              if (!context.mounted || version != _requestVersion) return;
               if (position != null) {
                 ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                onLocated(position);
+                widget.onLocated(position);
                 return;
               }
               final failure = ref.read(locationProvider);
