@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:broker_app/core/providers/app_providers.dart';
@@ -23,6 +24,12 @@ final propertyListProvider =
       final repository = ref.watch(propertyRepositoryProvider);
       return PropertyListNotifier(repository);
     });
+
+void refreshCachedPropertyResults(WidgetRef ref) {
+  if (ref.exists(propertyListProvider)) {
+    unawaited(ref.read(propertyListProvider.notifier).refresh());
+  }
+}
 
 class PropertyListState {
   final List<Property> items;

@@ -1,4 +1,5 @@
 import 'package:broker_app/core/providers/app_providers.dart';
+import 'package:broker_app/features/properties/providers/property_list_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +29,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
   ListingOrganization? _organization;
   bool _busy = false;
   int _page = 1;
+  String? _lastSubscriptionId;
 
   @override
   void initState() {
@@ -49,6 +51,13 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
         queryParameters: {...scope, 'page': _page},
       ),
     ]);
+    final current =
+        (responses[0].data['data']['current_plan'] as Map?)?['public_id']
+            ?.toString();
+    if (mounted && current != _lastSubscriptionId) {
+      _lastSubscriptionId = current;
+      refreshCachedPropertyResults(ref);
+    }
     return {
       'overview': Map<String, dynamic>.from(responses[0].data['data'] as Map),
       'history': Map<String, dynamic>.from(responses[1].data as Map),
@@ -268,6 +277,13 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
         boosts['allowance'] as int,
         '${boosts['remaining']} remaining · resets ${_date(boosts['resets_at'])}',
       ),
+      if ((data['current_plan'] as Map?)?['priority_search'] == true)
+        const Padding(
+          padding: EdgeInsets.all(12),
+          child: Text(
+            'Your eligible properties receive priority in matching default search results. Active search promotions appear first.',
+          ),
+        ),
       if (boosts['enabled'] != true)
         const Padding(
           padding: EdgeInsets.all(12),
@@ -298,9 +314,14 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
           ),
         ),
       TextButton(
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const BillingHistoryScreen()),
-        ),
+        onPressed: () async {
+          await Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const BillingHistoryScreen(),
+            ),
+          );
+          if (mounted) _reload();
+        },
         child: const Text('Billing history and receipts'),
       ),
     ];

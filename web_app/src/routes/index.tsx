@@ -11,6 +11,7 @@ const PropertyListPage    = React.lazy(() => import('@/features/properties/Prope
 const PropertyDetailPage  = React.lazy(() => import('@/features/properties/PropertyDetailPage'));
 const AddPropertyPage     = React.lazy(() => import('@/features/properties/AddPropertyPage'));
 const OwnerPropertyPage   = React.lazy(() => import('@/features/properties/OwnerPropertyPage'));
+const PropertyPromotionPage = React.lazy(() => import('@/features/properties/PropertyPromotionPage'));
 const ComparePropertiesPage = React.lazy(() => import('@/features/properties/ComparePropertiesPage'));
 
 const LodgingListPage     = React.lazy(() => import('@/features/lodgings/LodgingListPage'));
@@ -166,6 +167,7 @@ const router = createBrowserRouter([
           { path: 'properties/new',          element: <AddPropertyPage /> },
           { path: 'properties/:id/edit',     element: <AddPropertyPage /> },
           { path: 'owner/properties',        element: <OwnerPropertyPage /> },
+          { path: 'owner/properties/:id/promote', element: <PropertyPromotionPage /> },
 
           { path: 'host/lodgings',           element: <HostLodgingPage /> },
           { path: 'host/lodgings/new',       element: <AddLodgingPage /> },

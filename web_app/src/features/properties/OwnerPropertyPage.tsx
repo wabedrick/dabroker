@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import React from 'react';
-import { Plus, Edit, Trash2, MapPin } from 'lucide-react';
+import { Plus, Edit, Trash2, MapPin, Megaphone } from 'lucide-react';
 import { propertiesApi } from '@/api/properties';
 import { formatPrice, formatLocation } from '@/lib/utils';
 import toast from 'react-hot-toast';
@@ -76,6 +76,7 @@ export default function OwnerPropertyPage() {
                       {property.status ?? property.approval_status ?? 'pending'}
                     </span>
                     <div style={{ display: 'flex', gap: 6 }}>
+                      {property.status === 'approved' && property.is_available && <button className="icon-btn" onClick={() => navigate(`/owner/properties/${property.id}/promote`)} title="Promote property" aria-label="Promote property"><Megaphone size={16} /></button>}
                       <button className="icon-btn" onClick={() => navigate(`/properties/${property.id}/edit`)} title="Edit" aria-label="Edit"><Edit size={16} /></button>
                       <button className="icon-btn" style={{ color: 'var(--color-danger)' }} onClick={() => { if (confirm('Delete this property?')) remove(property.id); }} title="Delete" aria-label="Delete"><Trash2 size={16} /></button>
                     </div>

@@ -13,11 +13,16 @@ class ListingPromotionController extends Controller
     public function catalog(Request $request, Property $property)
     {
         abort_unless((int) $property->owner_id === (int) $request->user()->id, 403);
+        if ($property->property_organization_id) {
+            abort_unless(app(\App\Services\MarketplaceVerificationService::class)->organizationCanList($property->propertyOrganization, $request->user()), 403);
+        }
         $market = \Illuminate\Support\Facades\DB::table('marketplace_countries')->where('active', true)
             ->where(fn ($q) => $q->where('code', strtoupper($property->country))->orWhere('name', $property->country))
             ->first(['code', 'currency', 'currency_symbol', 'currency_decimals']);
         abort_unless($market, 404);
         return response()->json(['data' => ['country' => $market,
+            'property' => $property->only(['public_id', 'title', 'status', 'is_available']),
+            'included_boost' => app(ListingPromotionService::class)->allowance($request->user(), $property, $market->code),
             'offers' => \App\Models\MarketplaceOffer::where('country_code', $market->code)->where('kind', 'property_promotion')->where('active', true)->orderBy('price_minor')->get(),
             'sandbox_checkout_available' => app()->environment('local', 'testing') && config('marketplace.sandbox_billing') &&
                 app(\App\Services\MarketplaceRollout::class)->enabled(\App\Enums\MarketplaceFeature::PaidPropertyPromotions, $market->code),

@@ -16,30 +16,62 @@ use Illuminate\Validation\ValidationException;
 
 class ListingPromotionService
 {
+    public function allowance(User $user, Property $property, string $country): array
+    {
+        $subscription = $this->boostSubscription($user, $property, $country);
+        $allowance = (int) ($subscription?->terms['monthly_boosts'] ?? 0);
+        $month = now('UTC')->startOfMonth();
+        $used = $this->usedBoosts($user, $property, $country, $month);
+        $package = MarketplaceOffer::where('country_code', $country)->where('kind', 'property_promotion')
+            ->where('code', 'quick-boost')->where('active', true)->first();
+        $enabled = app(MarketplaceRollout::class)->enabled(MarketplaceFeature::IncludedPropertyBoosts, $country);
+        $reason = match (true) {
+            ! $enabled => 'Included boosts are currently paused in this market.',
+            ! $this->eligible($property) => 'Only approved, available properties with a verified owner can be promoted.',
+            $subscription === null => 'Choose an active owner subscription to use included boosts.',
+            $used >= $allowance => 'No included boosts remain this month.',
+            ! $package || ($package->terms['placement'] ?? null) !== 'search' => 'The standard search boost is not available in this market.',
+            now()->addDays((int) ($package->terms['duration_days'] ?? 1))->gt($subscription->ends_at) => 'The subscription ends before this boost would finish.',
+            default => null,
+        };
+
+        return ['enabled' => $enabled, 'allowance' => $allowance, 'used' => $used, 'remaining' => max(0, $allowance - $used),
+            'resets_at' => $month->copy()->addMonth()->toIso8601String(), 'can_reserve' => $reason === null, 'unavailable_reason' => $reason,
+            'duration_days' => (int) ($package?->terms['duration_days'] ?? 1), 'plan_name' => $subscription?->plan_name,
+            'subscription_ends_at' => $subscription?->ends_at?->toIso8601String()];
+    }
+
+    private function boostSubscription(User $user, Property $property, string $country): ?MarketplaceSubscription
+    {
+        return MarketplaceSubscription::where('country_code', $country)
+            ->when($property->property_organization_id, fn ($query) => $query->where('organization_id', $property->property_organization_id),
+                fn ($query) => $query->where('user_id', $user->id)->whereNull('organization_id'))
+            ->entitled()->where('ends_at', '>', now())->latest('id')->first();
+    }
+
+    private function usedBoosts(User $user, Property $property, string $country, \DateTimeInterface $month): int
+    {
+        return ListingPromotion::where('country_code', $country)->whereNotNull('subscription_id')->whereDate('allowance_month', $month)
+            ->when($property->property_organization_id,
+                fn ($query) => $query->whereHas('subscription', fn ($sub) => $sub->where('organization_id', $property->property_organization_id)),
+                fn ($query) => $query->where('user_id', $user->id)->whereHas('subscription', fn ($sub) => $sub->whereNull('organization_id')))->count();
+    }
+
     public function arrange(\Illuminate\Database\Eloquent\Collection $properties, ?int $viewerId = null): \Illuminate\Database\Eloquent\Collection
     {
         $promotedIds = ListingPromotion::current()->where('placement', 'search')->whereIn('property_id', $properties->modelKeys())
             ->whereHas('property', fn ($q) => $q->whereColumn('properties.owner_id', 'listing_promotions.user_id'))
             ->pluck('property_id')->all();
-        $limit = intdiv($properties->count(), 4);
-        $sponsored = [];
-        $organic = [];
         foreach ($properties as $property) {
             $property->setAttribute('promotion_label', null);
-            if (count($sponsored) < $limit && in_array($property->id, $promotedIds, true) && $this->eligible($property)) {
+            if (in_array($property->id, $promotedIds, true) && $this->eligible($property)) {
                 $property->setAttribute('promotion_label', 'Sponsored');
-                $sponsored[] = $property;
                 if ($viewerId !== (int) $property->owner_id) {
-                    ListingPromotion::current()->where('property_id', $property->id)->where('user_id', $property->owner_id)->increment('impressions');
+                    ListingPromotion::current()->where('property_id', $property->id)->where('placement', 'search')->where('user_id', $property->owner_id)->increment('impressions');
                 }
-            } else { $organic[] = $property; }
+            }
         }
-        $result = [];
-        while ($organic || $sponsored) {
-            if ($sponsored) $result[] = array_shift($sponsored);
-            for ($i = 0; $i < 3 && $organic; $i++) $result[] = array_shift($organic);
-        }
-        return new \Illuminate\Database\Eloquent\Collection($result);
+        return $properties; // Preserve database ordering, including explicit price/distance sorts.
     }
 
     public function record(Property $property, string $metric, ?int $viewerId): void
@@ -70,17 +102,12 @@ class ListingPromotionService
             $market = DB::table('marketplace_countries')->where('active', true)
                 ->where(fn ($q) => $q->where('code', strtoupper((string) $property->country))->orWhere('name', $property->country))->first();
             abort_unless($market, 409, 'This market is unavailable.');
-            abort_unless(app(MarketplaceRollout::class)->enabled(MarketplaceFeature::PaidPropertyPromotions, $market->code), 409, 'Promotions are not enabled.');
-            $subscription = MarketplaceSubscription::where('country_code', $market->code)
-                ->when($organizationId, fn ($q) => $q->where('organization_id', $organizationId),
-                    fn ($q) => $q->where('user_id', $user->id)->whereNull('organization_id'))
-                ->entitled()->where('ends_at', '>', now())->latest('id')->first();
+            abort_unless(app(MarketplaceRollout::class)->enabled(MarketplaceFeature::IncludedPropertyBoosts, $market->code), 409, 'Included boosts are not enabled.');
+            $subscription = $this->boostSubscription($user, $property, $market->code);
             abort_unless($subscription, 409, 'An eligible subscription is required.');
             $allowance = (int) ($subscription->terms['monthly_boosts'] ?? 0);
             $month = now('UTC')->startOfMonth();
-            $used = ListingPromotion::where('country_code', $market->code)->whereNotNull('subscription_id')->whereDate('allowance_month', $month)
-                ->when($organizationId, fn ($q) => $q->whereHas('subscription', fn ($s) => $s->where('organization_id', $organizationId)),
-                    fn ($q) => $q->where('user_id', $user->id)->whereHas('subscription', fn ($s) => $s->whereNull('organization_id')))->count();
+            $used = $this->usedBoosts($user, $property, $market->code, $month);
             abort_if($used >= $allowance, 409, 'The included boost allowance has been used.');
             $package = MarketplaceOffer::where('country_code', $market->code)->where('code', 'quick-boost')
                 ->where('kind', 'property_promotion')->where('active', true)->firstOrFail();

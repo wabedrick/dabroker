@@ -26,9 +26,11 @@ The existing history endpoint accepts optional `country` and `organization` filt
 
 ## Deployment and remaining work
 
+Owner subscriptions now include priority in matching default property searches, with an owner-facing included-boost flow. See [property visibility and promotions](property_promotions.md) for ranking, scope, rollout controls and deployment. Included boosts use existing plan credits; separate paid promotion purchases remain subject to payment readiness.
+
 Deploy the backend before releasing the updated Flutter app: the dashboard requires the new overview endpoint. No migration or database reseeding is needed. Rebuild the app after deploying backend code using the established release process.
 
-This change does not enable subscription purchases, promotion rollout or listing enforcement. It adds no live payment provider, automatic charging, new prices or trial durations. Production collection still needs a verified real payment integration, approved final plan benefits, an agreed expiry policy, and MySQL/payment-provider validation. Existing properties are never silently removed or paused by viewing the dashboard or by expiry.
+Subscription purchases, additional paid promotion purchases and listing enforcement retain their existing rollout/payment controls. Included boost reservations are now enabled separately for eligible subscriptions. This adds no live payment provider, automatic charging, new prices or trial durations. Production collection still needs a verified real payment integration and payment-provider validation. Existing properties are never silently removed or paused by viewing the dashboard or by expiry.
 
 ## Testing
 

@@ -162,7 +162,7 @@ class _MarketplaceCatalogScreenState
         terms['features'] as List? ??
         [];
     final promotionsEnabled =
-        (catalog['configured_features'] as Map?)?['paid_property_promotions'] ==
+        (catalog['configured_features'] as Map?)?['included_property_boosts'] ==
         true;
     return Card(
       child: Padding(
@@ -183,6 +183,8 @@ class _MarketplaceCatalogScreenState
             ),
             const SizedBox(height: 12),
             if (ownerPlan) ...[
+              if (offer['code'] != 'free-owner')
+                const Text('Priority placement in matching search results'),
               Text('${terms['active_listings']} active listings'),
               if ((terms['monthly_boosts'] as int? ?? 0) > 0)
                 Text(

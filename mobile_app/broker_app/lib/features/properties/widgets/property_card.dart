@@ -31,6 +31,10 @@ class PropertyCard extends StatelessWidget {
     final badges = <String>[
       property.category == 'rent' ? 'For rent' : 'For sale',
       if (promotion == 'Featured' || promotion == 'Sponsored') 'Sponsored',
+      if (promotion != 'Featured' &&
+          promotion != 'Sponsored' &&
+          metadata['subscription_priority'] == true)
+        'Priority listing',
       if (metadata['owner_identity_verified'] == true ||
           property.identityChecks?.identityVerified == true)
         'Verified owner',

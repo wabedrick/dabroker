@@ -1,4 +1,5 @@
 import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
+import 'package:broker_app/features/marketplace/screens/property_boost_screen.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/properties/providers/owner_property_provider.dart';
@@ -261,6 +262,17 @@ class _OwnerPropertyTile extends ConsumerWidget {
           onSelected: (value) => _handleAction(context, ref, value),
           itemBuilder: (context) {
             final items = <PopupMenuEntry<String>>[
+              if (property.status == 'approved' && property.isAvailable == true)
+                const PopupMenuItem(
+                  value: 'promote',
+                  child: Row(
+                    children: [
+                      Icon(Icons.campaign_outlined, size: 20),
+                      SizedBox(width: 8),
+                      Text('Promote property'),
+                    ],
+                  ),
+                ),
               if (property.identityChecks?.identityVerified != true)
                 const PopupMenuItem(
                   value: 'verify_owner',
@@ -339,6 +351,14 @@ class _OwnerPropertyTile extends ConsumerWidget {
     WidgetRef ref,
     String action,
   ) async {
+    if (action == 'promote') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PropertyBoostScreen(propertyId: property.id),
+        ),
+      );
+      return;
+    }
     if (action == 'verify_owner') {
       await Navigator.of(context).push(
         MaterialPageRoute(

@@ -24,8 +24,20 @@ class PropertyBrowseController extends Controller
             $query->where(fn ($q) => $q->where('title', 'like', $term)->orWhere('city', 'like', $term)->orWhere('description', 'like', $term));
         }
         $this->applyFavoriteFlag($query, $request->user('sanctum')?->id);
-        $items = $query->with(['media', 'owner.roles', 'owner.latestOwnerIdentity', 'ownershipReview', 'propertyOrganization'])
-            ->limit(12)->get()->filter(fn ($property) => app(\App\Services\ListingPromotionService::class)->eligible($property))->take(3)->values();
+        $items = new \Illuminate\Database\Eloquent\Collection;
+        $query->with(['media', 'owner.roles', 'owner.latestOwnerIdentity', 'ownershipReview', 'propertyOrganization'])
+            ->chunk(50, function ($properties) use ($items): bool {
+                foreach ($properties as $property) {
+                    if (app(\App\Services\ListingPromotionService::class)->eligible($property)) {
+                        $items->push($property);
+                        if ($items->count() === 3) {
+                            return false;
+                        }
+                    }
+                }
+
+                return true;
+            });
         foreach ($items as $property) {
             $property->setAttribute('owner_identity_verified', $property->owner && app(\App\Services\MarketplaceVerificationService::class)->propertyOwnerApproval($property->owner) !== null);
             $property->setAttribute('promotion_label', 'Featured');
@@ -47,12 +59,16 @@ class PropertyBrowseController extends Controller
             try {
                 $scoutBuilder = Property::search((string) $request->query('q'));
 
-                $paginator = $scoutBuilder->query(function (Builder $builder) use ($request, $userId): void {
+                $scoutBuilder->query(function (Builder $builder) use ($request, $userId): void {
                     $this->applyFilters($builder, $request); // DB filters
                     $this->applyFavoriteFlag($builder, $userId);
-                })->paginate($perPage);
+                });
+                // Matching, visibility priority and pagination share one authoritative DB query.
+                $paginator = app(\Laravel\Scout\Engines\DatabaseEngine::class)->paginateUsingDatabase(
+                    $scoutBuilder, $perPage, 'page', \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage()
+                );
             } catch (\Exception $e) {
-                // Fallback to Eloquent search if Meilisearch is down or misconfigured
+                // Keep basic keyword search available if Scout's database query fails.
                 $query = Property::query()->approved();
                 $this->applyFilters($query, $request);
                 $this->applyFavoriteFlag($query, $userId);
@@ -216,6 +232,7 @@ class PropertyBrowseController extends Controller
         }
 
         $sort = $request->query('sort', 'recent');
+        app(\App\Services\PropertySearchRanking::class)->apply($builder, $sort === 'recent');
 
         match ($sort) {
             'price_asc' => $builder->orderBy('price', 'asc'),
@@ -225,6 +242,7 @@ class PropertyBrowseController extends Controller
                 : $builder->latest('published_at')->latest('created_at'),
             default => $builder->latest('published_at')->latest('created_at'),
         };
+        $builder->orderBy('properties.id', 'desc');
 
         return $builder;
     }

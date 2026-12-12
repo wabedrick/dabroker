@@ -73,6 +73,7 @@ function PropertyCard({ property, onTap, isComparing, onCompareToggle }: { prope
         )}
         <div className="property-card-badge">
           {['Sponsored', 'Featured'].includes(String(property.metadata?.promotion_label)) && <span className="badge badge-warning">{String(property.metadata?.promotion_label)}</span>}
+          {!['Sponsored', 'Featured'].includes(String(property.metadata?.promotion_label)) && property.metadata?.subscription_priority === true && <span className="badge badge-warning">Priority listing</span>}
           <span className={`badge ${property.category === 'rent' ? 'badge-info' : 'badge-primary'}`}>
             {property.category === 'rent' ? 'For Rent' : 'For Sale'}
           </span>
