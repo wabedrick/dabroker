@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Shared gallery with a real full-screen viewer and an accurate page count.
@@ -15,21 +16,52 @@ class ListingDetailGallery extends StatefulWidget {
 }
 
 class _ListingDetailGalleryState extends State<ListingDetailGallery> {
-  int _index = 0;
+  final _index = ValueNotifier<int>(0);
+  final _controller = PageController(keepPage: false);
+  Key _pagerKey = UniqueKey();
+  int _revision = 0;
+  bool _opening = false;
   @override
   void didUpdateWidget(covariant ListingDetailGallery oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.images.join('|') != widget.images.join('|')) _index = 0;
+    if (!listEquals(oldWidget.images, widget.images) ||
+        oldWidget.heroTag != widget.heroTag) {
+      _revision++;
+      _index.value = 0;
+      _pagerKey = UniqueKey();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _index.dispose();
+    super.dispose();
   }
 
   Future<void> _openPhotos() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) =>
-            _PhotoViewer(images: widget.images, initialIndex: _index),
-      ),
-    );
+    if (_opening || widget.images.isEmpty) return;
+    _opening = true;
+    final revision = _revision;
+    final images = List<String>.unmodifiable(widget.images);
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => _PhotoViewer(
+            images: images,
+            initialIndex: _index.value,
+            onPageChanged: (value) {
+              if (!mounted || revision != _revision) return;
+              _index.value = value;
+              if (_controller.hasClients) _controller.jumpToPage(value);
+            },
+          ),
+        ),
+      );
+    } finally {
+      _opening = false;
+    }
   }
 
   @override
@@ -43,9 +75,10 @@ class _ListingDetailGalleryState extends State<ListingDetailGallery> {
           child: widget.images.isEmpty
               ? const _DetailImage(url: '')
               : PageView.builder(
-                  key: ValueKey(widget.images.join('|')),
+                  key: _pagerKey,
+                  controller: _controller,
                   itemCount: widget.images.length,
-                  onPageChanged: (value) => setState(() => _index = value),
+                  onPageChanged: (value) => _index.value = value,
                   itemBuilder: (_, index) => Semantics(
                     label:
                         'Photo ${index + 1} of ${widget.images.length}. Open full screen',
@@ -64,11 +97,16 @@ class _ListingDetailGalleryState extends State<ListingDetailGallery> {
             bottom: 16,
             child: Align(
               alignment: Alignment.centerRight,
-              child: FilledButton.tonalIcon(
-                onPressed: _openPhotos,
-                icon: const Icon(Icons.photo_library_outlined, size: 18),
-                label: Text('${_index + 1} / ${widget.images.length} photos'),
-                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+              child: ValueListenableBuilder<int>(
+                valueListenable: _index,
+                builder: (_, index, _) => FilledButton.tonalIcon(
+                  onPressed: _openPhotos,
+                  icon: const Icon(Icons.photo_library_outlined, size: 18),
+                  label: Text('${index + 1} / ${widget.images.length} photos'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                ),
               ),
             ),
           ),
@@ -78,9 +116,14 @@ class _ListingDetailGalleryState extends State<ListingDetailGallery> {
 }
 
 class _PhotoViewer extends StatefulWidget {
-  const _PhotoViewer({required this.images, required this.initialIndex});
+  const _PhotoViewer({
+    required this.images,
+    required this.initialIndex,
+    required this.onPageChanged,
+  });
   final List<String> images;
   final int initialIndex;
+  final ValueChanged<int> onPageChanged;
   @override
   State<_PhotoViewer> createState() => _PhotoViewerState();
 }
@@ -89,17 +132,22 @@ class _PhotoViewerState extends State<_PhotoViewer> {
   late final PageController _controller = PageController(
     initialPage: widget.initialIndex,
   );
-  late int _index = widget.initialIndex;
+  late final _index = ValueNotifier<int>(widget.initialIndex);
   @override
   void dispose() {
     _controller.dispose();
+    _index.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text('Photo ${_index + 1} of ${widget.images.length}'),
+      title: ValueListenableBuilder<int>(
+        valueListenable: _index,
+        builder: (_, index, _) =>
+            Text('Photo ${index + 1} of ${widget.images.length}'),
+      ),
       leading: IconButton(
         tooltip: 'Close photos',
         icon: const Icon(Icons.close),
@@ -113,7 +161,10 @@ class _PhotoViewerState extends State<_PhotoViewer> {
             child: PageView.builder(
               controller: _controller,
               itemCount: widget.images.length,
-              onPageChanged: (value) => setState(() => _index = value),
+              onPageChanged: (value) {
+                _index.value = value;
+                widget.onPageChanged(value);
+              },
               itemBuilder: (_, index) => InteractiveViewer(
                 minScale: 1,
                 maxScale: 4,
@@ -121,6 +172,7 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                   child: _DetailImage(
                     url: widget.images[index],
                     fit: BoxFit.contain,
+                    fullScreen: true,
                   ),
                 ),
               ),
@@ -140,39 +192,61 @@ class _PhotoViewerState extends State<_PhotoViewer> {
 }
 
 class _DetailImage extends StatelessWidget {
-  const _DetailImage({required this.url, this.fit = BoxFit.cover});
+  const _DetailImage({
+    required this.url,
+    this.fit = BoxFit.cover,
+    this.fullScreen = false,
+  });
   final String url;
   final BoxFit fit;
+  final bool fullScreen;
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     Widget fallback(String label) => ColoredBox(
       color: colors.surfaceContainerHighest,
       child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.landscape_outlined,
-              size: 44,
-              color: colors.onSurfaceVariant,
-            ),
-            const SizedBox(height: 8),
-            Text(label, style: Theme.of(context).textTheme.bodyMedium),
-          ],
+        child: SingleChildScrollView(
+          primary: false,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.landscape_outlined,
+                size: 44,
+                color: colors.onSurfaceVariant,
+              ),
+              const SizedBox(height: 8),
+              Text(label, style: Theme.of(context).textTheme.bodyMedium),
+            ],
+          ),
         ),
       ),
     );
     if (url.isEmpty) return fallback('No photos yet');
-    return CachedNetworkImage(
-      imageUrl: url,
-      fit: fit,
-      memCacheWidth: 1600,
-      fadeInDuration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 120),
-      placeholder: (_, __) => fallback('Loading photo'),
-      errorWidget: (_, __, ___) => fallback('Photo unavailable'),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        final physicalWidth = width * MediaQuery.devicePixelRatioOf(context);
+        final decodeWidth =
+            ((physicalWidth * (fullScreen ? 2 : 1) / 128).ceil() * 128).clamp(
+              fullScreen ? 1600 : 128,
+              fullScreen ? 2560 : 1600,
+            );
+        return CachedNetworkImage(
+          imageUrl: url,
+          fit: fit,
+          memCacheWidth: decodeWidth,
+          fadeInDuration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 120),
+          placeholder: (_, __) => fallback('Loading photo'),
+          errorWidget: (_, __, ___) => fallback('Photo unavailable'),
+        );
+      },
     );
   }
 }

@@ -114,3 +114,33 @@ Same SM A107F/Android 10/ARMv7, Skia profile launch and icon settings. Baseline 
 | Raster p95 | 6.287 ms | 6.853 ms |
 
 This supports reduced unrelated rebuild work in the controlled typing scenario. It does not establish a universal frame-rate, keyboard-latency or raster-time improvement. Raw lines and VM traces are retained locally as `.dart_tool/search_measurements.log`, `.dart_tool/search_baseline_timeline.json` and `.dart_tool/search_final_timeline.json`. The profiling launch flag does not change the app's default renderer. Reinstall the normal app after running the fixture, using the restoration command above.
+
+## Detail screens (stage 4)
+
+Property and Lodging detail galleries now update only their photo counters when swiping. Full-screen swipes synchronize the inline selection, including system-back dismissal. Equivalent photo lists retain their position; replaced galleries reset safely. Inline images decode to the physical display width in 128-pixel buckets (maximum 1600), while full-screen images retain at least 1600 pixels for zoom (maximum 2560). Empty/loading/error placeholders can scroll on short screens with large text. Room thumbnails also decode to their physical slot, capped at their previous 1000-pixel limit.
+
+Cached details remain usable while refreshing, with a slim progress indicator. First-load and error states retain back navigation. Detail requests use generation checks so older responses cannot overwrite newer details or an availability update. Availability and contact-sheet callbacks check mounted state after asynchronous work. Property saved-listing changes rebuild their controls independently of the detail content; repeated contact/booking taps are guarded. Existing auctions, owner menus, room details, inquiry, availability, rating and booking rules remain in place.
+
+Lodging rooms use a lazy SliverList inside the existing pull-to-refresh detail page, constrained to 800 logical pixels on wide displays. Sections before and after the rooms retain their existing content. A 100-room widget fixture verifies that only nearby cards are built.
+
+The focused detail suite contains 22 passing tests, covering themes, text scaling, gallery sizing/selection, cached loading, stale responses/disposal, lazy inventory, management actions, reservation layout and booking behavior. All 268 Flutter tests passed. Final static analysis reports no errors or warnings, with seven Material import deprecation notices. The physical-device comparison is recorded below. These Flutter changes do not need a backend migration or deployment.
+
+### Detail gallery device sample: 12 December 2026
+
+```powershell
+flutter run --profile --no-enable-impeller -t tool/profile_property_browse.dart -d <device-id> --dart-define=PROFILE_SCREEN=details --dart-define=PROFILE_LABEL=details_final
+```
+
+Same SM A107F, Android 10, ARMv7 and Skia renderer used in earlier stages. Baseline application code was `492170f` plus the shared gallery fixture. Both APKs used `--no-tree-shake-icons`. The fixture serves eight generated 2400 × 1800 images locally, warms up, then animates two passes through the gallery. It counts PageView widget replacements separately from frame timings. No real listings, account data, backend requests or fullscreen zoom are involved.
+
+| Run | Frames | Pager replacements | UI build p95 | Raster p95 | Decoded image cache (8 images) |
+|---|---:|---:|---:|---:|---:|
+| Initial baseline | 166 | 14 | 6.609 ms | 12.917 ms | 61,440,000 bytes |
+| Latest visible baseline | 169 | 14 | 4.421 ms | 5.975 ms | 61,440,000 bytes |
+| Final | 169 | 0 | 4.954 ms | 8.630 ms | 14,155,776 bytes |
+
+The final sample used about 77% less decoded preview-image cache for the same image count and removed the repeated pager replacement. The latest baseline had zero frames above 16 ms in either phase; the final had one. Timings vary and do not establish faster frame times or universal 60 fps. Fullscreen zoom intentionally keeps a higher-resolution image; preview and fullscreen variants may coexist, so this is not a total-app memory claim. The phone required renewed USB debugging authorization between runs.
+
+Raw measurements and traces are retained locally under ignored `.dart_tool/details_baseline_metrics.log`, `details_measurements.log`, `details_baseline_timeline.json` and `details_final_timeline.json`. The baseline trace belongs to the initial baseline sample. Android profile packaging passed; the normal hosted-staging app is rebuilt separately after profiling.
+
+Manual follow-up: swipe photos and open/close fullscreen using both Close and system Back; check pinch zoom; refresh cached details with slow/offline connectivity and retry; scroll a lodging with many rooms and open a specific room; verify guest sign-in, owner menus, favorites, contact, auctions and booking for the appropriate roles. Repeat on light/dark themes and large text. No server configuration changes are required.

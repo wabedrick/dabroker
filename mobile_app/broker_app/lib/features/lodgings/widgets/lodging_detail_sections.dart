@@ -44,12 +44,20 @@ class LodgingRoomCard extends StatelessWidget {
               onTap: onOpen,
               child: AspectRatio(
                 aspectRatio: 16 / 9,
-                child: CachedNetworkImage(
-                  imageUrl: ImageHelper.fixUrl(room.media!.first.url),
-                  fit: BoxFit.cover,
-                  memCacheWidth: 1000,
-                  errorWidget: (_, __, ___) =>
-                      const Center(child: Icon(Icons.bed_outlined)),
+                child: LayoutBuilder(
+                  builder: (context, constraints) => CachedNetworkImage(
+                    imageUrl: ImageHelper.fixUrl(room.media!.first.url),
+                    fit: BoxFit.cover,
+                    memCacheWidth:
+                        ((constraints.maxWidth *
+                                        MediaQuery.devicePixelRatioOf(context) /
+                                        128)
+                                    .ceil() *
+                                128)
+                            .clamp(128, 1000),
+                    errorWidget: (_, __, ___) =>
+                        const Center(child: Icon(Icons.bed_outlined)),
+                  ),
                 ),
               ),
             ),
@@ -126,10 +134,11 @@ class LodgingReviewsSection extends ConsumerWidget {
           label: const Text('Could not load reviews. Retry'),
         ),
         data: (reviews) {
-          if (reviews.isEmpty)
+          if (reviews.isEmpty) {
             return const Text(
               'No reviews yet. Share your experience after your stay.',
             );
+          }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: reviews

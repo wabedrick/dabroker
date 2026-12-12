@@ -39,6 +39,8 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
   bool _isLoading = true;
   String? _error;
   bool _isDescriptionExpanded = false;
+  int _fetchVersion = 0;
+  bool _bookingOpen = false;
 
   @override
   void initState() {
@@ -49,20 +51,24 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
   }
 
   Future<void> _fetchLodging() async {
+    if (!mounted) return;
+    final version = ++_fetchVersion;
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
       final lodging = await ref
           .read(lodgingRepositoryProvider)
           .fetchLodgingDetail(widget.lodgingId);
-      if (!mounted) return;
-      if (mounted) {
-        setState(() {
-          _lodging = lodging;
-          _error = null;
-          _isLoading = false;
-        });
-      }
+      if (!mounted || version != _fetchVersion) return;
+      setState(() {
+        _lodging = lodging;
+        _error = null;
+        _isLoading = false;
+      });
     } catch (e) {
-      if (mounted) {
+      if (mounted && version == _fetchVersion) {
         setState(() {
           _error = e.toString();
           _isLoading = false;
@@ -108,7 +114,11 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
           .read(lodgingRepositoryProvider)
           .updateLodging(_lodging!.id, {'is_available': value});
 
+      if (!mounted) return;
+      _fetchVersion++;
       setState(() {
+        _isLoading = false;
+        _error = null;
         _lodging = updatedLodging;
       });
 
@@ -180,6 +190,7 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
     Lodging lodging, {
     LodgingRoom? room,
   }) async {
+    if (_bookingOpen || !mounted) return;
     final user = ref.read(authStateProvider).user;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -196,6 +207,7 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
     String notes = '';
     int? availableRooms;
     bool checkingAvailability = false;
+    _bookingOpen = true;
     bool sheetOpen = true;
     bool submitting = false;
     int availabilityRequest = 0;
@@ -484,7 +496,10 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
           );
         },
       ),
-    ).whenComplete(() => sheetOpen = false);
+    ).whenComplete(() {
+      sheetOpen = false;
+      _bookingOpen = false;
+    });
   }
 
   Future<void> _manageLodging(String action, Lodging lodging) async {
@@ -522,9 +537,13 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading && _lodging == null)
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    if (_lodging == null)
+    if (_isLoading && _lodging == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Lodging details')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_lodging == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Lodging details')),
         body: Center(
@@ -545,8 +564,9 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
           ),
         ),
       );
+    }
     final lodging = _lodging!;
-    final user = ref.watch(authStateProvider).user;
+    final user = ref.watch(authStateProvider.select((state) => state.user));
     final isHost =
         user != null &&
         (lodging.host?.id == user.id || lodging.hostId == user.id);
@@ -598,166 +618,194 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
             ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _fetchLodging,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 800),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ListingDetailGallery(
-                    heroTag: 'lodging_image_${lodging.id}',
-                    images:
-                        lodging.media
-                            ?.map((image) => ImageHelper.fixUrl(image.url))
-                            .toList() ??
-                        [],
+      body: Stack(
+        children: [
+          RefreshIndicator(
+            onRefresh: _fetchLodging,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal:
+                        (MediaQuery.sizeOf(context).width - 800).clamp(
+                          0,
+                          double.infinity,
+                        ) /
+                        2,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (_error != null)
-                          MaterialBanner(
-                            content: const Text(
-                              'Showing saved details. Refresh to try again.',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: _fetchLodging,
-                                child: const Text('Retry'),
-                              ),
-                            ],
-                          ),
-                        ListingDetailHeader(
-                          title: lodging.title,
-                          category:
-                              const {
-                                'hotel': 'Hotel',
-                                'lodge': 'Lodge',
-                                'guest_house': 'Guesthouse',
-                                'guesthouse': 'Guesthouse',
-                                'resort': 'Resort',
-                                'villa': 'Villa',
-                                'cabin': 'Cabin',
-                                'campsite': 'Campsite',
-                                'bnb': 'B&B',
-                              }[lodging.type] ??
-                              'Lodging',
-                          location: [lodging.city, lodging.country]
-                              .whereType<String>()
-                              .where((value) => value.isNotEmpty)
-                              .join(', '),
-                          price: price,
-                          caption:
-                              'Listed nightly rate · Select a room for its price.',
-                          badges: badges,
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: ListingDetailGallery(
+                          heroTag: 'lodging_image_${lodging.id}',
+                          images:
+                              lodging.media
+                                  ?.map(
+                                    (image) => ImageHelper.fixUrl(image.url),
+                                  )
+                                  .toList() ??
+                              [],
                         ),
-                        const SizedBox(height: 16),
-                        Wrap(
-                          spacing: 16,
-                          runSpacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              lodging.ratingsCount > 0
-                                  ? '★ ${lodging.averageRating.toStringAsFixed(1)} · ${lodging.ratingsCount} ${lodging.ratingsCount == 1 ? 'review' : 'reviews'}'
-                                  : 'Not yet reviewed',
-                            ),
-                            if (!isHost)
-                              TextButton.icon(
-                                onPressed: () =>
-                                    _showRatingDialog(context, ref),
-                                icon: const Icon(Icons.rate_review_outlined),
-                                label: const Text('Write a review'),
-                              ),
-                          ],
-                        ),
-                        ListingDetailSection(
-                          title: 'At a glance',
-                          child: ListingDetailFacts(
-                            facts: [
-                              if (lodging.maxGuests != null)
-                                (
-                                  label: 'Capacity per room',
-                                  value: 'Up to ${lodging.maxGuests} guests',
-                                ),
-                              if (lodging.totalRooms != null)
-                                (
-                                  label: 'Rooms at this property',
-                                  value: '${lodging.totalRooms}',
-                                ),
-                              (
-                                label: 'Listing availability',
-                                value: lodging.isAvailable == false
-                                    ? 'Currently unavailable'
-                                    : 'Check your dates',
-                              ),
-                            ],
-                          ),
-                        ),
-                        ListingDetailSection(
-                          title: 'About this stay',
+                      ),
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Text(
-                                lodging.description?.trim().isNotEmpty == true
-                                    ? lodging.description!
-                                    : 'No description provided yet.',
-                                maxLines: _isDescriptionExpanded ? null : 6,
-                                overflow: _isDescriptionExpanded
-                                    ? null
-                                    : TextOverflow.ellipsis,
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.bodyLarge?.copyWith(height: 1.5),
-                              ),
-                              if ((lodging.description?.length ?? 0) > 150)
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: TextButton(
-                                    onPressed: () => setState(
-                                      () => _isDescriptionExpanded =
-                                          !_isDescriptionExpanded,
-                                    ),
-                                    child: Text(
-                                      _isDescriptionExpanded
-                                          ? 'Show less'
-                                          : 'Read more',
-                                    ),
+                              if (_error != null)
+                                MaterialBanner(
+                                  content: const Text(
+                                    'Showing saved details. Refresh to try again.',
                                   ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: _fetchLodging,
+                                      child: const Text('Retry'),
+                                    ),
+                                  ],
                                 ),
-                            ],
-                          ),
-                        ),
-                        if (lodging.rooms?.isNotEmpty == true)
-                          ListingDetailSection(
-                            title: 'Choose your room',
-                            child: Column(
-                              children: lodging.rooms!
-                                  .map(
-                                    (room) => LodgingRoomCard(
-                                      room: room,
-                                      onOpen: () => Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => RoomDetailScreen(
-                                            room: room,
-                                            onBookPressed: isHost
-                                                ? null
-                                                : () => _showBookingDialog(
-                                                    context,
-                                                    lodging,
-                                                    room: room,
-                                                  ),
+                              ListingDetailHeader(
+                                title: lodging.title,
+                                category:
+                                    const {
+                                      'hotel': 'Hotel',
+                                      'lodge': 'Lodge',
+                                      'guest_house': 'Guesthouse',
+                                      'guesthouse': 'Guesthouse',
+                                      'resort': 'Resort',
+                                      'villa': 'Villa',
+                                      'cabin': 'Cabin',
+                                      'campsite': 'Campsite',
+                                      'bnb': 'B&B',
+                                    }[lodging.type] ??
+                                    'Lodging',
+                                location: [lodging.city, lodging.country]
+                                    .whereType<String>()
+                                    .where((value) => value.isNotEmpty)
+                                    .join(', '),
+                                price: price,
+                                caption:
+                                    'Listed nightly rate · Select a room for its price.',
+                                badges: badges,
+                              ),
+                              const SizedBox(height: 16),
+                              Wrap(
+                                spacing: 16,
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    lodging.ratingsCount > 0
+                                        ? '★ ${lodging.averageRating.toStringAsFixed(1)} · ${lodging.ratingsCount} ${lodging.ratingsCount == 1 ? 'review' : 'reviews'}'
+                                        : 'Not yet reviewed',
+                                  ),
+                                  if (!isHost)
+                                    TextButton.icon(
+                                      onPressed: () =>
+                                          _showRatingDialog(context, ref),
+                                      icon: const Icon(
+                                        Icons.rate_review_outlined,
+                                      ),
+                                      label: const Text('Write a review'),
+                                    ),
+                                ],
+                              ),
+                              ListingDetailSection(
+                                title: 'At a glance',
+                                child: ListingDetailFacts(
+                                  facts: [
+                                    if (lodging.maxGuests != null)
+                                      (
+                                        label: 'Capacity per room',
+                                        value:
+                                            'Up to ${lodging.maxGuests} guests',
+                                      ),
+                                    if (lodging.totalRooms != null)
+                                      (
+                                        label: 'Rooms at this property',
+                                        value: '${lodging.totalRooms}',
+                                      ),
+                                    (
+                                      label: 'Listing availability',
+                                      value: lodging.isAvailable == false
+                                          ? 'Currently unavailable'
+                                          : 'Check your dates',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              ListingDetailSection(
+                                title: 'About this stay',
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      lodging.description?.trim().isNotEmpty ==
+                                              true
+                                          ? lodging.description!
+                                          : 'No description provided yet.',
+                                      maxLines: _isDescriptionExpanded
+                                          ? null
+                                          : 6,
+                                      overflow: _isDescriptionExpanded
+                                          ? null
+                                          : TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyLarge
+                                          ?.copyWith(height: 1.5),
+                                    ),
+                                    if ((lodging.description?.length ?? 0) >
+                                        150)
+                                      Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: TextButton(
+                                          onPressed: () => setState(
+                                            () => _isDescriptionExpanded =
+                                                !_isDescriptionExpanded,
+                                          ),
+                                          child: Text(
+                                            _isDescriptionExpanded
+                                                ? 'Show less'
+                                                : 'Read more',
                                           ),
                                         ),
                                       ),
-                                      onReserve: isHost
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (lodging.rooms?.isNotEmpty == true) ...[
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                            child: Text(
+                              'Choose your room',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          sliver: SliverList.builder(
+                            itemCount: lodging.rooms!.length,
+                            itemBuilder: (_, index) {
+                              final room = lodging.rooms![index];
+                              return LodgingRoomCard(
+                                key: ValueKey(room.id),
+                                room: room,
+                                onOpen: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => RoomDetailScreen(
+                                      room: room,
+                                      onBookPressed: isHost
                                           ? null
                                           : () => _showBookingDialog(
                                               context,
@@ -765,61 +813,99 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                                               room: room,
                                             ),
                                     ),
-                                  )
-                                  .toList(),
-                            ),
-                          ),
-                        if (lodging.amenities?.isNotEmpty == true)
-                          ListingDetailSection(
-                            title: 'What this place offers',
-                            child: ListingFeatureList(
-                              features: lodging.amenities!,
-                            ),
-                          ),
-                        if (lodging.rules?.isNotEmpty == true)
-                          ListingDetailSection(
-                            title: 'House rules',
-                            child: ListingFeatureList(features: lodging.rules!),
-                          ),
-                        if (validMapCoordinates(
-                          lodging.latitude,
-                          lodging.longitude,
-                        ))
-                          ListingDetailSection(
-                            title: "Where you'll stay",
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (lodging.address?.isNotEmpty == true)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 12),
-                                    child: Text(lodging.address!),
                                   ),
-                                _locationMap(lodging),
-                              ],
-                            ),
+                                ),
+                                onReserve: isHost
+                                    ? null
+                                    : () => _showBookingDialog(
+                                        context,
+                                        lodging,
+                                        room: room,
+                                      ),
+                              );
+                            },
                           ),
-                        if (lodging.host != null)
-                          ListingDetailSection(
-                            title: 'Your host',
-                            child: ListingDetailFacts(
-                              facts: [
-                                (label: 'Hosted by', value: lodging.host!.name),
-                              ],
-                            ),
-                          ),
-                        ListingDetailSection(
-                          title: 'Guest reviews',
-                          child: LodgingReviewsSection(lodgingId: lodging.id),
                         ),
                       ],
-                    ),
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (lodging.amenities?.isNotEmpty == true)
+                                ListingDetailSection(
+                                  title: 'What this place offers',
+                                  child: ListingFeatureList(
+                                    features: lodging.amenities!,
+                                  ),
+                                ),
+                              if (lodging.rules?.isNotEmpty == true)
+                                ListingDetailSection(
+                                  title: 'House rules',
+                                  child: ListingFeatureList(
+                                    features: lodging.rules!,
+                                  ),
+                                ),
+                              if (validMapCoordinates(
+                                lodging.latitude,
+                                lodging.longitude,
+                              ))
+                                ListingDetailSection(
+                                  title: "Where you'll stay",
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      if (lodging.address?.isNotEmpty == true)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: 12,
+                                          ),
+                                          child: Text(lodging.address!),
+                                        ),
+                                      _locationMap(lodging),
+                                    ],
+                                  ),
+                                ),
+                              if (lodging.host != null)
+                                ListingDetailSection(
+                                  title: 'Your host',
+                                  child: ListingDetailFacts(
+                                    facts: [
+                                      (
+                                        label: 'Hosted by',
+                                        value: lodging.host!.name,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ListingDetailSection(
+                                title: 'Guest reviews',
+                                child: LodgingReviewsSection(
+                                  lodgingId: lodging.id,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-        ),
+          if (_isLoading)
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: LinearProgressIndicator(
+                semanticsLabel: 'Refreshing details',
+              ),
+            ),
+        ],
       ),
       bottomNavigationBar: isHost
           ? null

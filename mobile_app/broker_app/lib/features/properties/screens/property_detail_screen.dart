@@ -47,7 +47,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
   Property? _property;
   bool _isLoading = true;
   String? _error;
-  bool _isFavoriteUpdating = false;
+  int _fetchVersion = 0;
   bool _isContacting = false;
   bool _isOverviewExpanded = false;
 
@@ -153,12 +153,16 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     if (_property == null && _isLoading) {
-      return const Scaffold(body: PropertyDetailSkeleton());
+      return Scaffold(
+        appBar: AppBar(title: const Text('Property details')),
+        body: const PropertyDetailSkeleton(),
+      );
     }
 
     final property = _property;
     if (property == null) {
       return Scaffold(
+        appBar: AppBar(title: const Text('Property details')),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -187,7 +191,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     final location = _formatLocation(property.city, property.state);
     final price =
         '${_formatPrice(property.price, property.currency)}${property.category == 'rent' && property.price != null ? ' / month' : ''}';
-    final user = ref.watch(authStateProvider).user;
+    final user = ref.watch(authStateProvider.select((state) => state.user));
     final isOwner = user != null && property.owner?.id == user.id;
     final keyFacts = _extractKeyFacts(property);
 
@@ -200,9 +204,6 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     );
     final amenities = _formatAmenities(
       PropertyAmenities.clean(asset, property.amenities ?? []),
-    );
-    final savedState = ref.watch(
-      savedListingProvider((kind: 'properties', id: property.id)),
     );
     return Scaffold(
       appBar: AppBar(
@@ -576,54 +577,60 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
             ),
           ),
           if (_isLoading)
-            Positioned.fill(
-              child: Container(
-                color: colorScheme.scrim.withAlpha((0.05 * 255).round()),
-                child: const PropertyDetailSkeleton(),
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: LinearProgressIndicator(
+                semanticsLabel: 'Refreshing details',
               ),
             ),
         ],
       ),
-      bottomNavigationBar: PropertyContactBar(
-        price: price,
-        priceLabel: property.category == 'rent'
-            ? 'Monthly rent'
-            : 'Asking price',
-        isFavorite: savedState.saved ?? property.isFavorited == true,
-        isSaving: _isFavoriteUpdating || savedState.busy,
-        isContacting: _isContacting,
-        onFavorite: _handleToggleFavorite,
-        onWhatsApp: property.whatsAppNumber == null
-            ? null
-            : _handleWhatsAppConnect,
-        onVisit: _handleScheduleSiteVisit,
-        onContact: _handleContactOwner,
+      bottomNavigationBar: Consumer(
+        builder: (context, ref, _) {
+          final savedState = ref.watch(
+            savedListingProvider((kind: 'properties', id: property.id)),
+          );
+          return PropertyContactBar(
+            price: price,
+            priceLabel: property.category == 'rent'
+                ? 'Monthly rent'
+                : 'Asking price',
+            isFavorite: savedState.saved ?? property.isFavorited == true,
+            isSaving: savedState.busy,
+            isContacting: _isContacting,
+            onFavorite: _handleToggleFavorite,
+            onWhatsApp: property.whatsAppNumber == null
+                ? null
+                : _handleWhatsAppConnect,
+            onVisit: _handleScheduleSiteVisit,
+            onContact: _handleContactOwner,
+          );
+        },
       ),
     );
   }
 
   Future<void> _fetchProperty() async {
+    if (!mounted) return;
+    final version = ++_fetchVersion;
     setState(() {
       _isLoading = true;
       _error = null;
     });
     try {
-      final repository = ref.read(propertyRepositoryProvider);
-      final property = await repository.fetchPropertyDetail(widget.propertyId);
-      if (!mounted) return;
-      setState(() {
-        _property = property;
-      });
+      final property = await ref
+          .read(propertyRepositoryProvider)
+          .fetchPropertyDetail(widget.propertyId);
+      if (!mounted || version != _fetchVersion) return;
+      setState(() => _property = property);
     } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _error = error.toString();
-      });
+      if (!mounted || version != _fetchVersion) return;
+      setState(() => _error = error.toString());
     } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
+      if (mounted && version == _fetchVersion) {
+        setState(() => _isLoading = false);
       }
     }
   }
@@ -650,8 +657,11 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
       return;
     }
 
-    if (_isFavoriteUpdating) return;
-    setState(() => _isFavoriteUpdating = true);
+    if (ref
+        .read(savedListingProvider((kind: 'properties', id: property.id)))
+        .busy) {
+      return;
+    }
     try {
       final saved = await ref
           .read(
@@ -662,9 +672,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
           )
           .toggle(property.isFavorited == true);
       if (!mounted) return;
-      setState(
-        () => _property = (_property ?? property).copyWith(isFavorited: saved),
-      );
+      _property = (_property ?? property).copyWith(isFavorited: saved);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(saved ? 'Listing saved' : 'Listing removed from saved'),
@@ -678,12 +686,11 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
           ),
         );
       }
-    } finally {
-      if (mounted) setState(() => _isFavoriteUpdating = false);
     }
   }
 
   Future<void> _handleContactOwner() async {
+    if (_isContacting) return;
     final property = _property;
     if (property == null) return;
 
@@ -731,6 +738,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
         builder: (context) => _ContactOwnerSheet(propertyTitle: property.title),
       );
 
+      if (!mounted) return;
       if (message == null || message.trim().isEmpty) {
         setState(() {
           _isContacting = false;
@@ -896,7 +904,11 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
           .read(propertyRepositoryProvider)
           .updateProperty(_property!.id, {'is_available': value});
 
+      if (!mounted) return;
+      _fetchVersion++;
       setState(() {
+        _isLoading = false;
+        _error = null;
         _property = updatedProperty;
       });
 
@@ -1225,8 +1237,9 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
       'promotion_label',
       'asset_type',
       'owner_verified',
-    }.contains(key))
+    }.contains(key)) {
       return true;
+    }
     final asset = _property?.type == 'bank_property'
         ? (_property?.metadata?['asset_type'])
         : _property?.type;
@@ -1242,8 +1255,9 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
           'furnishing',
           'parking',
           'parking_spaces',
-        }.contains(key))
+        }.contains(key)) {
       return true;
+    }
     if (key == 'pivot') return true;
     if (key == 'deleted_at') return true;
     return false;

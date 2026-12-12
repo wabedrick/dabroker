@@ -145,6 +145,7 @@ void main() {
     double height = 900,
     double scale = 1,
     Brightness brightness = Brightness.light,
+    bool settle = true,
   }) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
@@ -177,8 +178,165 @@ void main() {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 30)),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
   }
+
+  testWidgets('cached property remains usable while details refresh', (
+    tester,
+  ) async {
+    final pending = Completer<void>();
+    dio.interceptors.insert(
+      0,
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          if (options.path == '/properties/property-1') await pending.future;
+          handler.next(options);
+        },
+      ),
+    );
+    await open(
+      tester,
+      const PropertyDetailScreen(
+        propertyId: 'property-1',
+        initialProperty: _property,
+      ),
+      settle: false,
+    );
+    expect(find.text(_property.title).hitTestable(), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, -400),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    pending.complete();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 30)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+  testWidgets('lodging refresh ignores older responses and survives disposal', (
+    tester,
+  ) async {
+    final pending = <RequestInterceptorHandler>[];
+    final options = <RequestOptions>[];
+    dio.interceptors.insert(
+      0,
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          if (request.path == '/lodgings/stay-1') {
+            options.add(request);
+            pending.add(handler);
+          } else {
+            handler.next(request);
+          }
+        },
+      ),
+    );
+    await open(
+      tester,
+      const LodgingDetailScreen(lodgingId: 'stay-1', initialLodging: _lodging),
+      settle: false,
+    );
+    expect(find.text(_lodging.title).hitTestable(), findsOneWidget);
+    final refresh = tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh;
+    final latest = refresh();
+    for (var i = 0; i < 30 && pending.length < 2; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(pending, hasLength(2));
+    pending[1].resolve(
+      Response(
+        requestOptions: options[1],
+        statusCode: 200,
+        data: {'data': _lodging.copyWith(title: 'Latest stay').toJson()},
+      ),
+    );
+    await tester.pumpAndSettle();
+    await latest;
+    pending[0].resolve(
+      Response(
+        requestOptions: options[0],
+        statusCode: 200,
+        data: {'data': _lodging.toJson()},
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 30)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Latest stay'), findsOneWidget);
+    final disposedRequest = refresh();
+    for (var i = 0; i < 30 && pending.length < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(pending, hasLength(3));
+    await tester.pumpWidget(const SizedBox());
+    pending[2].resolve(
+      Response(
+        requestOptions: options[2],
+        statusCode: 200,
+        data: {'data': _lodging.toJson()},
+      ),
+    );
+    await tester.pumpAndSettle();
+    await disposedRequest;
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('long lodging room inventory builds only nearby cards', (
+    tester,
+  ) async {
+    final rooms = List.generate(
+      100,
+      (i) => _room.copyWith(id: 'room-$i', name: 'Room $i'),
+    );
+    final stay = _lodging.copyWith(rooms: rooms);
+    dio.interceptors.insert(
+      0,
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (options.path == '/lodgings/stay-1') {
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {'data': stay.toJson()},
+              ),
+            );
+          } else {
+            handler.next(options);
+          }
+        },
+      ),
+    );
+    await open(
+      tester,
+      LodgingDetailScreen(lodgingId: stay.id, initialLodging: stay),
+    );
+    expect(find.byType(LodgingRoomCard).evaluate().length, lessThan(5));
+    final scrollable = find
+        .descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('Room 20'),
+      500,
+      scrollable: scrollable,
+      maxScrolls: 60,
+    );
+    expect(find.text('Room 20'), findsOneWidget);
+    expect(find.byType(LodgingRoomCard).evaluate().length, lessThan(8));
+    expect(find.text('Room 99'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final brightness in Brightness.values) {
     for (final scale in [1.0, 2.0]) {
@@ -225,10 +383,19 @@ void main() {
           expect(find.text(_lodging.title), findsOneWidget);
           expect(find.text('Not yet reviewed'), findsOneWidget);
           expect(find.text('Reserve'), findsOneWidget);
-          expect(find.text('Book this room'), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.text('Book this room'),
+            250,
+            scrollable: find
+                .descendant(
+                  of: find.byType(CustomScrollView),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
           for (var i = 0; i < 5; i++) {
             await tester.drag(
-              find.byType(SingleChildScrollView).first,
+              find.byType(CustomScrollView).first,
               const Offset(0, -650),
             );
             await tester.pumpAndSettle();
@@ -266,7 +433,7 @@ void main() {
     expect(find.text('Photo 3 of 3'), findsOneWidget);
     await tester.tap(find.byTooltip('Close photos'));
     await tester.pumpAndSettle();
-    expect(find.text('2 / 3 photos'), findsOneWidget);
+    expect(find.text('3 / 3 photos'), findsOneWidget);
   });
 
   testWidgets(
