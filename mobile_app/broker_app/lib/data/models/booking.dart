@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:broker_app/data/models/lodging.dart';
+import 'package:broker_app/data/models/lodging_room.dart';
 import 'package:broker_app/data/models/user.dart';
 
 part 'booking.freezed.dart';
@@ -54,6 +55,7 @@ abstract class Booking with _$Booking {
     required String status,
     String? notes,
     Lodging? lodging,
+    LodgingRoom? lodgingRoom,
     User? user,
     DateTime? createdAt,
     DateTime? updatedAt,

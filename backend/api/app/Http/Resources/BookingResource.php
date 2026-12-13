@@ -4,41 +4,16 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use App\Models\Booking as BookingModel;
-use Carbon\Carbon;
 
 class BookingResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        // Compute available rooms for the booking's date range (excluding cancelled bookings)
-        $availableRooms = null;
-        if ($this->lodging && $this->check_in && $this->check_out) {
-            $checkIn = Carbon::parse($this->check_in);
-            $checkOut = Carbon::parse($this->check_out);
-
-            $bookedRoomsQuery = BookingModel::where('lodging_id', $this->lodging_id)
-                ->where('status', '!=', 'cancelled');
-            
-            if ($this->lodging_room_id) {
-                $bookedRoomsQuery->where('lodging_room_id', $this->lodging_room_id);
-            } else {
-                $bookedRoomsQuery->whereNull('lodging_room_id');
-            }
-
-            $bookedRooms = $bookedRoomsQuery->where(function ($query) use ($checkIn, $checkOut) {
-                    $query->whereBetween('check_in', [$checkIn, $checkOut])
-                        ->orWhereBetween('check_out', [$checkIn, $checkOut])
-                        ->orWhere(function ($q) use ($checkIn, $checkOut) {
-                            $q->where('check_in', '<=', $checkIn)
-                                ->where('check_out', '>=', $checkOut);
-                        });
-                })
-                ->sum('rooms_count');
-
-            $totalRooms = $this->lodgingRoom ? $this->lodgingRoom->quantity : ($this->lodging->total_rooms ?? 0);
-            $availableRooms = max(0, $totalRooms - $bookedRooms);
-        }
+        $availableRooms = $this->lodging && $this->check_in && $this->check_out
+            ? app(\App\Services\BookingInventory::class)->availableRooms(
+                $this->lodging, $this->lodgingRoom,
+                $this->check_in->toDateString(), $this->check_out->toDateString(),
+            ) : null;
 
         return [
             'id' => (int) $this->id,

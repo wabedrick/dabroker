@@ -1,13 +1,15 @@
-import 'package:broker_app/core/utils/money_format.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
+import 'package:broker_app/features/bookings/providers/booking_decision_provider.dart';
+import 'package:broker_app/features/bookings/providers/booking_provider.dart';
+import 'package:broker_app/features/bookings/widgets/booking_decision_dialog.dart';
+import 'package:broker_app/features/bookings/models/booking_presentation.dart';
 import 'package:broker_app/core/utils/status_badge.dart';
 import 'package:broker_app/data/models/booking.dart';
-import 'package:broker_app/features/bookings/providers/booking_provider.dart';
 import 'package:broker_app/features/bookings/screens/booking_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
-class MarketplaceBookingCard extends ConsumerStatefulWidget {
+class MarketplaceBookingCard extends ConsumerWidget {
   const MarketplaceBookingCard({
     super.key,
     required this.booking,
@@ -16,37 +18,14 @@ class MarketplaceBookingCard extends ConsumerStatefulWidget {
   final Booking booking;
   final bool isHost;
   @override
-  ConsumerState<MarketplaceBookingCard> createState() => _BookingCardState();
-}
-
-class _BookingCardState extends ConsumerState<MarketplaceBookingCard> {
-  bool _busy = false;
-  Future<void> _update(String status) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    final success = await ref
-        .read(bookingProvider.notifier)
-        .updateStatus(widget.booking.publicId, status);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          success
-              ? 'Reservation $status.'
-              : 'Could not update the reservation. Please retry.',
-        ),
-      ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final busy = ref.watch(
+      bookingDecisionProvider(booking.publicId).select((s) => s.isLoading),
     );
-    if (success) {
-      ref.invalidate(hostBookingsProvider);
-      ref.invalidate(myBookingsProvider);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final booking = widget.booking;
+    final userId = ref.watch(authStateProvider.select((s) => s.user?.id));
+    final hostActions =
+        isHost && booking.lodging?.hostId == userId && userId != null;
+    final presentation = ref.watch(bookingPresentationProvider(booking));
     final theme = Theme.of(context);
     final colors = bookingStatusBadgeColors(theme.colorScheme, booking.status);
     return Card(
@@ -58,12 +37,17 @@ class _BookingCardState extends ConsumerState<MarketplaceBookingCard> {
         side: BorderSide(color: theme.colorScheme.outlineVariant),
       ),
       child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) =>
-                BookingDetailScreen(booking: booking, isHost: widget.isHost),
-          ),
-        ),
+        onTap: () async {
+          await Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  BookingDetailScreen(booking: booking, isHost: isHost),
+            ),
+          );
+          if (!context.mounted) return;
+          final provider = isHost ? hostBookingsProvider : myBookingsProvider;
+          if (ref.exists(provider)) ref.read(provider.notifier).refresh();
+        },
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -90,50 +74,63 @@ class _BookingCardState extends ConsumerState<MarketplaceBookingCard> {
                 booking.lodging?.title ?? 'Accommodation booking',
                 style: theme.textTheme.titleLarge,
               ),
-              if (widget.isHost && booking.user != null)
+              if (isHost && booking.user != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text('Guest: ${booking.user!.name}'),
                 ),
+              if (booking.lodgingRoom != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('Room: ${booking.lodgingRoom!.name}'),
+                ),
               const SizedBox(height: 12),
-              Text(
-                '${DateFormat.yMMMd().format(booking.checkIn)} – ${DateFormat.yMMMd().format(booking.checkOut)}',
-                style: theme.textTheme.bodyLarge,
-              ),
+              Text(presentation.dates, style: theme.textTheme.bodyLarge),
               const SizedBox(height: 6),
               Text(
                 '${booking.guestsCount} guests${booking.roomsCount == null ? '' : ' · ${booking.roomsCount} rooms'}',
               ),
               const SizedBox(height: 12),
               Text(
-                formatMoney(
-                  booking.totalPrice,
-                  booking.priceCurrency ?? booking.lodging?.currency,
-                  compact: false,
-                  fractionDigits: booking.totalPrice.remainder(1) == 0 ? 0 : 2,
-                ),
+                presentation.price,
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 8),
               Text(
-                'Booking #${booking.id}${booking.createdAt == null ? '' : ' · ${DateFormat.yMMMd().format(booking.createdAt!.toLocal())}'}',
+                'Booking #${booking.id}${booking.createdAt == null ? '' : ' · ${presentation.created}'}',
                 style: theme.textTheme.bodySmall,
               ),
-              if (widget.isHost && booking.status == 'pending') ...[
+              if (hostActions && booking.status == 'pending') ...[
                 const SizedBox(height: 16),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
                     OutlinedButton(
-                      onPressed: _busy ? null : () => _update('cancelled'),
+                      onPressed: busy
+                          ? null
+                          : () => requestBookingDecision(
+                              context,
+                              ref,
+                              booking,
+                              'cancelled',
+                              host: true,
+                            ),
                       child: const Text('Reject'),
                     ),
                     FilledButton(
-                      onPressed: _busy ? null : () => _update('confirmed'),
-                      child: Text(_busy ? 'Updating…' : 'Confirm'),
+                      onPressed: busy
+                          ? null
+                          : () => requestBookingDecision(
+                              context,
+                              ref,
+                              booking,
+                              'confirmed',
+                              host: true,
+                            ),
+                      child: Text(busy ? 'Updating…' : 'Confirm'),
                     ),
                   ],
                 ),

@@ -51,6 +51,7 @@ final _booking = Booking(
   user: _user,
   lodging: const Lodging(
     id: 'stay-2',
+    hostId: 1,
     title: 'A peaceful lakeside lodge with a long descriptive name',
     currency: 'UGX',
   ),

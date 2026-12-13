@@ -40,9 +40,9 @@ class _BookingApiClient implements BookingApiClient {
   }
 
   @override
-  Future<dynamic> getMyBookingsRaw() async {
+  Future<dynamic> getMyBookingsRaw({int page = 1}) async {
     final _extra = <String, dynamic>{};
-    final queryParameters = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{r'page': page};
     final _headers = <String, dynamic>{};
     const Map<String, dynamic>? _data = null;
     final _options = _setStreamType<dynamic>(
@@ -61,7 +61,28 @@ class _BookingApiClient implements BookingApiClient {
   }
 
   @override
-  Future<dynamic> getHostBookingsRaw() async {
+  Future<dynamic> getHostBookingsRaw({int page = 1}) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{r'page': page};
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<dynamic>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/host/bookings',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch(_options);
+    final _value = _result.data;
+    return _value;
+  }
+
+  @override
+  Future<dynamic> getBookingRaw(String id) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
     final _headers = <String, dynamic>{};
@@ -70,7 +91,7 @@ class _BookingApiClient implements BookingApiClient {
       Options(method: 'GET', headers: _headers, extra: _extra)
           .compose(
             _dio.options,
-            '/host/bookings',
+            '/bookings/${id}',
             queryParameters: queryParameters,
             data: _data,
           )

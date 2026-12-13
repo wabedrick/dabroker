@@ -1,445 +1,392 @@
+import 'package:broker_app/features/bookings/models/booking_presentation.dart';
+import 'package:broker_app/core/utils/status_badge.dart';
+import 'package:broker_app/core/widgets/booking_timeline.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/data/models/booking.dart';
-import 'package:broker_app/core/utils/money_format.dart';
-import 'package:broker_app/core/utils/status_badge.dart';
-import 'package:broker_app/features/bookings/providers/booking_provider.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
+import 'package:broker_app/features/bookings/providers/booking_decision_provider.dart';
+import 'package:broker_app/features/bookings/widgets/booking_decision_dialog.dart';
 import 'package:broker_app/features/inquiries/screens/chat_screen.dart';
-import 'package:broker_app/core/widgets/booking_timeline.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class BookingDetailScreen extends ConsumerWidget {
-  final Booking booking;
-  final bool isHost;
-
   const BookingDetailScreen({
     super.key,
     required this.booking,
     this.isHost = false,
   });
+  final Booking booking;
+  final bool isHost;
 
-  Future<void> _updateStatus(
+  Future<void> _contact(
     BuildContext context,
-    WidgetRef ref,
-    String status,
+    Booking current,
+    bool hostView,
   ) async {
-    final success = await ref
-        .read(bookingProvider.notifier)
-        .updateStatus(booking.publicId, status);
-
-    if (context.mounted) {
-      if (success) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Booking $status successfully')));
-        ref.invalidate(hostBookingsProvider);
-        ref.invalidate(myBookingsProvider);
-        Navigator.pop(context);
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to update booking')),
-        );
-      }
-    }
-  }
-
-  Future<void> _confirmCancelBooking(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final confirmed = await showDialog<bool>(
+    final name = hostView ? current.user?.name : current.lodging?.host?.name;
+    final email = hostView ? current.user?.email?.trim() : null;
+    final navigator = Navigator.of(context);
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Cancel Booking?'),
-        content: const Text(
-          'Are you sure you want to cancel this reservation? This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Keep Booking'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Yes, Cancel'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && context.mounted) {
-      await _updateStatus(context, ref, 'cancelled');
-    }
-  }
-
-  Future<void> _contactUser(BuildContext context) async {
-    final name = isHost ? booking.user?.name : booking.lodging?.host?.name;
-
-    showModalBottomSheet(
-      context: context,
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Contact ${name ?? 'User'}',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 16),
-            ListTile(
-              leading: const Icon(Icons.chat),
-              title: const Text('Chat in App'),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ChatScreen(
-                      bookingId: booking.publicId,
-                      title: name ?? 'Chat',
-                    ),
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Contact ${name?.isNotEmpty == true
+                      ? name
+                      : hostView
+                      ? 'guest'
+                      : 'host'}',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 16),
+                ListTile(
+                  leading: const Icon(Icons.chat_bubble_outline),
+                  title: const Text('Chat in App'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    navigator.push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ChatScreen(
+                          bookingId: current.publicId,
+                          title: name?.isNotEmpty == true
+                              ? name!
+                              : 'Booking conversation',
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                if (email?.isNotEmpty == true)
+                  ListTile(
+                    leading: const Icon(Icons.email_outlined),
+                    title: Text(email!),
+                    onTap: () async {
+                      Navigator.pop(sheetContext);
+                      try {
+                        final opened = await launchUrl(
+                          Uri(
+                            scheme: 'mailto',
+                            path: email,
+                            query:
+                                'subject=${Uri.encodeComponent('DaBroker booking ${current.publicId}')}',
+                          ),
+                        );
+                        if (!opened) throw StateError('Email app unavailable');
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Could not open an email app. Please use Chat in App.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },
                   ),
-                );
-              },
+              ],
             ),
-            if (booking.user?.email != null)
-              ListTile(
-                leading: const Icon(Icons.email),
-                title: Text(booking.user!.email!),
-                onTap: () {
-                  Navigator.pop(context);
-                  _launchEmail(booking.user!.email!);
-                },
-              ),
-          ],
+          ),
         ),
       ),
     );
-  }
-
-  Future<void> _launchEmail(String email) async {
-    final Uri emailLaunchUri = Uri(
-      scheme: 'mailto',
-      path: email,
-      query: encodeQueryParameters(<String, String>{
-        'subject': 'Regarding Booking #${booking.publicId.substring(0, 8)}',
-      }),
-    );
-    if (!await launchUrl(emailLaunchUri)) {
-      throw Exception('Could not launch $emailLaunchUri');
-    }
-  }
-
-  String? encodeQueryParameters(Map<String, String> params) {
-    return params.entries
-        .map(
-          (e) =>
-              '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}',
-        )
-        .join('&');
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final statusColors = bookingStatusBadgeColors(colorScheme, booking.status);
-
+    final userId = ref.watch(authStateProvider.select((s) => s.user?.id));
+    final participant =
+        userId != null &&
+        (booking.userId == userId ||
+            booking.lodging?.hostId == userId ||
+            booking.lodging?.host?.id == userId);
+    if (!participant) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Booking Details')),
+        body: const Center(
+          child: Text('Sign in with the account for this reservation.'),
+        ),
+      );
+    }
+    final record = ref.watch(bookingRecordProvider(booking.publicId));
+    final current = record.valueOrNull ?? booking;
+    final decision = ref.watch(bookingDecisionProvider(booking.publicId));
+    final hostView = isHost && current.lodging?.hostId == userId;
+    final guestView = current.userId == userId && !hostView;
+    final ready =
+        record.hasValue &&
+        !record.isLoading &&
+        !record.hasError &&
+        !decision.isLoading;
+    final colors = Theme.of(context).colorScheme;
+    final badge = bookingStatusBadgeColors(colors, current.status);
+    final name = (hostView ? current.user?.name : current.lodging?.host?.name)
+        ?.trim();
+    final presentation = ref.watch(bookingPresentationProvider(current));
+    final nights = presentation.nights;
+    final guidance = switch (current.status) {
+      'pending' =>
+        hostView
+            ? 'Review this request and confirm only when you can accommodate the guest.'
+            : 'Your request is awaiting the host’s confirmation.',
+      'confirmed' =>
+        'Your reservation is confirmed. Use the conversation to coordinate arrival.',
+      'completed' => 'This reservation has been marked completed.',
+      'cancelled' => 'This reservation is cancelled.',
+      _ => 'Review the latest reservation details below.',
+    };
     return Scaffold(
-      appBar: AppBar(title: const Text('Booking Details')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Status Banner
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: statusColors.background.withAlpha(80),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: statusColors.border.withAlpha(50)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+      appBar: AppBar(
+        title: const Text('Booking Details'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh reservation',
+            onPressed: decision.isLoading || record.isLoading
+                ? null
+                : () => ref.invalidate(bookingRecordProvider(booking.publicId)),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          if (decision.isLoading) return;
+          try {
+            await ref
+                .refresh(bookingRecordProvider(booking.publicId).future)
+                .then<void>((_) {});
+          } catch (_) {
+            /* The inline retry remains available. */
+          }
+        },
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (record.isLoading) const LinearProgressIndicator(),
+              if (record.hasError)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        booking.status == 'cancelled' ||
-                                booking.status == 'rejected'
-                            ? Icons.cancel_outlined
-                            : Icons.event_available_outlined,
-                        size: 32,
-                        color: statusColors.foreground,
+                      const Text(
+                        'Could not refresh this reservation. Saved details are shown; actions require a current record.',
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              booking.status.toUpperCase(),
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(
-                                    color: statusColors.foreground,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                            ),
-                            if (booking.status == 'pending' && isHost)
-                              const Padding(
-                                padding: EdgeInsets.only(top: 4.0),
-                                child: Text(
-                                  'Action Required',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                          ],
+                      TextButton(
+                        onPressed: () => ref.invalidate(
+                          bookingRecordProvider(booking.publicId),
                         ),
+                        child: const Text('Retry'),
                       ),
                     ],
                   ),
-                  if (booking.createdAt != null) ...[
-                    const SizedBox(height: 16),
+                ),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: badge.background,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: badge.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      'Booked on ${DateFormat('MMM d, y h:mm a').format(booking.createdAt!.toLocal())}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      current.status.toUpperCase(),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: badge.foreground,
+                        fontWeight: FontWeight.w700,
                       ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(guidance),
+                  ],
+                ),
+              ),
+              BookingTimeline(status: current.status),
+              ListingDetailSection(
+                title: 'Your stay',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      current.lodging?.title ?? 'Accommodation booking',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    if (current.lodging?.address?.isNotEmpty == true)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(current.lodging!.address!),
+                      ),
+                    if (current.lodgingRoom != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text('Room: ${current.lodgingRoom!.name}'),
+                      ),
+                  ],
+                ),
+              ),
+              ListingDetailSection(
+                title: 'Reservation details',
+                child: ListingDetailFacts(
+                  facts: [
+                    (label: 'Check-in', value: presentation.checkIn),
+                    (label: 'Check-out', value: presentation.checkOut),
+                    if (nights > 0)
+                      (
+                        label: 'Length of stay',
+                        value: '$nights ${nights == 1 ? 'night' : 'nights'}',
+                      ),
+                    (label: 'Guests', value: '${current.guestsCount}'),
+                    (
+                      label: 'Rooms',
+                      value: current.roomsCount?.toString() ?? 'Not recorded',
                     ),
                   ],
-                ],
-              ),
-            ),
-
-            // Timeline
-            BookingTimeline(status: booking.status),
-            const Divider(height: 32),
-
-            // Property Info
-            Text(
-              'Your stay',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.hotel, size: 32),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        booking.lodging?.title ?? 'Unknown Property',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        booking.lodging?.address ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const Divider(height: 48),
-
-            // Dates & Guests
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Check-in',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(color: colorScheme.onSurfaceVariant),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        DateFormat('EEE, MMM d, y').format(booking.checkIn),
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Check-out',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(color: colorScheme.onSurfaceVariant),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        DateFormat('EEE, MMM d, y').format(booking.checkOut),
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Guests',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${booking.guestsCount} guests, ${booking.roomsCount} rooms',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const Divider(height: 32),
-
-            // Guest/Host Info
-            Text(
-              isHost ? 'Guest' : 'Host',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 8),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: CircleAvatar(
-                child: Text(
-                  (isHost
-                              ? booking.user?.name
-                              : booking.lodging?.host?.name)?[0]
-                          .toUpperCase() ??
-                      '?',
                 ),
               ),
-              title: Text(
-                isHost
-                    ? booking.user?.name ?? 'Unknown'
-                    : booking.lodging?.host?.name ?? 'Unknown',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: isHost && booking.user != null
-                  ? Text(
-                      'Member since ${DateFormat.y().format(booking.user!.createdAt)}',
-                    )
-                  : null, // Placeholder date
-              trailing: IconButton(
-                icon: const Icon(Icons.chat_bubble_outline),
-                onPressed: () => _contactUser(context),
-              ),
-            ),
-            const Divider(height: 32),
-
-            ListingDetailSection(
-              title: 'Booking total',
-              child: ListingDetailFacts(
-                facts: [
-                  (
-                    label: 'Amount recorded for this booking',
-                    value: formatMoney(
-                      booking.totalPrice,
-                      booking.priceCurrency ?? booking.lodging?.currency,
-                      compact: false,
-                      fractionDigits: booking.totalPrice.remainder(1) == 0
-                          ? 0
-                          : 2,
+              ListingDetailSection(
+                title: hostView ? 'Guest' : 'Host',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                    child: Text(
+                      name?.isNotEmpty == true
+                          ? name!.characters.first.toUpperCase()
+                          : '?',
                     ),
                   ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 24),
-            Center(
-              child: Text(
-                'Booking Reference: ${booking.publicId.toUpperCase()}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                  letterSpacing: 1,
+                  title: Text(
+                    name?.isNotEmpty == true
+                        ? name!
+                        : hostView
+                        ? 'Guest'
+                        : 'Host',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Contact ${hostView ? 'guest' : 'host'}',
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    onPressed: ready
+                        ? () => _contact(context, current, hostView)
+                        : null,
+                  ),
                 ),
               ),
-            ),
-
-            // Host Actions
-            if (isHost && booking.status == 'pending') ...[
-              const SizedBox(height: 32),
-              Row(
+              if (current.notes?.isNotEmpty == true)
+                ListingDetailSection(
+                  title: 'Booking notes',
+                  child: Text(current.notes!),
+                ),
+              ListingDetailSection(
+                title: 'Booking total',
+                child: ListingDetailFacts(
+                  facts: [
+                    (
+                      label: 'Amount recorded for this booking',
+                      value: presentation.price,
+                    ),
+                  ],
+                ),
+              ),
+              SelectableText(
+                'Booking Reference: ${current.publicId}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              if (current.createdAt != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('Booked on ${presentation.created}'),
+                ),
+              const SizedBox(height: 24),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => _updateStatus(context, ref, 'cancelled'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: colorScheme.error,
-                        side: BorderSide(color: colorScheme.error),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
+                  if (hostView && current.status == 'pending') ...[
+                    OutlinedButton(
+                      onPressed: ready
+                          ? () => requestBookingDecision(
+                              context,
+                              ref,
+                              current,
+                              'cancelled',
+                              host: true,
+                            )
+                          : null,
                       child: const Text('Reject Booking'),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () => _updateStatus(context, ref, 'confirmed'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: colorScheme.primary,
-                        foregroundColor: colorScheme.onPrimary,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
+                    FilledButton(
+                      onPressed: ready
+                          ? () => requestBookingDecision(
+                              context,
+                              ref,
+                              current,
+                              'confirmed',
+                              host: true,
+                            )
+                          : null,
                       child: const Text('Confirm Booking'),
                     ),
-                  ),
+                  ],
+                  if (hostView && current.status == 'confirmed') ...[
+                    FilledButton(
+                      onPressed: ready
+                          ? () => requestBookingDecision(
+                              context,
+                              ref,
+                              current,
+                              'completed',
+                              host: true,
+                            )
+                          : null,
+                      child: const Text('Mark completed'),
+                    ),
+                    OutlinedButton(
+                      onPressed: ready
+                          ? () => requestBookingDecision(
+                              context,
+                              ref,
+                              current,
+                              'cancelled',
+                              host: true,
+                            )
+                          : null,
+                      child: const Text('Cancel reservation'),
+                    ),
+                  ],
+                  if (guestView &&
+                      ['pending', 'confirmed'].contains(current.status))
+                    OutlinedButton.icon(
+                      onPressed: ready
+                          ? () => requestBookingDecision(
+                              context,
+                              ref,
+                              current,
+                              'cancelled',
+                            )
+                          : null,
+                      icon: const Icon(Icons.cancel_outlined),
+                      label: const Text('Cancel Booking'),
+                    ),
                 ],
               ),
+              const SizedBox(height: 24),
             ],
-
-            // Guest Cancel Action
-            if (!isHost &&
-                (booking.status == 'pending' ||
-                    booking.status == 'confirmed')) ...[
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () => _confirmCancelBooking(context, ref),
-                  icon: const Icon(Icons.cancel_outlined),
-                  label: const Text('Cancel Booking'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: colorScheme.error,
-                    side: BorderSide(color: colorScheme.error),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );

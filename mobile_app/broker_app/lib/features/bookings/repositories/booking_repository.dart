@@ -7,6 +7,34 @@ class BookingRepository {
 
   BookingRepository(this._apiClient);
 
+  Future<Booking> getBooking(String id) async {
+    try {
+      final response = await _apiClient.getBookingRaw(id);
+      return Booking.fromJson(response['data'] as Map<String, dynamic>);
+    } catch (error) {
+      throw ApiErrorHandler.getErrorMessage(error);
+    }
+  }
+
+  Future<BookingPage> getPage({required bool host, required int page}) async {
+    try {
+      final response = host
+          ? await _apiClient.getHostBookingsRaw(page: page)
+          : await _apiClient.getMyBookingsRaw(page: page);
+      final items = (response['data'] as List)
+          .map((raw) => Booking.fromJson(Map<String, dynamic>.from(raw as Map)))
+          .toList();
+      final meta = response['meta'] as Map?;
+      return BookingPage(
+        items,
+        (meta?['current_page'] as num?)?.toInt() ?? page,
+        (meta?['last_page'] as num?)?.toInt() ?? page,
+      );
+    } catch (error) {
+      throw ApiErrorHandler.getErrorMessage(error);
+    }
+  }
+
   Future<Booking> createBooking(Map<String, dynamic> data) async {
     try {
       final response = await _apiClient.createBookingRaw(data);
@@ -20,7 +48,9 @@ class BookingRepository {
     try {
       final response = await _apiClient.getMyBookingsRaw();
       final List<dynamic> data = response['data'];
-      return data.map((json) => Booking.fromJson(json as Map<String, dynamic>)).toList();
+      return data
+          .map((json) => Booking.fromJson(json as Map<String, dynamic>))
+          .toList();
     } catch (e) {
       throw ApiErrorHandler.getErrorMessage(e);
     }
@@ -30,7 +60,9 @@ class BookingRepository {
     try {
       final response = await _apiClient.getHostBookingsRaw();
       final List<dynamic> data = response['data'];
-      return data.map((json) => Booking.fromJson(json as Map<String, dynamic>)).toList();
+      return data
+          .map((json) => Booking.fromJson(json as Map<String, dynamic>))
+          .toList();
     } catch (e) {
       throw ApiErrorHandler.getErrorMessage(e);
     }
@@ -38,10 +70,18 @@ class BookingRepository {
 
   Future<Booking> updateBookingStatus(String id, String status) async {
     try {
-      final response = await _apiClient.updateBookingStatusRaw(id, {'status': status});
+      final response = await _apiClient.updateBookingStatusRaw(id, {
+        'status': status,
+      });
       return Booking.fromJson(response['data'] as Map<String, dynamic>);
     } catch (e) {
       throw ApiErrorHandler.getErrorMessage(e);
     }
   }
+}
+
+class BookingPage {
+  const BookingPage(this.items, this.page, this.lastPage);
+  final List<Booking> items;
+  final int page, lastPage;
 }

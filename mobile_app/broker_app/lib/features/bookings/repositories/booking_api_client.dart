@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
-
 part 'booking_api_client.g.dart';
 
 @RestApi()
@@ -12,10 +11,13 @@ abstract class BookingApiClient {
   Future<dynamic> createBookingRaw(@Body() Map<String, dynamic> body);
 
   @GET('/bookings')
-  Future<dynamic> getMyBookingsRaw();
+  Future<dynamic> getMyBookingsRaw({@Query('page') int page = 1});
 
   @GET('/host/bookings')
-  Future<dynamic> getHostBookingsRaw();
+  Future<dynamic> getHostBookingsRaw({@Query('page') int page = 1});
+
+  @GET('/bookings/{id}')
+  Future<dynamic> getBookingRaw(@Path('id') String id);
 
   @PUT('/bookings/{id}')
   Future<dynamic> updateBookingStatusRaw(
