@@ -84,14 +84,14 @@ class SiteVisitCard extends StatelessWidget {
     final statusColor = isConfirmed
         ? Colors.green.shade700
         : isDeclined
-            ? colorScheme.error
-            : Colors.amber.shade800;
+        ? colorScheme.error
+        : Colors.amber.shade800;
 
     final statusText = isConfirmed
         ? 'CONFIRMED'
         : isDeclined
-            ? 'DECLINED'
-            : 'PENDING CONFIRMATION';
+        ? 'DECLINED'
+        : 'PENDING CONFIRMATION';
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
@@ -99,7 +99,9 @@ class SiteVisitCard extends StatelessWidget {
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isConfirmed ? Colors.green.shade400 : colorScheme.outlineVariant,
+          color: isConfirmed
+              ? Colors.green.shade400
+              : colorScheme.outlineVariant,
           width: isConfirmed ? 1.5 : 1.0,
         ),
         boxShadow: [
@@ -118,27 +120,41 @@ class SiteVisitCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: statusColor.withAlpha(25),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(15),
+              ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.calendar_month_rounded, size: 18, color: statusColor),
+                    Icon(
+                      Icons.calendar_month_rounded,
+                      size: 18,
+                      color: statusColor,
+                    ),
                     const SizedBox(width: 6),
-                    const Text(
-                      'SITE VISIT REQUEST',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
+                    const Flexible(
+                      child: Text(
+                        'SITE VISIT REQUEST',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: statusColor,
                     borderRadius: BorderRadius.circular(10),
@@ -173,12 +189,19 @@ class SiteVisitCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    Icon(Icons.event_outlined, size: 16, color: colorScheme.primary),
+                    Icon(
+                      Icons.event_outlined,
+                      size: 16,
+                      color: colorScheme.primary,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         data.dateString,
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                   ],
@@ -186,7 +209,11 @@ class SiteVisitCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    Icon(Icons.access_time_outlined, size: 16, color: colorScheme.primary),
+                    Icon(
+                      Icons.access_time_outlined,
+                      size: 16,
+                      color: colorScheme.primary,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -210,7 +237,11 @@ class SiteVisitCard extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.notes_rounded, size: 14, color: colorScheme.outline),
+                        Icon(
+                          Icons.notes_rounded,
+                          size: 14,
+                          color: colorScheme.outline,
+                        ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
@@ -244,25 +275,35 @@ class SiteVisitCard extends StatelessWidget {
                         ),
                         onPressed: () {
                           HapticFeedback.selectionClick();
-                          Clipboard.setData(ClipboardData(
-                            text: 'Site Visit: ${data.propertyTitle} on ${data.dateString} (${data.timeSlot})',
-                          ));
+                          Clipboard.setData(
+                            ClipboardData(
+                              text:
+                                  'Site Visit: ${data.propertyTitle} on ${data.dateString} (${data.timeSlot})',
+                            ),
+                          );
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Site visit details copied to clipboard'),
+                              content: Text(
+                                'Site visit details copied to clipboard',
+                              ),
                               duration: Duration(seconds: 2),
                             ),
                           );
                         },
                         icon: const Icon(Icons.copy_rounded, size: 14),
-                        label: const Text('Copy Details', style: TextStyle(fontSize: 12)),
+                        label: const Text(
+                          'Copy Details',
+                          style: TextStyle(fontSize: 12),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF25D366), // WhatsApp Brand Green
+                          backgroundColor: const Color(
+                            0xFF25D366,
+                          ), // WhatsApp Brand Green
                           foregroundColor: Colors.white,
                           visualDensity: VisualDensity.compact,
                           padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -276,11 +317,20 @@ class SiteVisitCard extends StatelessWidget {
                           );
                           final url = Uri.parse('https://wa.me/?text=$msg');
                           if (await canLaunchUrl(url)) {
-                            await launchUrl(url, mode: LaunchMode.externalApplication);
+                            await launchUrl(
+                              url,
+                              mode: LaunchMode.externalApplication,
+                            );
                           }
                         },
-                        icon: const Icon(Icons.chat_bubble_outline_rounded, size: 14),
-                        label: const Text('WhatsApp', style: TextStyle(fontSize: 12)),
+                        icon: const Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          size: 14,
+                        ),
+                        label: const Text(
+                          'WhatsApp',
+                          style: TextStyle(fontSize: 12),
+                        ),
                       ),
                     ),
                   ],

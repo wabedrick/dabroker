@@ -2,6 +2,7 @@ import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/data/models/inquiry.dart';
 import 'package:broker_app/data/models/inquiry_message.dart';
+import 'package:broker_app/features/inquiries/models/inquiry_page.dart';
 import 'package:broker_app/features/inquiries/repositories/inquiry_api_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -48,10 +49,32 @@ class InquiryRepository {
     }
   }
 
+  Future<InquiryPage> getInquiryPage(int page, int? userId) async {
+    try {
+      final response = await _apiClient.getOwnerInquiriesRaw(page);
+      final items = (response['data'] as List).map((raw) {
+        final json = Map<String, dynamic>.from(raw as Map);
+        return InquiryPreview(Inquiry.fromJson(json), json, userId);
+      }).toList();
+      final meta = response['meta'] as Map?;
+      return InquiryPage(
+        items,
+        (meta?['current_page'] as num?)?.toInt() ?? page,
+        (meta?['last_page'] as num?)?.toInt() ?? page,
+      );
+    } catch (error) {
+      throw ApiErrorHandler.getErrorMessage(error);
+    }
+  }
+
   Future<InquiryMessage> sendMessage(String inquiryId, String message) async {
     try {
-      final response = await _apiClient.sendMessageRaw(inquiryId, {'message': message});
-      return InquiryMessage.fromJson((response['data'] ?? response) as Map<String, dynamic>);
+      final response = await _apiClient.sendMessageRaw(inquiryId, {
+        'message': message,
+      });
+      return InquiryMessage.fromJson(
+        (response['data'] ?? response) as Map<String, dynamic>,
+      );
     } catch (error) {
       throw ApiErrorHandler.getErrorMessage(error);
     }
