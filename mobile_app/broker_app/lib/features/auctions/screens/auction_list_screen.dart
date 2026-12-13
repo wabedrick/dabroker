@@ -26,7 +26,9 @@ class _AuctionListScreenState extends ConsumerState<AuctionListScreen>
       if (mounted &&
           TickerMode.of(context) &&
           ModalRoute.of(context)?.isCurrent == true &&
-          WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused) {
+          (WidgetsBinding.instance.lifecycleState == null ||
+              WidgetsBinding.instance.lifecycleState ==
+                  AppLifecycleState.resumed)) {
         _automaticRefresh();
       }
     });
@@ -34,8 +36,11 @@ class _AuctionListScreenState extends ConsumerState<AuctionListScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && TickerMode.of(context))
+    if (state == AppLifecycleState.resumed &&
+        TickerMode.of(context) &&
+        ModalRoute.of(context)?.isCurrent == true) {
       _automaticRefresh();
+    }
   }
 
   void _automaticRefresh() {
@@ -127,7 +132,11 @@ class _AuctionListScreenState extends ConsumerState<AuctionListScreen>
                         'Could not refresh auctions. Please try again.',
                       ),
                       TextButton.icon(
-                        onPressed: _refresh,
+                        onPressed: state.page > 0 && state.hasMore
+                            ? () => ref
+                                  .read(auctionFeedProvider(_query).notifier)
+                                  .loadAuctions(loadMore: true)
+                            : _refresh,
                         icon: const Icon(Icons.refresh),
                         label: const Text('Retry'),
                       ),

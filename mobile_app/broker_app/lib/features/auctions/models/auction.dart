@@ -93,6 +93,7 @@ class Auction {
   final double? serverBidIncrement;
   final String? auctionCurrency;
   final Duration serverClockOffset;
+  final String? viewerBidStatus;
 
   const Auction({
     required this.id,
@@ -115,6 +116,7 @@ class Auction {
     this.serverBidIncrement,
     this.auctionCurrency,
     this.serverClockOffset = Duration.zero,
+    this.viewerBidStatus,
   });
 
   DateTime get serverNow => DateTime.now().add(serverClockOffset);
@@ -145,7 +147,9 @@ class Auction {
   }
 
   double get minimumNextBid =>
-      serverMinimumNextBid ?? currentEffectivePrice + bidIncrement;
+      serverMinimumNextBid ??
+      ((currentEffectivePrice * 100).round() + (bidIncrement * 100).round()) /
+          100;
   String get currency => auctionCurrency ?? property?.currency ?? 'UGX';
 
   factory Auction.fromJson(Map<String, dynamic> json) {
@@ -219,6 +223,7 @@ class Auction {
       serverMinimumNextBid: double.tryParse('${json['minimum_next_bid']}'),
       serverBidIncrement: double.tryParse('${json['bid_increment']}'),
       auctionCurrency: json['currency']?.toString(),
+      viewerBidStatus: json['viewer_bid_status'] as String?,
       serverClockOffset:
           DateTime.tryParse(
             '${json['server_time']}',

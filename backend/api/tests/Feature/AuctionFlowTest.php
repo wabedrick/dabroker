@@ -31,6 +31,52 @@ class AuctionFlowTest extends TestCase
         ], $attributes));
     }
 
+    public function test_private_bid_status_identifies_only_the_current_viewers_participation(): void
+    {
+        $auction = $this->auction();
+        $first = User::factory()->create();
+        $leader = User::factory()->create();
+        $auction->bids()->create(['user_id' => $first->id, 'amount' => 101000]);
+        $auction->bids()->create(['user_id' => $leader->id, 'amount' => 102000]);
+        $path = '/api/v1/auctions/'.$auction->public_id;
+        $this->getJson($path)->assertOk()->assertJsonMissingPath('viewer_bid_status');
+        $this->actingAs($first, 'sanctum')->getJson($path)->assertOk()->assertJsonPath('viewer_bid_status', 'outbid')
+            ->assertJsonMissingPath('highest_bid.user_id')->assertJsonMissingPath('bids.0.user');
+        $this->getJson('/api/v1/auctions')->assertOk()->assertJsonPath('data.0.viewer_bid_status', 'outbid');
+        $this->actingAs($leader, 'sanctum')->getJson($path)->assertOk()->assertJsonPath('viewer_bid_status', 'leading');
+        $this->actingAs(User::factory()->create(), 'sanctum')->getJson($path)->assertOk()->assertJsonPath('viewer_bid_status', 'none');
+        $this->actingAs($auction->seller, 'sanctum')->getJson($path)->assertOk()->assertJsonPath('viewer_bid_status', 'owner');
+    }
+
+    public function test_completed_auction_reports_the_winner_without_publishing_their_identity(): void
+    {
+        $auction = $this->auction();
+        $first = User::factory()->create();
+        $winner = User::factory()->create();
+        $auction->bids()->create(['user_id' => $first->id, 'amount' => 101000]);
+        $auction->bids()->create(['user_id' => $winner->id, 'amount' => 102000]);
+        $auction->update(['end_time' => now()->subSecond()]);
+        $path = '/api/v1/auctions/'.$auction->public_id;
+        $this->actingAs($winner, 'sanctum')->getJson($path)->assertOk()->assertJsonPath('status', 'completed')
+            ->assertJsonPath('viewer_bid_status', 'won')->assertJsonMissingPath('highest_bid.user_id')->assertJsonMissingPath('reserve_price');
+        $this->actingAs($first, 'sanctum')->getJson($path)->assertOk()->assertJsonPath('viewer_bid_status', 'not_selected');
+        $this->app['auth']->forgetGuards();
+        $this->getJson($path)->assertOk()->assertJsonMissingPath('viewer_bid_status');
+    }
+
+    public function test_unsold_and_cancelled_participation_does_not_reveal_the_reserve(): void
+    {
+        $auction = $this->auction(['reserve_price' => 200000]);
+        $bidder = User::factory()->create();
+        $auction->bids()->create(['user_id' => $bidder->id, 'amount' => 101000]);
+        $auction->update(['end_time' => now()->subSecond()]);
+        $path = '/api/v1/auctions/'.$auction->public_id;
+        $this->actingAs($bidder, 'sanctum')->getJson($path)->assertOk()->assertJsonPath('viewer_bid_status', 'unsold')
+            ->assertJsonMissingPath('reserve_price')->assertJsonMissingPath('bids.0.ip_address');
+        $auction->update(['status' => 'cancelled']);
+        $this->getJson($path)->assertOk()->assertJsonPath('viewer_bid_status', 'cancelled');
+    }
+
     public function test_all_status_filters_include_scheduled_and_finished_auctions(): void
     {
         $live = $this->auction();

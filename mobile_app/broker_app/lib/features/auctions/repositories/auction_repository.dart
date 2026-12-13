@@ -34,8 +34,9 @@ class AuctionRepository {
       final raw = response.data;
       final map = raw is Map ? Map<String, dynamic>.from(raw) : null;
       final data = raw is List ? raw : map?['data'];
-      if (data is! List)
+      if (data is! List) {
         throw const FormatException('Invalid auction list response');
+      }
       final meta = map?['meta'] is Map ? map!['meta'] as Map : map;
       return AuctionPage(
         items: data
@@ -104,7 +105,11 @@ class AuctionRepository {
       final minimum = data is Map
           ? double.tryParse('${data['minimum_next_bid']}')
           : null;
-      throw AuctionBidRejected(ApiErrorHandler.getErrorMessage(e), minimum);
+      throw AuctionBidRejected(
+        ApiErrorHandler.getErrorMessage(e),
+        minimum,
+        uncertain: e.response == null || (e.response?.statusCode ?? 0) >= 500,
+      );
     } catch (e) {
       throw ApiErrorHandler.getErrorMessage(e);
     }
@@ -122,9 +127,14 @@ class AuctionPage {
 }
 
 class AuctionBidRejected implements Exception {
-  const AuctionBidRejected(this.message, this.minimum);
+  const AuctionBidRejected(
+    this.message,
+    this.minimum, {
+    this.uncertain = false,
+  });
   final String message;
   final double? minimum;
+  final bool uncertain;
   @override
   String toString() => message;
 }

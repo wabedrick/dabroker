@@ -28,6 +28,9 @@ class AuctionController extends Controller
         app(\App\Services\AuctionLifecycle::class)->refreshDue();
         $query = Auction::with($this->publicRelations($request))->withCount('bids')
             ->whereHas('property', fn ($query) => $query->approved()->where('is_available', true));
+        if ($viewerId = $request->user('sanctum')?->id) {
+            $query->withExists(['bids as viewer_has_bid' => fn ($bids) => $bids->where('user_id', $viewerId)]);
+        }
         if (! empty($validated['property'])) {
             $query->whereHas('property', fn ($property) => $property->where('public_id', $validated['property']));
         }
@@ -82,6 +85,9 @@ class AuctionController extends Controller
         abort_unless($auction->property?->status === PropertyStatus::Approved && $auction->property->is_available, 404);
         $auction = app(\App\Services\AuctionLifecycle::class)->refresh($auction);
         $auction->load([...$this->publicRelations($request), 'bids' => fn ($query) => $query->latest('id')->limit(50)])->loadCount('bids');
+        if ($viewerId = $request->user('sanctum')?->id) {
+            $auction->loadExists(['bids as viewer_has_bid' => fn ($bids) => $bids->where('user_id', $viewerId)]);
+        }
 
         return response()->json((new AuctionResource($auction))->resolve($request))->header('Cache-Control', 'private, no-store');
     }

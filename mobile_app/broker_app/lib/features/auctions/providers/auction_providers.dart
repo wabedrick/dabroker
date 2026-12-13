@@ -1,3 +1,4 @@
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/auction.dart';
 import '../repositories/auction_repository.dart';
@@ -31,8 +32,10 @@ class AuctionListNotifier extends StateNotifier<AuctionListState> {
     bool isRefresh = false,
     bool loadMore = false,
   }) async {
-    if (loadMore && (state.isLoading || state.isRefreshing || !state.hasMore))
+    if (!mounted ||
+        (loadMore && (state.isLoading || state.isRefreshing || !state.hasMore))) {
       return;
+    }
     final generation = loadMore ? _generation : ++_generation;
     final previous = state;
     final page = loadMore ? state.page + 1 : 1;
@@ -40,8 +43,8 @@ class AuctionListNotifier extends StateNotifier<AuctionListState> {
       auctions: previous.auctions,
       isLoading: !isRefresh,
       isRefreshing: isRefresh,
-      page: previous.page,
-      hasMore: previous.hasMore,
+      page: loadMore ? previous.page : 0,
+      hasMore: loadMore && previous.hasMore,
     );
     try {
       final result = await _repository.getAuctionPage(
@@ -50,13 +53,16 @@ class AuctionListNotifier extends StateNotifier<AuctionListState> {
         propertyId: query.propertyId,
       );
       if (!mounted || generation != _generation) return;
-      final items = loadMore
-          ? [...previous.auctions, ...result.items]
-          : result.items;
+      if (result.page != page) {
+        throw const FormatException('Unexpected auction page');
+      }
+      final items = {
+        if (loadMore)
+          for (final item in previous.auctions) item.publicId: item,
+        for (final item in result.items) item.publicId: item,
+      };
       state = AuctionListState(
-        auctions: {
-          for (final item in items) item.publicId: item,
-        }.values.toList(),
+        auctions: List.unmodifiable(items.values),
         page: result.page,
         hasMore: result.page < result.lastPage,
       );
@@ -64,8 +70,8 @@ class AuctionListNotifier extends StateNotifier<AuctionListState> {
       if (!mounted || generation != _generation) return;
       state = AuctionListState(
         auctions: previous.auctions,
-        page: previous.page,
-        hasMore: previous.hasMore,
+        page: loadMore ? previous.page : 0,
+        hasMore: loadMore && previous.hasMore,
         error: error.toString(),
       );
     }
@@ -73,22 +79,75 @@ class AuctionListNotifier extends StateNotifier<AuctionListState> {
 }
 
 final auctionFeedProvider = StateNotifierProvider.autoDispose
-    .family<AuctionListNotifier, AuctionListState, AuctionQuery>(
-      (ref, query) =>
-          AuctionListNotifier(ref.watch(auctionRepositoryProvider), query),
-    );
+    .family<AuctionListNotifier, AuctionListState, AuctionQuery>((ref, query) {
+      ref.watch(authStateProvider.select((s) => s.user?.id));
+      return AuctionListNotifier(ref.watch(auctionRepositoryProvider), query);
+    });
 final auctionListProvider =
-    StateNotifierProvider.autoDispose<AuctionListNotifier, AuctionListState>(
-      (ref) => AuctionListNotifier(ref.watch(auctionRepositoryProvider), (
+    StateNotifierProvider.autoDispose<AuctionListNotifier, AuctionListState>((
+      ref,
+    ) {
+      ref.watch(authStateProvider.select((s) => s.user?.id));
+      return AuctionListNotifier(ref.watch(auctionRepositoryProvider), (
         status: 'all',
         propertyId: null,
-      )),
+      ));
+    });
+
+class AuctionDetailState {
+  const AuctionDetailState({
+    this.auction,
+    this.loading = true,
+    this.refreshing = false,
+    this.error,
+  });
+  final Auction? auction;
+  final bool loading, refreshing;
+  final String? error;
+}
+
+class AuctionDetailNotifier extends StateNotifier<AuctionDetailState> {
+  AuctionDetailNotifier(this.repository, this.id)
+    : super(const AuctionDetailState()) {
+    refresh();
+  }
+  final AuctionRepository repository;
+  final String id;
+  bool _fetching = false;
+  Future<void> refresh() async {
+    if (!mounted || _fetching) return;
+    _fetching = true;
+    state = AuctionDetailState(
+      auction: state.auction,
+      loading: state.auction == null,
+      refreshing: state.auction != null,
     );
-final auctionDetailProvider = FutureProvider.autoDispose
-    .family<Auction, String>(
-      (ref, publicId) =>
-          ref.watch(auctionRepositoryProvider).getAuctionDetail(publicId),
-    );
+    try {
+      final auction = await repository.getAuctionDetail(id);
+      if (!mounted) return;
+      if (auction.publicId != id) {
+        throw const FormatException('Unexpected auction response');
+      }
+      state = AuctionDetailState(auction: auction, loading: false);
+    } catch (error) {
+      if (mounted) {
+        state = AuctionDetailState(
+          auction: state.auction,
+          loading: false,
+          error: error.toString(),
+        );
+      }
+    } finally {
+      _fetching = false;
+    }
+  }
+}
+
+final auctionDetailProvider = StateNotifierProvider.autoDispose
+    .family<AuctionDetailNotifier, AuctionDetailState, String>((ref, id) {
+      ref.watch(authStateProvider.select((s) => s.user?.id));
+      return AuctionDetailNotifier(ref.watch(auctionRepositoryProvider), id);
+    });
 
 class BidSubmissionState {
   const BidSubmissionState({
@@ -96,37 +155,90 @@ class BidSubmissionState {
     this.error,
     this.lastBid,
     this.minimumNextBid,
+    this.deliveryUnconfirmed = false,
   });
-  final bool isSubmitting;
+  final bool isSubmitting, deliveryUnconfirmed;
   final String? error;
   final Bid? lastBid;
   final double? minimumNextBid;
 }
 
 class BidSubmissionNotifier extends StateNotifier<BidSubmissionState> {
-  BidSubmissionNotifier(this._repository, this._ref)
+  BidSubmissionNotifier(this.repository, this.actorId, {this.onChanged})
     : super(const BidSubmissionState());
-  final AuctionRepository _repository;
-  final Ref _ref;
-  Future<bool> submitBid(String publicId, double amount) async {
-    if (state.isSubmitting) return false;
+  final AuctionRepository repository;
+  final int? actorId;
+  final void Function(String id, bool accepted)? onChanged;
+  Future<bool> submitBid(
+    String id,
+    double amount, {
+    String? expectedCurrency,
+  }) async {
+    if (!mounted || state.isSubmitting) return false;
+    if (actorId == null ||
+        !amount.isFinite ||
+        amount < 0 ||
+        amount > 9999999999999.99 ||
+        double.parse(amount.toStringAsFixed(2)) != amount) {
+      state = const BidSubmissionState(
+        error: 'Sign in and enter a valid bid amount.',
+      );
+      return false;
+    }
     state = const BidSubmissionState(isSubmitting: true);
+    var posting = false;
     try {
-      final bid = await _repository.placeBid(publicId, amount);
-      if (!mounted) return true;
+      final fresh = await repository.getAuctionDetail(id);
+      if (!mounted) return false;
+      if (fresh.publicId != id) {
+        throw const FormatException('Unexpected auction response');
+      }
+      if (expectedCurrency != null &&
+          fresh.currency.toUpperCase() != expectedCurrency.toUpperCase()) {
+        throw const AuctionBidRejected(
+          'The currency changed. Close this form and review the auction again.',
+          null,
+        );
+      }
+      if (fresh.sellerId == actorId) {
+        throw const AuctionBidRejected(
+          'Owners cannot bid on their own auctions.',
+          null,
+        );
+      }
+      if (!fresh.isLive) {
+        throw const AuctionBidRejected(
+          'Bidding is not open for this auction. Refresh for its latest status.',
+          null,
+        );
+      }
+      if (amount < fresh.minimumNextBid) {
+        throw AuctionBidRejected(
+          'The minimum bid has changed. Review the current amount.',
+          fresh.minimumNextBid,
+        );
+      }
+      posting = true;
+      final bid = await repository.placeBid(id, amount);
+      if (!mounted) return false;
+      if (bid.publicId.isEmpty) {
+        throw const FormatException('Missing bid receipt');
+      }
       state = BidSubmissionState(lastBid: bid);
-      _ref.invalidate(auctionDetailProvider(publicId));
-      _ref.invalidate(auctionFeedProvider);
-      _ref.invalidate(auctionListProvider);
+      onChanged?.call(id, true);
       return true;
     } catch (error) {
-      if (mounted) {
-        state = BidSubmissionState(
-          error: error.toString(),
-          minimumNextBid: error is AuctionBidRejected ? error.minimum : null,
-        );
-        _ref.invalidate(auctionDetailProvider(publicId));
-      }
+      if (!mounted) return false;
+      final uncertain =
+          posting && (error is! AuctionBidRejected || error.uncertain);
+      state = BidSubmissionState(
+        error: uncertain
+            ? 'Delivery not confirmed. Refresh the auction and check your bid status before retrying.'
+            : error.toString(),
+        deliveryUnconfirmed: uncertain,
+        minimumNextBid: error is AuctionBidRejected ? error.minimum : null,
+      );
+      onChanged?.call(id, false);
       return false;
     }
   }
@@ -136,6 +248,18 @@ final bidSubmissionProvider =
     StateNotifierProvider.autoDispose<
       BidSubmissionNotifier,
       BidSubmissionState
-    >(
-      (ref) => BidSubmissionNotifier(ref.watch(auctionRepositoryProvider), ref),
-    );
+    >((ref) {
+      final actorId = ref.watch(authStateProvider.select((s) => s.user?.id));
+      return BidSubmissionNotifier(
+        ref.watch(auctionRepositoryProvider),
+        actorId,
+        onChanged: (id, accepted) {
+          final detail = auctionDetailProvider(id);
+          if (ref.exists(detail)) ref.read(detail.notifier).refresh();
+          if (accepted) {
+            ref.invalidate(auctionFeedProvider);
+            ref.invalidate(auctionListProvider);
+          }
+        },
+      );
+    });

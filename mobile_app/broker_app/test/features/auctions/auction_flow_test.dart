@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/data/models/property.dart';
@@ -309,6 +308,17 @@ void main() {
           scale: 2,
         );
         expect(find.text('12'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Bidder identities are private.'),
+          300,
+          scrollable: find
+              .byWidgetPredicate(
+                (widget) =>
+                    widget is Scrollable &&
+                    widget.axisDirection == AxisDirection.down,
+              )
+              .first,
+        );
         expect(find.text('Bidder identities are private.'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },

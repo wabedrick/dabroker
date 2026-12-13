@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../models/auction.dart';
+import '../models/auction_moment.dart';
 import '../providers/auction_providers.dart';
 import '../widgets/auction_card.dart';
 import '../widgets/auction_bid_sheet.dart';
@@ -24,46 +25,53 @@ class AuctionDetailScreen extends ConsumerStatefulWidget {
 
 class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen>
     with WidgetsBindingObserver {
-  Timer? _clock, _refresh;
+  Timer? _refresh;
+  bool _foreground = true;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && ModalRoute.of(context)?.isCurrent == true) setState(() {});
-    });
+    _startRefresh();
+  }
+
+  void _startRefresh() {
+    _refresh?.cancel();
     _refresh = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted &&
-          ModalRoute.of(context)?.isCurrent == true &&
-          WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused)
+      if (mounted && _foreground && ModalRoute.of(context)?.isCurrent == true) {
         _reload();
+      }
     });
   }
 
-  void _reload() =>
-      ref.invalidate(auctionDetailProvider(widget.auctionPublicId));
+  Future<void> _reload() => ref
+      .read(auctionDetailProvider(widget.auctionPublicId).notifier)
+      .refresh();
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _reload();
+    _foreground = state == AppLifecycleState.resumed;
+    _refresh?.cancel();
+    if (_foreground) {
+      if (ModalRoute.of(context)?.isCurrent == true) _reload();
+      _startRefresh();
+    }
   }
 
   @override
   void dispose() {
-    _clock?.cancel();
     _refresh?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   void _bid(Auction auction) {
-    final user = ref.read(authStateProvider).user;
-    if (user == null) {
+    final userId = ref.read(authStateProvider).user?.id;
+    if (userId == null) {
       Navigator.of(
         context,
       ).push(MaterialPageRoute<void>(builder: (_) => const LoginScreen()));
       return;
     }
-    if (user.id == auction.sellerId || !auction.isLive) return;
+    if (userId == auction.sellerId || !auction.isLive) return;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -74,277 +82,345 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen>
     );
   }
 
-  String _remaining(Duration value) {
-    if (value <= Duration.zero) return 'Time elapsed';
-    return '${value.inDays > 0 ? '${value.inDays}d ' : ''}${value.inHours % 24}h ${value.inMinutes % 60}m ${value.inSeconds % 60}s';
-  }
-
   @override
-  Widget build(BuildContext context) => ref
-      .watch(auctionDetailProvider(widget.auctionPublicId))
-      .when(
-        loading: () => Scaffold(
-          appBar: AppBar(title: const Text('Auction details')),
-          body: const Center(child: CircularProgressIndicator()),
-        ),
-        error: (_, __) => Scaffold(
-          appBar: AppBar(title: const Text('Auction details')),
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.cloud_off_outlined, size: 40),
-                  const SizedBox(height: 16),
-                  const Text('Could not load this auction.'),
-                  TextButton(onPressed: _reload, child: const Text('Retry')),
-                ],
-              ),
-            ),
-          ),
-        ),
-        data: (auction) {
-          final property = auction.property;
-          final user = ref.watch(authStateProvider).user;
-          final seller = user?.id == auction.sellerId;
-          final date = DateFormat('MMM d, y · HH:mm');
-          return Scaffold(
-            appBar: AppBar(
-              title: const Text('Auction details'),
-              actions: [
-                if (property != null)
-                  SavedListingButton(
-                    kind: 'properties',
-                    id: property.id,
-                    initialValue: property.isFavorited == true,
-                  ),
-                IconButton(
-                  tooltip: 'Refresh auction',
-                  onPressed: _reload,
-                  icon: const Icon(Icons.refresh),
-                ),
-              ],
-            ),
-            body: RefreshIndicator(
-              onRefresh: () => ref.refresh(
-                auctionDetailProvider(widget.auctionPublicId).future,
-              ),
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 800),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ListingDetailGallery(
-                          heroTag: 'auction_image_${auction.publicId}',
-                          images:
-                              property?.gallery
-                                  ?.map(
-                                    (image) => ImageHelper.fixUrl(
-                                      image.url ?? image.previewUrl ?? '',
-                                    ),
-                                  )
-                                  .where((url) => url.isNotEmpty)
-                                  .toList() ??
-                              [],
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              ListingDetailHeader(
-                                title: property?.title ?? 'Property auction',
-                                category: '${auctionStatus(auction)} auction',
-                                location: [property?.city, property?.state]
-                                    .whereType<String>()
-                                    .where((value) => value.isNotEmpty)
-                                    .toSet()
-                                    .join(', '),
-                                price: auctionMoney(
-                                  auction.currentEffectivePrice,
-                                  auction.currency,
-                                ),
-                                caption: auction.totalBids == 0
-                                    ? 'Starting bid'
-                                    : 'Highest bid',
-                              ),
-                              ListingDetailSection(
-                                title: 'Auction schedule',
-                                child: ListingDetailFacts(
-                                  facts: [
-                                    (
-                                      label: 'Starts',
-                                      value: date.format(auction.startTime),
-                                    ),
-                                    (
-                                      label: 'Ends',
-                                      value: date.format(auction.endTime),
-                                    ),
-                                    if (!auction.isEnded)
-                                      (
-                                        label: auction.isUpcoming
-                                            ? 'Starts in'
-                                            : 'Time remaining',
-                                        value: _remaining(
-                                          auction.timeRemaining,
-                                        ),
-                                      ),
-                                    (
-                                      label: 'Bids placed',
-                                      value: '${auction.totalBids}',
-                                    ),
-                                    if (auction.isLive)
-                                      (
-                                        label: 'Minimum next bid',
-                                        value: auctionMoney(
-                                          auction.minimumNextBid,
-                                          auction.currency,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              if (property?.description?.isNotEmpty == true)
-                                ListingDetailSection(
-                                  title: 'About this property',
-                                  child: Text(
-                                    property!.description!,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodyLarge,
-                                  ),
-                                ),
-                              if (property != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 20),
-                                  child: OutlinedButton.icon(
-                                    onPressed: () => Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => PropertyDetailScreen(
-                                          propertyId: property.id,
-                                          initialProperty: property,
-                                        ),
-                                      ),
-                                    ),
-                                    icon: const Icon(Icons.home_work_outlined),
-                                    label: const Text('View full property'),
-                                  ),
-                                ),
-                              ListingDetailSection(
-                                title: 'Bid history',
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    if (auction.bids.isEmpty)
-                                      const Text('No bids yet.'),
-                                    if (auction.totalBids > auction.bids.length)
-                                      const Text(
-                                        'Showing the most recent 50 bids.',
-                                      ),
-                                    for (final bid in auction.bids)
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 12,
-                                        ),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              auctionMoney(
-                                                bid.amount,
-                                                auction.currency,
-                                              ),
-                                              style: Theme.of(
-                                                context,
-                                              ).textTheme.titleMedium,
-                                            ),
-                                            const SizedBox(height: 4),
-                                            Text(date.format(bid.createdAt)),
-                                            const Divider(),
-                                          ],
-                                        ),
-                                      ),
-                                    const SizedBox(height: 8),
-                                    const Text(
-                                      'Bidder identities are private.',
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            bottomNavigationBar: SafeArea(
-              top: false,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  border: Border(
-                    top: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                    ),
-                  ),
-                ),
+  Widget build(BuildContext context) {
+    final state = ref.watch(auctionDetailProvider(widget.auctionPublicId));
+    final auction = state.auction;
+    if (auction == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Auction details')),
+        body: state.loading
+            ? const Center(child: CircularProgressIndicator())
+            : Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(context).height * .4,
-                    ),
-                    child: SingleChildScrollView(
-                      primary: false,
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.cloud_off_outlined, size: 40),
+                      const SizedBox(height: 16),
+                      const Text('Could not load this auction.'),
+                      TextButton(
+                        onPressed: _reload,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+      );
+    }
+    final property = auction.property;
+    final rows = ref.watch(_historyProvider(auction));
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Auction details'),
+        actions: [
+          if (property != null)
+            SavedListingButton(
+              kind: 'properties',
+              id: property.id,
+              initialValue: property.isFavorited == true,
+            ),
+          IconButton(
+            tooltip: 'Refresh auction',
+            onPressed: state.refreshing ? null : _reload,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _reload,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 800),
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                if (state.refreshing)
+                  const SliverToBoxAdapter(child: LinearProgressIndicator()),
+                if (state.error != null)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
                       child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            seller
-                                ? 'Your auction'
-                                : auction.isLive
-                                ? 'Next bid from ${auctionMoney(auction.minimumNextBid, auction.currency)}'
-                                : auctionStatus(auction),
-                            style: Theme.of(context).textTheme.titleMedium,
+                          const Text(
+                            'Could not refresh. Your last auction update is still shown.',
                           ),
-                          const SizedBox(height: 12),
-                          FilledButton(
-                            onPressed: auction.isLive && !seller
-                                ? () => _bid(auction)
-                                : null,
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                            ),
-                            child: Text(
-                              seller
-                                  ? 'Owners cannot bid'
-                                  : auction.isUpcoming
-                                  ? 'Bidding opens at the start time'
-                                  : auction.isEnded
-                                  ? 'Auction ended'
-                                  : user == null
-                                  ? 'Sign in to bid'
-                                  : 'Place bid',
-                            ),
+                          TextButton(
+                            onPressed: _reload,
+                            child: const Text('Retry'),
                           ),
                         ],
                       ),
                     ),
                   ),
+                SliverToBoxAdapter(
+                  child: ListingDetailGallery(
+                    heroTag: 'auction_image_${auction.publicId}',
+                    images:
+                        property?.gallery
+                            ?.map(
+                              (image) => ImageHelper.fixUrl(
+                                image.url ?? image.previewUrl ?? '',
+                              ),
+                            )
+                            .where((url) => url.isNotEmpty)
+                            .toList() ??
+                        [],
+                  ),
                 ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _AuctionOverview(auction: auction),
+                        if (property?.description?.isNotEmpty == true)
+                          ListingDetailSection(
+                            title: 'About this property',
+                            child: Text(property!.description!),
+                          ),
+                        if (property != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 20),
+                            child: OutlinedButton.icon(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => PropertyDetailScreen(
+                                    propertyId: property.id,
+                                    initialProperty: property,
+                                  ),
+                                ),
+                              ),
+                              icon: const Icon(Icons.home_work_outlined),
+                              label: const Text('View full property'),
+                            ),
+                          ),
+                        const SizedBox(height: 24),
+                        Text(
+                          'Bid history',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 12),
+                        if (rows.isEmpty) const Text('No bids yet.'),
+                        if (auction.totalBids > rows.length)
+                          const Text('Showing the most recent 50 bids.'),
+                      ],
+                    ),
+                  ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  sliver: SliverList.builder(
+                    itemCount: rows.length,
+                    itemBuilder: (_, index) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            rows[index].amount,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(rows[index].time),
+                          const Divider(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(20, 12, 20, 32),
+                    child: Text('Bidder identities are private.'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: _AuctionBidAction(
+        auction: auction,
+        onBid: () => _bid(auction),
+      ),
+    );
+  }
+}
+
+class _Schedule {
+  _Schedule(Auction auction)
+    : start = DateFormat('MMM d, y · HH:mm').format(auction.startTime),
+      end = DateFormat('MMM d, y · HH:mm').format(auction.endTime);
+  final String start, end;
+}
+
+final _scheduleProvider = Provider.autoDispose.family<_Schedule, Auction>(
+  (ref, auction) => _Schedule(auction),
+);
+typedef _BidRow = ({String amount, String time});
+final _historyProvider = Provider.autoDispose.family<List<_BidRow>, Auction>(
+  (ref, auction) => List.unmodifiable([
+    for (final bid in auction.bids)
+      (
+        amount: auctionMoney(bid.amount, auction.currency),
+        time: DateFormat('MMM d, y · HH:mm').format(bid.createdAt),
+      ),
+  ]),
+);
+
+class _AuctionOverview extends ConsumerWidget {
+  const _AuctionOverview({required this.auction});
+  final Auction auction;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final moment = ref.watch(
+      ModalRoute.of(context)?.isCurrent == true
+          ? auctionMomentProvider(auction)
+          : pausedAuctionMomentProvider(auction),
+    );
+    final schedule = ref.watch(_scheduleProvider(auction));
+    final property = auction.property;
+    final outcome =
+        moment.ended &&
+            !const {
+              'completed',
+              'unsold',
+              'cancelled',
+              'ended',
+            }.contains(auction.status)
+        ? 'Bidding has closed. Refresh for the final result.'
+        : auctionViewerMessage(auction.viewerBidStatus);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListingDetailHeader(
+          title: property?.title ?? 'Property auction',
+          category:
+              '${moment.live
+                  ? 'Live'
+                  : moment.upcoming
+                  ? 'Upcoming'
+                  : auctionStatus(auction)} auction',
+          location: [
+            property?.city,
+            property?.state,
+          ].whereType<String>().where((s) => s.isNotEmpty).toSet().join(', '),
+          price: auctionMoney(auction.currentEffectivePrice, auction.currency),
+          caption: auction.totalBids == 0 ? 'Starting bid' : 'Highest bid',
+        ),
+        if (outcome != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(
+              outcome,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+        if (auction.status == 'unsold' && outcome == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 16),
+            child: Text('The auction ended without a winning bid.'),
+          ),
+        ListingDetailSection(
+          title: 'Auction schedule',
+          child: ListingDetailFacts(
+            facts: [
+              (label: 'Starts', value: schedule.start),
+              (label: 'Ends', value: schedule.end),
+              if (!moment.ended)
+                (
+                  label: moment.upcoming ? 'Starts in' : 'Time remaining',
+                  value: moment.countdown,
+                ),
+              (label: 'Bids placed', value: '${auction.totalBids}'),
+              if (moment.live)
+                (
+                  label: 'Minimum next bid',
+                  value: auctionMoney(auction.minimumNextBid, auction.currency),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AuctionBidAction extends ConsumerWidget {
+  const _AuctionBidAction({required this.auction, required this.onBid});
+  final Auction auction;
+  final VoidCallback onBid;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final userId = ref.watch(authStateProvider.select((s) => s.user?.id));
+    final seller = userId == auction.sellerId;
+    final moment = ref.watch(
+      ModalRoute.of(context)?.isCurrent == true
+          ? auctionMomentProvider(auction)
+          : pausedAuctionMomentProvider(auction),
+    );
+    return SafeArea(
+      top: false,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          border: Border(
+            top: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * .4,
+            ),
+            child: SingleChildScrollView(
+              primary: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    seller
+                        ? 'Your auction'
+                        : moment.live
+                        ? 'Next bid from ${auctionMoney(auction.minimumNextBid, auction.currency)}'
+                        : moment.upcoming
+                        ? 'Upcoming auction'
+                        : 'Bidding closed',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: moment.live && !seller ? onBid : null,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    child: Text(
+                      seller
+                          ? 'Owners cannot bid'
+                          : moment.upcoming
+                          ? 'Bidding opens at the start time'
+                          : moment.ended
+                          ? 'Auction ended'
+                          : userId == null
+                          ? 'Sign in to bid'
+                          : 'Place bid',
+                    ),
+                  ),
+                ],
               ),
             ),
-          );
-        },
-      );
+          ),
+        ),
+      ),
+    );
+  }
 }
