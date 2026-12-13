@@ -1,6 +1,6 @@
 import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
 import 'package:broker_app/features/marketplace/screens/property_boost_screen.dart';
-import 'package:broker_app/core/utils/image_helper.dart';
+import 'package:broker_app/features/properties/models/property_listing_form.dart';
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/properties/providers/owner_property_provider.dart';
 import 'package:broker_app/features/properties/screens/add_property_screen.dart';
@@ -8,7 +8,8 @@ import 'package:broker_app/features/properties/screens/manage_rooms_screen.dart'
 import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:broker_app/features/marketplace/widgets/owner_listing_widgets.dart';
+import 'package:broker_app/core/utils/money_format.dart';
 
 class OwnerPropertyListScreen extends ConsumerStatefulWidget {
   const OwnerPropertyListScreen({super.key});
@@ -22,11 +23,24 @@ class _OwnerPropertyListScreenState
     extends ConsumerState<OwnerPropertyListScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  int _lastTab = 0;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
+    _tabController.addListener(() {
+      if (_tabController.indexIsChanging || _lastTab == _tabController.index) {
+        return;
+      }
+      _lastTab = _tabController.index;
+      final provider = ownerPropertiesProvider(
+        const [null, 'pending', 'approved', 'rejected'][_lastTab],
+      );
+      if (ref.exists(provider)) {
+        ref.read(provider.notifier).refresh();
+      }
+    });
   }
 
   @override
@@ -61,11 +75,13 @@ class _OwnerPropertyListScreenState
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.push(
+        tooltip: 'Add property',
+        onPressed: () async {
+          await Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const AddPropertyScreen()),
           );
+          if (mounted) ref.invalidate(ownerPropertiesProvider);
         },
         child: const Icon(Icons.add),
       ),
@@ -82,89 +98,14 @@ class _OwnerPropertyList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(ownerPropertiesProvider(status));
 
-    return state.when(
-      data: (properties) {
-        if (properties.isEmpty) {
-          return RefreshIndicator(
-            onRefresh: () =>
-                ref.read(ownerPropertiesProvider(status).notifier).refresh(),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.7,
-                  child: Center(
-                    child:
-                        Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.home_work_outlined,
-                                  size: 64,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant.withAlpha(90),
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  'No properties found',
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
-                                      ),
-                                ),
-                              ],
-                            )
-                            .animate()
-                            .fade(duration: 400.ms)
-                            .slideY(
-                              begin: 0.1,
-                              end: 0,
-                              curve: Curves.easeOutQuad,
-                            ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-        return RefreshIndicator(
-          onRefresh: () =>
-              ref.read(ownerPropertiesProvider(status).notifier).refresh(),
-          child: ListView.builder(
-            physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: properties.length,
-            itemBuilder: (context, index) {
-              final property = properties[index];
-              return _OwnerPropertyTile(property: property, status: status)
-                  .animate(delay: (index * 50).ms)
-                  .fade(duration: 400.ms)
-                  .slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad);
-            },
-          ),
-        );
-      },
-      error: (e, s) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text('Error: $e', textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => ref
-                    .read(ownerPropertiesProvider(status).notifier)
-                    .refresh(),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
-      ),
-      loading: () => const Center(child: CircularProgressIndicator()),
+    final notifier = ref.read(ownerPropertiesProvider(status).notifier);
+    return OwnerListingList<Property>(
+      state: state,
+      refresh: notifier.refresh,
+      loadMore: notifier.loadMore,
+      emptyText: 'No properties in this view yet.',
+      itemBuilder: (_, property) =>
+          _OwnerPropertyTile(property: property, status: status),
     );
   }
 }
@@ -177,6 +118,11 @@ class _OwnerPropertyTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final busy = ref.watch(
+      ownerPropertiesProvider(
+        status,
+      ).select((s) => s.busyIds.contains(property.id)),
+    );
     final imageUrl = property.gallery?.isNotEmpty == true
         ? (property.gallery!.first.thumbnailUrl ?? property.gallery!.first.url)
         : null;
@@ -186,161 +132,128 @@ class _OwnerPropertyTile extends ConsumerWidget {
       property.country,
     ].where((e) => e != null && e.isNotEmpty).join(', ');
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(8),
-        leading: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: imageUrl != null && imageUrl.isNotEmpty
-              ? Image.network(
-                  ImageHelper.fixUrl(imageUrl),
-                  width: 60,
-                  height: 60,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      width: 60,
-                      height: 60,
-                      color: Colors.grey[300],
-                      child: const Icon(Icons.broken_image),
-                    );
-                  },
-                )
-              : Container(
-                  width: 60,
-                  height: 60,
-                  color: Colors.grey[300],
-                  child: const Icon(Icons.home),
-                ),
+    Future<void> open() async {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PropertyDetailScreen(
+            propertyId: property.id,
+            initialProperty: property,
+          ),
         ),
-        title: Text(
-          property.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+      );
+      if (context.mounted) {
+        ref.read(ownerPropertiesProvider(status).notifier).refresh();
+      }
+    }
+
+    return OwnerListingCard(
+      title: property.title,
+      location: location,
+      imageUrl: imageUrl,
+      status: property.status ?? 'draft',
+      available: property.isAvailable,
+      category: property.category,
+      price: property.price == null
+          ? 'Price not set'
+          : '${formatMoney(property.price, property.currency, fractionDigits: 0, compact: false)}${property.category == 'rent' ? ' / month' : ''}',
+      onOpen: open,
+      buttons: [
+        TextButton.icon(
+          onPressed: busy ? null : () => _handleAction(context, ref, 'edit'),
+          icon: const Icon(Icons.edit_outlined, size: 18),
+          label: const Text('Edit'),
         ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4),
-            Text(
-              location.isNotEmpty ? location : 'No location',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                _StatusBadge(status: property.status ?? 'draft'),
-                if (property.category != null) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      property.category!.toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Theme.of(context).colorScheme.onPrimaryContainer,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ],
-        ),
-        trailing: PopupMenuButton<String>(
-          onSelected: (value) => _handleAction(context, ref, value),
-          itemBuilder: (context) {
-            final items = <PopupMenuEntry<String>>[
-              if (property.status == 'approved' && property.isAvailable == true)
-                const PopupMenuItem(
-                  value: 'promote',
-                  child: Row(
-                    children: [
-                      Icon(Icons.campaign_outlined, size: 20),
-                      SizedBox(width: 8),
-                      Text('Promote property'),
-                    ],
-                  ),
-                ),
-              if (property.identityChecks?.identityVerified != true)
-                const PopupMenuItem(
-                  value: 'verify_owner',
-                  child: Text('Verify owner account'),
-                ),
-              const PopupMenuItem(
-                value: 'verify_ownership',
-                child: Text('Optional property documents'),
+      ],
+      actions: PopupMenuButton<String>(
+        tooltip: 'Property actions',
+        enabled: !busy,
+        onSelected: (value) => _handleAction(context, ref, value),
+        itemBuilder: (context) {
+          final items = <PopupMenuEntry<String>>[
+            PopupMenuItem(
+              value: 'availability',
+              child: Text(
+                property.isAvailable == true
+                    ? 'Mark unavailable'
+                    : 'Mark available',
               ),
+            ),
+            if (property.status == 'approved' && property.isAvailable == true)
               const PopupMenuItem(
-                value: 'edit',
+                value: 'promote',
                 child: Row(
                   children: [
-                    Icon(Icons.edit, size: 20),
+                    Icon(Icons.campaign_outlined, size: 20),
                     SizedBox(width: 8),
-                    Text('Edit'),
+                    Text('Promote property'),
                   ],
                 ),
               ),
-            ];
+            if (property.identityChecks?.identityVerified != true)
+              const PopupMenuItem(
+                value: 'verify_owner',
+                child: Text('Verify owner account'),
+              ),
+            const PopupMenuItem(
+              value: 'verify_ownership',
+              child: Text('Optional property documents'),
+            ),
+            const PopupMenuItem(
+              value: 'edit',
+              child: Row(
+                children: [
+                  Icon(Icons.edit, size: 20),
+                  SizedBox(width: 8),
+                  Text('Edit'),
+                ],
+              ),
+            ),
+          ];
 
-            if (property.category == 'rent') {
-              items.add(
-                const PopupMenuItem(
-                  value: 'rooms',
-                  child: Row(
-                    children: [
-                      Icon(Icons.meeting_room, size: 20),
-                      SizedBox(width: 8),
-                      Text('Manage Rooms'),
-                    ],
-                  ),
-                ),
-              );
-            }
-
-            items.add(const PopupMenuDivider());
+          if (PropertyListingForm.assetType(
+                    property.type ?? '',
+                    property.metadata ?? {},
+                  ) !=
+                  'land' &&
+              (property.category == 'rent' || property.type == 'apartment')) {
             items.add(
-              PopupMenuItem(
-                value: 'delete',
+              const PopupMenuItem(
+                value: 'rooms',
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.delete,
-                      color: Theme.of(context).colorScheme.error,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Delete',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
+                    Icon(Icons.meeting_room, size: 20),
+                    SizedBox(width: 8),
+                    Text('Manage Rooms'),
                   ],
                 ),
               ),
             );
-            return items;
-          },
-        ),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => PropertyDetailScreen(propertyId: property.id),
+          }
+
+          items.add(const PopupMenuDivider());
+          items.add(
+            PopupMenuItem(
+              value: 'delete',
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.delete,
+                    color: Theme.of(context).colorScheme.error,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Delete',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ],
+              ),
             ),
           );
+          return items;
         },
       ),
     );
@@ -351,6 +264,22 @@ class _OwnerPropertyTile extends ConsumerWidget {
     WidgetRef ref,
     String action,
   ) async {
+    if (action == 'availability') {
+      try {
+        await ref
+            .read(ownerPropertiesProvider(status).notifier)
+            .changeAvailability(property.id, property.isAvailable != true);
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not change availability. Please retry.'),
+            ),
+          );
+        }
+      }
+      return;
+    }
     if (action == 'promote') {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -365,7 +294,9 @@ class _OwnerPropertyTile extends ConsumerWidget {
           builder: (_) => const MarketplaceVerificationScreen(),
         ),
       );
-      ref.read(ownerPropertiesProvider(status).notifier).refresh();
+      if (context.mounted) {
+        ref.read(ownerPropertiesProvider(status).notifier).refresh();
+      }
       return;
     }
     if (action == 'verify_ownership') {
@@ -387,7 +318,9 @@ class _OwnerPropertyTile extends ConsumerWidget {
             builder: (_) => AddPropertyScreen(property: property),
           ),
         );
-        ref.read(ownerPropertiesProvider(status).notifier).refresh();
+        if (context.mounted) {
+          ref.read(ownerPropertiesProvider(status).notifier).refresh();
+        }
         break;
       case 'rooms':
         Navigator.push(
@@ -441,51 +374,5 @@ class _OwnerPropertyTile extends ConsumerWidget {
         }
         break;
     }
-  }
-}
-
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.status});
-
-  final String status;
-
-  @override
-  Widget build(BuildContext context) {
-    Color bgColor;
-    Color textColor;
-
-    switch (status.toLowerCase()) {
-      case 'approved':
-        bgColor = Colors.green.withAlpha(40);
-        textColor = Colors.green[800]!;
-        break;
-      case 'pending':
-        bgColor = Colors.orange.withAlpha(40);
-        textColor = Colors.orange[800]!;
-        break;
-      case 'rejected':
-        bgColor = Colors.red.withAlpha(40);
-        textColor = Colors.red[800]!;
-        break;
-      default:
-        bgColor = Colors.grey.withAlpha(40);
-        textColor = Colors.grey[800]!;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        status.toUpperCase(),
-        style: TextStyle(
-          fontSize: 10,
-          color: textColor,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
   }
 }

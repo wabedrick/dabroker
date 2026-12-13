@@ -1,55 +1,50 @@
 import 'package:broker_app/data/models/property.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
+import 'package:broker_app/features/marketplace/providers/owner_listing_feed.dart';
 import 'package:broker_app/features/properties/providers/property_list_provider.dart';
 import 'package:broker_app/features/properties/repositories/property_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final ownerPropertiesProvider = StateNotifierProvider.family<
-    OwnerPropertiesNotifier,
-    AsyncValue<List<Property>>,
-    String?
->((ref, status) {
-  final repository = ref.watch(propertyRepositoryProvider);
-  return OwnerPropertiesNotifier(repository, status);
-});
-
-class OwnerPropertiesNotifier
-    extends StateNotifier<AsyncValue<List<Property>>> {
-  OwnerPropertiesNotifier(this._repository, this._status)
-      : super(const AsyncValue.loading()) {
-    load();
-  }
-
-  final PropertyRepository _repository;
-  final String? _status;
-
-  Future<void> load() async {
-    try {
-      state = const AsyncValue.loading();
-      final response = await _repository.fetchOwnerProperties(
-        page: 1,
-        perPage: 100, // Fetch up to 100 properties to avoid complex pagination for owner dashboard
-        status: _status,
+final ownerPropertiesProvider = StateNotifierProvider.autoDispose
+    .family<OwnerPropertiesNotifier, OwnerListingState<Property>, String?>((
+      ref,
+      status,
+    ) {
+      ref.watch(authStateProvider.select((s) => s.user?.id));
+      return OwnerPropertiesNotifier(
+        ref.watch(propertyRepositoryProvider),
+        status,
+        onChanged: () {
+          if (ref.exists(propertyListProvider)) {
+            ref.read(propertyListProvider.notifier).refresh();
+          }
+        },
       );
-      state = AsyncValue.data(response.data);
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-    }
-  }
+    });
 
-  Future<void> refresh() async {
-    await load();
-  }
-
-  Future<void> delete(String id) async {
-    try {
-      await _repository.deleteProperty(id);
-      state = state.whenData((list) => list.where((p) => p.id != id).toList());
-    } catch (e) {
-      rethrow;
-    }
-  }
-
-  void remove(String id) {
-    state = state.whenData((list) => list.where((p) => p.id != id).toList());
-  }
+class OwnerPropertiesNotifier extends OwnerListingFeed<Property> {
+  OwnerPropertiesNotifier(
+    PropertyRepository repository,
+    String? status, {
+    void Function()? onChanged,
+  }) : super(
+         fetch: (page) async {
+           final response = await repository.fetchOwnerProperties(
+             page: page,
+             perPage: 20,
+             status: status,
+           );
+           return OwnerListingPage(
+             response.data,
+             response.meta.currentPage,
+             response.meta.lastPage,
+           );
+         },
+         idOf: (property) => property.id,
+         deleteListing: repository.deleteProperty,
+         updateAvailability: (id, value) =>
+             repository.updateProperty(id, {'is_available': value}),
+         accept: (property) => status == null || property.status == status,
+         onChanged: onChanged,
+       );
 }

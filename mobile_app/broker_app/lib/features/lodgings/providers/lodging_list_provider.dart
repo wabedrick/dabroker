@@ -1,3 +1,5 @@
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
+import 'package:broker_app/features/marketplace/providers/owner_listing_feed.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/data/models/lodging.dart';
@@ -22,14 +24,36 @@ final lodgingListProvider =
       return LodgingListNotifier(repository);
     });
 
-final hostLodgingListProvider = FutureProvider.autoDispose<List<Lodging>>((
-  ref,
-) async {
-  final repository = ref.watch(lodgingRepositoryProvider);
-  final response = await repository.fetchHostLodgings(page: 1, perPage: 100);
-  return response.data;
-});
-
+final hostLodgingListProvider =
+    StateNotifierProvider.autoDispose<
+      OwnerListingFeed<Lodging>,
+      OwnerListingState<Lodging>
+    >((ref) {
+      ref.watch(authStateProvider.select((s) => s.user?.id));
+      final repository = ref.watch(lodgingRepositoryProvider);
+      return OwnerListingFeed<Lodging>(
+        fetch: (page) async {
+          final response = await repository.fetchHostLodgings(
+            page: page,
+            perPage: 20,
+          );
+          return OwnerListingPage(
+            response.data,
+            response.meta.currentPage,
+            response.meta.lastPage,
+          );
+        },
+        idOf: (lodging) => lodging.id,
+        deleteListing: repository.deleteLodging,
+        onChanged: () {
+          if (ref.exists(lodgingListProvider)) {
+            ref.read(lodgingListProvider.notifier).refresh();
+          }
+        },
+        updateAvailability: (id, value) =>
+            repository.updateLodging(id, {'is_available': value}),
+      );
+    });
 // Value equality keeps feed-only updates outside the header's rebuild scope.
 typedef LodgingBrowseFilters = ({
   String? typeFilter,

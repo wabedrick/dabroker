@@ -1,5 +1,3 @@
-import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
-import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
@@ -7,92 +5,39 @@ import 'package:broker_app/features/lodgings/screens/add_lodging_screen.dart';
 import 'package:broker_app/features/lodgings/screens/host_lodging_room_list_screen.dart';
 import 'package:broker_app/features/bookings/screens/host_booking_list_screen.dart';
 import 'package:broker_app/features/lodgings/screens/lodging_detail_screen.dart';
-import 'package:broker_app/features/lodgings/widgets/lodging_image_carousel.dart';
+import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
+import 'package:broker_app/features/marketplace/widgets/owner_listing_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 
 class HostLodgingListScreen extends ConsumerWidget {
   const HostLodgingListScreen({super.key});
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lodgingsAsync = ref.watch(hostLodgingListProvider);
+    final state = ref.watch(hostLodgingListProvider);
+    final notifier = ref.read(hostLodgingListProvider.notifier);
+    Future<void> add() async {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const AddLodgingScreen()),
+      );
+      if (context.mounted) ref.invalidate(hostLodgingListProvider);
+    }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'My Lodgings',
-          style: TextStyle(
-            fontFamily: 'DM Serif Display',
-            fontWeight: FontWeight.bold,
-            letterSpacing: -0.5,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add),
-            onPressed: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const AddLodgingScreen()),
-              );
-              ref.invalidate(hostLodgingListProvider);
-            },
-          ),
-        ],
+      appBar: AppBar(title: const Text('My Lodgings')),
+      floatingActionButton: FloatingActionButton(
+        onPressed: add,
+        tooltip: 'Add lodging',
+        child: const Icon(Icons.add),
       ),
-      body: lodgingsAsync.when(
-        data: (lodgings) {
-          if (lodgings.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.hotel_outlined,
-                    size: 64,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'You have no lodgings yet',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const AddLodgingScreen(),
-                        ),
-                      );
-                      ref.invalidate(hostLodgingListProvider);
-                    },
-                    child: const Text('Add Lodging'),
-                  ),
-                ],
-              ).animate().fade(duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad),
-            );
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: lodgings.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 16),
-            itemBuilder: (context, index) {
-              final lodging = lodgings[index];
-              return _HostLodgingCard(lodging: lodging)
-                  .animate(delay: (index * 50).ms)
-                  .fade(duration: 400.ms)
-                  .slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad);
-            },
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+      body: OwnerListingList<Lodging>(
+        state: state,
+        refresh: notifier.refresh,
+        loadMore: notifier.loadMore,
+        emptyText:
+            'Your lodgings will appear here. Add your first lodging to get started.',
+        itemBuilder: (_, lodging) => _HostLodgingCard(lodging: lodging),
       ),
     );
   }
@@ -100,164 +45,109 @@ class HostLodgingListScreen extends ConsumerWidget {
 
 class _HostLodgingCard extends ConsumerWidget {
   const _HostLodgingCard({required this.lodging});
-
   final Lodging lodging;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isApproved = (lodging.status ?? '').toLowerCase() == 'approved';
+    final busy = ref.watch(
+      hostLodgingListProvider.select((s) => s.busyIds.contains(lodging.id)),
+    );
+    Future<void> open(Widget screen) async {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+      if (context.mounted) ref.read(hostLodgingListProvider.notifier).refresh();
+    }
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      elevation: 8,
-      shadowColor: Colors.black.withAlpha(50),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: colorScheme.outlineVariant.withAlpha(50)),
+    final media = lodging.media;
+    return OwnerListingCard(
+      title: lodging.title,
+      location: [
+        lodging.city,
+        lodging.country,
+      ].whereType<String>().where((s) => s.isNotEmpty).join(', '),
+      status: lodging.status ?? 'draft',
+      available: lodging.isAvailable,
+      category: lodging.type,
+      imageUrl: media?.isNotEmpty == true
+          ? media!.first.previewUrl ?? media.first.url
+          : null,
+      price: lodging.pricePerNight == null
+          ? 'Price not set'
+          : '${formatMoney(lodging.pricePerNight, lodging.currency, fractionDigits: 0, compact: false)} / night',
+      onOpen: () => open(
+        LodgingDetailScreen(lodgingId: lodging.id, initialLodging: lodging),
       ),
-      child: InkWell(
-        onTap: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => LodgingDetailScreen(
-                lodgingId: lodging.id,
-                initialLodging: lodging,
-              ),
-            ),
-          );
-          ref.invalidate(hostLodgingListProvider);
-        },
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (lodging.media?.isNotEmpty == true)
-              LodgingImageCarousel(
-                images: lodging.media!.map((e) => ImageHelper.fixUrl(e.previewUrl ?? e.url)).toList(),
-                lodgingId: lodging.id,
-              ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          lodging.title,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isApproved
-                              ? colorScheme.primaryContainer
-                              : colorScheme.secondaryContainer,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          lodging.status?.toUpperCase() ?? 'UNKNOWN',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: isApproved
-                                    ? colorScheme.onPrimaryContainer
-                                    : colorScheme.onSecondaryContainer,
-                                fontWeight: FontWeight.bold,
-                              ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${lodging.city}, ${lodging.country}',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
+      actions: PopupMenuButton<String>(
+        tooltip: 'Lodging actions',
+        enabled: !busy,
+        onSelected: (action) async {
+          if (action == 'availability') {
+            try {
+              await ref
+                  .read(hostLodgingListProvider.notifier)
+                  .changeAvailability(lodging.id, lodging.isAvailable != true);
+              if (context.mounted && ref.exists(lodgingListProvider)) {
+                ref.read(lodgingListProvider.notifier).refresh();
+              }
+            } catch (_) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Could not change availability. Please retry.',
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Text(
-                        formatMoney(
-                          lodging.pricePerNight,
-                          lodging.currency,
-                          fractionDigits: 0,
-                        ),
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.primary,
-                        ),
-                      ),
-                      const Spacer(),
-                      Icon(
-                        lodging.isAvailable == true
-                            ? Icons.visibility
-                            : Icons.visibility_off,
-                        size: 16,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        tooltip: 'Submit ownership evidence',
-                        icon: const Icon(Icons.verified_user_outlined),
-                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => MarketplaceVerificationScreen(kind: 'lodging', subject: lodging.id),
-                        )),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.book_online),
-                        tooltip: 'View bookings',
-                        onPressed: () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => HostBookingListScreen(
-                                lodgingId: lodging.id,
-                                lodgingTitle: lodging.title,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => HostLodgingRoomListScreen(lodging: lodging),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.meeting_room, size: 16),
-                        label: const Text('Manage Rooms'),
-                        style: ElevatedButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          textStyle: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                );
+              }
+            }
+          }
+          if (action == 'edit') open(AddLodgingScreen(lodging: lodging));
+          if (action == 'documents') {
+            open(
+              MarketplaceVerificationScreen(
+                kind: 'lodging',
+                subject: lodging.id,
               ),
+            );
+          }
+          if (action == 'verify') open(const MarketplaceVerificationScreen());
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: 'availability',
+            child: Text(
+              lodging.isAvailable == true
+                  ? 'Mark unavailable'
+                  : 'Mark available',
             ),
-          ],
-        ),
+          ),
+          const PopupMenuItem(value: 'edit', child: Text('Edit lodging')),
+          if (lodging.identityChecks?.identityVerified != true)
+            const PopupMenuItem(
+              value: 'verify',
+              child: Text('Verify owner account'),
+            ),
+          const PopupMenuItem(
+            value: 'documents',
+            child: Text('Optional ownership evidence'),
+          ),
+        ],
       ),
+      buttons: [
+        TextButton.icon(
+          onPressed: () => open(HostLodgingRoomListScreen(lodging: lodging)),
+          icon: const Icon(Icons.meeting_room_outlined, size: 18),
+          label: const Text('Manage rooms'),
+        ),
+        TextButton.icon(
+          onPressed: () => open(
+            HostBookingListScreen(
+              lodgingId: lodging.id,
+              lodgingTitle: lodging.title,
+            ),
+          ),
+          icon: const Icon(Icons.event_note_outlined, size: 18),
+          label: const Text('Bookings'),
+        ),
+      ],
     );
   }
 }

@@ -1,5 +1,7 @@
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
+import 'package:broker_app/data/models/user.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/marketplace/screens/property_boost_screen.dart';
 import 'package:broker_app/features/properties/screens/owner_property_list_screen.dart';
 import 'package:broker_app/features/properties/providers/property_list_provider.dart';
@@ -10,6 +12,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _Client extends Mock implements DioClient {}
+
+class _OwnerAuth extends StateNotifier<AuthState> implements AuthStateNotifier {
+  _OwnerAuth()
+    : super(
+        AuthState(
+          user: User(
+            id: 1,
+            name: 'Demo owner',
+            preferredRole: 'owner',
+            roles: const ['owner'],
+            status: 'active',
+            createdAt: DateTime(2026),
+            updatedAt: DateTime(2026),
+          ),
+          isAuthenticated: true,
+        ),
+      );
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 Future<List<RequestOptions>> _open(
   WidgetTester tester, {
@@ -118,7 +140,10 @@ Future<List<RequestOptions>> _open(
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [dioClientProvider.overrideWithValue(client)],
+      overrides: [
+        dioClientProvider.overrideWithValue(client),
+        if (ownerMenu) authStateProvider.overrideWith((_) => _OwnerAuth()),
+      ],
       child: MaterialApp(
         theme: ThemeData(brightness: brightness),
         builder: (context, child) => MediaQuery(
@@ -187,7 +212,9 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(PropertyBoostScreen)),
     );
-    final initialized = container.read(propertyListProvider.notifier).initialize();
+    final initialized = container
+        .read(propertyListProvider.notifier)
+        .initialize();
     await tester.pumpAndSettle();
     await initialized;
     expect(

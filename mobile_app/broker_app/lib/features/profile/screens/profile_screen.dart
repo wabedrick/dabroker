@@ -1,4 +1,6 @@
+import 'package:broker_app/core/auth/owner_access.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
+import 'package:broker_app/features/marketplace/screens/owner_dashboard_screen.dart';
 import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
 import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
 import 'saved_listings_screen.dart';
@@ -56,19 +58,8 @@ class ProfileScreen extends ConsumerWidget {
     }
 
     final isAdmin = canAccessAdministration(user);
-    final isHost =
-        user.roles.contains('host') ||
-        user.roles.contains('seller') ||
-        user.roles.contains('owner') ||
-        user.roles.contains('admin') ||
-        user.roles.contains('super_admin');
-
-    final isOwner =
-        user.roles.contains('owner') ||
-        user.roles.contains('seller') ||
-        user.roles.contains('host') ||
-        user.roles.contains('admin') ||
-        user.roles.contains('super_admin');
+    final isHost = canManageOwnerAccount(user);
+    final isOwner = isHost;
 
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -256,6 +247,15 @@ class ProfileScreen extends ConsumerWidget {
               child: Text(
                 'Manage your business',
                 style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.space_dashboard_outlined),
+              title: const Text('Owner dashboard'),
+              subtitle: const Text('Listings, verification and subscriptions'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const OwnerDashboardScreen()),
               ),
             ),
             ListTile(
