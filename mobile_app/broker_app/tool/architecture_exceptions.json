@@ -4,7 +4,6 @@
     "core/widgets/listing_photo_editor.dart": 1,
     "features/admin/screens/admin_review_screen.dart": 3,
     "features/admin/widgets/in_person_owner_review.dart": 1,
-    "features/marketplace/screens/billing_history_screen.dart": 3,
     "features/marketplace/screens/listing_selection_screen.dart": 2,
     "features/marketplace/screens/marketplace_catalog_screen.dart": 3,
     "features/marketplace/screens/marketplace_verification_screen.dart": 1,

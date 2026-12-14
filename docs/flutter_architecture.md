@@ -65,6 +65,20 @@ Firebase background/foreground delivery and permission prompts still need a real
 
 `SiteVisitData` and its existing parser moved from `widgets/site_visit_card.dart` to `models/site_visit_data.dart`. Conversation state depends on the model, and the card renders it. Parsing behavior is unchanged.
 
+## Billing migration
+
+The next incremental slice migrates billing history and payment receipts. It uses the same Riverpod and Dio stack without changing routes or payment availability:
+
+- `features/marketplace/models/billing.dart` defines immutable payment, page, receipt, refund and safe-failure types. `marketplace_money.dart` formats exact minor units using `BigInt`, including unknown precision, negative adjustments and large string amounts.
+- `repositories/billing_repository.dart` is the replaceable domain contract. `dio_billing_repository.dart` owns request paths, pagination, JSON validation and transport-error translation. Receipt decoding accommodates Laravel's receipt schema, which omits the provider field included in history. Server validation stays actionable; SQL diagnostics and Dio objects never reach the view.
+- `providers/billing_controller.dart` owns page selection, request generations, cancellation eligibility, duplicate-write suppression and retry state. Controllers do not depend on `Ref`, Dio or widget contexts. A cancellation POST never invents a local payment status: the subsequent receipt GET confirms the result. A failed refresh offers a read retry rather than automatically repeating the cancellation.
+- `providers/billing_providers.dart` constructs repositories and route-local controllers. Account identity changes dispose previous controllers; late results cannot overwrite the new account's state. Leaving the route releases its state. Separate billing routes do not share pages or errors.
+- `screens/billing_history_screen.dart` renders typed state, shows confirmation dialogs and navigates. The promotion-package screen now imports the money model directly rather than obtaining a financial formatting utility from another screen.
+
+The existing development-only cancellation restriction, sandbox labels, server cancellation capability, receipt/refund details, endpoint bodies and refresh after returning from a receipt remain intact. Server authorization remains authoritative. This migration neither enables real checkout nor changes subscription entitlements.
+
+The authored Dart count is now **199**. The UI HTTP-client reference budget decreases from **14 to 13 libraries**; billing no longer accesses the shared client from a widget. Subscription checkout, promotion reservation and scheduling remain the next financial migration slices, with their existing behavior covered by the marketplace regression tests.
+
 ## Dependency checks
 
 Run from `mobile_app/broker_app`:
@@ -78,11 +92,11 @@ flutter test
 
 CI runs the architecture check before analysis and tests. It scans authored import/export directives, including conditional URIs. It rejects core/data imports into features, state/model/repository imports of screen/widget implementation files, and increases to the existing UI HTTP-client reference budget.
 
-`tool/architecture_exceptions.json` records the 14 remaining UI libraries that still reference the shared HTTP client. Reduce the relevant budget or remove its entry when migrating a feature; do not add allowances for new features. This is a lightweight source guard, not a replacement for Dart's analyzer, code review, route validation or security testing. It cannot identify every indirect data-access shortcut or enforce all business ownership rules.
+`tool/architecture_exceptions.json` records the 13 remaining UI libraries that still reference the shared HTTP client. Reduce the relevant budget or remove its entry when migrating a feature; do not add allowances for new features. This is a lightweight source guard, not a replacement for Dart's analyzer, code review, route validation or security testing. It cannot identify every indirect data-access shortcut or enforce all business ownership rules.
 
 Negative probes verified that all three rules reject offending fixture code, followed by a passing valid fixture. The real project passes with zero dependency-rule violations.
 
-## Validation for this pass
+## Validation for the first pass
 
 - All **500 Flutter tests passed**, including 28 new repository/controller/lifecycle cases. Existing save, guest-access and saved-page behaviors were checked before refactoring and again afterwards. The full suite caught an old test importing the site-visit parser from its widget; that test was migrated to the model import before the clean final run.
 - App analysis and the CI-equivalent project analysis completed without errors or warnings. Existing informational notices remain, including Material import deprecations and older style/lifecycle lints outside this slice.
@@ -90,9 +104,16 @@ Negative probes verified that all three rules reject offending fixture code, fol
 - The hosted-staging Android debug APK built successfully. Its kernel contains the exact 15 key architecture sources, including all seven saved-listing files. The normal app was installed on the Samsung without clearing data; it was locked, so a fresh foreground launch check was deferred.
 - No package versions, backend code or database schema changed in this task. The unrelated backend/Boost and outer Composer work in the workspace was preserved. No backend deployment is needed for this Flutter refactor.
 
+## Validation for the billing migration
+
+- The complete Flutter suite passed **531 tests**, including **31 added billing cases**. Tests cover endpoint contracts, the actual receipt schema, exact money/refunds, invalid payloads, safe transport failures, pagination races, cancellation eligibility and duplicate taps, failed cancellation/refresh retries, route disposal and account changes. Existing subscription, boost and promotion-package regressions also pass.
+- Project analysis completed with **zero errors and zero warnings**; 165 existing informational notices remain. The architecture guard passes for 199 authored Dart files and 13 legacy UI HTTP-client libraries. Import-graph comparison confirms unchanged membership of the two existing cycles (2 and 31 files), with no new cycle.
+- The staging Android debug APK built successfully. All nine application/billing source files checked against its kernel match the workspace. It was installed on the connected Samsung without clearing data. The phone was locked, so a fresh foreground launch check was deferred.
+- No dependency versions, backend code or database schema changed. HTTP behavior is tested through repository fakes and intercepted Dio requests; this is not a live payment-provider acceptance test. No real checkout was enabled or charged, and no backend deployment is needed.
+
 ## Remaining work, in priority order
 
-1. **Marketplace subscriptions, billing and promotions.** Nine marketplace screen libraries still own requests and parse dynamic maps. Introduce typed account-scoped repository results and controllers, preserving idempotency keys, UTC schedules, pagination, backend validation and search-cache invalidation. This is the highest-value next slice because mistakes can affect money and entitlements.
+1. **Marketplace subscriptions and promotions.** Billing history and receipts are migrated; eight marketplace screen libraries still own requests and parse dynamic maps. Continue introducing typed account-scoped repository results and controllers, preserving idempotency keys, UTC schedules, pagination, backend validation and search-cache invalidation. This is the highest-value next slice because mistakes can affect money and entitlements.
 2. **Verification and moderation commands.** Separate evidence loading, in-person overrides and approval/deletion requests from widgets. Keep server authorization authoritative and preserve the super-admin-only controls. Avoid placing permission policy in visual components.
 3. **Media capability and remaining property shortcuts.** Move capability loading out of the photo-editor library, and route promoted listings/property-detail auxiliary requests through their owning repositories.
 4. **Large listing screens.** The audit found `add_lodging_screen.dart` (751 lines), `lodging_detail_screen.dart` (1147), `lodging_list_screen.dart` (872), `add_property_screen.dart` (977), `home_screen.dart` (1050) and `property_detail_screen.dart` (1966). Extract commands/business rules before splitting visual sections; a file-size reduction alone is not a boundary fix. These are initial-audit counts, not limits.

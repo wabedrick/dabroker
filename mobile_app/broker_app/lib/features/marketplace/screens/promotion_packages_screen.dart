@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import '../models/marketplace_money.dart';
 import 'billing_history_screen.dart';
 
 class PromotionPackagesScreen extends ConsumerStatefulWidget {
@@ -167,7 +168,7 @@ class _PromotionPackagesState extends ConsumerState<PromotionPackagesScreen> {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       Text(
-                        '${formatMarketplaceMoney({...country, 'amount_minor': offer['price_minor']}, 'amount_minor')} · ${offer['terms']['duration_days']} days',
+                        '${MarketplaceMoney(minorUnits: BigInt.parse("${offer['price_minor']}"), currency: country['currency'] as String, decimals: country['currency_decimals'] as int?).formatted} · ${offer['terms']['duration_days']} days',
                       ),
                       Text(
                         'Placement: ${offer['terms']['placement']} · labelled Sponsored or Featured',

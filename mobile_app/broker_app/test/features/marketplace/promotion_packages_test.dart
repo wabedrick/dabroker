@@ -1,5 +1,6 @@
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
+import 'package:broker_app/core/storage/storage_service.dart';
 import 'package:broker_app/features/marketplace/screens/promotion_packages_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -8,8 +9,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _Client extends Mock implements DioClient {}
+class _Storage extends Mock implements StorageService {}
 
 void main() {
+  late StorageService storage;
+  setUp(() {
+    storage = _Storage();
+    when(storage.getAuthToken).thenAnswer((_) async => null);
+  });
   testWidgets('uses country precision and retries pending checkout with the same key', (tester) async {
     final client = _Client();
     final dio = Dio();
@@ -31,7 +38,7 @@ void main() {
         }}));
       } else { handler.resolve(Response(requestOptions: request, data: {'data': [], 'last_page': 1})); }
     }));
-    await tester.pumpWidget(ProviderScope(overrides: [dioClientProvider.overrideWithValue(client)],
+    await tester.pumpWidget(ProviderScope(overrides: [dioClientProvider.overrideWithValue(client), storageServiceProvider.overrideWithValue(storage)],
       child: const MaterialApp(home: PromotionPackagesScreen(propertyId: 'property-id'))));
     await tester.pumpAndSettle();
     expect(find.text('KES 1250.50 · 3 days'), findsOneWidget);
