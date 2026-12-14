@@ -286,6 +286,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       // Role Selection
                       DropdownButtonFormField<String>(
                         initialValue: _selectedRole,
+                        isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'I am a...',
                           prefixIcon: Icon(Icons.work_outline),

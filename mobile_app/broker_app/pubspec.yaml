@@ -126,6 +126,7 @@ flutter:
     - assets/config/production.json
     - assets/config/local_override.json
     - assets/dabroker_icon.png
+    - assets/images/welcome_property.webp
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
