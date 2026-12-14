@@ -7,8 +7,8 @@
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:statusBarColor">@color/startup_background</item>
         <item name="android:navigationBarColor">@color/startup_background</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowSplashScreenBackground">@color/startup_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/launcher_icon</item>
         <item name="android:windowSplashScreenIconBackgroundColor">@color/startup_background</item>

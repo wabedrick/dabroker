@@ -59,17 +59,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final background = dark
-        ? AppColors.darkBackground
-        : AppColors.backgroundLight;
-    final accent = dark ? const Color(0xFFB8EBD1) : AppColors.brandPrimaryDark;
+    const background = AppColors.brandPrimary;
+    const caption = Color(0xFF00100C);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
-          .copyWith(
-            statusBarColor: Colors.transparent,
-            systemNavigationBarColor: background,
-          ),
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: background,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
       child: Scaffold(
         backgroundColor: background,
         body: SafeArea(
@@ -98,7 +95,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontSize: 28,
                       fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.onSurface,
+                      color: Colors.white,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -107,14 +104,16 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                         ? 'We couldn’t open your saved session.'
                         : 'Find your next place.',
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                    style: theme.textTheme.bodyMedium?.copyWith(color: caption),
                   ),
                   const SizedBox(height: 28),
                   if (_failed)
                     FilledButton(
                       onPressed: _retry,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: AppColors.brandPrimaryDark,
+                      ),
                       child: const Text('Try Again'),
                     )
                   else
@@ -122,7 +121,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                       dimension: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: accent,
+                        color: Colors.white,
                         semanticsLabel: 'Opening DaBroker',
                       ),
                     ),
