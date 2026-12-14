@@ -169,7 +169,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                 : placeLabel)
                           : 'Where are you looking?'),
                   summary:
-                      '${params.category == 'rent'
+                      '${params.type == 'land' ? 'Land · ' : ''}${params.category == 'rent'
                           ? 'Rent · Monthly prices'
                           : params.category == 'sale'
                           ? 'Buy a property'
@@ -214,18 +214,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       BrowseFilterChip(
                         label: 'All',
                         icon: Icons.apps_outlined,
-                        selected: params.category == null,
-                        onPressed: () =>
-                            _applyFilters(params.copyWith(category: null)),
+                        selected:
+                            params.category == null && params.type != 'land',
+                        onPressed: () => _applyFilters(
+                          params.copyWith(
+                            category: null,
+                            type: params.type == 'land' ? null : params.type,
+                          ),
+                        ),
                       ),
                       BrowseFilterChip(
                         label: 'For rent',
                         icon: Icons.key_outlined,
-                        selected: params.category == 'rent',
+                        selected:
+                            params.category == 'rent' && params.type != 'land',
                         onPressed: () => _applyFilters(
                           params.copyWith(
                             category: 'rent',
-                            type: params.type == 'bank_property'
+                            type:
+                                params.type == 'bank_property' ||
+                                    params.type == 'land'
                                 ? null
                                 : params.type,
                           ),
@@ -234,9 +242,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       BrowseFilterChip(
                         label: 'For sale',
                         icon: Icons.sell_outlined,
-                        selected: params.category == 'sale',
-                        onPressed: () =>
-                            _applyFilters(params.copyWith(category: 'sale')),
+                        selected:
+                            params.category == 'sale' && params.type != 'land',
+                        onPressed: () => _applyFilters(
+                          params.copyWith(
+                            category: 'sale',
+                            type: params.type == 'land' ? null : params.type,
+                          ),
+                        ),
+                      ),
+                      BrowseFilterChip(
+                        label: 'Land',
+                        icon: Icons.landscape_outlined,
+                        selected: params.type == 'land',
+                        onPressed: () => _applyFilters(
+                          params.copyWith(type: 'land', category: null),
+                        ),
                       ),
                     ],
                   ),

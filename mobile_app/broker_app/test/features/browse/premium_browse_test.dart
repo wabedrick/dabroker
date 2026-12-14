@@ -157,6 +157,70 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('Land tab filters results and clears when switching tabs', (
+    tester,
+  ) async {
+    await open(tester, const HomeScreen(), width: 600);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HomeScreen)),
+    );
+    final notifier = container.read(propertyListProvider.notifier);
+    final initial = const PropertyQueryParams(
+      type: 'house',
+      category: 'sale',
+      search: 'Kampala',
+      priceMax: 500000000,
+      amenities: ['Parking', 'Road Access'],
+    );
+    final update = notifier.updateFilters(initial);
+    await tester.pumpAndSettle();
+    await update;
+
+    Finder chip(String label) => find.widgetWithText(BrowseFilterChip, label);
+    Future<void> select(String label) async {
+      await tester.tap(chip(label));
+      await tester.pumpAndSettle();
+    }
+
+    for (final destination in ['For sale', 'For rent', 'All']) {
+      await select('Land');
+      final params = container.read(propertyListProvider).params;
+      expect(params.type, 'land');
+      expect(params.category, isNull);
+      expect(params.search, 'Kampala');
+      expect(params.priceMax, 500000000);
+      expect(params.amenities, ['Road Access']);
+      expect(tester.widget<BrowseFilterChip>(chip('Land')).selected, isTrue);
+      for (final label in ['All', 'For rent', 'For sale']) {
+        expect(tester.widget<BrowseFilterChip>(chip(label)).selected, isFalse);
+      }
+      final query = requests
+          .lastWhere((r) => r.path == '/properties')
+          .queryParameters;
+      expect(query['type'], 'land');
+      expect(query.containsKey('category'), isFalse);
+      expect(query['q'], 'Kampala');
+
+      await select(destination);
+      final after = container.read(propertyListProvider).params;
+      expect(after.type, isNull);
+      expect(
+        after.category,
+        destination == 'All'
+            ? null
+            : destination == 'For rent'
+            ? 'rent'
+            : 'sale',
+      );
+      expect(tester.widget<BrowseFilterChip>(chip('Land')).selected, isFalse);
+      expect(
+        tester.widget<BrowseFilterChip>(chip(destination)).selected,
+        isTrue,
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('property header stays intact during a favourite update', (
     tester,
   ) async {
