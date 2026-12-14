@@ -302,8 +302,9 @@ void main() {
     User? accountOverride,
     Brightness brightness = Brightness.light,
     double scale = 1,
+    double width = 390,
   }) async {
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = Size(width, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -643,6 +644,38 @@ void main() {
       isFalse,
     );
   });
+
+  for (final brightness in Brightness.values) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets(
+        'dashboard cards stay compact and readable in $brightness at $scale',
+        (tester) async {
+          await open(
+            tester,
+            const AdminDashboardScreen(),
+            brightness: brightness,
+            scale: scale,
+            width: 320,
+          );
+          final label = find.text('Total Users');
+          await tester.scrollUntilVisible(
+            label,
+            160,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+          expect(label, findsOneWidget);
+          if (scale == 1) {
+            final card = find
+                .ancestor(of: label, matching: find.byType(Container))
+                .first;
+            expect(tester.getSize(card).height, lessThan(120));
+          }
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
 
   testWidgets(
     'non-staff cannot directly open any administrative mobile screen',

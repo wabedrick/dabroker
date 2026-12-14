@@ -153,10 +153,12 @@ class MarketplaceSearchSheet extends StatefulWidget {
     required this.isStay,
     required this.locate,
     this.onResetFilters,
+    this.allowAnyCategory = true,
     this.geocode = locationFromAddress,
   });
   final MarketplaceSearchSelection initial;
   final bool isStay;
+  final bool allowAnyCategory;
   final Future<({double latitude, double longitude})?> Function() locate;
   final VoidCallback? onResetFilters;
   final Future<List<Location>> Function(String) geocode;
@@ -182,7 +184,7 @@ class _MarketplaceSearchSheetState extends State<MarketplaceSearchSheet> {
     super.initState();
     final initial = widget.initial;
     _query = TextEditingController(text: initial.query);
-    _category = initial.category;
+    _category = initial.category ?? (widget.allowAnyCategory ? null : 'rent');
     _guests = initial.guests.clamp(1, 1000).toInt();
     if (validMapCoordinates(initial.latitude, initial.longitude)) {
       _latitude = initial.latitude;
@@ -531,8 +533,8 @@ class _MarketplaceSearchSheetState extends State<MarketplaceSearchSheet> {
                   Wrap(
                     spacing: 8,
                     children: [
-                      for (final entry in const {
-                        '': 'Buy or rent',
+                      for (final entry in {
+                        if (widget.allowAnyCategory) '': 'Buy or rent',
                         'sale': 'Buy',
                         'rent': 'Rent',
                       }.entries)

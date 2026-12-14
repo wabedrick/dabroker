@@ -157,6 +157,45 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('property browsing starts with rent and reset returns to rent', (
+    tester,
+  ) async {
+    await open(tester, const HomeScreen());
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HomeScreen)),
+    );
+    expect(container.read(propertyListProvider).params.category, 'rent');
+    expect(find.widgetWithText(BrowseFilterChip, 'All'), findsNothing);
+    expect(
+      tester
+          .widget<BrowseFilterChip>(
+            find.widgetWithText(BrowseFilterChip, 'For rent'),
+          )
+          .selected,
+      isTrue,
+    );
+    expect(
+      requests
+          .firstWhere((r) => r.path == '/properties')
+          .queryParameters['category'],
+      'rent',
+    );
+    await tester.tap(find.byType(MarketplaceSearchBar));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ChoiceChip, 'Buy or rent'), findsNothing);
+    await tester.ensureVisible(find.text('Reset search and filters'));
+    await tester.tap(find.text('Reset search and filters'));
+    await tester.pumpAndSettle();
+    expect(container.read(propertyListProvider).params.category, 'rent');
+    await tester.ensureVisible(find.widgetWithText(BrowseFilterChip, 'Land'));
+    await tester.tap(find.widgetWithText(BrowseFilterChip, 'Land'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(MarketplaceSearchBar));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ChoiceChip, 'Buy or rent'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Land tab filters results and clears when switching tabs', (
     tester,
   ) async {
@@ -182,7 +221,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    for (final destination in ['For sale', 'For rent', 'All']) {
+    expect(chip('All'), findsNothing);
+    for (final destination in ['For sale', 'For rent']) {
       await select('Land');
       final params = container.read(propertyListProvider).params;
       expect(params.type, 'land');
@@ -191,7 +231,7 @@ void main() {
       expect(params.priceMax, 500000000);
       expect(params.amenities, ['Road Access']);
       expect(tester.widget<BrowseFilterChip>(chip('Land')).selected, isTrue);
-      for (final label in ['All', 'For rent', 'For sale']) {
+      for (final label in ['For rent', 'For sale']) {
         expect(tester.widget<BrowseFilterChip>(chip(label)).selected, isFalse);
       }
       final query = requests
@@ -204,14 +244,7 @@ void main() {
       await select(destination);
       final after = container.read(propertyListProvider).params;
       expect(after.type, isNull);
-      expect(
-        after.category,
-        destination == 'All'
-            ? null
-            : destination == 'For rent'
-            ? 'rent'
-            : 'sale',
-      );
+      expect(after.category, destination == 'For rent' ? 'rent' : 'sale');
       expect(tester.widget<BrowseFilterChip>(chip('Land')).selected, isFalse);
       expect(
         tester.widget<BrowseFilterChip>(chip(destination)).selected,

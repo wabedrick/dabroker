@@ -26,8 +26,9 @@ class AdminDashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!canAccessAdministration(ref.watch(authStateProvider).user))
+    if (!canAccessAdministration(ref.watch(authStateProvider).user)) {
       return const AdminAccessDenied();
+    }
     final statsAsync = ref.watch(adminDashboardStatsProvider);
     final analyticsAsync = ref.watch(
       adminDashboardAnalyticsProvider(_analyticsRangeDays),
@@ -76,44 +77,49 @@ class AdminDashboardScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.verified_user_outlined),
-                      title: const Text('Owner verification'),
-                      subtitle: const Text(
-                        'Review identity documents and approve owners',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AdminReviewScreen(),
+              ListTileTheme.merge(
+                dense: true,
+                minVerticalPadding: 8,
+                horizontalTitleGap: 12,
+                child: Card(
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.verified_user_outlined),
+                        title: const Text('Owner verification'),
+                        subtitle: const Text(
+                          'Review identity documents and approve owners',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AdminReviewScreen(),
+                          ),
                         ),
                       ),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.delete_outline),
-                      title: const Text('Deletion requests'),
-                      subtitle: const Text(
-                        'Super-admin approval for users and listings',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              const AdminReviewScreen(deletions: true),
+                      ListTile(
+                        leading: const Icon(Icons.delete_outline),
+                        title: const Text('Deletion requests'),
+                        subtitle: const Text(
+                          'Super-admin approval for users and listings',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                const AdminReviewScreen(deletions: true),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _SectionHeader(title: 'Users'),
+                  const Expanded(child: _SectionHeader(title: 'Users')),
                   TextButton(
                     onPressed: () {
                       Navigator.of(context).push(
@@ -140,7 +146,7 @@ class AdminDashboardScreen extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _SectionHeader(title: 'Properties'),
+                  const Expanded(child: _SectionHeader(title: 'Properties')),
                   TextButton(
                     onPressed: () {
                       Navigator.of(context).push(
@@ -171,7 +177,7 @@ class AdminDashboardScreen extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _SectionHeader(title: 'Lodgings'),
+                  const Expanded(child: _SectionHeader(title: 'Lodgings')),
                   TextButton(
                     onPressed: () {
                       Navigator.of(context).push(
@@ -231,18 +237,32 @@ class _StatsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.builder(
-      padding: const EdgeInsets.only(top: 12),
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: cards.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 1.0,
+    final theme = Theme.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final scale = (scaler.scale(14) / 14).clamp(1.0, 2.0);
+    final labelHeight =
+        scaler.scale(theme.textTheme.bodyMedium?.fontSize ?? 14) *
+        (theme.textTheme.bodyMedium?.height ?? 1.4);
+    final valueHeight =
+        scaler.scale(theme.textTheme.titleLarge?.fontSize ?? 22) *
+        (theme.textTheme.titleLarge?.height ?? 1.3);
+    return LayoutBuilder(
+      builder: (context, constraints) => GridView.builder(
+        padding: const EdgeInsets.only(top: 8),
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: cards.length,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount:
+              ((constraints.maxWidth + 10) / (148 + (scale - 1) * 80))
+                  .floor()
+                  .clamp(1, 4),
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          mainAxisExtent: 32 + labelHeight * 2 + valueHeight,
+        ),
+        itemBuilder: (_, index) => cards[index],
       ),
-      itemBuilder: (_, index) => cards[index],
     );
   }
 }
@@ -277,7 +297,7 @@ class _StatCard extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Text(
               value.toString(),
-              style: theme.textTheme.headlineSmall?.copyWith(
+              style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),

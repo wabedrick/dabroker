@@ -213,18 +213,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   child: Row(
                     children: [
                       BrowseFilterChip(
-                        label: 'All',
-                        icon: Icons.apps_outlined,
-                        selected:
-                            params.category == null && params.type != 'land',
-                        onPressed: () => _applyFilters(
-                          params.copyWith(
-                            category: null,
-                            type: params.type == 'land' ? null : params.type,
-                          ),
-                        ),
-                      ),
-                      BrowseFilterChip(
                         label: 'For rent',
                         icon: Icons.key_outlined,
                         selected:
@@ -299,6 +287,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       builder: (_) => MarketplaceSearchSheet(
         geocode: ref.read(locationGeocoderProvider),
         isStay: false,
+        allowAnyCategory: params.type == 'land',
         onResetFilters: () {
           ref.read(locationProvider.notifier).clearLocation();
           _applyFilters(const PropertyQueryParams());
@@ -358,6 +347,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         .read(propertyListProvider.notifier)
         .updateFilters(
           params.copyWith(
+            category: params.type == 'land'
+                ? params.category
+                : (params.category ?? 'rent'),
             amenities: params.amenities == null
                 ? null
                 : PropertyAmenities.clean(params.type, params.amenities!),
