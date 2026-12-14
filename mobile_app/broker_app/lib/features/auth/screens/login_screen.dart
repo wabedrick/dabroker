@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/features/home/screens/main_screen.dart';
 import 'package:flutter/material.dart';
@@ -69,7 +70,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } else {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ).showAppSnackBar(AppSnackBar.error(content: Text(message)));
     }
   }
 

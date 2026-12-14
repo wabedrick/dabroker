@@ -1,3 +1,5 @@
+import 'package:broker_app/core/utils/api_error_handler.dart';
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/core/widgets/saved_listing_button.dart';
@@ -89,16 +91,18 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                 .read(lodgingRepositoryProvider)
                 .rateLodging(_lodging!.id, rating.toInt(), review);
             if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Rating submitted successfully')),
+              ScaffoldMessenger.of(context).showAppSnackBar(
+                AppSnackBar.success(content: const Text("Rating submitted.")),
               );
               _fetchLodging(); // Refresh to show new rating
             }
           } catch (e) {
             if (context.mounted) {
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(SnackBar(content: Text('Error: $e')));
+              ScaffoldMessenger.of(context).showAppSnackBar(
+                AppSnackBar.error(
+                  content: Text(ApiErrorHandler.getErrorMessage(e)),
+                ),
+              );
             }
           }
         },
@@ -123,8 +127,8 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
       });
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.success(
           content: Text(
             value ? 'Lodging is now available' : 'Lodging is now unavailable',
           ),
@@ -132,8 +136,8 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to update availability: $e')),
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
       );
     }
   }
@@ -173,13 +177,13 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
         await ref.read(lodgingListProvider.notifier).deleteLodging(lodgingId);
         if (!mounted) return;
         navigator.pop(); // Return to list
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Lodging deleted successfully')),
+        messenger.showAppSnackBar(
+          AppSnackBar.success(content: const Text("Lodging deleted.")),
         );
       } catch (e) {
         if (!mounted) return;
-        messenger.showSnackBar(
-          SnackBar(content: Text('Failed to delete lodging: $e')),
+        messenger.showAppSnackBar(
+          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
         );
       }
     }
@@ -193,8 +197,8 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
     if (_bookingOpen || !mounted) return;
     final user = ref.read(authStateProvider).user;
     if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please login to book a lodging')),
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.info(content: const Text("Sign in to request a booking.")),
       );
       return;
     }
@@ -280,9 +284,11 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                     );
                     if (picked != null && sheetOpen && mounted) {
                       if (!picked.end.isAfter(picked.start)) {
-                        ScaffoldMessenger.of(this.context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Choose checkout after check-in.'),
+                        ScaffoldMessenger.of(this.context).showAppSnackBar(
+                          AppSnackBar.warning(
+                            content: const Text(
+                              'Choose checkout after check-in.',
+                            ),
                           ),
                         );
                         return;
@@ -469,20 +475,22 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                               navigator.pop();
                               ref.invalidate(myBookingsProvider);
                               final available = success.availableRooms;
-                              messenger.showSnackBar(
-                                SnackBar(
+                              messenger.showAppSnackBar(
+                                AppSnackBar.success(
                                   content: Text(
                                     available != null
-                                        ? 'Booking request sent! $available rooms remaining'
-                                        : 'Booking request sent!',
+                                        ? "Booking request sent. $available rooms remain available."
+                                        : "Booking request sent.",
                                   ),
                                 ),
                               );
                             } else {
                               final error = ref.read(bookingProvider).error;
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content: Text('Failed to book: $error'),
+                              messenger.showAppSnackBar(
+                                AppSnackBar.error(
+                                  content: Text(
+                                    ApiErrorHandler.getErrorMessage(error),
+                                  ),
                                 ),
                               );
                             }

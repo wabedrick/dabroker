@@ -111,6 +111,7 @@ void main() {
       ),
     ).thenThrow('Too many requests. Please wait a moment and try again.');
     await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle(); // Finish the floating notice's exit animation.
     await tester.ensureVisible(resendButton);
     await tester.tap(resendButton);
     await tester.pumpAndSettle();
@@ -129,7 +130,7 @@ void main() {
     await tester.tap(verifyButton);
     await tester.pumpAndSettle();
     expect(
-      find.text('Please enter the complete 6-digit email code'),
+      find.text("Enter the complete 6-digit code from your email."),
       findsOneWidget,
     );
     when(

@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'dart:async';
 import 'package:broker_app/core/maps/map_support.dart';
 import 'package:broker_app/core/providers/location_provider.dart';
@@ -71,8 +72,8 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
       return;
     }
     final failure = ref.read(locationProvider);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+    ScaffoldMessenger.of(context).showAppSnackBar(
+      AppSnackBar.warning(
         content: Text(failure.error ?? 'Move the map or search for a place.'),
         action:
             failure.isServiceDisabled || failure.isPermissionPermanentlyDenied
@@ -124,7 +125,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
 
   void _message(String message) => ScaffoldMessenger.of(
     context,
-  ).showSnackBar(SnackBar(content: Text(message)));
+  ).showAppSnackBar(AppSnackBar.error(content: Text(message)));
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(

@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/bookings/models/booking_presentation.dart';
@@ -91,18 +92,19 @@ Future<void> requestBookingDecision(
         ) ??
         false;
   });
-  if (!context.mounted || ref.read(authStateProvider).user?.id != requestedUser) {
+  if (!context.mounted ||
+      ref.read(authStateProvider).user?.id != requestedUser) {
     return;
   }
   if (updated != null) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('Reservation ${updated.status}.')));
+    ScaffoldMessenger.of(context).showAppSnackBar(
+      AppSnackBar.success(content: Text('Reservation ${updated.status}.')),
+    );
   } else {
     final error = ref.read(provider).error;
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.error(
           content: Text(
             error is String
                 ? error

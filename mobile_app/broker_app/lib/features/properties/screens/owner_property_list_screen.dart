@@ -1,3 +1,5 @@
+import 'package:broker_app/core/utils/api_error_handler.dart';
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
 import 'package:broker_app/features/marketplace/screens/property_boost_screen.dart';
 import 'package:broker_app/features/properties/models/property_listing_form.dart';
@@ -271,9 +273,11 @@ class _OwnerPropertyTile extends ConsumerWidget {
             .changeAvailability(property.id, property.isAvailable != true);
       } catch (_) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Could not change availability. Please retry.'),
+          ScaffoldMessenger.of(context).showAppSnackBar(
+            AppSnackBar.error(
+              content: const Text(
+                'Could not change availability. Please retry.',
+              ),
             ),
           );
         }
@@ -360,14 +364,16 @@ class _OwnerPropertyTile extends ConsumerWidget {
                 .read(ownerPropertiesProvider(status).notifier)
                 .delete(property.id);
             if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Property deleted successfully')),
+              ScaffoldMessenger.of(context).showAppSnackBar(
+                AppSnackBar.success(content: const Text("Property deleted.")),
               );
             }
           } catch (e) {
             if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Error deleting property: $e')),
+              ScaffoldMessenger.of(context).showAppSnackBar(
+                AppSnackBar.error(
+                  content: Text(ApiErrorHandler.getErrorMessage(e)),
+                ),
               );
             }
           }

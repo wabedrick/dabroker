@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/widgets/browse_controls.dart';
 import 'package:broker_app/core/widgets/browse_location_button.dart';
 import 'package:broker_app/core/validation/browse_price_range.dart';
@@ -251,7 +252,7 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
         if ((feed.failedPage ?? 1) > 1 && feed.items.isNotEmpty) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(next)));
+        ).showAppSnackBar(AppSnackBar.warning(content: Text(next)));
       }
     });
 
@@ -656,7 +657,7 @@ class _LodgingList extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Column(
                   children: [
-                    Text(state.error!, textAlign: TextAlign.center),
+                    AppNotice.error(message: state.error!),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
                       onPressed: () =>

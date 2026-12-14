@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/auth/owner_access.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/features/marketplace/screens/owner_dashboard_screen.dart';
@@ -201,8 +202,10 @@ class ProfileScreen extends ConsumerWidget {
                     final message = enabled
                         ? 'Account role added.'
                         : ref.read(authStateProvider).error;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(message ?? 'Please try again.')),
+                    ScaffoldMessenger.of(context).showAppSnackBar(
+                      AppSnackBar.error(
+                        content: Text(message ?? 'Please try again.'),
+                      ),
                     );
                   },
                 ),

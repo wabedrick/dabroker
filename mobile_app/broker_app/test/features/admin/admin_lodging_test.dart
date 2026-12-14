@@ -345,7 +345,7 @@ void main() {
       await tester.tap(find.text('Confirm approval'));
       await tester.pumpAndSettle();
       expect(requests.where((r) => r.path.endsWith('/approve')).length, 1);
-      expect(find.text('Lodging approved'), findsOneWidget);
+      expect(find.text("Lodging approved."), findsOneWidget);
       await tester.tap(find.text('Approved').first);
       await tester.pumpAndSettle();
       expect(find.text(row()['title'] as String), findsWidgets);
@@ -396,7 +396,7 @@ void main() {
         requests.singleWhere((r) => r.path.endsWith('/reject')).data['reason'],
         'Add clear room photos',
       );
-      expect(find.text('Lodging rejected'), findsOneWidget);
+      expect(find.text("Lodging rejected."), findsOneWidget);
     },
   );
   testWidgets(

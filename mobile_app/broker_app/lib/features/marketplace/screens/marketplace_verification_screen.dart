@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -157,7 +158,7 @@ class _MarketplaceVerificationScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(success)));
+      ).showAppSnackBar(AppSnackBar.success(content: Text(success)));
     } on DioException catch (error) {
       final response = error.response?.data;
       final message = response is Map ? response['message'] : null;
@@ -172,8 +173,8 @@ class _MarketplaceVerificationScreenState
           _cases = _loadCases();
         });
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.error(
           content: Text(
             message is String ? message : 'Request failed. Please retry.',
           ),
@@ -181,8 +182,10 @@ class _MarketplaceVerificationScreenState
       );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not complete the request.')),
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.error(
+          content: const Text('Could not complete the request.'),
+        ),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -302,14 +305,13 @@ class _MarketplaceVerificationScreenState
               _ => 'Evidence of ownership and location',
             }, style: Theme.of(context).textTheme.titleMedium),
             if (_requirementsFailed)
-              TextButton(
-                onPressed: () {
+              AppNotice.error(
+                message: "Could not load evidence requirements.",
+                actionLabel: 'Retry',
+                onAction: () {
                   setState(() => _requirementsFailed = false);
                   _loadRequirements();
                 },
-                child: const Text(
-                  'Could not load evidence requirements. Retry',
-                ),
               )
             else if (_minimumDocuments == null)
               const LinearProgressIndicator()
@@ -336,9 +338,11 @@ class _MarketplaceVerificationScreenState
                         });
                       } catch (_) {
                         if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Could not open the photo picker.'),
+                        ScaffoldMessenger.of(context).showAppSnackBar(
+                          AppSnackBar.error(
+                            content: const Text(
+                              'Could not open the photo picker.',
+                            ),
                           ),
                         );
                       }
@@ -390,11 +394,12 @@ class _MarketplaceVerificationScreenState
                 return const LinearProgressIndicator();
               }
               if (snapshot.hasError) {
-                return TextButton(
-                  onPressed: () => setState(() {
+                return AppNotice.error(
+                  message: "Could not load requests.",
+                  actionLabel: 'Retry',
+                  onAction: () => setState(() {
                     _cases = _loadCases();
                   }),
-                  child: const Text('Could not load requests. Retry'),
                 );
               }
               final cases = snapshot.data ?? [];

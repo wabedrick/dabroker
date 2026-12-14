@@ -1,3 +1,6 @@
+import 'package:broker_app/core/utils/api_error_handler.dart';
+import 'package:broker_app/core/widgets/app_feedback.dart';
+import 'package:broker_app/core/widgets/app_error_view.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import '../widgets/admin_access_denied.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
@@ -292,36 +295,8 @@ class _ErrorState extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Failed to load admin stats',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.error,
-              ),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      AppErrorView(error: message, onRetry: onRetry, retryLabel: 'Retry');
 }
 
 class _AnalyticsSection extends StatelessWidget {
@@ -407,12 +382,7 @@ class _AnalyticsSection extends StatelessWidget {
       ),
       error: (err, _) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Text(
-          'Failed to load analytics: ${err.toString()}',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: Theme.of(context).colorScheme.error,
-          ),
-        ),
+        child: AppNotice.error(message: ApiErrorHandler.getErrorMessage(err)),
       ),
     );
   }

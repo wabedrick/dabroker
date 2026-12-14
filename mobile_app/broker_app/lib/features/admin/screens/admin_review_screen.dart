@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import '../widgets/owner_verification_overview.dart';
@@ -178,6 +179,7 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
             child: result.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, __) => MarketplaceStatusView(
+                tone: FeedbackTone.error,
                 icon: Icons.cloud_off_outlined,
                 title: 'Could not load requests',
                 message: ApiErrorHandler.getErrorMessage(error),
@@ -190,15 +192,17 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
                 final lodgingReview = page['lodging_review'];
                 if (widget.lodgingId != null && lodgingReview is! Map) {
                   return MarketplaceStatusView(
+                    tone: FeedbackTone.error,
                     icon: Icons.hotel_outlined,
                     title: 'Lodging review unavailable',
                     message:
-                        'Refresh to load the host and this lodging’s evidence. The backend must support lodging reviews.',
+                        'Could not load this lodging’s review details. Refresh and try again.',
                     onRetry: () => ref.invalidate(adminReviewProvider(query)),
                   );
                 }
                 if (widget.propertyId != null && ownerReview is! Map) {
                   return MarketplaceStatusView(
+                    tone: FeedbackTone.error,
                     icon: Icons.person_search_outlined,
                     title: 'Owner information unavailable',
                     message:
@@ -426,9 +430,9 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
           );
       if (!mounted) return;
       ref.invalidate(adminReviewProvider);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Decision saved.')));
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.success(content: const Text('Decision saved.')),
+      );
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -643,11 +647,7 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
                 ],
               ),
             ],
-            if (_error != null)
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+            if (_error != null) AppNotice.error(message: _error!),
           ],
         ),
       ),

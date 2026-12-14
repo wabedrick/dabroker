@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
@@ -41,7 +42,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
     setState(() => _isLoading = true);
 
-    final success = await ref.read(authStateProvider.notifier).resetPassword(
+    final success = await ref
+        .read(authStateProvider.notifier)
+        .resetPassword(
           identifier: widget.identifier,
           otp: widget.otp,
           password: _passwordController.text,
@@ -53,20 +56,20 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     setState(() => _isLoading = false);
 
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Password reset successfully! You can now log in.'),
-          backgroundColor: Theme.of(context).colorScheme.primary,
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.success(
+          content: const Text("Password updated. You can now sign in."),
         ),
       );
       // Navigate back to login screen, clearing the stack
       Navigator.of(context).popUntil((route) => route.isFirst);
     } else {
       final error = ref.read(authStateProvider).error;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error ?? 'Failed to reset password'),
-          backgroundColor: Theme.of(context).colorScheme.error,
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.error(
+          content: Text(
+            error ?? "Could not update the password. Please try again.",
+          ),
         ),
       );
     }

@@ -127,7 +127,7 @@ void main() {
         password: 'SuperSecure#123',
         passwordConfirmation: 'SuperSecure#123',
       ),
-      throwsA('The email has already been taken.'),
+      throwsA('This email is already registered. Sign in or reset your password.'),
     );
 
     expect(sentBody?['email'], 'taken@example.com');
@@ -173,7 +173,7 @@ void main() {
         password: 'SuperSecure#123',
         passwordConfirmation: 'SuperSecure#123',
       ),
-      throwsA('Server Error'),
+      throwsA('The server is temporarily unavailable. Please try again shortly.'),
     );
   });
 

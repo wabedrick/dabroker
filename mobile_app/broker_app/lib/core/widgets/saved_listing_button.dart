@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/app_providers.dart';
@@ -98,19 +99,21 @@ class SavedListingButton extends ConsumerWidget {
                       ref.read(authStateProvider).user?.id != userId) {
                     return;
                   }
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
+                  ScaffoldMessenger.of(context).showAppSnackBar(
+                    AppSnackBar.success(
                       content: Text(
-                        result ? 'Listing saved' : 'Listing removed from saved',
+                        result
+                            ? "Listing saved."
+                            : "Listing removed from saved listings.",
                       ),
                     ),
                   );
                 } catch (_) {
                   if (context.mounted &&
                       ref.read(authStateProvider).user?.id == userId) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
+                    ScaffoldMessenger.of(context).showAppSnackBar(
+                      AppSnackBar.error(
+                        content: const Text(
                           'Could not update saved listings. Please retry.',
                         ),
                       ),

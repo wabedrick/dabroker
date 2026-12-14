@@ -1,3 +1,5 @@
+import 'package:broker_app/core/utils/api_error_handler.dart';
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -45,9 +47,9 @@ class _HostLodgingRoomListScreenState
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed to load rooms: $e')));
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
+        );
       }
     }
   }
@@ -82,9 +84,9 @@ class _HostLodgingRoomListScreenState
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed to delete room: $e')));
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
+        );
       }
     }
   }
@@ -379,16 +381,20 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
         widget.onSaved();
       } else if (mounted) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Failed to save room')));
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.error(
+            content: const Text(
+              "Could not save the room. Your changes are still here.",
+            ),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error saving room: $e')));
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
+        );
       }
     }
   }

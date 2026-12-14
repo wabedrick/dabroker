@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/widgets/browse_controls.dart';
 import 'package:broker_app/core/widgets/browse_location_button.dart';
@@ -580,43 +581,7 @@ class _InlineError extends StatelessWidget {
   final String message;
 
   @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isNetworkError =
-        message.toLowerCase().contains('internet') ||
-        message.toLowerCase().contains('connection') ||
-        message.toLowerCase().contains('offline') ||
-        message.toLowerCase().contains('timeout');
-
-    final icon = isNetworkError
-        ? Icons.wifi_off_rounded
-        : Icons.error_outline_rounded;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colorScheme.errorContainer.withAlpha(80),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colorScheme.errorContainer),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: colorScheme.error),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              message,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onErrorContainer,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppNotice.error(message: message);
 }
 
 class _NotificationAction extends ConsumerWidget {

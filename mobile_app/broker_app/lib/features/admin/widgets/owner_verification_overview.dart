@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -257,8 +258,10 @@ class OwnerVerificationOverview extends StatelessWidget {
                           ),
                         );
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Next steps copied')),
+                          ScaffoldMessenger.of(context).showAppSnackBar(
+                            AppSnackBar.success(
+                              content: const Text("Next steps copied."),
+                            ),
                           );
                         }
                       },

@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/features/properties/providers/property_list_provider.dart';
@@ -106,9 +107,9 @@ class _PropertyBoostScreenState extends ConsumerState<PropertyBoostScreen> {
       time.minute,
     );
     if (selected.isBefore(now) || selected.isAfter(last)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.warning(
+          content: const Text(
             'Choose a future time within your plan period and this month’s allowance.',
           ),
         ),
@@ -144,15 +145,19 @@ class _PropertyBoostScreenState extends ConsumerState<PropertyBoostScreen> {
         _catalog = _loadCatalog();
       });
       refreshCachedPropertyResults(ref);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Included boost reserved. No payment was charged.'),
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.success(
+          content: const Text(
+            'Included boost reserved. No payment was charged.',
+          ),
         ),
       );
     } on DioException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(ApiErrorHandler.getErrorMessage(error))),
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.error(
+          content: Text(ApiErrorHandler.getErrorMessage(error)),
+        ),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -304,11 +309,12 @@ class _PropertyBoostScreenState extends ConsumerState<PropertyBoostScreen> {
                   return const LinearProgressIndicator();
                 }
                 if (snapshot.hasError) {
-                  return TextButton(
-                    onPressed: () => setState(() {
+                  return AppNotice.error(
+                    message: "Could not load promotions.",
+                    actionLabel: 'Retry',
+                    onAction: () => setState(() {
                       _history = _load();
                     }),
-                    child: const Text('Could not load promotions. Retry'),
                   );
                 }
                 final items = snapshot.data ?? [];

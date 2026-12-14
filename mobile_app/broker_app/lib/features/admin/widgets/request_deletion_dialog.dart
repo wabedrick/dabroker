@@ -1,14 +1,11 @@
-import 'package:dio/dio.dart';
+import 'package:broker_app/core/widgets/app_feedback.dart';
+import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/admin_dashboard_provider.dart';
 
 String adminError(Object error) {
-  if (error is DioException && error.response?.data is Map) {
-    return error.response!.data['message']?.toString() ??
-        'The request could not be completed.';
-  }
-  return 'The request could not be completed. Please retry.';
+  return ApiErrorHandler.getErrorMessage(error);
 }
 
 Future<void> requestAdminDeletion(
@@ -23,9 +20,11 @@ Future<void> requestAdminDeletion(
     builder: (_) => _DeletionDialog(kind: kind, targetKey: key, label: label),
   );
   if (sent == true && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Deletion requested. Awaiting super-admin approval.'),
+    ScaffoldMessenger.of(context).showAppSnackBar(
+      AppSnackBar.success(
+        content: const Text(
+          'Deletion requested. Awaiting super-admin approval.',
+        ),
       ),
     );
   }
@@ -79,11 +78,7 @@ class _DeletionDialogState extends ConsumerState<_DeletionDialog> {
               ),
               onChanged: (_) => setState(() {}),
             ),
-            if (_error != null)
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+            if (_error != null) AppNotice.error(message: _error!),
           ],
         ),
       ),

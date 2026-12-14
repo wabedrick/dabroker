@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/inquiries/providers/conversation_provider.dart';
 import 'package:broker_app/features/inquiries/widgets/site_visit_card.dart';
@@ -229,8 +230,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     if (state.deliveryUnconfirmed)
                       const Padding(
                         padding: EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          'Delivery not confirmed. Your draft is kept. Refresh and check before retrying.',
+                        child: AppNotice.warning(
+                          message:
+                              'Delivery not confirmed. Your draft is kept. Refresh and check before retrying.',
                         ),
                       ),
                     Row(

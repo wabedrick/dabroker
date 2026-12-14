@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
@@ -40,10 +41,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     setState(() => _isLoading = false);
 
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Verification code sent to your email!'),
-          backgroundColor: Theme.of(context).colorScheme.primary,
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.success(
+          content: const Text(
+            "If an account uses this email, you’ll receive a password reset code.",
+          ),
         ),
       );
       Navigator.push(
@@ -57,10 +59,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       );
     } else {
       final error = ref.read(authStateProvider).error;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error ?? 'Failed to send email'),
-          backgroundColor: Theme.of(context).colorScheme.error,
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.error(
+          content: Text(error ?? "Could not send the email. Please try again."),
         ),
       );
     }

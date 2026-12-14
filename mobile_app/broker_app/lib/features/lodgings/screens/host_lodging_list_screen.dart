@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
@@ -89,9 +90,9 @@ class _HostLodgingCard extends ConsumerWidget {
               }
             } catch (_) {
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
+                ScaffoldMessenger.of(context).showAppSnackBar(
+                  AppSnackBar.error(
+                    content: const Text(
                       'Could not change availability. Please retry.',
                     ),
                   ),

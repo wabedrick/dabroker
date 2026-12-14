@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
 import 'package:flutter/material.dart';
@@ -48,10 +49,11 @@ class _EmailVerificationScreenState
     if (ref.read(authStateProvider).isLoading || _isResending) return;
     ScaffoldMessenger.of(context).clearSnackBars();
     if (_verificationCode.length != 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Please enter the complete 6-digit email code'),
-          backgroundColor: Theme.of(context).colorScheme.error,
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.warning(
+          content: const Text(
+            "Enter the complete 6-digit code from your email.",
+          ),
         ),
       );
       return;
@@ -86,18 +88,18 @@ class _EmailVerificationScreenState
         (route) => false,
       );
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Email verified! Please sign in.'),
-          backgroundColor: Theme.of(context).colorScheme.primary,
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.success(
+          content: const Text("Email verified. You can now sign in."),
         ),
       );
     } else {
       final error = ref.read(authStateProvider).error;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error ?? 'Verification failed'),
-          backgroundColor: Theme.of(context).colorScheme.error,
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.error(
+          content: Text(
+            error ?? "Could not verify the code. Check it and try again.",
+          ),
         ),
       );
     }
@@ -125,18 +127,18 @@ class _EmailVerificationScreenState
         controller.clear();
       }
       _focusNodes.first.requestFocus();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.success(
           content: const Text('A new code has been sent to your email.'),
-          backgroundColor: Theme.of(context).colorScheme.primary,
         ),
       );
     } else {
       final error = ref.read(authStateProvider).error;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error ?? 'Unable to resend email'),
-          backgroundColor: Theme.of(context).colorScheme.error,
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.error(
+          content: Text(
+            error ?? "Could not resend the email. Please try again.",
+          ),
         ),
       );
     }

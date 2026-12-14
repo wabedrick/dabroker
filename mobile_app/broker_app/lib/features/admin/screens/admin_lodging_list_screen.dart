@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
@@ -214,9 +215,9 @@ class _LodgingCard extends ConsumerWidget {
     if (context.mounted &&
         ref.read(authStateProvider).user?.id == actor &&
         accepted) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(reject ? 'Lodging rejected' : 'Lodging approved'),
+      messenger.showAppSnackBar(
+        AppSnackBar.success(
+          content: Text(reject ? "Lodging rejected." : "Lodging approved."),
         ),
       );
     }

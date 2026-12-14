@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -281,11 +282,9 @@ class SiteVisitCard extends StatelessWidget {
                                   'Site Visit: ${data.propertyTitle} on ${data.dateString} (${data.timeSlot})',
                             ),
                           );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Site visit details copied to clipboard',
-                              ),
+                          ScaffoldMessenger.of(context).showAppSnackBar(
+                            AppSnackBar.success(
+                              content: const Text("Viewing details copied."),
                               duration: Duration(seconds: 2),
                             ),
                           );

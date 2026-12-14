@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/widgets/saved_listing_button.dart';
 import 'package:broker_app/data/models/property.dart';
@@ -87,9 +88,10 @@ class _SavedListingsState extends ConsumerState<SavedListingsScreen> {
               }
               if (snapshot.hasError) {
                 return Center(
-                  child: TextButton(
-                    onPressed: _refresh,
-                    child: const Text('Could not load saved listings. Retry'),
+                  child: AppNotice.error(
+                    message: "Could not load saved listings.",
+                    actionLabel: 'Retry',
+                    onAction: _refresh,
                   ),
                 );
               }

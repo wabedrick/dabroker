@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/features/bookings/models/booking_presentation.dart';
 import 'package:broker_app/core/utils/status_badge.dart';
 import 'package:broker_app/core/widgets/booking_timeline.dart';
@@ -83,9 +84,9 @@ class BookingDetailScreen extends ConsumerWidget {
                         if (!opened) throw StateError('Email app unavailable');
                       } catch (_) {
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
+                          ScaffoldMessenger.of(context).showAppSnackBar(
+                            AppSnackBar.warning(
+                              content: const Text(
                                 'Could not open an email app. Please use Chat in App.',
                               ),
                             ),

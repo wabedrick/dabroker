@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 
 /// Keeps text edits outside the wizard's rebuild scope while protecting drafts.
@@ -28,9 +29,9 @@ class _ListingDraftGuardState extends State<ListingDraftGuard> {
   Future<void> _back() async {
     if (_asking) return;
     if (widget.isSaving) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please wait for your listing to finish saving.'),
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.info(
+          content: const Text('Please wait for your listing to finish saving.'),
         ),
       );
       return;

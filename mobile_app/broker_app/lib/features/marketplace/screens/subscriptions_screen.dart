@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/features/properties/providers/property_list_provider.dart';
 import 'package:dio/dio.dart';
@@ -122,8 +123,8 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
     } on DioException catch (error) {
       if (!mounted) return;
       final data = error.response?.data;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.error(
           content: Text(
             data is Map && data['message'] is String
                 ? data['message'] as String
@@ -347,9 +348,10 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
         }
         if (snapshot.hasError) {
           return Center(
-            child: TextButton(
-              onPressed: () => _reload(),
-              child: const Text('Could not load subscriptions. Retry'),
+            child: AppNotice.error(
+              message: "Could not load subscriptions.",
+              actionLabel: 'Retry',
+              onAction: () => _reload(),
             ),
           );
         }

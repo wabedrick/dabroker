@@ -1,3 +1,5 @@
+import 'package:broker_app/core/utils/api_error_handler.dart';
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import '../widgets/admin_access_denied.dart';
 import 'package:broker_app/data/models/user.dart';
@@ -101,7 +103,17 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
           if (state.isLoading && state.data == null)
             const Expanded(child: Center(child: CircularProgressIndicator()))
           else if (state.error != null)
-            Expanded(child: Center(child: Text('Error: ${state.error}')))
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: AppNotice.error(
+                  title: 'Could not load users',
+                  message: ApiErrorHandler.getErrorMessage(state.error),
+                  actionLabel: 'Retry',
+                  onAction: () => notifier.loadUsers(),
+                ),
+              ),
+            )
           else if (state.data?.data.isEmpty ?? true)
             Expanded(
               child: Center(
@@ -190,8 +202,10 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
                                 await notifier.promoteAdmin(user.id);
                               } catch (error) {
                                 if (context.mounted)
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(adminError(error))),
+                                  ScaffoldMessenger.of(context).showAppSnackBar(
+                                    AppSnackBar.error(
+                                      content: Text(adminError(error)),
+                                    ),
                                   );
                               }
                             }
@@ -359,8 +373,10 @@ class _EditRoleDialogState extends State<_EditRoleDialog> {
                     Navigator.pop(context);
                   } catch (e) {
                     if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Failed to update roles: $e')),
+                    ScaffoldMessenger.of(context).showAppSnackBar(
+                      AppSnackBar.error(
+                        content: Text(ApiErrorHandler.getErrorMessage(e)),
+                      ),
                     );
                     setState(() => _isLoading = false);
                   }

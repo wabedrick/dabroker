@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:dio/dio.dart';
@@ -293,9 +294,9 @@ class _AdminPropertyTile extends ConsumerWidget {
             .read(adminPropertiesProvider(status).notifier)
             .approve(property.id);
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Property approved')));
+          ScaffoldMessenger.of(context).showAppSnackBar(
+            AppSnackBar.success(content: const Text("Property approved.")),
+          );
         }
       } catch (e) {
         if (context.mounted) {
@@ -384,14 +385,16 @@ class _AdminPropertyTile extends ConsumerWidget {
             .read(adminPropertiesProvider(status).notifier)
             .reject(property.id, reasonController.text);
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Property rejected')));
+          ScaffoldMessenger.of(context).showAppSnackBar(
+            AppSnackBar.success(content: const Text("Property rejected.")),
+          );
         }
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(ApiErrorHandler.getErrorMessage(e))),
+          ScaffoldMessenger.of(context).showAppSnackBar(
+            AppSnackBar.error(
+              content: Text(ApiErrorHandler.getErrorMessage(e)),
+            ),
           );
         }
       }

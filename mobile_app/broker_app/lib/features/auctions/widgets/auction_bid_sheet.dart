@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -71,8 +72,8 @@ class _AuctionBidSheetState extends ConsumerState<AuctionBidSheet> {
     }
     if (success) {
       navigator.pop();
-      messenger.showSnackBar(
-        SnackBar(
+      messenger.showAppSnackBar(
+        AppSnackBar.success(
           content: Text(
             'Bid of ${auctionMoney(amount, widget.auction.currency)} accepted.',
           ),
@@ -81,7 +82,8 @@ class _AuctionBidSheetState extends ConsumerState<AuctionBidSheet> {
     } else {
       final result = ref.read(bidSubmissionProvider);
       setState(() {
-        if (result.minimumNextBid != null && result.minimumNextBid! > _minimum) {
+        if (result.minimumNextBid != null &&
+            result.minimumNextBid! > _minimum) {
           _minimum = result.minimumNextBid!;
         }
         _error = result.error ?? 'Could not place your bid. Please retry.';
@@ -151,10 +153,13 @@ class _AuctionBidSheetState extends ConsumerState<AuctionBidSheet> {
                     child: Text(outcome),
                   ),
                 if (result.deliveryUnconfirmed)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8),
-                    child: Text(
-                      'Refresh and check your bid status before submitting again.',
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: AppNotice.warning(
+                      message:
+                          _error ??
+                          result.error ??
+                          'Refresh and check your bid status before submitting again.',
                     ),
                   ),
                 if (current.currency.toUpperCase() !=
@@ -186,7 +191,7 @@ class _AuctionBidSheetState extends ConsumerState<AuctionBidSheet> {
                     labelText: 'Your bid (${widget.auction.currency})',
                     helperText:
                         'Commas for thousands are optional. Use up to two decimals.',
-                    errorText: _error,
+                    errorText: result.deliveryUnconfirmed ? null : _error,
                   ),
                   onChanged: (_) => setState(() => _error = null),
                 ),

@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -33,8 +34,8 @@ Future<Position?> requestMapLocation(
   final position = await notifier.getCurrentLocation();
   if (!context.mounted || position != null) return position;
   final failure = ref.read(locationProvider);
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
+  ScaffoldMessenger.of(context).showAppSnackBar(
+    AppSnackBar.warning(
       content: Text(failure.error ?? 'Could not get your location.'),
       action: failure.isServiceDisabled || failure.isPermissionPermanentlyDenied
           ? SnackBarAction(
@@ -72,8 +73,10 @@ Future<void> openMapLink(BuildContext context, WidgetRef ref, Uri uri) async {
     opened = false;
   }
   if (!context.mounted || opened) return;
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Could not open the map. Please try again.')),
+  ScaffoldMessenger.of(context).showAppSnackBar(
+    AppSnackBar.error(
+      content: const Text('Could not open the map. Please try again.'),
+    ),
   );
 }
 

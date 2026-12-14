@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:flutter/material.dart';
@@ -55,8 +56,10 @@ class InPersonOwnerReview extends StatelessWidget {
               );
               if (verified == true && context.mounted) {
                 onVerified();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Owner verified in person')),
+                ScaffoldMessenger.of(context).showAppSnackBar(
+                  AppSnackBar.success(
+                    content: const Text("Owner verified in person."),
+                  ),
                 );
               }
             },
@@ -154,11 +157,7 @@ class _InPersonDialogState extends ConsumerState<_InPersonDialog> {
                   ? null
                   : (value) => setState(() => _confirmed = value ?? false),
             ),
-            if (_error != null)
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+            if (_error != null) AppNotice.error(message: _error!),
           ],
         ),
       ),

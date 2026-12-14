@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -92,9 +93,10 @@ class _OwnerStatisticsState extends ConsumerState<OwnerStatisticsScreen> {
                   );
                 }
                 return Center(
-                  child: TextButton(
-                    onPressed: _refresh,
-                    child: const Text('Could not load statistics. Retry'),
+                  child: AppNotice.error(
+                    message: "Could not load statistics.",
+                    actionLabel: 'Retry',
+                    onAction: _refresh,
                   ),
                 );
               }

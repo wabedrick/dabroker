@@ -173,6 +173,30 @@ class AppTheme {
     );
   }
 
+  static SnackBarThemeData feedbackSnackBarTheme(
+    ColorScheme scheme, [
+    TextStyle? style,
+  ]) => SnackBarThemeData(
+    behavior: SnackBarBehavior.floating,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    backgroundColor: scheme.surfaceContainerHigh,
+    contentTextStyle: (style ?? const TextStyle(fontSize: 14)).copyWith(
+      color: scheme.onSurface,
+      height: 1.4,
+    ),
+    actionTextColor: scheme.brightness == Brightness.dark
+        ? const Color(0xFF9DE0C6)
+        : AppColors.brandPrimaryDark,
+    closeIconColor: scheme.onSurfaceVariant,
+    elevation: 2,
+  );
+
+  static DialogThemeData feedbackDialogTheme(ColorScheme scheme) =>
+      DialogThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      );
+
   static ColorScheme _scheme(Brightness brightness) {
     final base = ColorScheme.fromSeed(
       seedColor: AppColors.brandPrimary,
@@ -182,7 +206,12 @@ class AppTheme {
     return base.copyWith(
       primary: AppColors.brandPrimary,
       secondary: AppColors.brandSecondary,
-      error: AppColors.error,
+      error: brightness == Brightness.dark
+          ? const Color(0xFFFFB4AB)
+          : const Color(0xFFB3261E),
+      onError: brightness == Brightness.dark
+          ? const Color(0xFF690005)
+          : Colors.white,
     );
   }
 
@@ -333,16 +362,11 @@ class AppTheme {
       ),
 
       // SnackBar Theme
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        backgroundColor: colorScheme.inverseSurface,
-        contentTextStyle: _buildTextTheme(brightness: Brightness.light).bodyMedium?.copyWith(
-          color: colorScheme.onInverseSurface,
-        ),
-        actionTextColor: colorScheme.inversePrimary,
-        elevation: 6,
+      snackBarTheme: feedbackSnackBarTheme(
+        colorScheme,
+        _buildTextTheme(brightness: Brightness.light).bodyMedium,
       ),
+      dialogTheme: feedbackDialogTheme(colorScheme),
     );
   }
 
@@ -419,16 +443,11 @@ class AppTheme {
       ),
 
       // SnackBar Theme
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        backgroundColor: colorScheme.inverseSurface,
-        contentTextStyle: _buildTextTheme(brightness: Brightness.dark).bodyMedium?.copyWith(
-          color: colorScheme.onInverseSurface,
-        ),
-        actionTextColor: colorScheme.inversePrimary,
-        elevation: 6,
+      snackBarTheme: feedbackSnackBarTheme(
+        colorScheme,
+        _buildTextTheme(brightness: Brightness.dark).bodyMedium,
       ),
+      dialogTheme: feedbackDialogTheme(colorScheme),
     );
   }
 }

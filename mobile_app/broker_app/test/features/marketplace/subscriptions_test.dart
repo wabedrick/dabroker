@@ -274,7 +274,8 @@ void main() {
       await _pump(tester, client);
       expect(find.text('Free Owner'), findsNothing);
       fail = false;
-      await tester.tap(find.text('Could not load subscriptions. Retry'));
+      expect(find.text('Could not load subscriptions.'), findsOneWidget);
+      await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(find.text('Free Owner'), findsOneWidget);
     },

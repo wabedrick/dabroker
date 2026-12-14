@@ -387,7 +387,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.textContaining('DioException'), findsNothing);
-        expect(find.text('Property approved'), findsNothing);
+        expect(find.text("Property approved."), findsNothing);
         await tapVisible(tester, find.text('Review owner verification'));
         expect(find.byType(AdminReviewScreen), findsOneWidget);
         expect(find.text('Demo property owner'), findsOneWidget);
@@ -440,7 +440,7 @@ void main() {
         expect(find.text('Demo property owner'), findsOneWidget);
         expect(find.text(target.email!), findsOneWidget);
         await tapVisible(tester, find.text('Copy next steps'));
-        expect(find.text('Next steps copied'), findsOneWidget);
+        expect(find.text("Next steps copied."), findsOneWidget);
         expect(copiedText, contains('Profile → My owner verification'));
         expect(find.text('Identity documents not submitted'), findsOneWidget);
         expect(find.text('Approve owner'), findsNothing);
@@ -609,7 +609,7 @@ void main() {
     await open(tester, const AdminPropertyListScreen(), superAdmin: true);
     await tapVisible(tester, find.byTooltip('Approve property').first);
     await tapVisible(tester, find.widgetWithText(TextButton, 'Approve'));
-    expect(find.text('Property approved'), findsOneWidget);
+    expect(find.text("Property approved."), findsOneWidget);
     expect(find.text('Property could not be approved'), findsNothing);
     expect(find.text('Demo property'), findsNothing);
     expect(

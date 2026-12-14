@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:broker_app/data/models/user.dart';
@@ -19,7 +20,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late TextEditingController _emailController;
   late TextEditingController _phoneController;
   late TextEditingController _bioController;
-  
+
   bool _isLoading = false;
 
   bool get _canEditEmail => widget.user.roles.contains('super_admin');
@@ -51,7 +52,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    
+
     setState(() {
       _isLoading = true;
     });
@@ -72,16 +73,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       });
 
       if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile updated successfully!')),
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.success(content: const Text("Profile updated.")),
         );
         Navigator.pop(context);
       } else {
         final error = ref.read(authStateProvider).error;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(error ?? 'Failed to update profile.'),
-            backgroundColor: Theme.of(context).colorScheme.error,
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.error(
+            content: Text(
+              error ?? "Could not update your profile. Please try again.",
+            ),
           ),
         );
       }
@@ -93,9 +95,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Edit Profile'),
-      ),
+      appBar: AppBar(title: const Text('Edit Profile')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
@@ -121,7 +121,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 32),
-                    
+
                     TextFormField(
                       controller: _nameController,
                       decoration: const InputDecoration(
@@ -136,7 +136,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       },
                     ),
                     const SizedBox(height: 24),
-                    
+
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
@@ -177,7 +177,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       },
                     ),
                     const SizedBox(height: 24),
-                    
+
                     TextFormField(
                       controller: _bioController,
                       maxLines: 4,
@@ -198,7 +198,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       ),
                       child: const Text(
                         'Save Changes',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],

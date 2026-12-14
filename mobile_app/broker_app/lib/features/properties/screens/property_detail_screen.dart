@@ -1,3 +1,5 @@
+import 'package:broker_app/core/utils/api_error_handler.dart';
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/maps/listing_location_map.dart';
 import 'package:broker_app/core/maps/map_support.dart';
 import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
@@ -64,9 +66,9 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     bool signedIn,
   ) async {
     if (!signedIn) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Sign in to submit a free property report.'),
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.info(
+          content: const Text('Sign in to submit a free property report.'),
         ),
       );
       return;
@@ -96,14 +98,14 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
           .dio
           .post('/properties/$propertyId/reports', data: {'reason': reason});
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Report received for review.')),
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.success(content: const Text('Report received for review.')),
       );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not submit the report. Please retry.'),
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.error(
+          content: const Text('Could not submit the report. Please retry.'),
         ),
       );
     }
@@ -641,9 +643,9 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
 
     final authState = ref.read(authStateProvider);
     if (!authState.isAuthenticated) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Sign in to save favorites'),
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.info(
+          content: const Text("Sign in to save this listing."),
           action: SnackBarAction(
             label: 'Sign in',
             onPressed: () {
@@ -673,16 +675,20 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
           .toggle(property.isFavorited == true);
       if (!mounted) return;
       _property = (_property ?? property).copyWith(isFavorited: saved);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(saved ? 'Listing saved' : 'Listing removed from saved'),
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.success(
+          content: Text(
+            saved ? "Listing saved." : "Listing removed from saved listings.",
+          ),
         ),
       );
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not update saved listings. Please retry.'),
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.error(
+            content: const Text(
+              'Could not update saved listings. Please retry.',
+            ),
           ),
         );
       }
@@ -752,15 +758,14 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
           .contactOwner(propertyId: property.id, message: message.trim());
 
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Inquiry sent to owner')));
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.success(content: const Text("Message sent to the owner.")),
+      );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.toString()),
-          backgroundColor: Theme.of(context).colorScheme.error,
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.error(
+          content: Text(ApiErrorHandler.getErrorMessage(error)),
         ),
       );
     } finally {
@@ -778,9 +783,9 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
 
     final authState = ref.read(authStateProvider);
     if (!authState.isAuthenticated) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Please sign in to schedule an on-site visit'),
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.info(
+          content: const Text("Sign in to request a viewing."),
           action: SnackBarAction(
             label: 'Sign in',
             onPressed: () {
@@ -835,17 +840,16 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
             .read(propertyRepositoryProvider)
             .contactOwner(propertyId: property.id, message: message);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Viewing request sent to the owner.')),
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.success(
+            content: const Text('Viewing request sent to the owner.'),
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString()),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
         );
       }
     } finally {
@@ -880,17 +884,17 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Unable to open WhatsApp on this device.'),
+          ScaffoldMessenger.of(context).showAppSnackBar(
+            AppSnackBar.warning(
+              content: const Text('Unable to open WhatsApp on this device.'),
             ),
           );
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not launch WhatsApp: $e')),
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
         );
       }
     }
@@ -913,8 +917,8 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.success(
             content: Text(
               value
                   ? 'Property is now available'
@@ -925,8 +929,8 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update availability: $e')),
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
         );
       }
     }
@@ -970,13 +974,13 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
             .deleteProperty(propertyId);
         if (!mounted) return;
         navigator.pop(); // Return to list
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Property deleted successfully')),
+        messenger.showAppSnackBar(
+          AppSnackBar.success(content: const Text("Property deleted.")),
         );
       } catch (e) {
         if (!mounted) return;
-        messenger.showSnackBar(
-          SnackBar(content: Text('Failed to delete property: $e')),
+        messenger.showAppSnackBar(
+          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
         );
       }
     }

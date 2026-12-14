@@ -1,3 +1,5 @@
+import 'package:broker_app/core/utils/api_error_handler.dart';
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/models/listing_photo_draft.dart';
 import 'package:broker_app/core/widgets/listing_photo_editor.dart';
 import 'package:broker_app/core/widgets/listing_wizard_widgets.dart';
@@ -133,9 +135,9 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.error(
+            content: const Text(
               'Could not open your photos. Check photo access and try again.',
             ),
           ),
@@ -302,8 +304,10 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
         _formKeys[invalidStep].currentState?.validate();
         revealListingError(_formKeys[invalidStep]);
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please complete the required details.')),
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.warning(
+          content: const Text('Please complete the required details.'),
+        ),
       );
       return;
     }
@@ -342,22 +346,20 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
 
       if (mounted && success) {
         _saved = true;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.success(
             content: Text(
-              widget.lodging != null
-                  ? 'Lodging updated successfully'
-                  : 'Lodging created successfully',
+              widget.lodging != null ? "Lodging updated." : "Lodging added.",
             ),
           ),
         );
         Navigator.pop(context);
       } else if (mounted) {
         final error = ref.read(lodgingManagementProvider).error;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.error(
             content: Text(
-              'Could not save this lodging. ${error ?? 'Please try again.'} Your changes are still here.',
+              'Could not save this lodging. ${ApiErrorHandler.getErrorMessage(error)} Your changes are still here.',
             ),
           ),
         );

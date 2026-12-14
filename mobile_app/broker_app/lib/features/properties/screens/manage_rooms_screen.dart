@@ -1,3 +1,5 @@
+import 'package:broker_app/core/utils/api_error_handler.dart';
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -39,8 +41,8 @@ class _ManageRoomsScreenState extends ConsumerState<ManageRoomsScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load rooms: $e')),
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
         );
       }
     }
@@ -76,8 +78,8 @@ class _ManageRoomsScreenState extends ConsumerState<ManageRoomsScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to delete room: $e')),
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
         );
       }
     }
@@ -97,40 +99,39 @@ class _ManageRoomsScreenState extends ConsumerState<ManageRoomsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Manage Rooms - ${widget.property.title}'),
-      ),
+      appBar: AppBar(title: Text('Manage Rooms - ${widget.property.title}')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _rooms.isEmpty
-              ? const Center(child: Text('No rooms added yet.'))
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _rooms.length,
-                  itemBuilder: (context, index) {
-                    final room = _rooms[index];
-                    return Card(
-                      child: ListTile(
-                        title: Text(room.name),
-                        subtitle: Text(
-                            '${formatMoney(room.price, room.currency)} ${room.isAvailable ? "(Available)" : "(Occupied)"}'),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.edit),
-                              onPressed: () => _showRoomDialog(room: room),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.delete, color: Colors.red),
-                              onPressed: () => _deleteRoom(room),
-                            ),
-                          ],
+          ? const Center(child: Text('No rooms added yet.'))
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _rooms.length,
+              itemBuilder: (context, index) {
+                final room = _rooms[index];
+                return Card(
+                  child: ListTile(
+                    title: Text(room.name),
+                    subtitle: Text(
+                      '${formatMoney(room.price, room.currency)} ${room.isAvailable ? "(Available)" : "(Occupied)"}',
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.edit),
+                          onPressed: () => _showRoomDialog(room: room),
                         ),
-                      ),
-                    );
-                  },
-                ),
+                        IconButton(
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                          onPressed: () => _deleteRoom(room),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showRoomDialog(),
         child: const Icon(Icons.add),
@@ -144,11 +145,7 @@ class _RoomDialog extends ConsumerStatefulWidget {
   final Room? room;
   final VoidCallback onSaved;
 
-  const _RoomDialog({
-    required this.property,
-    this.room,
-    required this.onSaved,
-  });
+  const _RoomDialog({required this.property, this.room, required this.onSaved});
 
   @override
   ConsumerState<_RoomDialog> createState() => _RoomDialogState();
@@ -167,10 +164,15 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.room?.name);
-    _priceController = TextEditingController(text: widget.room?.price.toString());
-    _descriptionController = TextEditingController(text: widget.room?.description);
+    _priceController = TextEditingController(
+      text: widget.room?.price.toString(),
+    );
+    _descriptionController = TextEditingController(
+      text: widget.room?.description,
+    );
     _featuresController = TextEditingController(
-        text: widget.room?.features.join(', ') ?? '');
+      text: widget.room?.features.join(', ') ?? '',
+    );
     _isAvailable = widget.room?.isAvailable ?? true;
   }
 
@@ -189,7 +191,7 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
     setState(() => _isSaving = true);
     try {
       final repository = ref.read(propertyRepositoryProvider);
-      
+
       final features = _featuresController.text
           .split(',')
           .map((e) => e.trim())
@@ -218,8 +220,8 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
     } catch (e) {
       if (mounted) {
         setState(() => _isSaving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save room: $e')),
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
         );
       }
     }
@@ -244,7 +246,8 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
               TextFormField(
                 controller: _priceController,
                 decoration: InputDecoration(
-                    labelText: 'Price (${widget.property.currency}) *'),
+                  labelText: 'Price (${widget.property.currency}) *',
+                ),
                 keyboardType: TextInputType.number,
                 validator: (v) {
                   if (v?.isEmpty == true) return 'Required';
@@ -256,8 +259,9 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
               TextFormField(
                 controller: _featuresController,
                 decoration: const InputDecoration(
-                    labelText: 'Features (comma separated)',
-                    helperText: 'e.g. WiFi, Air Conditioning, Balcony'),
+                  labelText: 'Features (comma separated)',
+                  helperText: 'e.g. WiFi, Air Conditioning, Balcony',
+                ),
               ),
               const SizedBox(height: 16),
               TextFormField(
@@ -284,7 +288,11 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
         FilledButton(
           onPressed: _isSaving ? null : _save,
           child: _isSaving
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : const Text('Save'),
         ),
       ],

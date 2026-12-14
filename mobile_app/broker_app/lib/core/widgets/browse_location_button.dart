@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -75,8 +76,8 @@ class _BrowseLocationButtonState extends ConsumerState<BrowseLocationButton> {
               if (failure.error == null) return;
               final messenger = ScaffoldMessenger.of(context);
               messenger.hideCurrentSnackBar();
-              messenger.showSnackBar(
-                SnackBar(
+              messenger.showAppSnackBar(
+                AppSnackBar.warning(
                   content: Text(failure.error!),
                   action:
                       failure.isServiceDisabled ||
@@ -86,9 +87,9 @@ class _BrowseLocationButtonState extends ConsumerState<BrowseLocationButton> {
                           onPressed: () async {
                             final opened = await notifier.openSettings();
                             if (!context.mounted || opened) return;
-                            messenger.showSnackBar(
-                              const SnackBar(
-                                content: Text(
+                            messenger.showAppSnackBar(
+                              AppSnackBar.error(
+                                content: const Text(
                                   'Could not open Settings. Open your device settings to allow location.',
                                 ),
                               ),

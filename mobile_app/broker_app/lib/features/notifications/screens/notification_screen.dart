@@ -1,3 +1,5 @@
+import 'package:broker_app/core/utils/api_error_handler.dart';
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/widgets/marketplace_status_view.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
 import 'package:broker_app/data/models/booking.dart';
@@ -259,8 +261,10 @@ class _NotificationTile extends ConsumerWidget {
                 ),
               );
             } catch (e) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Could not open booking details: $e')),
+              ScaffoldMessenger.of(context).showAppSnackBar(
+                AppSnackBar.error(
+                  content: Text(ApiErrorHandler.getErrorMessage(e)),
+                ),
               );
             }
           } else if (item.category == NotificationCategory.inquiries &&
@@ -277,8 +281,10 @@ class _NotificationTile extends ConsumerWidget {
                 );
               }
             } catch (e) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Could not open chat: $e')),
+              ScaffoldMessenger.of(context).showAppSnackBar(
+                AppSnackBar.error(
+                  content: Text(ApiErrorHandler.getErrorMessage(e)),
+                ),
               );
             }
           } else if (item.category == NotificationCategory.favorites &&
@@ -307,8 +313,10 @@ class _NotificationTile extends ConsumerWidget {
                 ),
               );
             } catch (e) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Could not open property: $e')),
+              ScaffoldMessenger.of(context).showAppSnackBar(
+                AppSnackBar.error(
+                  content: Text(ApiErrorHandler.getErrorMessage(e)),
+                ),
               );
             }
           }
@@ -377,16 +385,20 @@ class _NotificationTile extends ConsumerWidget {
                                 .read(notificationListProvider.notifier)
                                 .rejectBooking(bookingId);
                             if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Booking rejected'),
+                              ScaffoldMessenger.of(context).showAppSnackBar(
+                                AppSnackBar.success(
+                                  content: const Text("Booking rejected."),
                                 ),
                               );
                             }
                           } catch (e) {
                             if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Error: $e')),
+                              ScaffoldMessenger.of(context).showAppSnackBar(
+                                AppSnackBar.error(
+                                  content: Text(
+                                    ApiErrorHandler.getErrorMessage(e),
+                                  ),
+                                ),
                               );
                             }
                           }
@@ -412,16 +424,20 @@ class _NotificationTile extends ConsumerWidget {
                                 .read(notificationListProvider.notifier)
                                 .approveBooking(bookingId);
                             if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Booking approved'),
+                              ScaffoldMessenger.of(context).showAppSnackBar(
+                                AppSnackBar.success(
+                                  content: const Text("Booking approved."),
                                 ),
                               );
                             }
                           } catch (e) {
                             if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Error: $e')),
+                              ScaffoldMessenger.of(context).showAppSnackBar(
+                                AppSnackBar.error(
+                                  content: Text(
+                                    ApiErrorHandler.getErrorMessage(e),
+                                  ),
+                                ),
                               );
                             }
                           }
@@ -468,6 +484,7 @@ class _ErrorState extends ConsumerWidget {
   final NotificationCategory category;
   @override
   Widget build(BuildContext context, WidgetRef ref) => MarketplaceStatusView(
+    tone: FeedbackTone.error,
     icon: Icons.cloud_off_outlined,
     title: 'Could not load ${category.label.toLowerCase()}',
     message: 'Check your connection and try again.',

@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,8 +65,8 @@ class _MarketplaceCatalogScreenState
     } on DioException catch (error) {
       if (!mounted) return;
       final data = error.response?.data;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.error(
           content: Text(
             data is Map && data['message'] is String
                 ? data['message'] as String
@@ -101,8 +102,8 @@ class _MarketplaceCatalogScreenState
     } on DioException catch (error) {
       if (!mounted) return;
       final data = error.response?.data;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.error(
           content: Text(
             data is Map && data['message'] is String
                 ? data['message'] as String
@@ -222,11 +223,12 @@ class _MarketplaceCatalogScreenState
           }
           if (snapshot.hasError || !snapshot.hasData) {
             return Center(
-              child: TextButton(
-                onPressed: () => setState(() {
+              child: AppNotice.error(
+                message: "Could not load offers.",
+                actionLabel: 'Retry',
+                onAction: () => setState(() {
                   _catalog = _load();
                 }),
-                child: const Text('Could not load offers. Retry'),
               ),
             );
           }
