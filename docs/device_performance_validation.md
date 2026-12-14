@@ -8,7 +8,7 @@ Samsung SM-A107F (Galaxy A10s), Android 10, ARMv7, 720 × 1520 physical pixels, 
 
 Each scenario records mount, a two-second settling period, the documented interaction and a one-second finishing period. Flutter `FrameTiming` records UI build and raster phases separately. Values are p95 milliseconds; a budget miss is a frame where either phase exceeds 16.667 ms. These are sampled workloads, not a universal frame-rate guarantee. Decoded image cache is a cumulative end-of-scenario snapshot, not peak process memory or proof about leaks. Warm caches, shaders and scenario order affect comparisons.
 
-The baseline APK was built from application commit `7042169` plus the isolated harness, before the rendering changes in this task. APK SHA-256: `F2E811DB22EB16380C2890F821DF357EF91D2A7D5AA8B94F770D445322899480`. Two auxiliary baseline requests (promoted listings and notification counters) had no fixture response; those returned no content and were supplied explicitly in the final harness. Do not treat browse differences as a controlled before/after optimization comparison.
+The baseline APK was built from application commit `bbfd0d9` (including the existing Land tab) plus the isolated harness, before the rendering changes in this task. APK SHA-256: `F2E811DB22EB16380C2890F821DF357EF91D2A7D5AA8B94F770D445322899480`. Two auxiliary baseline requests (promoted listings and notification counters) had no fixture response; those returned no content and were supplied explicitly in the final harness. Do not treat browse differences as a controlled before/after optimization comparison.
 
 ## Coverage
 
