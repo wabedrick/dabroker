@@ -20,6 +20,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  late final _credentials = Listenable.merge([
+    _nameController,
+    _emailController,
+    _phoneController,
+    _passwordController,
+    _confirmPasswordController,
+  ]);
+  static final _emailFormat = RegExp(
+    r'^[^\s@]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$',
+  );
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   String _selectedRole = 'buyer';
@@ -50,9 +60,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (email.isEmpty) {
       return 'Please enter your email';
     }
-    if (!RegExp(
-          r'^[^\s@]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$',
-        ).hasMatch(email) ||
+    if (!_emailFormat.hasMatch(email) ||
         email.startsWith('.') ||
         email.contains('..') ||
         email.split('@').first.endsWith('.')) {
@@ -167,7 +175,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             padding: const EdgeInsets.all(AppSpacing.xl),
             child: Form(
               key: _formKey,
-              onChanged: () => setState(() {}),
               child: Opacity(
                 opacity: authState.isLoading ? 0.6 : 1.0,
                 child: IgnorePointer(
@@ -365,27 +372,30 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       // Register Button
                       SizedBox(
                         width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: authState.isLoading || !_isReady
-                              ? null
-                              : _handleRegister,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: colorScheme.primary,
-                            foregroundColor: colorScheme.onPrimary,
-                            disabledBackgroundColor: colorScheme.onSurface
-                                .withValues(alpha: 0.12),
-                            disabledForegroundColor: colorScheme.onSurface
-                                .withValues(alpha: 0.38),
+                        child: ListenableBuilder(
+                          listenable: _credentials,
+                          builder: (context, child) => ElevatedButton(
+                            onPressed: authState.isLoading || !_isReady
+                                ? null
+                                : _handleRegister,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: colorScheme.primary,
+                              foregroundColor: colorScheme.onPrimary,
+                              disabledBackgroundColor: colorScheme.onSurface
+                                  .withValues(alpha: 0.12),
+                              disabledForegroundColor: colorScheme.onSurface
+                                  .withValues(alpha: 0.38),
+                            ),
+                            child: authState.isLoading
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Create Account'),
                           ),
-                          child: authState.isLoading
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Text('Create Account'),
                         ),
                       ),
                       const SizedBox(height: 24),

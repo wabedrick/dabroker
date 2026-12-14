@@ -56,6 +56,22 @@ void main() {
     expect(background == primary, ready);
   }
 
+  for (final entry in <String, Widget>{
+    'Welcome Back': const LoginScreen(),
+    'Create Account': const RegisterScreen(),
+  }.entries) {
+    testWidgets('typing preserves the unrelated ${entry.key} heading', (
+      tester,
+    ) async {
+      await open(tester, entry.value);
+      final heading = find.text(entry.key).first;
+      final original = tester.widget<Text>(heading);
+      await enter(tester, 0, 'Profile tester');
+      expect(identical(original, tester.widget<Text>(heading)), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'registration highlights only for valid required fields and optional contact',
     (tester) async {

@@ -19,6 +19,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _identifierController = TextEditingController();
   final _passwordController = TextEditingController();
+  late final _credentials = Listenable.merge([
+    _identifierController,
+    _passwordController,
+  ]);
   bool _obscurePassword = true;
 
   bool get _isReady =>
@@ -82,7 +86,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             padding: const EdgeInsets.all(AppSpacing.xl),
             child: Form(
               key: _formKey,
-              onChanged: () => setState(() {}),
               child: Opacity(
                 opacity: authState.isLoading ? 0.6 : 1.0,
                 child: IgnorePointer(
@@ -184,27 +187,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       // Login Button
                       SizedBox(
                         width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: authState.isLoading || !_isReady
-                              ? null
-                              : _handleLogin,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: colorScheme.primary,
-                            foregroundColor: colorScheme.onPrimary,
-                            disabledBackgroundColor: colorScheme.onSurface
-                                .withValues(alpha: 0.12),
-                            disabledForegroundColor: colorScheme.onSurface
-                                .withValues(alpha: 0.38),
+                        child: ListenableBuilder(
+                          listenable: _credentials,
+                          builder: (context, child) => ElevatedButton(
+                            onPressed: authState.isLoading || !_isReady
+                                ? null
+                                : _handleLogin,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: colorScheme.primary,
+                              foregroundColor: colorScheme.onPrimary,
+                              disabledBackgroundColor: colorScheme.onSurface
+                                  .withValues(alpha: 0.12),
+                              disabledForegroundColor: colorScheme.onSurface
+                                  .withValues(alpha: 0.38),
+                            ),
+                            child: authState.isLoading
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Sign In'),
                           ),
-                          child: authState.isLoading
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Text('Sign In'),
                         ),
                       ),
                       const SizedBox(height: 24),

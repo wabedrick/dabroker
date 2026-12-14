@@ -16,10 +16,12 @@ class HostLodgingRoomListScreen extends ConsumerStatefulWidget {
   const HostLodgingRoomListScreen({super.key, required this.lodging});
 
   @override
-  ConsumerState<HostLodgingRoomListScreen> createState() => _HostLodgingRoomListScreenState();
+  ConsumerState<HostLodgingRoomListScreen> createState() =>
+      _HostLodgingRoomListScreenState();
 }
 
-class _HostLodgingRoomListScreenState extends ConsumerState<HostLodgingRoomListScreen> {
+class _HostLodgingRoomListScreenState
+    extends ConsumerState<HostLodgingRoomListScreen> {
   bool _isLoading = true;
   List<LodgingRoom> _rooms = [];
 
@@ -43,9 +45,9 @@ class _HostLodgingRoomListScreenState extends ConsumerState<HostLodgingRoomListS
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load rooms: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to load rooms: $e')));
       }
     }
   }
@@ -80,9 +82,9 @@ class _HostLodgingRoomListScreenState extends ConsumerState<HostLodgingRoomListS
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to delete room: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to delete room: $e')));
       }
     }
   }
@@ -90,11 +92,8 @@ class _HostLodgingRoomListScreenState extends ConsumerState<HostLodgingRoomListS
   void _showRoomDialog({LodgingRoom? room}) {
     showDialog(
       context: context,
-      builder: (context) => _RoomDialog(
-        lodging: widget.lodging,
-        room: room,
-        onSaved: _loadRooms,
-      ),
+      builder: (context) =>
+          _RoomDialog(lodging: widget.lodging, room: room, onSaved: _loadRooms),
     );
   }
 
@@ -113,112 +112,163 @@ class _HostLodgingRoomListScreenState extends ConsumerState<HostLodgingRoomListS
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _rooms.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.meeting_room, size: 64, color: Colors.grey),
-                      const SizedBox(height: 16),
-                      const Text('No rooms added yet'),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: () => _showRoomDialog(),
-                        child: const Text('Add First Room'),
-                      ),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.meeting_room, size: 64, color: Colors.grey),
+                  const SizedBox(height: 16),
+                  const Text('No rooms added yet'),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () => _showRoomDialog(),
+                    child: const Text('Add First Room'),
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _rooms.length,
-                  itemBuilder: (context, index) {
-                    final room = _rooms[index];
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (room.media != null && room.media!.isNotEmpty)
-                            Container(
-                              height: 150,
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-                                image: DecorationImage(
-                                  image: NetworkImage(ImageHelper.fixUrl(room.media!.first.url)),
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                            ),
-                          Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                ],
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _rooms.length,
+              itemBuilder: (context, index) {
+                final room = _rooms[index];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (room.media != null && room.media!.isNotEmpty)
+                        _RoomThumbnail(
+                          url:
+                              room.media!.first.previewUrl ??
+                              room.media!.first.url,
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
+                                Expanded(
+                                  child: Text(
+                                    room.name,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleLarge,
+                                  ),
+                                ),
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Expanded(
-                                      child: Text(
-                                        room.name,
-                                        style: Theme.of(context).textTheme.titleLarge,
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.edit,
+                                        color: Colors.blue,
                                       ),
+                                      onPressed: () =>
+                                          _showRoomDialog(room: room),
                                     ),
-                                    Row(
-                                      children: [
-                                        IconButton(
-                                          icon: const Icon(Icons.edit, color: Colors.blue),
-                                          onPressed: () => _showRoomDialog(room: room),
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(Icons.delete, color: Colors.red),
-                                          onPressed: () => _deleteRoom(room),
-                                        ),
-                                      ],
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.delete,
+                                        color: Colors.red,
+                                      ),
+                                      onPressed: () => _deleteRoom(room),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Price: ${formatMoney(room.price, room.currency)} / night',
-                                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                        color: Theme.of(context).colorScheme.primary,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    if (room.capacity != null) ...[
-                                      const Icon(Icons.person, size: 16, color: Colors.grey),
-                                      const SizedBox(width: 4),
-                                      Text('Sleeps ${room.capacity}', style: const TextStyle(color: Colors.grey)),
-                                      const SizedBox(width: 16),
-                                    ],
-                                    if (room.quantity != null) ...[
-                                      const Icon(Icons.hotel, size: 16, color: Colors.grey),
-                                      const SizedBox(width: 4),
-                                      Text('${room.quantity} Available', style: const TextStyle(color: Colors.grey)),
-                                    ],
-                                  ],
-                                ),
-                                if (room.description != null && room.description!.isNotEmpty) ...[
-                                  const SizedBox(height: 8),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Price: ${formatMoney(room.price, room.currency)} / night',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                if (room.capacity != null) ...[
+                                  const Icon(
+                                    Icons.person,
+                                    size: 16,
+                                    color: Colors.grey,
+                                  ),
+                                  const SizedBox(width: 4),
                                   Text(
-                                    room.description!,
-                                    style: Theme.of(context).textTheme.bodyMedium,
+                                    'Sleeps ${room.capacity}',
+                                    style: const TextStyle(color: Colors.grey),
+                                  ),
+                                  const SizedBox(width: 16),
+                                ],
+                                if (room.quantity != null) ...[
+                                  const Icon(
+                                    Icons.hotel,
+                                    size: 16,
+                                    color: Colors.grey,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${room.quantity} Available',
+                                    style: const TextStyle(color: Colors.grey),
                                   ),
                                 ],
                               ],
                             ),
-                          ),
-                        ],
+                            if (room.description != null &&
+                                room.description!.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                room.description!,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
-                    );
-                  },
-                ),
+                    ],
+                  ),
+                );
+              },
+            ),
     );
   }
+}
+
+class _RoomThumbnail extends StatelessWidget {
+  const _RoomThumbnail({required this.url});
+  final String url;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final pixels =
+          constraints.maxWidth * MediaQuery.devicePixelRatioOf(context);
+      final decodeWidth = ((pixels / 128).ceil() * 128).clamp(128, 1600);
+      return ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        child: Image.network(
+          ImageHelper.fixUrl(url),
+          width: double.infinity,
+          height: 150,
+          fit: BoxFit.cover,
+          cacheWidth: decodeWidth,
+          errorBuilder: (context, error, stack) => ColoredBox(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: const SizedBox(
+              height: 150,
+              child: Center(child: Icon(Icons.hotel_outlined)),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class _RoomDialog extends ConsumerStatefulWidget {
@@ -226,11 +276,7 @@ class _RoomDialog extends ConsumerStatefulWidget {
   final LodgingRoom? room;
   final VoidCallback onSaved;
 
-  const _RoomDialog({
-    required this.lodging,
-    this.room,
-    required this.onSaved,
-  });
+  const _RoomDialog({required this.lodging, this.room, required this.onSaved});
 
   @override
   ConsumerState<_RoomDialog> createState() => _RoomDialogState();
@@ -243,10 +289,29 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
   final _capacityController = TextEditingController();
   final _quantityController = TextEditingController();
   final _descriptionController = TextEditingController();
-  
+
   bool _isLoading = false;
   File? _selectedImage;
   final _picker = ImagePicker();
+
+  String get _currency {
+    final roomCurrency = widget.room?.currency?.trim();
+    if (roomCurrency != null && roomCurrency.isNotEmpty) return roomCurrency;
+    final lodgingCurrency = widget.lodging.currency?.trim();
+    return lodgingCurrency == null || lodgingCurrency.isEmpty
+        ? 'UGX'
+        : lodgingCurrency;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _priceController.dispose();
+    _capacityController.dispose();
+    _quantityController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -267,7 +332,7 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
       maxHeight: 1920,
       imageQuality: 82,
     );
-    if (image != null) {
+    if (image != null && mounted) {
       setState(() {
         _selectedImage = File(image.path);
       });
@@ -275,6 +340,7 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
   }
 
   Future<void> _submit() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
@@ -282,7 +348,7 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
     final data = {
       'name': _nameController.text,
       'price': double.tryParse(_priceController.text),
-      'currency': 'USD',
+      'currency': _currency,
       'capacity': int.tryParse(_capacityController.text),
       'quantity': int.tryParse(_quantityController.text),
       'description': _descriptionController.text,
@@ -313,16 +379,16 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
         widget.onSaved();
       } else if (mounted) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to save room')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Failed to save room')));
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error saving room: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error saving room: $e')));
       }
     }
   }
@@ -355,7 +421,7 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
                   ],
                 ),
                 const SizedBox(height: 24),
-                
+
                 // Image Picker
                 GestureDetector(
                   onTap: _pickImage,
@@ -370,21 +436,35 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
                               image: FileImage(_selectedImage!),
                               fit: BoxFit.cover,
                             )
-                          : widget.room?.media != null && widget.room!.media!.isNotEmpty
-                              ? DecorationImage(
-                                  image: NetworkImage(ImageHelper.fixUrl(widget.room!.media!.first.url)),
-                                  fit: BoxFit.cover,
-                                )
-                              : null,
+                          : widget.room?.media != null &&
+                                widget.room!.media!.isNotEmpty
+                          ? DecorationImage(
+                              image: NetworkImage(
+                                ImageHelper.fixUrl(
+                                  widget.room!.media!.first.url,
+                                ),
+                              ),
+                              fit: BoxFit.cover,
+                            )
+                          : null,
                     ),
-                    child: _selectedImage == null && 
-                           (widget.room?.media == null || widget.room!.media!.isEmpty)
+                    child:
+                        _selectedImage == null &&
+                            (widget.room?.media == null ||
+                                widget.room!.media!.isEmpty)
                         ? Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.add_photo_alternate, size: 48, color: Colors.grey[400]),
+                              Icon(
+                                Icons.add_photo_alternate,
+                                size: 48,
+                                color: Colors.grey[400],
+                              ),
                               const SizedBox(height: 8),
-                              Text('Add Photo', style: TextStyle(color: Colors.grey[600])),
+                              Text(
+                                'Add Photo',
+                                style: TextStyle(color: Colors.grey[600]),
+                              ),
                             ],
                           )
                         : null,
@@ -403,16 +483,16 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
                       value?.isEmpty ?? true ? 'Name is required' : null,
                 ),
                 const SizedBox(height: 16),
-                
+
                 Row(
                   children: [
                     Expanded(
                       child: TextFormField(
                         controller: _priceController,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'Price per night',
-                          prefixText: '\$ ',
-                          border: OutlineInputBorder(),
+                          prefixText: '$_currency ',
+                          border: const OutlineInputBorder(),
                         ),
                         keyboardType: TextInputType.number,
                         validator: (value) =>
@@ -454,7 +534,7 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
                   maxLines: 3,
                 ),
                 const SizedBox(height: 24),
-                
+
                 SizedBox(
                   width: double.infinity,
                   height: 48,
@@ -462,7 +542,9 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
                     onPressed: _isLoading ? null : _submit,
                     child: _isLoading
                         ? const CircularProgressIndicator()
-                        : Text(widget.room == null ? 'Add Room' : 'Save Changes'),
+                        : Text(
+                            widget.room == null ? 'Add Room' : 'Save Changes',
+                          ),
                   ),
                 ),
               ],
