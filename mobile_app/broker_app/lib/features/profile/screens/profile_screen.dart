@@ -4,7 +4,7 @@ import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/features/marketplace/screens/owner_dashboard_screen.dart';
 import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
 import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
-import 'saved_listings_screen.dart';
+import 'package:broker_app/features/saved_listings/screens/saved_listings_screen.dart';
 import 'package:broker_app/core/theme/theme_mode_tile.dart';
 import 'package:broker_app/features/marketplace/screens/marketplace_catalog_screen.dart';
 import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';

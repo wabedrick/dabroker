@@ -2,7 +2,7 @@ import 'package:broker_app/data/models/inquiry.dart';
 import 'package:broker_app/data/models/inquiry_message.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/inquiries/repositories/inquiry_repository.dart';
-import 'package:broker_app/features/inquiries/widgets/site_visit_card.dart';
+import 'package:broker_app/features/inquiries/models/site_visit_data.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 

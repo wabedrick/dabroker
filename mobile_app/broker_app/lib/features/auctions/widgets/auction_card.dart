@@ -1,7 +1,7 @@
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/core/widgets/browse_listing_card.dart';
-import 'package:broker_app/core/widgets/saved_listing_button.dart';
+import 'package:broker_app/features/saved_listings/widgets/saved_listing_button.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_app/core/utils/device_time.dart';
 import '../models/auction.dart';

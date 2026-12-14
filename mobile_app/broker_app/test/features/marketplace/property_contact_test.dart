@@ -1,5 +1,5 @@
 import 'package:broker_app/data/models/property.dart';
-import 'package:broker_app/features/inquiries/widgets/site_visit_card.dart';
+import 'package:broker_app/features/inquiries/models/site_visit_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
-import 'package:broker_app/core/widgets/saved_listing_button.dart';
+import 'package:broker_app/features/saved_listings/widgets/saved_listing_button.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/auth/screens/login_screen.dart';
 import 'package:broker_app/features/properties/screens/property_detail_screen.dart';

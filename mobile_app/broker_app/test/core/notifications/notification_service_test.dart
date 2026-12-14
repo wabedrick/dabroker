@@ -1,0 +1,152 @@
+import 'dart:async';
+
+import 'package:broker_app/core/notifications/notification_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _Client implements PushMessagingClient {
+  final foreground = StreamController<bool>.broadcast(sync: true);
+  final opened = StreamController<bool>.broadcast(sync: true);
+  final tokens = StreamController<String>.broadcast(sync: true);
+  Future<bool> ready = Future.value(true);
+  Future<String?> currentToken = Future.value('initial-test-token');
+  bool initialRefresh = false;
+  int initializes = 0;
+  int tokenReads = 0;
+  @override
+  Future<bool> initialize() {
+    initializes++;
+    return ready;
+  }
+
+  @override
+  Stream<bool> get foregroundRefreshes => foreground.stream;
+  @override
+  Stream<bool> get openedRefreshes => opened.stream;
+  @override
+  Stream<String> get tokenChanges => tokens.stream;
+  @override
+  Future<bool> shouldRefreshInitially() async => initialRefresh;
+  @override
+  Future<String?> token() {
+    tokenReads++;
+    return currentToken;
+  }
+
+  Future<void> close() async {
+    await Future.wait([foreground.close(), opened.close(), tokens.close()]);
+  }
+}
+
+void main() {
+  late _Client client;
+  late NotificationService service;
+  late List<String> tokens;
+  int refreshes = 0, unavailable = 0;
+  setUp(() {
+    client = _Client();
+    tokens = [];
+    refreshes = 0;
+    unavailable = 0;
+    service = NotificationService(
+      client: client,
+      onRefresh: () async {
+        refreshes++;
+      },
+      onToken: (token) async {
+        tokens.add(token);
+      },
+      onUnavailable: () {
+        unavailable++;
+      },
+    );
+    addTearDown(() async {
+      await service.dispose();
+      await client.close();
+    });
+  });
+  test(
+    'stream errors stay contained without removing healthy listeners',
+    () async {
+      await service.init();
+      client.foreground.addError(StateError('Platform stream unavailable'));
+      client.foreground.add(true);
+      expect(unavailable, 1);
+      expect(refreshes, 1);
+    },
+  );
+  test('concurrent initialization creates one set of listeners', () async {
+    await Future.wait([service.init(), service.init(), service.init()]);
+    await service.init();
+    expect(client.initializes, 1);
+    expect(client.tokenReads, 1);
+    expect(tokens, ['initial-test-token']);
+    client.foreground.add(true);
+    expect(refreshes, 1);
+  });
+  test(
+    'initial, foreground and opened messages honor refresh opt-out',
+    () async {
+      client.initialRefresh = true;
+      await service.init();
+      client.foreground.add(false);
+      client.opened.add(false);
+      expect(refreshes, 1);
+      client.foreground.add(true);
+      client.opened.add(true);
+      expect(refreshes, 3);
+      client.tokens.add('refreshed-test-token');
+      expect(tokens, ['initial-test-token', 'refreshed-test-token']);
+    },
+  );
+  test(
+    'dispose cancels every subscription and prevents later callbacks',
+    () async {
+      await service.init();
+      await service.dispose();
+      expect(client.foreground.hasListener, isFalse);
+      expect(client.opened.hasListener, isFalse);
+      expect(client.tokens.hasListener, isFalse);
+      client.foreground.add(true);
+      client.tokens.add('late-test-token');
+      await service.init();
+      expect(refreshes, 0);
+      expect(client.initializes, 1);
+      expect(tokens, ['initial-test-token']);
+    },
+  );
+  test(
+    'dispose during platform initialization installs no listeners',
+    () async {
+      final ready = Completer<bool>();
+      client.ready = ready.future;
+      final pending = service.init();
+      await service.dispose();
+      ready.complete(true);
+      await pending;
+      expect(client.foreground.hasListener, isFalse);
+      expect(client.tokenReads, 0);
+    },
+  );
+  test('a token arriving after disposal is never submitted', () async {
+    final token = Completer<String?>();
+    client.currentToken = token.future;
+    final pending = service.init();
+    await Future<void>.delayed(Duration.zero);
+    await service.dispose();
+    token.complete('late-test-token');
+    await pending;
+    expect(tokens, isEmpty);
+  });
+  test('platform failures are contained and setup can be retried', () async {
+    final ready = Completer<bool>();
+    client.ready = ready.future;
+    final pending = service.init();
+    ready.completeError(StateError('Unavailable'));
+    await pending;
+    expect(unavailable, 1);
+    client.ready = Future.value(true);
+    await service.init();
+    expect(client.initializes, 2);
+    expect(client.foreground.hasListener, isTrue);
+  });
+}

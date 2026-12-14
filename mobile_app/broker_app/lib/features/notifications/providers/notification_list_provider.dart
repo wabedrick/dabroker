@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
 
 import 'package:broker_app/features/notifications/models/notification_item.dart';
 import 'package:broker_app/features/notifications/repositories/notification_repository.dart';
@@ -10,6 +11,7 @@ final notificationListProvider =
       NotificationListNotifier,
       Map<NotificationCategory, AsyncValue<List<NotificationItem>>>
     >((ref) {
+      ref.watch(authStateProvider.select((state) => state.user?.id));
       final repository = ref.watch(notificationRepositoryProvider);
       return NotificationListNotifier(repository);
     });
@@ -22,19 +24,25 @@ class NotificationListNotifier
   NotificationListNotifier(this._repository) : super({});
 
   final NotificationRepository _repository;
+  final _generations = <NotificationCategory, int>{};
 
   Future<void> load(NotificationCategory category, {bool force = false}) async {
+    if (!mounted) return;
     final current = state[category];
     if (!force && current is AsyncData<List<NotificationItem>>) {
       return;
     }
 
+    final generation = (_generations[category] ?? 0) + 1;
+    _generations[category] = generation;
     state = {...state, category: const AsyncLoading<List<NotificationItem>>()};
 
     try {
       final items = await _repository.fetchNotifications(category);
+      if (!mounted || generation != _generations[category]) return;
       state = {...state, category: AsyncData<List<NotificationItem>>(items)};
     } catch (error, stackTrace) {
+      if (!mounted || generation != _generations[category]) return;
       state = {
         ...state,
         category: AsyncError<List<NotificationItem>>(error, stackTrace),

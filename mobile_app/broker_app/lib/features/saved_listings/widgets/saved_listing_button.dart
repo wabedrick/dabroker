@@ -1,61 +1,9 @@
 import 'package:broker_app/core/widgets/app_feedback.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
+import 'package:broker_app/features/auth/screens/login_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/app_providers.dart';
-import '../../features/auth/providers/auth_provider.dart';
-import '../../features/auth/screens/login_screen.dart';
-import '../../features/properties/providers/property_list_provider.dart';
-
-typedef SavedListingKey = ({String kind, String id});
-
-class SavedListingState {
-  const SavedListingState({this.saved, this.busy = false});
-  final bool? saved;
-  final bool busy;
-}
-
-final savedListingProvider =
-    StateNotifierProvider.family<
-      SavedListingController,
-      SavedListingState,
-      SavedListingKey
-    >((ref, key) {
-      ref.watch(authStateProvider.select((state) => state.user?.id));
-      return SavedListingController(ref, key);
-    });
-
-class SavedListingController extends StateNotifier<SavedListingState> {
-  SavedListingController(this.ref, this.listing)
-    : super(const SavedListingState());
-  final Ref ref;
-  final SavedListingKey listing;
-  Future<bool> toggle(bool initial) async {
-    if (state.busy) return state.saved ?? initial;
-    final previous = state.saved ?? initial;
-    state = SavedListingState(saved: previous, busy: true);
-    try {
-      final dio = ref.read(dioClientProvider).dio;
-      final path = '/favorites/${listing.kind}/${listing.id}';
-      if (previous) {
-        await dio.delete(path);
-      } else {
-        await dio.post(path);
-      }
-      if (mounted) {
-        state = SavedListingState(saved: !previous);
-        if (listing.kind == 'properties') {
-          ref
-              .read(propertyListProvider.notifier)
-              .updateFavoriteStatus(listing.id, !previous);
-        }
-      }
-      return !previous;
-    } catch (_) {
-      if (mounted) state = SavedListingState(saved: previous);
-      rethrow;
-    }
-  }
-}
+import '../providers/saved_listing_providers.dart';
 
 class SavedListingButton extends ConsumerWidget {
   const SavedListingButton({

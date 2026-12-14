@@ -1,3 +1,4 @@
+import 'package:broker_app/features/saved_listings/providers/saved_listing_providers.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/maps/listing_location_map.dart';
@@ -7,7 +8,7 @@ import 'package:broker_app/features/auctions/screens/create_auction_screen.dart'
 import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/features/properties/models/property_amenities.dart';
-import 'package:broker_app/core/widgets/saved_listing_button.dart';
+import 'package:broker_app/features/saved_listings/widgets/saved_listing_button.dart';
 import 'package:broker_app/features/properties/widgets/property_contact_bar.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/utils/image_helper.dart';

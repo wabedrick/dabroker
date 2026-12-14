@@ -1,0 +1,38 @@
+import 'dart:async';
+
+import 'package:broker_app/core/notifications/firebase_push_messaging.dart';
+import 'package:broker_app/core/notifications/notification_service.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../services/notification_background_handler.dart';
+import 'notification_counters_provider.dart';
+
+final notificationServiceProvider = Provider<NotificationService>((ref) {
+  final repository = ref.watch(notificationRepositoryProvider);
+  final service = NotificationService(
+    client: FirebasePushMessagingClient(
+      backgroundHandler: firebaseMessagingBackgroundHandler,
+    ),
+    onRefresh: () => ref.read(notificationCountersProvider.notifier).refresh(),
+    onToken: (token) async {
+      if (ref.read(authStateProvider).isAuthenticated) {
+        await repository.registerDeviceToken(token);
+      }
+    },
+    onUnavailable: () => debugPrint('Push notifications are unavailable.'),
+  );
+  ref.listen(
+    authStateProvider.select(
+      (state) => state.isAuthenticated ? state.user?.id : null,
+    ),
+    (previous, next) {
+      if (next != null && next != previous) {
+        unawaited(service.registerDeviceToken());
+      }
+    },
+  );
+  ref.onDispose(() => unawaited(service.dispose()));
+  return service;
+});

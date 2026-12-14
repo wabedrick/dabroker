@@ -1,5 +1,5 @@
 import 'package:broker_app/core/widgets/browse_listing_card.dart';
-import 'package:broker_app/core/widgets/saved_listing_button.dart';
+import 'package:broker_app/features/saved_listings/widgets/saved_listing_button.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/data/models/lodging.dart';

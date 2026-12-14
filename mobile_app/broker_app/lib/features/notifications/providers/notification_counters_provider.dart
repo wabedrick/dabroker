@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:broker_app/core/providers/app_providers.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/notifications/models/notification_counters.dart';
 import 'package:broker_app/features/notifications/repositories/notification_repository.dart';
 
@@ -14,6 +15,7 @@ final notificationCountersProvider =
       NotificationCountersNotifier,
       NotificationCountersState
     >((ref) {
+      ref.watch(authStateProvider.select((state) => state.user?.id));
       final repository = ref.watch(notificationRepositoryProvider);
       final notifier = NotificationCountersNotifier(repository);
       notifier.fetchCounters();
@@ -55,18 +57,27 @@ class NotificationCountersNotifier
     : super(const NotificationCountersState());
 
   final NotificationRepository _repository;
+  Future<void>? _inFlight;
 
-  Future<void> fetchCounters({bool force = false}) async {
-    if (state.isLoading) return;
-    if (state.hasInitialized && !force) return;
+  Future<void> fetchCounters({bool force = false}) {
+    if (!mounted) return Future.value();
+    if (_inFlight != null) return _inFlight!;
+    if (state.hasInitialized && !force) return Future.value();
+    return _inFlight = _fetch();
+  }
 
+  Future<void> _fetch() async {
     state = state.copyWith(isLoading: true, error: null, hasInitialized: true);
 
     try {
       final counters = await _repository.fetchCounters();
+      if (!mounted) return;
       state = state.copyWith(counters: counters, isLoading: false);
     } catch (error) {
+      if (!mounted) return;
       state = state.copyWith(isLoading: false, error: error.toString());
+    } finally {
+      _inFlight = null;
     }
   }
 

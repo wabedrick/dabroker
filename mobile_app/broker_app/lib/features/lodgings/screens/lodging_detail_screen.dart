@@ -6,7 +6,7 @@ import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
-import 'package:broker_app/core/widgets/saved_listing_button.dart';
+import 'package:broker_app/features/saved_listings/widgets/saved_listing_button.dart';
 import 'package:broker_app/features/lodgings/widgets/lodging_reservation_bar.dart';
 import 'package:broker_app/features/lodgings/widgets/lodging_detail_sections.dart';
 import 'package:broker_app/core/widgets/rating_dialog.dart';

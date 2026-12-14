@@ -9,6 +9,13 @@ class NotificationRepository {
 
   final DioClient _client;
 
+  Future<void> registerDeviceToken(String token) async {
+    await _client.dio.post(
+      '/notifications/device-token',
+      data: {'device_token': token},
+    );
+  }
+
   Future<NotificationCounters> fetchCounters() async {
     try {
       final response = await _client.dio.get(
