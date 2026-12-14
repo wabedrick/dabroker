@@ -217,7 +217,7 @@ class _HostLodgingRoomListScreenState
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    '${room.quantity} Available',
+                                    '${room.quantity} total rooms',
                                     style: const TextStyle(color: Colors.grey),
                                   ),
                                 ],

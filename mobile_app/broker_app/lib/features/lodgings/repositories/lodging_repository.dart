@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../models/lodging_inventory.dart';
 import 'package:dio/dio.dart';
 
 import 'package:broker_app/core/utils/api_error_handler.dart';
@@ -177,27 +178,36 @@ class LodgingRepository {
   Future<int?> fetchAvailability(
     String lodgingId,
     DateTime checkIn,
+    DateTime checkOut, {
+    String? roomId,
+  }) async {
+    final inventory = await fetchInventory(lodgingId, checkIn, checkOut);
+    return roomId == null ? inventory.availableRooms : inventory.rooms[roomId];
+  }
+
+  Future<LodgingInventory> fetchInventory(
+    String lodgingId,
+    DateTime checkIn,
     DateTime checkOut,
   ) async {
     try {
       final response = await _apiClient.fetchAvailability(lodgingId, {
-        'check_in': checkIn.toIso8601String(),
-        'check_out': checkOut.toIso8601String(),
+        'check_in': checkIn.toIso8601String().substring(0, 10),
+        'check_out': checkOut.toIso8601String().substring(0, 10),
       });
 
-      if (response is Map<String, dynamic> &&
-          response.containsKey('available_rooms')) {
-        return (response['available_rooms'] as num?)?.toInt();
+      final data =
+          response is Map &&
+              !response.containsKey('available_rooms') &&
+              response['data'] is Map
+          ? response['data']
+          : response;
+      if (data is! Map) {
+        throw const FormatException(
+          'Could not check room availability. Please try again.',
+        );
       }
-
-      if (response is Map<String, dynamic> && response['data'] != null) {
-        final d = response['data'];
-        if (d is Map<String, dynamic> && d.containsKey('available_rooms')) {
-          return (d['available_rooms'] as num?)?.toInt();
-        }
-      }
-
-      return null;
+      return LodgingInventory.fromJson(Map<String, dynamic>.from(data));
     } catch (error) {
       throw ApiErrorHandler.getErrorMessage(error);
     }

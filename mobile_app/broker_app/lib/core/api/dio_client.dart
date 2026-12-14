@@ -39,6 +39,17 @@ class DioClient {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          // Booking inventory must never use a cached or offline fallback count.
+          if (RegExp(
+            r'/lodgings/[^/]+/availability$',
+          ).hasMatch(options.uri.path)) {
+            options.extra.addAll(
+              const CacheOptions(
+                store: null,
+                policy: CachePolicy.noCache,
+              ).toExtra(),
+            );
+          }
           // Let Dio generate the multipart boundary for FormData requests.
           if (options.data is FormData) {
             options.headers.remove('Content-Type');
@@ -103,7 +114,11 @@ class DioClient {
     // Add logging in debug mode without headers/tokens
     if (kDebugMode) {
       _dio.interceptors.add(
-        LogInterceptor(requestHeader: false, responseHeader: false, error: false),
+        LogInterceptor(
+          requestHeader: false,
+          responseHeader: false,
+          error: false,
+        ),
       );
     }
   }

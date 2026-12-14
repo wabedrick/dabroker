@@ -6,9 +6,15 @@ import 'package:broker_app/data/models/lodging_room.dart';
 import 'package:flutter/material.dart';
 
 class RoomDetailScreen extends StatelessWidget {
-  const RoomDetailScreen({super.key, required this.room, this.onBookPressed});
+  const RoomDetailScreen({
+    super.key,
+    required this.room,
+    this.onBookPressed,
+    this.availabilityLabel,
+  });
   final LodgingRoom room;
   final VoidCallback? onBookPressed;
+  final String? availabilityLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +69,11 @@ class RoomDetailScreen extends StatelessWidget {
                             ),
                         ],
                       ),
+                      if (availabilityLabel != null)
+                        ListingDetailSection(
+                          title: 'Availability for your dates',
+                          child: Text(availabilityLabel!),
+                        ),
                       if (room.description?.isNotEmpty == true)
                         ListingDetailSection(
                           title: 'About this room',

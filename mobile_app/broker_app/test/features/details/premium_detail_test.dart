@@ -599,18 +599,36 @@ void main() {
       await tester.tap(find.text('Reserve'));
       await tester.pumpAndSettle();
       expect(find.text('Book ${_lodging.title}'), findsOneWidget);
-      await tester.ensureVisible(find.byTooltip('More rooms'));
+      final sheetScroll = find
+          .descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.byTooltip('More rooms'),
+        220,
+        scrollable: sheetScroll,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('More rooms'));
       await tester.pumpAndSettle();
       expect(find.text('2'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.ensureVisible(find.text('Book Now'));
+      await tester.scrollUntilVisible(
+        find.text('Book Now'),
+        220,
+        scrollable: sheetScroll,
+      );
       expect(
         tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
-        isNull,
+        isNotNull,
       );
-      await tester.ensureVisible(find.text('Dates'));
+      await tester.scrollUntilVisible(
+        find.text('Dates'),
+        -220,
+        scrollable: sheetScroll,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Dates'));
       await tester.pumpAndSettle();

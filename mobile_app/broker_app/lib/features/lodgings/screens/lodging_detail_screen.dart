@@ -1,3 +1,6 @@
+import 'dart:async';
+import '../models/lodging_inventory.dart';
+import '../widgets/lodging_inventory_panel.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
@@ -36,20 +39,108 @@ class LodgingDetailScreen extends ConsumerStatefulWidget {
       _LodgingDetailScreenState();
 }
 
-class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
+class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
+    with WidgetsBindingObserver {
   Lodging? _lodging;
   bool _isLoading = true;
   String? _error;
   bool _isDescriptionExpanded = false;
   int _fetchVersion = 0;
   bool _bookingOpen = false;
+  late DateTimeRange _inventoryDates;
+  LodgingInventory? _inventory;
+  String? _inventoryError;
+  bool _inventoryLoading = false;
+  int _inventoryVersion = 0;
+  Timer? _inventoryTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final browse = ref.read(lodgingListProvider);
+    final today = DateUtils.dateOnly(DateTime.now());
+    final start = browse.checkIn != null && !browse.checkIn!.isBefore(today)
+        ? browse.checkIn!
+        : today;
+    _inventoryDates = DateTimeRange(
+      start: start,
+      end: browse.checkOut != null && browse.checkOut!.isAfter(start)
+          ? browse.checkOut!
+          : start.add(const Duration(days: 1)),
+    );
+    _startInventoryTimer();
     _lodging = widget.initialLodging;
     _isLoading = _lodging == null;
     _fetchLodging();
+  }
+
+  void _startInventoryTimer() {
+    _inventoryTimer?.cancel();
+    _inventoryTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted &&
+          ModalRoute.of(context)?.isCurrent == true &&
+          !_inventoryLoading &&
+          _lodging != null) {
+        _loadInventory();
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startInventoryTimer();
+      if (_lodging != null) _loadInventory();
+    } else {
+      _inventoryTimer?.cancel();
+    }
+  }
+
+  @override
+  void dispose() {
+    _inventoryTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> _loadInventory() async {
+    final version = ++_inventoryVersion;
+    final dates = _inventoryDates;
+    setState(() {
+      _inventoryLoading = true;
+      _inventory = null;
+      _inventoryError = null;
+    });
+    try {
+      final inventory = await ref
+          .read(lodgingRepositoryProvider)
+          .fetchInventory(widget.lodgingId, dates.start, dates.end);
+      if (!mounted || version != _inventoryVersion) return;
+      setState(() {
+        _inventory = inventory;
+        _inventoryLoading = false;
+      });
+    } catch (error) {
+      if (!mounted || version != _inventoryVersion) return;
+      setState(() {
+        _inventoryError = ApiErrorHandler.getErrorMessage(error);
+        _inventoryLoading = false;
+      });
+    }
+  }
+
+  Future<void> _chooseInventoryDates() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365)),
+      initialDateRange: _inventoryDates,
+    );
+    if (!mounted || picked == null || !picked.end.isAfter(picked.start)) return;
+    setState(() => _inventoryDates = picked);
+    await _loadInventory();
   }
 
   Future<void> _fetchLodging() async {
@@ -69,6 +160,7 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
         _error = null;
         _isLoading = false;
       });
+      unawaited(_loadInventory());
     } catch (e) {
       if (mounted && version == _fetchVersion) {
         setState(() {
@@ -205,7 +297,7 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
 
     final colorScheme = Theme.of(context).colorScheme;
 
-    DateTimeRange? dateRange;
+    DateTimeRange? dateRange = _inventoryDates;
     int guests = 1;
     int rooms = 1;
     String notes = '';
@@ -215,6 +307,58 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
     bool sheetOpen = true;
     bool submitting = false;
     int availabilityRequest = 0;
+    bool initialAvailabilityScheduled = false;
+
+    Future<void> checkAvailability(
+      DateTimeRange picked,
+      StateSetter setModalState,
+    ) async {
+      final request = ++availabilityRequest;
+      ++_inventoryVersion;
+      setState(() {
+        _inventoryDates = picked;
+        _inventory = null;
+        _inventoryError = null;
+        _inventoryLoading = true;
+      });
+      setModalState(() {
+        dateRange = picked;
+        checkingAvailability = true;
+        availableRooms = null;
+      });
+      try {
+        final inventory = await ref
+            .read(lodgingRepositoryProvider)
+            .fetchInventory(lodging.id, picked.start, picked.end);
+        if (!sheetOpen || !mounted || request != availabilityRequest) return;
+        final available = room == null
+            ? inventory.availableRooms
+            : inventory.rooms[room.id];
+        setState(() {
+          _inventory = inventory;
+          _inventoryLoading = false;
+        });
+        setModalState(() {
+          availableRooms = available;
+          checkingAvailability = false;
+          if (available != null && available > 0 && rooms > available) {
+            rooms = available;
+          }
+          final maxGuests = (room?.capacity ?? lodging.maxGuests ?? 1) * rooms;
+          if (guests > maxGuests) guests = maxGuests;
+        });
+      } catch (_) {
+        if (!sheetOpen || !mounted || request != availabilityRequest) return;
+        setState(() {
+          _inventoryLoading = false;
+          _inventoryError = 'Could not check availability. Please try again.';
+        });
+        setModalState(() {
+          availableRooms = null;
+          checkingAvailability = false;
+        });
+      }
+    }
 
     await showModalBottomSheet(
       context: context,
@@ -225,6 +369,14 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
       ),
       builder: (context) => StatefulBuilder(
         builder: (context, setModalState) {
+          if (!initialAvailabilityScheduled) {
+            initialAvailabilityScheduled = true;
+            Future.microtask(() {
+              if (sheetOpen && mounted) {
+                checkAvailability(dateRange!, setModalState);
+              }
+            });
+          }
           final nights = dateRange?.duration.inDays ?? 0;
           final pricePerNight = room?.price ?? lodging.pricePerNight ?? 0;
 
@@ -293,41 +445,7 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                         );
                         return;
                       }
-                      final request = ++availabilityRequest;
-                      setModalState(() {
-                        dateRange = picked;
-                        checkingAvailability = true;
-                        availableRooms = null;
-                      });
-
-                      try {
-                        final avail = await ref
-                            .read(lodgingRepositoryProvider)
-                            .fetchAvailability(
-                              lodging.id,
-                              picked.start,
-                              picked.end,
-                            );
-                        if (!sheetOpen ||
-                            !mounted ||
-                            request != availabilityRequest) {
-                          return;
-                        }
-                        setModalState(() {
-                          availableRooms = avail;
-                          checkingAvailability = false;
-                        });
-                      } catch (_) {
-                        if (!sheetOpen ||
-                            !mounted ||
-                            request != availabilityRequest) {
-                          return;
-                        }
-                        setModalState(() {
-                          availableRooms = null;
-                          checkingAvailability = false;
-                        });
-                      }
+                      await checkAvailability(picked, setModalState);
                     }
                   },
                 ),
@@ -351,13 +469,22 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                         ),
                       if (!checkingAvailability && availableRooms != null)
                         Text(
-                          'Available rooms: $availableRooms',
+                          room == null
+                              ? 'Available rooms: $availableRooms'
+                              : '${room.name}: $availableRooms available',
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                       if (!checkingAvailability && availableRooms == null)
                         Text(
-                          'Availability not available',
+                          'Could not check availability.',
                           style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      if (!checkingAvailability && availableRooms == null)
+                        TextButton.icon(
+                          onPressed: () =>
+                              checkAvailability(dateRange!, setModalState),
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Retry availability'),
                         ),
                     ],
                   ),
@@ -401,8 +528,7 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                  if (availableRooms! > 0 &&
-                      rooms >= (room?.quantity ?? availableRooms!))
+                  if (availableRooms! > 0 && rooms >= availableRooms!)
                     Text(
                       'You have selected all available rooms',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -447,6 +573,7 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                             submitting ||
                             nights < 1 ||
                             checkingAvailability ||
+                            availableRooms == null ||
                             (availableRooms != null &&
                                 (availableRooms! <= 0 ||
                                     rooms > availableRooms!)))
@@ -479,7 +606,7 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                                 AppSnackBar.success(
                                   content: Text(
                                     available != null
-                                        ? "Booking request sent. $available rooms remain available."
+                                        ? "Booking request sent. Rooms are reserved only after confirmation. $available currently available for these dates."
                                         : "Booking request sent.",
                                   ),
                                 ),
@@ -507,6 +634,7 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
     ).whenComplete(() {
       sheetOpen = false;
       _bookingOpen = false;
+      if (mounted) unawaited(_loadInventory());
     });
   }
 
@@ -789,6 +917,19 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                           ),
                         ),
                       ),
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                          child: LodgingInventoryPanel(
+                            dates: _inventoryDates,
+                            loading: _inventoryLoading,
+                            availableRooms: _inventory?.availableRooms,
+                            error: _inventoryError,
+                            onChooseDates: _chooseInventoryDates,
+                            onRefresh: _loadInventory,
+                          ),
+                        ),
+                      ),
                       if (lodging.rooms?.isNotEmpty == true) ...[
                         SliverToBoxAdapter(
                           child: Padding(
@@ -809,10 +950,17 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen> {
                               return LodgingRoomCard(
                                 key: ValueKey(room.id),
                                 room: room,
+                                availableRooms: _inventory?.rooms[room.id],
+                                availabilityDates: _inventoryDates,
+                                checkingAvailability: _inventoryLoading,
                                 onOpen: () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
                                     builder: (_) => RoomDetailScreen(
                                       room: room,
+                                      availabilityLabel:
+                                          _inventory?.rooms[room.id] == null
+                                          ? null
+                                          : '${_inventory!.rooms[room.id]} available · ${DateFormat.MMMd().format(_inventoryDates.start)} – ${DateFormat.MMMd().format(_inventoryDates.end)}. Availability is checked again when booking.',
                                       onBookPressed: isHost
                                           ? null
                                           : () => _showBookingDialog(

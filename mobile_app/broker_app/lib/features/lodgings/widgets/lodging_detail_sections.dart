@@ -21,10 +21,16 @@ class LodgingRoomCard extends StatelessWidget {
     required this.room,
     required this.onOpen,
     this.onReserve,
+    this.availableRooms,
+    this.availabilityDates,
+    this.checkingAvailability = false,
   });
   final LodgingRoom room;
   final VoidCallback onOpen;
   final VoidCallback? onReserve;
+  final int? availableRooms;
+  final DateTimeRange? availabilityDates;
+  final bool checkingAvailability;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -67,6 +73,22 @@ class LodgingRoomCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(room.name, style: theme.textTheme.titleLarge),
+                if (room.roomType?.isNotEmpty == true) Text(room.roomType!),
+                if (availabilityDates != null) ...[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      checkingAvailability
+                          ? 'Checking availability…'
+                          : availableRooms == null
+                          ? 'Check availability for this room type'
+                          : availableRooms == 0
+                          ? 'Sold out for these dates'
+                          : '$availableRooms ${availableRooms == 1 ? 'room' : 'rooms'} available for these dates',
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Text(
                   room.price == null
@@ -103,6 +125,8 @@ class LodgingRoomCard extends StatelessWidget {
                         child: Text(
                           room.isAvailable == false
                               ? 'Unavailable'
+                              : availableRooms == 0
+                              ? 'Check other dates'
                               : 'Book this room',
                         ),
                       ),

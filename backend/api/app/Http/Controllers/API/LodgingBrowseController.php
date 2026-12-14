@@ -15,6 +15,7 @@ class LodgingBrowseController extends Controller
             'check_in' => 'nullable|required_with:check_out|date_format:Y-m-d|after_or_equal:today',
             'check_out' => 'nullable|required_with:check_in|date_format:Y-m-d|after:check_in',
             'guests' => 'nullable|integer|min:1|max:1000',
+            'rooms_count' => 'nullable|integer|min:1|max:1000',
         ]);
         $query = Lodging::query()
             ->approved()
@@ -111,19 +112,22 @@ class LodgingBrowseController extends Controller
             $checkOut = $request->check_out;
             $requestedRooms = $request->input('rooms_count', 1);
 
-            $query->whereRaw("(
-                total_rooms - (
-                    SELECT COALESCE(SUM(rooms_count), 0)
-                    FROM bookings
-                    WHERE bookings.lodging_id = lodgings.id
-                    AND bookings.status = 'confirmed'
-                    AND (
-                        (check_in BETWEEN ? AND ?)
-                        OR (check_out BETWEEN ? AND ?)
-                        OR (check_in <= ? AND check_out >= ?)
-                    )
-                )
-            ) >= ?", [$checkIn, $checkOut, $checkIn, $checkOut, $checkIn, $checkOut, $requestedRooms]);
+            // Occupancy changes only at check-in/out. Check the peak at each
+            // overlapping arrival (or the requested start), not their sum.
+            $query->where('total_rooms', '>=', $requestedRooms)
+                ->whereDoesntHave('availability', fn ($dates) => $dates->where('is_available', false)
+                    ->where('date', '>=', $checkIn)->where('date', '<', $checkOut))
+                ->whereNotExists(function ($peak) use ($checkIn, $checkOut, $requestedRooms) {
+                    $peak->selectRaw('1')->from('bookings as peak')
+                        ->whereColumn('peak.lodging_id', 'lodgings.id')
+                        ->whereIn('peak.status', ['confirmed', 'completed'])
+                        ->whereDate('peak.check_in', '<', $checkOut)->whereDate('peak.check_out', '>', $checkIn)
+                        ->whereRaw("(SELECT COALESCE(SUM(occupied.rooms_count), 0) FROM bookings AS occupied
+                            WHERE occupied.lodging_id = lodgings.id AND occupied.status IN ('confirmed', 'completed')
+                            AND DATE(occupied.check_in) <= CASE WHEN DATE(peak.check_in) < ? THEN ? ELSE DATE(peak.check_in) END
+                            AND DATE(occupied.check_out) > CASE WHEN DATE(peak.check_in) < ? THEN ? ELSE DATE(peak.check_in) END
+                        ) > lodgings.total_rooms - ?", [$checkIn, $checkIn, $checkIn, $checkIn, $requestedRooms]);
+                });
         }
 
         // Search keyword
