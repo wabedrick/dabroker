@@ -41,6 +41,7 @@ class LodgingReservationBar extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
+                  const Text('Per room, per night · excluding taxes'),
                   Text(
                     available
                         ? 'Choose dates and a room to review your stay.'

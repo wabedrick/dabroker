@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../models/lodging_inventory.dart';
+import '../models/stay_price_estimate.dart';
 import '../widgets/lodging_inventory_panel.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
@@ -285,6 +286,8 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
     BuildContext context,
     Lodging lodging, {
     LodgingRoom? room,
+    DateTimeRange? initialDates,
+    int initialRooms = 1,
   }) async {
     if (_bookingOpen || !mounted) return;
     final user = ref.read(authStateProvider).user;
@@ -297,9 +300,9 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
 
     final colorScheme = Theme.of(context).colorScheme;
 
-    DateTimeRange? dateRange = _inventoryDates;
+    DateTimeRange? dateRange = initialDates ?? _inventoryDates;
     int guests = 1;
-    int rooms = 1;
+    int rooms = initialRooms < 1 ? 1 : initialRooms;
     String notes = '';
     int? availableRooms;
     bool checkingAvailability = false;
@@ -377,8 +380,20 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
               }
             });
           }
-          final nights = dateRange?.duration.inDays ?? 0;
+          final nights = dateRange == null
+              ? 0
+              : StayPriceEstimate.nightsBetween(
+                  dateRange!.start,
+                  dateRange!.end,
+                );
           final pricePerNight = room?.price ?? lodging.pricePerNight ?? 0;
+          final fitsPriceLimit =
+              nights < 1 ||
+              StayPriceEstimate(
+                rate: pricePerNight,
+                nights: nights,
+                rooms: rooms,
+              ).fitsBookingLimit;
 
           return Padding(
             padding: EdgeInsets.only(
@@ -572,6 +587,7 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
                         (dateRange == null ||
                             submitting ||
                             nights < 1 ||
+                            !fitsPriceLimit ||
                             checkingAvailability ||
                             availableRooms == null ||
                             (availableRooms != null &&
@@ -957,17 +973,32 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
                                   MaterialPageRoute<void>(
                                     builder: (_) => RoomDetailScreen(
                                       room: room,
+                                      lodging: lodging,
+                                      initialDates: _inventoryDates,
+                                      availableRooms:
+                                          _inventory?.rooms[room.id],
+                                      loadAvailability: (dates) => ref
+                                          .read(lodgingRepositoryProvider)
+                                          .fetchAvailability(
+                                            lodging.id,
+                                            dates.start,
+                                            dates.end,
+                                            roomId: room.id,
+                                          ),
                                       availabilityLabel:
                                           _inventory?.rooms[room.id] == null
                                           ? null
                                           : '${_inventory!.rooms[room.id]} available · ${DateFormat.MMMd().format(_inventoryDates.start)} – ${DateFormat.MMMd().format(_inventoryDates.end)}. Availability is checked again when booking.',
-                                      onBookPressed: isHost
+                                      onReserveStay: isHost
                                           ? null
-                                          : () => _showBookingDialog(
-                                              context,
-                                              lodging,
-                                              room: room,
-                                            ),
+                                          : (dates, rooms) =>
+                                                _showBookingDialog(
+                                                  context,
+                                                  lodging,
+                                                  room: room,
+                                                  initialDates: dates,
+                                                  initialRooms: rooms,
+                                                ),
                                     ),
                                   ),
                                 ),

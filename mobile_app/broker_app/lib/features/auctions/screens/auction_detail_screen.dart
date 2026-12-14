@@ -8,7 +8,7 @@ import 'package:broker_app/features/auth/screens/login_screen.dart';
 import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:broker_app/core/utils/device_time.dart';
 import '../models/auction.dart';
 import '../models/auction_moment.dart';
 import '../providers/auction_providers.dart';
@@ -51,6 +51,8 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen>
     _foreground = state == AppLifecycleState.resumed;
     _refresh?.cancel();
     if (_foreground) {
+      ref.invalidate(_scheduleProvider);
+      ref.invalidate(_historyProvider);
       if (ModalRoute.of(context)?.isCurrent == true) _reload();
       _startRefresh();
     }
@@ -254,8 +256,8 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen>
 
 class _Schedule {
   _Schedule(Auction auction)
-    : start = DateFormat('MMM d, y · HH:mm').format(auction.startTime),
-      end = DateFormat('MMM d, y · HH:mm').format(auction.endTime);
+    : start = formatDeviceTime(auction.startTime),
+      end = formatDeviceTime(auction.endTime);
   final String start, end;
 }
 
@@ -268,7 +270,7 @@ final _historyProvider = Provider.autoDispose.family<List<_BidRow>, Auction>(
     for (final bid in auction.bids)
       (
         amount: auctionMoney(bid.amount, auction.currency),
-        time: DateFormat('MMM d, y · HH:mm').format(bid.createdAt),
+        time: formatDeviceTime(bid.createdAt),
       ),
   ]),
 );
@@ -332,6 +334,7 @@ class _AuctionOverview extends ConsumerWidget {
             facts: [
               (label: 'Starts', value: schedule.start),
               (label: 'Ends', value: schedule.end),
+              (label: 'Time zone', value: 'Your device’s local time zone'),
               if (!moment.ended)
                 (
                   label: moment.upcoming ? 'Starts in' : 'Time remaining',

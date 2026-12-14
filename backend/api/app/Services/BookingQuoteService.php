@@ -7,6 +7,7 @@ use App\Models\Lodging;
 use App\Models\LodgingRoom;
 use App\Models\MarketplaceOffer;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class BookingQuoteService
 {
@@ -14,8 +15,14 @@ class BookingQuoteService
 
     public function quote(Lodging $lodging, ?LodgingRoom $room, int $nights, int $rooms): array
     {
+        if ($nights < 1 || $rooms < 1) {
+            throw ValidationException::withMessages(['rooms_count' => 'Select at least one room and one night.']);
+        }
         $currency = strtoupper($room?->currency ?? $lodging->currency);
         $total = bcmul(bcmul((string) ($room?->price ?? $lodging->price_per_night), (string) $nights, 2), (string) $rooms, 2);
+        if (bccomp($total, '9999999999999.99', 2) > 0 || bccomp($total, '0', 2) < 0) {
+            throw ValidationException::withMessages(['rooms_count' => 'This stay exceeds the online booking amount limit. Contact the host to arrange your stay.']);
+        }
         $basisPoints = $this->commissionRate($lodging, $currency);
         $commissionUnrounded = bcdiv(bcmul($total, (string) $basisPoints, 2), '10000', 4);
 

@@ -3,7 +3,7 @@ import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:broker_app/core/utils/device_time.dart';
 import '../providers/auction_providers.dart';
 import '../repositories/auction_repository.dart';
 import 'auction_detail_screen.dart';
@@ -15,7 +15,8 @@ class CreateAuctionScreen extends ConsumerStatefulWidget {
   ConsumerState<CreateAuctionScreen> createState() => _CreateAuctionState();
 }
 
-class _CreateAuctionState extends ConsumerState<CreateAuctionScreen> {
+class _CreateAuctionState extends ConsumerState<CreateAuctionScreen>
+    with WidgetsBindingObserver {
   late final _starting = TextEditingController(
     text: widget.property.price?.toStringAsFixed(2) ?? '',
   );
@@ -36,14 +37,26 @@ class _CreateAuctionState extends ConsumerState<CreateAuctionScreen> {
       _start.isAfter(DateTime.now()) &&
       _end.isAfter(_start);
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _starting.dispose();
     _reserve.dispose();
     super.dispose();
   }
 
   Future<void> _pick(bool start) async {
-    final current = start ? _start : _end;
+    final current = deviceLocalTime(start ? _start : _end);
     final day = await showDatePicker(
       context: context,
       initialDate: current,
@@ -58,10 +71,11 @@ class _CreateAuctionState extends ConsumerState<CreateAuctionScreen> {
     if (time == null || !mounted) return;
     final date = DateTime(day.year, day.month, day.day, time.hour, time.minute);
     setState(() {
-      if (start)
+      if (start) {
         _start = date;
-      else
+      } else {
         _end = date;
+      }
       _error = null;
     });
   }
@@ -89,11 +103,12 @@ class _CreateAuctionState extends ConsumerState<CreateAuctionScreen> {
         ),
       );
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _busy = false;
           _error = error.toString();
         });
+      }
     }
   }
 
@@ -160,7 +175,7 @@ class _CreateAuctionState extends ConsumerState<CreateAuctionScreen> {
                   OutlinedButton.icon(
                     onPressed: _busy ? null : () => _pick(true),
                     icon: const Icon(Icons.calendar_month),
-                    label: Text(DateFormat('MMM d, y · HH:mm').format(_start)),
+                    label: Text(formatDeviceTime(_start)),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -170,7 +185,7 @@ class _CreateAuctionState extends ConsumerState<CreateAuctionScreen> {
                   OutlinedButton.icon(
                     onPressed: _busy ? null : () => _pick(false),
                     icon: const Icon(Icons.calendar_month),
-                    label: Text(DateFormat('MMM d, y · HH:mm').format(_end)),
+                    label: Text(formatDeviceTime(_end)),
                   ),
                   if (!_start.isAfter(DateTime.now()) || !_end.isAfter(_start))
                     const Text(

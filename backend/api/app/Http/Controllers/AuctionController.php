@@ -69,7 +69,8 @@ class AuctionController extends Controller
                 409, 'This property already has an upcoming or live auction.');
             $auction = Auction::create([
                 'property_id' => $property->id, 'seller_id' => Auth::id(),
-                'start_time' => $validated['start_time'], 'end_time' => $validated['end_time'],
+                'start_time' => \Carbon\CarbonImmutable::parse($validated['start_time'])->utc(),
+                'end_time' => \Carbon\CarbonImmutable::parse($validated['end_time'])->utc(),
                 'starting_price' => $validated['starting_price'], 'reserve_price' => $validated['reserve_price'] ?? null,
                 'status' => 'scheduled',
             ]);

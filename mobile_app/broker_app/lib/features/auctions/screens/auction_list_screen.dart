@@ -39,6 +39,7 @@ class _AuctionListScreenState extends ConsumerState<AuctionListScreen>
     if (state == AppLifecycleState.resumed &&
         TickerMode.of(context) &&
         ModalRoute.of(context)?.isCurrent == true) {
+      setState(() {});
       _automaticRefresh();
     }
   }

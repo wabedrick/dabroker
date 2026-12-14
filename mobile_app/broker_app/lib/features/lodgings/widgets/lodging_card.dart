@@ -23,8 +23,8 @@ class LodgingCard extends StatelessWidget {
           ? 'Price on request'
           : '${formatMoney(lodging.pricePerNight, lodging.currency, fractionDigits: lodging.pricePerNight!.remainder(1) == 0 ? 0 : 2, compact: false)} / night',
       secondaryPrice: total == null
-          ? null
-          : '${formatMoney(total, quote?['currency']?.toString(), fractionDigits: total.remainder(1) == 0 ? 0 : 2, compact: false)} for ${quote?['nights']} ${quote?['nights'] == 1 ? 'night' : 'nights'} · 1 room at listed rate. Room selection may change the total.',
+          ? 'Per room, per night · excluding taxes'
+          : '${formatMoney(total, quote?['currency']?.toString(), fractionDigits: total.remainder(1) == 0 ? 0 : 2, compact: false)} for ${quote?['nights']} ${quote?['nights'] == 1 ? 'night' : 'nights'} · 1 room · excluding taxes. Room selection may change the total.',
       facts: [
         if (lodging.type != null)
           const {

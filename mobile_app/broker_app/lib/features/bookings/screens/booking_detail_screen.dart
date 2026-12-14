@@ -293,7 +293,7 @@ class BookingDetailScreen extends ConsumerWidget {
                   child: Text(current.notes!),
                 ),
               ListingDetailSection(
-                title: 'Booking total',
+                title: 'Room subtotal · excluding taxes',
                 child: ListingDetailFacts(
                   facts: [
                     (

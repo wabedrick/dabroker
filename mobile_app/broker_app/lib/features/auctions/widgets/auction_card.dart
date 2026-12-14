@@ -3,7 +3,7 @@ import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/core/widgets/browse_listing_card.dart';
 import 'package:broker_app/core/widgets/saved_listing_button.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:broker_app/core/utils/device_time.dart';
 import '../models/auction.dart';
 
 String auctionMoney(num amount, String currency) => formatMoney(
@@ -43,7 +43,7 @@ class AuctionCard extends StatelessWidget {
         secondaryPrice:
             '${auction.totalBids == 0 ? 'Starting bid' : 'Highest bid'} · ${auction.totalBids} ${auction.totalBids == 1 ? 'bid' : 'bids'}',
         facts: [
-          '${auction.isUpcoming ? 'Starts' : 'Ends'} ${DateFormat('MMM d, y · HH:mm').format(auction.isUpcoming ? auction.startTime : auction.endTime)}',
+          '${auction.isUpcoming ? 'Starts' : 'Ends'} ${formatDeviceTime(auction.isUpcoming ? auction.startTime : auction.endTime)}',
         ],
         badges: [auctionStatus(auction)],
         imageTag: 'auction_image_${auction.publicId}',

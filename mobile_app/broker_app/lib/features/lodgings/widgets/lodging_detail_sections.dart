@@ -1,4 +1,5 @@
 import 'package:broker_app/core/utils/image_helper.dart';
+import '../models/stay_price_estimate.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/data/models/lodging_room.dart';
@@ -93,11 +94,12 @@ class LodgingRoomCard extends StatelessWidget {
                 Text(
                   room.price == null
                       ? 'Price on request'
-                      : '${detailMoney(room.price, room.currency)} / night',
+                      : '${detailMoney(room.price, room.currency)} / room / night',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                const Text('Excluding taxes'),
                 if (room.capacity != null) ...[
                   const SizedBox(height: 8),
                   Text('Sleeps up to ${room.capacity} guests'),
@@ -235,19 +237,43 @@ class LodgingBookingEstimate extends StatelessWidget {
       children: [
         ListingDetailFacts(
           facts: [
-            (label: 'Nightly rate', value: detailMoney(rate, currency)),
+            (
+              label: 'Rate per room / night',
+              value: detailMoney(rate, currency),
+            ),
             (
               label: 'Your stay',
               value:
                   '$nights ${nights == 1 ? 'night' : 'nights'} · $rooms ${rooms == 1 ? 'room' : 'rooms'}',
             ),
             (
-              label: 'Estimated total',
-              value: detailMoney(rate * nights * rooms, currency),
+              label: 'Room subtotal · excluding taxes',
+              value:
+                  StayPriceEstimate(
+                    rate: rate,
+                    nights: nights,
+                    rooms: rooms,
+                  ).fitsBookingLimit
+                  ? detailMoney(
+                      StayPriceEstimate(
+                        rate: rate,
+                        nights: nights,
+                        rooms: rooms,
+                      ).subtotal,
+                      currency,
+                    )
+                  : 'Contact the host for this stay',
             ),
           ],
         ),
         const SizedBox(height: 12),
+        Text(
+          '${detailMoney(rate, currency)} × $nights ${nights == 1 ? 'night' : 'nights'} × $rooms ${rooms == 1 ? 'room' : 'rooms'}',
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Taxes are not included. Confirm any applicable taxes with the host before paying.',
+        ),
         const Text(
           'Based on the displayed room rate. The server confirms the price and availability when you submit your booking request.',
         ),

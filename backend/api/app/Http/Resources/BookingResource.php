@@ -35,6 +35,7 @@ class BookingResource extends JsonResource
                 fn () => $this->resource->getAttribute('commission_amount'),
             ),
             'total_price' => isset($this->total_price) ? (float) $this->total_price : null,
+            'taxes_included' => false,
             'available_rooms' => isset($availableRooms) ? (int) $availableRooms : null,
             'status' => $this->status,
             'notes' => $this->notes,
