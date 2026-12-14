@@ -5,7 +5,7 @@
 - Removed the fixed 2.5-second splash delay. Session restoration starts immediately, and the destination opens as soon as it finishes, without an extra route transition.
 - Load local configuration, preferences and the application directory concurrently. Firebase initialization and notification permission/token setup begin after the destination's first frame. Notification setup failures do not interrupt navigation.
 - Replaced the bouncing logo and staggered promotional text with a compact mark, DaBroker wordmark, quiet progress indicator and theme-aware background. The waiting/error content scrolls for larger text and small screens. Unexpected session restoration errors offer a retry without clearing account data.
-- Android launch resources now show the app icon on ivory or dark backgrounds instead of a blank green window. Android 12+ has explicit system splash resources. Native colors follow the system theme until Flutter can read the saved app theme.
+- Android 11 and earlier now disable the icon-only starting preview. The native window background is a plain matching color, and Flutter supplies the DaBroker loading screen followed by the welcome page (or home for a saved session). Android 12+ keeps its system-managed splash through explicit system splash resources. Native colors follow the system theme until Flutter can read the saved app theme.
 - Bundle the existing DM Sans and DM Serif Display fonts and disable runtime font fetching in the normal app entry point. Five font files add 245,620 bytes, plus about 9 KB of license text. The font SHA-256 hashes were checked against the installed `google_fonts` descriptors. Their SIL Open Font License notices are in `assets/fonts/`.
 
 ## Physical-device measurements
@@ -26,6 +26,10 @@ In the paired repeat with all app builds finished, the final median is **3,242.4
 Android's separate `am start -W` first-display `TotalTime` values in the paired repeat were 4129/3321/3604 ms before, and 3069/2696/2719 ms after. Those are not the destination-ready times: the old app could display its splash and still be deliberately waiting.
 
 The headline metric uses a device epoch timestamp immediately before `am start`, ending at a log marker after the destination frame's framework work completes. It approximates tapping the launcher icon, excluding launcher gesture/animation overhead. It measures the initial app interface, not completion of hosted property data, map tiles or remote images. Raster presentation can finish after the framework marker. This is a small profile-mode sample on one device, with retained OS/file caches; it is not a first-install, reboot, warm-resume, iOS, release-build or universal timing guarantee. It does not establish scrolling frame-rate or memory-leak performance.
+
+These measurements predate the follow-up removal of the icon-only preview. Disabling the preview changes the presentation while the engine starts; it is not a claim of another startup speed improvement. On Android 11 and earlier, the launcher or previous app may remain visible until DaBroker can draw. No extra delay is added to keep the loading screen visible.
+
+The preview-removal follow-up passed the six startup regressions and an Android debug build. Compiled APK resources were inspected: both default/night launch themes disable the preview, while Android 12+ variants retain the system splash. The Flutter startup sources were verified unchanged in the APK before installing it on the Samsung without clearing account data.
 
 ## Reproduce
 
