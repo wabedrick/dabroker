@@ -1,6 +1,7 @@
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,8 +11,15 @@ class InPersonOwnerReview extends StatelessWidget {
     required this.propertyId,
     required this.ownerName,
     required this.onVerified,
-  });
-  final String propertyId, ownerName;
+  }) : lodgingId = null;
+  const InPersonOwnerReview.lodging({
+    super.key,
+    required this.lodgingId,
+    required this.ownerName,
+    required this.onVerified,
+  }) : propertyId = null;
+  final String? propertyId, lodgingId;
+  final String ownerName;
   final VoidCallback onVerified;
 
   @override
@@ -38,19 +46,26 @@ class InPersonOwnerReview extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Verify an owner you have reviewed in person, even when identity documents are incomplete. Your confirmation and reason are recorded.',
+          Text(
+            lodgingId != null
+                ? 'Confirm the host’s identity, their ownership of this lodging and its location after an in-person review. Your statement is recorded even when uploaded documents are incomplete.'
+                : 'Verify an owner you have reviewed in person, even when identity documents are incomplete. Your confirmation and reason are recorded.',
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
             icon: const Icon(Icons.verified_user_outlined),
-            label: const Text('Verify owner in person'),
+            label: Text(
+              lodgingId != null
+                  ? 'Verify lodging in person'
+                  : 'Verify owner in person',
+            ),
             onPressed: () async {
               final verified = await showDialog<bool>(
                 context: context,
                 barrierDismissible: false,
                 builder: (_) => _InPersonDialog(
                   propertyId: propertyId,
+                  lodgingId: lodgingId,
                   ownerName: ownerName,
                 ),
               );
@@ -58,7 +73,11 @@ class InPersonOwnerReview extends StatelessWidget {
                 onVerified();
                 ScaffoldMessenger.of(context).showAppSnackBar(
                   AppSnackBar.success(
-                    content: const Text("Owner verified in person."),
+                    content: Text(
+                      lodgingId != null
+                          ? 'Lodging verification recorded. Review any remaining requirements before approval.'
+                          : 'Owner verified in person.',
+                    ),
                   ),
                 );
               }
@@ -71,16 +90,34 @@ class InPersonOwnerReview extends StatelessWidget {
 }
 
 class _InPersonDialog extends ConsumerStatefulWidget {
-  const _InPersonDialog({required this.propertyId, required this.ownerName});
-  final String propertyId, ownerName;
+  const _InPersonDialog({
+    required this.propertyId,
+    required this.ownerName,
+    this.lodgingId,
+  });
+  final String? propertyId, lodgingId;
+  final String ownerName;
   @override
   ConsumerState<_InPersonDialog> createState() => _InPersonDialogState();
 }
 
 class _InPersonDialogState extends ConsumerState<_InPersonDialog> {
   final _reason = TextEditingController();
-  bool _confirmed = false, _busy = false;
+  bool _confirmed = false, _location = false, _busy = false;
   String? _error;
+  int? _reviewerId;
+
+  @override
+  void initState() {
+    super.initState();
+    _reviewerId = ref.read(authStateProvider).user?.id;
+  }
+
+  bool get _sameReviewer {
+    final user = ref.read(authStateProvider).user;
+    return user?.id == _reviewerId &&
+        user?.roles.contains('super_admin') == true;
+  }
 
   @override
   void dispose() {
@@ -89,7 +126,19 @@ class _InPersonDialogState extends ConsumerState<_InPersonDialog> {
   }
 
   Future<void> _verify() async {
-    if (_busy || !_confirmed || _reason.text.trim().length < 10) return;
+    if (!_sameReviewer) {
+      setState(
+        () => _error =
+            'Your account changed. Close this review and open it again.',
+      );
+      return;
+    }
+    if (_busy ||
+        !_confirmed ||
+        (widget.lodgingId != null && !_location) ||
+        _reason.text.trim().length < 10) {
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -99,11 +148,25 @@ class _InPersonDialogState extends ConsumerState<_InPersonDialog> {
           .read(dioClientProvider)
           .dio
           .post(
-            '/admin/marketplace/properties/${widget.propertyId}/verify-owner-in-person',
-            data: {'reason': _reason.text.trim(), 'in_person_confirmed': true},
+            widget.lodgingId != null
+                ? '/admin/marketplace/lodgings/${widget.lodgingId}/verify-in-person'
+                : '/admin/marketplace/properties/${widget.propertyId}/verify-owner-in-person',
+            data: {
+              'reason': _reason.text.trim(),
+              'in_person_confirmed': true,
+              if (widget.lodgingId != null) 'location_confirmed': _location,
+            },
           );
       if (mounted) {
-        Navigator.pop(context, true);
+        if (_sameReviewer) {
+          Navigator.pop(context, true);
+        } else {
+          setState(() {
+            _busy = false;
+            _error =
+                'Your account changed. Close this review and open it again.';
+          });
+        }
       }
     } catch (error) {
       if (mounted) {
@@ -119,7 +182,11 @@ class _InPersonDialogState extends ConsumerState<_InPersonDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: AlertDialog(
-      title: const Text('Verify owner in person'),
+      title: Text(
+        widget.lodgingId != null
+            ? 'Verify lodging in person'
+            : 'Verify owner in person',
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -130,8 +197,10 @@ class _InPersonDialogState extends ConsumerState<_InPersonDialog> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 12),
-            const Text(
-              'This verifies the owner account without requiring uploaded identity documents. Email checks, listing allowances and organization requirements still apply.',
+            Text(
+              widget.lodgingId != null
+                  ? 'This records host identity and lodging ownership/location verification without requiring uploaded documents. It does not publish the lodging. Host email and organization checks still apply.'
+                  : 'This verifies the owner account without requiring uploaded identity documents. Email checks, listing allowances and organization requirements still apply.',
             ),
             const SizedBox(height: 16),
             TextField(
@@ -157,6 +226,17 @@ class _InPersonDialogState extends ConsumerState<_InPersonDialog> {
                   ? null
                   : (value) => setState(() => _confirmed = value ?? false),
             ),
+            if (widget.lodgingId != null)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _location,
+                title: const Text(
+                  'I visited this lodging and confirm this host owns it and its listed location is correct.',
+                ),
+                onChanged: _busy
+                    ? null
+                    : (value) => setState(() => _location = value ?? false),
+              ),
             if (_error != null) AppNotice.error(message: _error!),
           ],
         ),
@@ -167,7 +247,11 @@ class _InPersonDialogState extends ConsumerState<_InPersonDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: _busy || !_confirmed || _reason.text.trim().length < 10
+          onPressed:
+              _busy ||
+                  !_confirmed ||
+                  (widget.lodgingId != null && !_location) ||
+                  _reason.text.trim().length < 10
               ? null
               : _verify,
           child: Text(_busy ? 'Verifying…' : 'Confirm verification'),

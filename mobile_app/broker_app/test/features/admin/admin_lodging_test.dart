@@ -23,20 +23,29 @@ class Client implements DioClient {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-User account(int id, {bool staff = true}) => User(
+User account(int id, {bool staff = true, bool superAdmin = false}) => User(
   id: id,
   name: 'Reviewer $id',
   status: 'active',
   preferredRole: staff ? 'admin' : 'host',
-  roles: [staff ? 'admin' : 'host'],
+  roles: [
+    superAdmin
+        ? 'super_admin'
+        : staff
+        ? 'admin'
+        : 'host',
+  ],
   createdAt: DateTime(2026),
   updatedAt: DateTime(2026),
 );
 
 class Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
   Auth() : super(AuthState(user: account(1), isAuthenticated: true));
-  void change(int id, {bool staff = true}) =>
-      state = AuthState(user: account(id, staff: staff), isAuthenticated: true);
+  void change(int id, {bool staff = true, bool superAdmin = false}) =>
+      state = AuthState(
+        user: account(id, staff: staff, superAdmin: superAdmin),
+        isAuthenticated: true,
+      );
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -184,6 +193,7 @@ void main() {
       failReads = false,
       unwrapped = false;
   Completer<void>? hold;
+  var lodgingVerified = false;
   Map<String, dynamic> row([String id = 'stay']) => {
     'id': id,
     'title': 'Garden lodge with a peaceful private courtyard',
@@ -207,6 +217,7 @@ void main() {
     failReads = false;
     unwrapped = false;
     hold = null;
+    lodgingVerified = false;
     client.dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (r, handler) async {
@@ -241,7 +252,14 @@ void main() {
             return;
           }
           dynamic data;
-          if (r.path.endsWith('/approve') || r.path.endsWith('/reject')) {
+          if (r.path.endsWith('/verify-in-person')) {
+            lodgingVerified = true;
+            failApproval = false;
+            data = {
+              'data': {'id': 'ownership-review', 'status': 'approved'},
+            };
+          } else if (r.path.endsWith('/approve') ||
+              r.path.endsWith('/reject')) {
             if (hold != null) await hold!.future;
             status = r.path.endsWith('/approve') ? 'approved' : 'rejected';
             data = unwrapped ? row() : {'data': row()};
@@ -256,9 +274,13 @@ void main() {
                   'email_verified_at': '2026-01-01',
                 },
                 'lodging': {'title': row()['title']},
-                'publication_ready': false,
+                'publication_ready': lodgingVerified,
+                'identity_verified': true,
+                'ownership_verified': lodgingVerified,
+                'can_verify_in_person': !lodgingVerified,
                 'requirements': [
-                  'Approve the host identity and ownership evidence.',
+                  if (!lodgingVerified)
+                    'Approve the host identity and ownership evidence.',
                 ],
               },
             };
@@ -363,8 +385,8 @@ void main() {
       await tester.tap(find.text('Confirm approval'));
       await tester.pumpAndSettle();
       expect(find.text('Verification needed before approval'), findsOneWidget);
-      await reveal(tester, 'Review host & evidence');
-      await tester.tap(find.text('Review host & evidence').first);
+      await reveal(tester, 'Resolve verification');
+      await tester.tap(find.text('Resolve verification').first);
       await tester.pumpAndSettle();
       final request = requests.lastWhere(
         (r) => r.path == '/admin/marketplace/verifications',
@@ -372,7 +394,118 @@ void main() {
       expect(request.queryParameters['lodging'], 'stay');
       expect(request.queryParameters.containsKey('status'), isFalse);
       expect(find.text('Host: Garden host'), findsOneWidget);
+      expect(find.text('Host identity: verified'), findsOneWidget);
+      expect(
+        find.text('Lodging ownership and location: review required'),
+        findsOneWidget,
+      );
       expect(find.text('host@example.invalid'), findsOneWidget);
+      expect(find.text('Verify lodging in person'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'super admin verifies lodging location and ownership then approves in $brightness',
+      (tester) async {
+        auth.change(1, superAdmin: true);
+        failApproval = true;
+        await open(tester, brightness: brightness, scale: 1.5);
+        await reveal(tester, 'Approve');
+        await tester.tap(find.text('Approve').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Confirm approval'));
+        await tester.pumpAndSettle();
+        await reveal(tester, 'Resolve verification');
+        await tester.tap(find.text('Resolve verification'));
+        await tester.pumpAndSettle();
+        await reveal(tester, 'Verify lodging in person');
+        await tester.tap(find.text('Verify lodging in person'));
+        await tester.pumpAndSettle();
+        final confirm = find.widgetWithText(
+          FilledButton,
+          'Confirm verification',
+        );
+        expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Review reason'),
+          'I visited this lodging and confirmed the host owns it and its location.',
+        );
+        final identity = find.text(
+          'I reviewed this owner in person and confirm their identity.',
+        );
+        await tester.ensureVisible(identity);
+        await tester.tap(identity);
+        await tester.pumpAndSettle();
+        expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+        final location = find.text(
+          'I visited this lodging and confirm this host owns it and its listed location is correct.',
+        );
+        await tester.ensureVisible(location);
+        await tester.tap(location);
+        await tester.pumpAndSettle();
+        await tester.tap(confirm);
+        await tester.pumpAndSettle();
+        final posted = requests
+            .where((r) => r.path.endsWith('/verify-in-person'))
+            .single;
+        expect(
+          posted.path,
+          '/admin/marketplace/lodgings/stay/verify-in-person',
+        );
+        expect(posted.data['in_person_confirmed'], isTrue);
+        expect(posted.data['location_confirmed'], isTrue);
+        expect(find.byType(AlertDialog), findsNothing);
+        await reveal(tester, 'Return to approve lodging');
+        await tester.tap(find.text('Return to approve lodging'));
+        await tester.pumpAndSettle();
+        await reveal(tester, 'Approve');
+        await tester.tap(find.text('Approve').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Confirm approval'));
+        await tester.pumpAndSettle();
+        expect(status, 'approved');
+        expect(find.text('Lodging approved.'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+  testWidgets(
+    'a different super admin cannot reuse an open in-person confirmation',
+    (tester) async {
+      auth.change(1, superAdmin: true);
+      await open(tester);
+      await reveal(tester, 'Verify host & lodging');
+      await tester.tap(find.text('Verify host & lodging'));
+      await tester.pumpAndSettle();
+      await reveal(tester, 'Verify lodging in person');
+      await tester.tap(find.text('Verify lodging in person'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Review reason'),
+        'I met this owner and visited the lodging to confirm ownership.',
+      );
+      for (final label in [
+        'I reviewed this owner in person and confirm their identity.',
+        'I visited this lodging and confirm this host owns it and its listed location is correct.',
+      ]) {
+        final checkbox = find.text(label);
+        await tester.ensureVisible(checkbox);
+        await tester.tap(checkbox);
+        await tester.pumpAndSettle();
+      }
+      auth.change(2, superAdmin: true);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm verification'));
+      await tester.pumpAndSettle();
+      expect(
+        requests.where((r) => r.path.endsWith('/verify-in-person')),
+        isEmpty,
+      );
+      expect(
+        find.text('Your account changed. Close this review and open it again.'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );

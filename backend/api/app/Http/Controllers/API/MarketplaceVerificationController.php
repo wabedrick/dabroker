@@ -95,11 +95,17 @@ class MarketplaceVerificationController extends Controller
                 $requirements = $error->errors()['verification'] ?? [];
             }
             $host = User::findOrFail($lodging->host_id);
+            $identityVerified = $verification->publicIdentityChecks($lodging)['identity_verified'];
+            $ownershipVerified = $verification->ownershipReviewDate($lodging) !== null;
             $payload['lodging_review'] = [
                 'host' => $host->only(['id', 'name', 'email', 'status', 'email_verified_at']),
                 'lodging' => $lodging->only(['public_id', 'title', 'city', 'country', 'status']),
                 'requirements' => $requirements,
                 'publication_ready' => $requirements === [],
+                'identity_verified' => $identityVerified,
+                'ownership_verified' => $ownershipVerified,
+                'can_verify_in_person' => $request->user()->hasRole('super_admin')
+                    && (int) $host->id !== (int) $request->user()->id && (! $identityVerified || ! $ownershipVerified),
             ];
         }
         if ($owner) {

@@ -188,6 +188,7 @@ class _LodgingCard extends ConsumerWidget {
     );
     if (context.mounted && ref.read(authStateProvider).user?.id == actor) {
       ref.invalidate(adminLodgingsProvider);
+      ref.invalidate(adminLodgingActionProvider(lodging.id));
     }
   }
 
@@ -378,6 +379,14 @@ class _LodgingCard extends ConsumerWidget {
                               const Text(
                                 'Refresh the list before retrying if the connection was interrupted.',
                               ),
+                            if (needsVerification)
+                              TextButton.icon(
+                                onPressed: busy
+                                    ? null
+                                    : () => _review(context, ref),
+                                icon: const Icon(Icons.fact_check_outlined),
+                                label: const Text('Resolve verification'),
+                              ),
                           ],
                         ),
                       ),
@@ -405,7 +414,7 @@ class _LodgingCard extends ConsumerWidget {
                     OutlinedButton.icon(
                       onPressed: busy ? null : () => _review(context, ref),
                       icon: const Icon(Icons.verified_user_outlined),
-                      label: const Text('Review host & evidence'),
+                      label: const Text('Verify host & lodging'),
                     ),
                     TextButton(
                       onPressed: busy ? null : details,

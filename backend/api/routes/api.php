@@ -259,6 +259,7 @@ Route::prefix('v1')->group(function (): void {
                 Route::patch('reports/{id}', [\App\Http\Controllers\API\PropertyReportController::class, 'review']);
                 Route::get('verifications', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'reviewQueue']);
                 Route::post('properties/{property:public_id}/verify-owner-in-person', \App\Http\Controllers\API\SuperAdminOwnerVerificationController::class)->middleware('throttle:10,1');
+                Route::post('lodgings/{lodging:public_id}/verify-in-person', \App\Http\Controllers\API\SuperAdminLodgingVerificationController::class)->middleware('throttle:10,1');
                 Route::patch('verifications/{id}', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'decide']);
                 Route::get('verifications/{id}/documents/{evidence}', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'download']);
             });

@@ -238,6 +238,23 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
                               : 'Review identity evidence once to verify an owner. Eligible pending properties are approved automatically.',
                         ),
                       const SizedBox(height: 16),
+                      if (widget.lodgingId != null &&
+                          lodgingReview is Map &&
+                          lodgingReview['can_verify_in_person'] == true &&
+                          ref
+                                  .watch(authStateProvider)
+                                  .user
+                                  ?.roles
+                                  .contains('super_admin') ==
+                              true)
+                        InPersonOwnerReview.lodging(
+                          lodgingId: widget.lodgingId!,
+                          ownerName: lodgingReview['host']['name'].toString(),
+                          onVerified: () {
+                            ref.invalidate(adminReviewProvider);
+                            ref.invalidate(adminDashboardStatsProvider);
+                          },
+                        ),
                       if (widget.propertyId != null &&
                           ownerReview is Map &&
                           ownerReview['can_verify_in_person'] == true &&
@@ -259,7 +276,7 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
                         Text(
                           widget.lodgingId == null
                               ? 'No matching requests.'
-                              : 'No host identity or lodging ownership request has been submitted. Ask the host to submit the missing evidence from their verification screen.',
+                              : 'No host identity or lodging ownership request has been submitted. A super admin can record an in-person review above; otherwise ask the host to submit the missing evidence.',
                         ),
                       for (final item in items)
                         _ReviewCard(
@@ -336,6 +353,18 @@ class _LodgingReviewOverview extends StatelessWidget {
                   ? 'Email verification required'
                   : 'Email verified',
             ),
+            if (review.containsKey('identity_verified'))
+              Text(
+                review['identity_verified'] == true
+                    ? 'Host identity: verified'
+                    : 'Host identity: review required',
+              ),
+            if (review.containsKey('ownership_verified'))
+              Text(
+                review['ownership_verified'] == true
+                    ? 'Lodging ownership and location: verified'
+                    : 'Lodging ownership and location: review required',
+              ),
             const SizedBox(height: 16),
             Text(
               review['publication_ready'] == true
@@ -350,8 +379,16 @@ class _LodgingReviewOverview extends StatelessWidget {
               ),
             const SizedBox(height: 12),
             const Text(
-              'Review the latest identity and ownership evidence below. For organization requirements, use the main verification queue. Return to Manage Lodgings to approve publication.',
+              'Host identity and lodging ownership/location are separate checks. An owner identity statement alone does not verify this lodging. Review submitted evidence below, or use the super admin in-person review when available. For organization requirements, use the main verification queue.',
             ),
+            if (review['publication_ready'] == true) ...[
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back),
+                label: const Text('Return to approve lodging'),
+              ),
+            ],
           ],
         ),
       ),
