@@ -1,4 +1,6 @@
 import 'package:broker_app/core/api/api_endpoints.dart';
+import 'package:dio/dio.dart';
+import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/data/models/property.dart';
@@ -121,6 +123,12 @@ class AdminRepository {
     final response = await _dioClient.dio.get(
       ApiEndpoints.adminLodgings,
       queryParameters: {'page': page, if (status != null) 'status': status},
+      options: Options(
+        extra: const CacheOptions(
+          store: null,
+          policy: CachePolicy.noCache,
+        ).toExtra(),
+      ),
     );
     return LodgingListResponse.fromJson(response.data as Map<String, dynamic>);
   }
@@ -129,7 +137,7 @@ class AdminRepository {
     final response = await _dioClient.dio.post(
       ApiEndpoints.adminLodgingApprove(id),
     );
-    return Lodging.fromJson(response.data['data'] as Map<String, dynamic>);
+    return _lodgingDecision(response.data, id, 'approved');
   }
 
   Future<Lodging> rejectLodging(String id, String reason) async {
@@ -137,6 +145,22 @@ class AdminRepository {
       ApiEndpoints.adminLodgingReject(id),
       data: {'reason': reason},
     );
-    return Lodging.fromJson(response.data['data'] as Map<String, dynamic>);
+    return _lodgingDecision(response.data, id, 'rejected');
+  }
+
+  Lodging _lodgingDecision(dynamic payload, String id, String status) {
+    final raw = payload is Map ? (payload['data'] ?? payload) : null;
+    if (raw is! Map) {
+      throw const FormatException(
+        'The server did not confirm the lodging decision. Refresh before trying again.',
+      );
+    }
+    final lodging = Lodging.fromJson(Map<String, dynamic>.from(raw));
+    if (lodging.id != id || lodging.status != status) {
+      throw const FormatException(
+        'The server did not confirm the lodging decision. Refresh before trying again.',
+      );
+    }
+    return lodging;
   }
 }

@@ -1,62 +1,48 @@
 import 'package:broker_app/core/auth/administration_access.dart';
-import '../widgets/admin_access_denied.dart';
-import 'package:broker_app/features/auth/providers/auth_provider.dart';
-import '../widgets/request_deletion_dialog.dart';
+import 'package:broker_app/core/utils/api_error_handler.dart';
+import 'package:broker_app/core/utils/image_helper.dart';
+import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/data/models/lodging.dart';
-import 'package:broker_app/features/admin/providers/admin_lodging_provider.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/lodgings/screens/lodging_detail_screen.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_animate/flutter_animate.dart';
-import 'package:broker_app/core/utils/image_helper.dart';
+import '../providers/admin_lodging_provider.dart';
+import '../widgets/admin_access_denied.dart';
+import '../widgets/request_deletion_dialog.dart';
+import 'admin_review_screen.dart';
 
-class AdminLodgingListScreen extends ConsumerStatefulWidget {
+class AdminLodgingListScreen extends ConsumerWidget {
   const AdminLodgingListScreen({super.key});
-
   @override
-  ConsumerState<AdminLodgingListScreen> createState() =>
-      _AdminLodgingListScreenState();
-}
-
-class _AdminLodgingListScreenState extends ConsumerState<AdminLodgingListScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!canAccessAdministration(ref.watch(authStateProvider).user))
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!canAccessAdministration(
+      ref.watch(authStateProvider.select((s) => s.user)),
+    )) {
       return const AdminAccessDenied();
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Manage Lodgings'),
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: const [
-            Tab(text: 'Pending'),
-            Tab(text: 'Approved'),
-            Tab(text: 'Rejected'),
+    }
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Manage Lodgings'),
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Pending'),
+              Tab(text: 'Approved'),
+              Tab(text: 'Rejected'),
+            ],
+          ),
+        ),
+        body: const TabBarView(
+          children: [
+            _LodgingList(status: 'pending'),
+            _LodgingList(status: 'approved'),
+            _LodgingList(status: 'rejected'),
           ],
         ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
-        children: const [
-          _LodgingList(status: 'pending'),
-          _LodgingList(status: 'approved'),
-          _LodgingList(status: 'rejected'),
-        ],
       ),
     );
   }
@@ -64,216 +50,475 @@ class _AdminLodgingListScreenState extends ConsumerState<AdminLodgingListScreen>
 
 class _LodgingList extends ConsumerWidget {
   const _LodgingList({required this.status});
-
   final String status;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(adminLodgingsProvider(status));
-
-    return state.when(
-      data: (lodgings) {
-        if (lodgings.isEmpty) {
-          return RefreshIndicator(
-            onRefresh: () =>
-                ref.read(adminLodgingsProvider(status).notifier).load(),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.7,
-                  child: Center(
-                    child:
-                        Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.hotel_outlined,
-                                  size: 64,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant
-                                      .withValues(alpha: 0.35),
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  'No lodgings found',
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
-                                      ),
-                                ),
-                              ],
-                            )
-                            .animate()
-                            .fade(duration: 400.ms)
-                            .slideY(
-                              begin: 0.1,
-                              end: 0,
-                              curve: Curves.easeOutQuad,
-                            ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-        return RefreshIndicator(
-          onRefresh: () =>
-              ref.read(adminLodgingsProvider(status).notifier).load(),
+    final notifier = ref.read(adminLodgingsProvider(status).notifier);
+    final actor = ref.watch(authStateProvider.select((s) => s.user?.id));
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 900),
+        child: RefreshIndicator(
+          onRefresh: () => notifier.load(),
           child: ListView.builder(
+            key: PageStorageKey('admin-stays-$actor-$status'),
             physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: lodgings.length,
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+            itemCount: state.items.length + 2,
             itemBuilder: (context, index) {
-              final lodging = lodgings[index];
-              return _AdminLodgingTile(lodging: lodging, status: status)
-                  .animate(delay: (index * 50).ms)
-                  .fade(duration: 400.ms)
-                  .slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad);
+              if (index == 0) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(switch (status) {
+                        'pending' => 'Review before publication',
+                        'approved' => 'Published stays',
+                        _ => 'Listings needing changes',
+                      }, style: Theme.of(context).textTheme.headlineSmall),
+                      const SizedBox(height: 8),
+                      Text(
+                        switch (status) {
+                          'pending' =>
+                            'Check the stay, host and supporting evidence before making a decision.',
+                          'approved' =>
+                            'Review published accommodation and request removal when needed.',
+                          _ =>
+                            'Rejected stays remain available here for administrative review.',
+                        },
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (state.refreshing)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 16),
+                          child: LinearProgressIndicator(),
+                        ),
+                    ],
+                  ),
+                );
+              }
+              if (index <= state.items.length) {
+                final lodging = state.items[index - 1];
+                return _LodgingCard(
+                  key: ValueKey('$actor:${lodging.id}'),
+                  lodging: lodging,
+                  status: status,
+                );
+              }
+              return Column(
+                children: [
+                  if (state.loading)
+                    const Padding(
+                      padding: EdgeInsets.all(32),
+                      child: CircularProgressIndicator(),
+                    ),
+                  if (state.error != null) ...[
+                    const Icon(Icons.cloud_off_outlined),
+                    const SizedBox(height: 8),
+                    Text(
+                      state.items.isEmpty
+                          ? 'Could not load lodgings.'
+                          : 'Could not refresh. Your last update is still shown.',
+                    ),
+                    const SizedBox(height: 8),
+                    Text(ApiErrorHandler.getErrorMessage(state.error!)),
+                    TextButton(
+                      onPressed: () =>
+                          notifier.load(more: state.page > 0 && state.hasMore),
+                      child: const Text('Retry'),
+                    ),
+                  ] else if (!state.loading && state.items.isEmpty) ...[
+                    const SizedBox(height: 48),
+                    Icon(
+                      Icons.hotel_outlined,
+                      size: 48,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: 16),
+                    Text('No $status lodgings'),
+                    const SizedBox(height: 8),
+                    const Text('Pull down to check for updates.'),
+                  ] else if (state.hasMore)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: OutlinedButton.icon(
+                        onPressed: state.loadingMore || state.refreshing
+                            ? null
+                            : () => notifier.load(more: true),
+                        icon: state.loadingMore
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.expand_more),
+                        label: Text(
+                          state.loadingMore ? 'Loading…' : 'Load more lodgings',
+                        ),
+                      ),
+                    ),
+                ],
+              );
             },
-          ),
-        );
-      },
-      error: (e, s) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text('Error: $e'),
-              ElevatedButton(
-                onPressed: () =>
-                    ref.read(adminLodgingsProvider(status).notifier).load(),
-                child: const Text('Retry'),
-              ),
-            ],
           ),
         ),
       ),
-      loading: () => const Center(child: CircularProgressIndicator()),
     );
   }
 }
 
-class _AdminLodgingTile extends ConsumerWidget {
-  const _AdminLodgingTile({required this.lodging, required this.status});
-
+class _LodgingCard extends ConsumerWidget {
+  const _LodgingCard({super.key, required this.lodging, required this.status});
   final Lodging lodging;
   final String status;
 
+  Future<void> _review(BuildContext context, WidgetRef ref) async {
+    final actor = ref.read(authStateProvider).user?.id;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AdminReviewScreen(lodgingId: lodging.id),
+      ),
+    );
+    if (context.mounted && ref.read(authStateProvider).user?.id == actor) {
+      ref.invalidate(adminLodgingsProvider);
+    }
+  }
+
+  Future<void> _decide(
+    BuildContext context,
+    WidgetRef ref, {
+    bool reject = false,
+  }) async {
+    final actor = ref.read(authStateProvider).user?.id;
+    if (!canAccessAdministration(ref.read(authStateProvider).user)) return;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => _DecisionDialog(title: lodging.title, reject: reject),
+    );
+    if (result == null ||
+        !context.mounted ||
+        ref.read(authStateProvider).user?.id != actor ||
+        !canAccessAdministration(ref.read(authStateProvider).user)) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final accepted = await ref
+        .read(adminLodgingActionProvider(lodging.id).notifier)
+        .decide(reason: reject ? result : null);
+    if (context.mounted &&
+        ref.read(authStateProvider).user?.id == actor &&
+        accepted) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(reject ? 'Lodging rejected' : 'Lodging approved'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final action = ref.watch(adminLodgingActionProvider(lodging.id));
+    final busy = action.isLoading;
+    final error = action.hasError ? action.error : null;
+    final validation = error is DioException ? error.response?.data : null;
+    final needsVerification =
+        validation is Map &&
+        validation['errors'] is Map &&
+        (validation['errors'] as Map).containsKey('verification');
+    final photo = lodging.media?.firstOrNull;
+    final url = photo?.previewUrl ?? photo?.thumbUrl ?? photo?.url;
+    final location = [
+      lodging.city,
+      lodging.country,
+    ].whereType<String>().where((e) => e.isNotEmpty).join(', ');
+    void details() => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            LodgingDetailScreen(lodgingId: lodging.id, initialLodging: lodging),
+      ),
+    );
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      margin: const EdgeInsets.only(bottom: 24),
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ListTile(
-            leading: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: Image.network(
-                ImageHelper.fixUrl(lodging.media?.firstOrNull?.url ?? ''),
-                width: 60,
-                height: 60,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  width: 60,
-                  height: 60,
-                  color: Colors.grey[200],
-                  child: const Icon(Icons.image_not_supported),
-                ),
+          Semantics(
+            button: true,
+            label: 'View ${lodging.title}',
+            child: InkWell(
+              onTap: busy ? null : details,
+              child: SizedBox(
+                height: 170,
+                child: url == null || url.isEmpty
+                    ? ColoredBox(
+                        color: colors.surfaceContainerHighest,
+                        child: Icon(
+                          Icons.hotel_outlined,
+                          size: 48,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      )
+                    : LayoutBuilder(
+                        builder: (context, constraints) => CachedNetworkImage(
+                          imageUrl: ImageHelper.fixUrl(url),
+                          fit: BoxFit.cover,
+                          memCacheWidth:
+                              (constraints.maxWidth *
+                                      MediaQuery.devicePixelRatioOf(context))
+                                  .ceil()
+                                  .clamp(128, 1200),
+                          placeholder: (_, __) =>
+                              ColoredBox(color: colors.surfaceContainerHighest),
+                          errorWidget: (_, __, ___) => ColoredBox(
+                            color: colors.surfaceContainerHighest,
+                            child: const Icon(Icons.hotel_outlined),
+                          ),
+                        ),
+                      ),
               ),
             ),
-            title: Text(lodging.title),
-            subtitle: Text(
-              '${lodging.type} • ${lodging.city}, ${lodging.country}\nHost: ${lodging.host?.name ?? "Unknown"}',
-            ),
-            isThreeLine: true,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => LodgingDetailScreen(lodgingId: lodging.id),
-                ),
-              );
-            },
           ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () => requestAdminDeletion(
-                context,
-                'lodging',
-                lodging.id,
-                lodging.title,
-              ),
-              icon: const Icon(Icons.delete_outline),
-              label: const Text('Request deletion'),
-            ),
-          ),
-          if (status == 'pending')
-            Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => _showRejectDialog(context, ref),
-                    style: TextButton.styleFrom(
-                      foregroundColor: Theme.of(context).colorScheme.error,
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Chip(
+                      avatar: Icon(switch (status) {
+                        'pending' => Icons.schedule,
+                        'approved' => Icons.check_circle_outline,
+                        _ => Icons.edit_note,
+                      }, size: 18),
+                      label: Text(switch (status) {
+                        'pending' => 'Pending review',
+                        'approved' => 'Approved',
+                        _ => 'Rejected',
+                      }),
                     ),
-                    child: const Text('Reject'),
+                    if (lodging.type != null)
+                      Chip(label: Text(lodging.type!.replaceAll('_', ' '))),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(lodging.title, style: theme.textTheme.titleLarge),
+                if (location.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      location,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: () {
-                      ref
-                          .read(adminLodgingsProvider(status).notifier)
-                          .approve(lodging.id);
-                    },
-                    child: const Text('Approve'),
+                const SizedBox(height: 16),
+                Text(
+                  '${formatMoney(lodging.pricePerNight, lodging.currency)} / night',
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12),
+                Text('Host: ${lodging.host?.name ?? 'Not supplied'}'),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 8,
+                  children: [
+                    if (lodging.totalRooms != null)
+                      Text('${lodging.totalRooms} rooms'),
+                    if (lodging.maxGuests != null)
+                      Text('Up to ${lodging.maxGuests} guests'),
+                  ],
+                ),
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.errorContainer,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              needsVerification
+                                  ? 'Verification needed before approval'
+                                  : 'Decision could not be confirmed',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: colors.onErrorContainer,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              ApiErrorHandler.getErrorMessage(error),
+                              style: TextStyle(color: colors.onErrorContainer),
+                            ),
+                            if (!needsVerification)
+                              const Text(
+                                'Refresh the list before retrying if the connection was interrupted.',
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ],
-              ),
+                const SizedBox(height: 20),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    if (status == 'pending')
+                      FilledButton.icon(
+                        onPressed: busy ? null : () => _decide(context, ref),
+                        icon: busy
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.check),
+                        label: Text(busy ? 'Saving decision…' : 'Approve'),
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: busy ? null : () => _review(context, ref),
+                      icon: const Icon(Icons.verified_user_outlined),
+                      label: const Text('Review host & evidence'),
+                    ),
+                    TextButton(
+                      onPressed: busy ? null : details,
+                      child: const Text('View lodging'),
+                    ),
+                    if (status == 'pending')
+                      TextButton(
+                        onPressed: busy
+                            ? null
+                            : () => _decide(context, ref, reject: true),
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.error,
+                        ),
+                        child: const Text('Reject'),
+                      ),
+                    TextButton.icon(
+                      onPressed: busy
+                          ? null
+                          : () => requestAdminDeletion(
+                              context,
+                              'lodging',
+                              lodging.id,
+                              lodging.title,
+                            ),
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Request deletion'),
+                    ),
+                  ],
+                ),
+              ],
             ),
+          ),
         ],
       ),
     );
   }
+}
 
-  void _showRejectDialog(BuildContext context, WidgetRef ref) {
-    final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reject Lodging'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Reason',
-            hintText: 'Enter rejection reason',
+class _DecisionDialog extends ConsumerStatefulWidget {
+  const _DecisionDialog({required this.title, required this.reject});
+  final String title;
+  final bool reject;
+  @override
+  ConsumerState<_DecisionDialog> createState() => _DecisionDialogState();
+}
+
+class _DecisionDialogState extends ConsumerState<_DecisionDialog> {
+  final reason = TextEditingController();
+  final form = GlobalKey<FormState>();
+  late final int? actor = ref.read(authStateProvider).user?.id;
+  @override
+  void dispose() {
+    reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final account = ref.watch(authStateProvider).user;
+    final validActor = account?.id == actor && canAccessAdministration(account);
+    return AlertDialog(
+      title: Text(widget.reject ? 'Reject lodging?' : 'Approve lodging?'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(widget.title),
+              const SizedBox(height: 16),
+              if (!validActor)
+                const Text(
+                  'Your account changed. Close this review and sign in again.',
+                )
+              else if (widget.reject)
+                TextFormField(
+                  controller: reason,
+                  maxLines: 3,
+                  maxLength: 2000,
+                  decoration: const InputDecoration(
+                    labelText: 'Reason for rejection',
+                  ),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Please explain what needs to change.'
+                      : null,
+                )
+              else
+                const Text(
+                  'Publish this lodging once all required verification checks pass.',
+                ),
+            ],
           ),
-          maxLines: 3,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              if (controller.text.isNotEmpty) {
-                ref
-                    .read(adminLodgingsProvider(status).notifier)
-                    .reject(lodging.id, controller.text);
-                Navigator.pop(context);
-              }
-            },
-            child: const Text('Reject'),
-          ),
-        ],
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: !validActor
+              ? null
+              : () {
+                  if (form.currentState!.validate()) {
+                    Navigator.pop(
+                      context,
+                      widget.reject ? reason.text.trim() : 'approve',
+                    );
+                  }
+                },
+          child: Text(widget.reject ? 'Confirm rejection' : 'Confirm approval'),
+        ),
+      ],
     );
   }
 }

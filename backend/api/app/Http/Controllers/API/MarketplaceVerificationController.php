@@ -46,9 +46,19 @@ class MarketplaceVerificationController extends Controller
     public function reviewQueue(Request $request, MarketplaceVerificationService $verification)
     {
         $request->validate(['status' => 'nullable|in:pending,under_review,approved,rejected,expired,suspended',
-            'kind' => 'nullable|in:identity,ownership,organization,authorization', 'property' => 'nullable|uuid']);
+            'kind' => 'nullable|in:identity,ownership,organization,authorization',
+            'property' => 'nullable|uuid|prohibits:lodging', 'lodging' => 'nullable|uuid|prohibits:property']);
         $property = $request->filled('property')
             ? Property::where('public_id', $request->string('property')->toString())->firstOrFail() : null;
+        $lodging = $request->filled('lodging')
+            ? Lodging::where('public_id', $request->string('lodging')->toString())->firstOrFail() : null;
+        $lodgingReviewIds = [];
+        if ($lodging) {
+            $lodgingReviewIds = array_filter([
+                MarketplaceVerification::where('kind', 'identity')->where('submitted_by', $lodging->host_id)->latest('id')->value('id'),
+                MarketplaceVerification::where('kind', 'ownership')->where('lodging_id', $lodging->id)->latest('id')->value('id'),
+            ]);
+        }
         $owner = $property ? User::findOrFail($property->owner_id) : null;
         $identity = $owner ? MarketplaceVerification::where('submitted_by', $owner->id)->where('kind', 'identity')
             ->with('evidence:public_id,verification_id')->latest('id')->first() : null;
@@ -56,8 +66,9 @@ class MarketplaceVerificationController extends Controller
             // A property review always resolves its owner's latest identity case,
             // even when an old queue filter would otherwise hide it.
             ->when($property, fn ($query) => $query->whereKey($identity?->id ?? 0))
-            ->when(! $property && $request->filled('status'), fn ($query) => $query->where('status', $request->string('status')->toString()))
-            ->when(! $property && $request->filled('kind'), fn ($query) => $query->where('kind', $request->string('kind')->toString()))
+            ->when($lodging, fn ($query) => $query->whereIn('id', $lodgingReviewIds))
+            ->when(! $property && ! $lodging && $request->filled('status'), fn ($query) => $query->where('status', $request->string('status')->toString()))
+            ->when(! $property && ! $lodging && $request->filled('kind'), fn ($query) => $query->where('kind', $request->string('kind')->toString()))
             ->whereHas('applicant')
             ->with(['evidence:public_id,verification_id', 'property', 'lodging', 'applicant:id,name,email'])->latest('id')->paginate(20)
             ->through(function (MarketplaceVerification $case): array {
@@ -76,6 +87,21 @@ class MarketplaceVerificationController extends Controller
             });
 
         $payload = $cases->toArray();
+        if ($lodging) {
+            $requirements = [];
+            try {
+                $verification->assertCanPublish($lodging);
+            } catch (ValidationException $error) {
+                $requirements = $error->errors()['verification'] ?? [];
+            }
+            $host = User::findOrFail($lodging->host_id);
+            $payload['lodging_review'] = [
+                'host' => $host->only(['id', 'name', 'email', 'status', 'email_verified_at']),
+                'lodging' => $lodging->only(['public_id', 'title', 'city', 'country', 'status']),
+                'requirements' => $requirements,
+                'publication_ready' => $requirements === [],
+            ];
+        }
         if ($owner) {
             $blocker = match (true) {
                 $owner->id === $request->user()->id => 'A separate administrator must review your identity evidence.',

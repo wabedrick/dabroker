@@ -6,25 +6,25 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\LodgingResource;
 use App\Models\Lodging;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class AdminLodgingController extends Controller
 {
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
         $perPage = (int) $request->integer('per_page', 20);
         $perPage = max(1, min($perPage, 100));
 
         $query = Lodging::query()
             ->with([
-                'ownershipReview', 'propertyOrganization',
+                'ownershipReview', 'propertyOrganization', 'media',
                 'host.roles',
                 'host.permissions',
                 'approver.roles',
                 'approver.permissions',
             ])
-            ->when($request->boolean('with_trashed'), fn(Builder $builder): Builder => $builder->withTrashed());
+            ->when($request->boolean('with_trashed'), fn (Builder $builder): Builder => $builder->withTrashed());
 
         if ($statuses = $this->parseArrayInput($request->input('status'))) {
             $query->whereIn('status', $statuses);
@@ -71,7 +71,7 @@ class AdminLodgingController extends Controller
 
         $paginator = $query->paginate($perPage)->appends($request->query());
 
-        return LodgingResource::collection($paginator);
+        return LodgingResource::collection($paginator)->response()->header('Cache-Control', 'private, no-store');
     }
 
     public function show(Request $request, Lodging $lodging): LodgingResource

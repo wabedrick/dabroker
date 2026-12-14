@@ -9,6 +9,7 @@ import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/widgets/marketplace_status_view.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:dio/dio.dart';
+import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../widgets/request_deletion_dialog.dart';
@@ -19,9 +20,18 @@ typedef AdminReviewQuery = ({
   String kind,
   int page,
   String? propertyId,
+  String? lodgingId,
 });
 final adminReviewProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, AdminReviewQuery>((ref, query) async {
+      final actor = ref.watch(
+        authStateProvider.select(
+          (s) => (s.user?.id, canAccessAdministration(s.user)),
+        ),
+      );
+      if (!actor.$2) {
+        throw StateError('Administrator access required.');
+      }
       final response = await ref
           .watch(dioClientProvider)
           .dio
@@ -32,19 +42,37 @@ final adminReviewProvider = FutureProvider.autoDispose
             queryParameters: {
               'page': query.page,
               if (query.propertyId != null) 'property': query.propertyId,
-              if (query.propertyId == null && query.status != 'all')
+              if (query.lodgingId != null) 'lodging': query.lodgingId,
+              if (query.propertyId == null &&
+                  query.lodgingId == null &&
+                  query.status != 'all')
                 'status': query.status,
-              if (!query.deletions && query.kind != 'all') 'kind': query.kind,
+              if (!query.deletions &&
+                  query.lodgingId == null &&
+                  query.kind != 'all')
+                'kind': query.kind,
             },
+            options: Options(
+              extra: const CacheOptions(
+                store: null,
+                policy: CachePolicy.noCache,
+              ).toExtra(),
+            ),
           );
       return Map<String, dynamic>.from(response.data as Map);
     });
 
 class AdminReviewScreen extends ConsumerStatefulWidget {
-  const AdminReviewScreen({super.key, this.deletions = false, this.propertyId})
-    : assert(!deletions || propertyId == null);
+  const AdminReviewScreen({
+    super.key,
+    this.deletions = false,
+    this.propertyId,
+    this.lodgingId,
+  }) : assert(!deletions || (propertyId == null && lodgingId == null)),
+       assert(propertyId == null || lodgingId == null);
   final bool deletions;
   final String? propertyId;
+  final String? lodgingId;
   @override
   ConsumerState<AdminReviewScreen> createState() => _AdminReviewScreenState();
 }
@@ -63,12 +91,17 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
       kind: _kind,
       page: _page,
       propertyId: widget.propertyId,
+      lodgingId: widget.lodgingId,
     );
     final result = ref.watch(adminReviewProvider(query));
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.deletions ? 'Deletion requests' : 'Owner verification',
+          widget.deletions
+              ? 'Deletion requests'
+              : widget.lodgingId != null
+              ? 'Lodging verification'
+              : 'Owner verification',
         ),
         actions: [
           IconButton(
@@ -80,7 +113,7 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
       ),
       body: Column(
         children: [
-          if (widget.propertyId == null)
+          if (widget.propertyId == null && widget.lodgingId == null)
             Padding(
               padding: const EdgeInsets.all(16),
               child: Wrap(
@@ -154,6 +187,16 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
                 final items = (page['data'] as List)
                     .cast<Map<String, dynamic>>();
                 final ownerReview = page['owner_review'];
+                final lodgingReview = page['lodging_review'];
+                if (widget.lodgingId != null && lodgingReview is! Map) {
+                  return MarketplaceStatusView(
+                    icon: Icons.hotel_outlined,
+                    title: 'Lodging review unavailable',
+                    message:
+                        'Refresh to load the host and this lodging’s evidence. The backend must support lodging reviews.',
+                    onRetry: () => ref.invalidate(adminReviewProvider(query)),
+                  );
+                }
                 if (widget.propertyId != null && ownerReview is! Map) {
                   return MarketplaceStatusView(
                     icon: Icons.person_search_outlined,
@@ -173,7 +216,11 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
                     padding: const EdgeInsets.all(16),
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
-                      if (ownerReview is Map)
+                      if (lodgingReview is Map)
+                        _LodgingReviewOverview(
+                          review: Map<String, dynamic>.from(lodgingReview),
+                        )
+                      else if (ownerReview is Map)
                         OwnerVerificationOverview(
                           review: Map<String, dynamic>.from(ownerReview),
                           identityStatus: items.isEmpty
@@ -205,7 +252,11 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
                           },
                         ),
                       if (items.isEmpty && widget.propertyId == null)
-                        const Text('No matching requests.'),
+                        Text(
+                          widget.lodgingId == null
+                              ? 'No matching requests.'
+                              : 'No host identity or lodging ownership request has been submitted. Ask the host to submit the missing evidence from their verification screen.',
+                        ),
                       for (final item in items)
                         _ReviewCard(
                           key: ValueKey(
@@ -246,6 +297,59 @@ class _AdminReviewScreenState extends ConsumerState<AdminReviewScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LodgingReviewOverview extends StatelessWidget {
+  const _LodgingReviewOverview({required this.review});
+  final Map<String, dynamic> review;
+  @override
+  Widget build(BuildContext context) {
+    final host = Map<String, dynamic>.from(review['host'] as Map);
+    final lodging = Map<String, dynamic>.from(review['lodging'] as Map);
+    final requirements = (review['requirements'] as List? ?? const []).map(
+      (e) => e.toString(),
+    );
+    return Card(
+      elevation: 0,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              lodging['title'].toString(),
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 12),
+            Text('Host: ${host['name']}'),
+            if (host['email'] != null) SelectableText(host['email'].toString()),
+            Text(
+              host['email_verified_at'] == null
+                  ? 'Email verification required'
+                  : 'Email verified',
+            ),
+            const SizedBox(height: 16),
+            Text(
+              review['publication_ready'] == true
+                  ? 'Ready for listing approval'
+                  : 'Before approving this lodging',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            for (final requirement in requirements)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('• $requirement'),
+              ),
+            const SizedBox(height: 12),
+            const Text(
+              'Review the latest identity and ownership evidence below. For organization requirements, use the main verification queue. Return to Manage Lodgings to approve publication.',
+            ),
+          ],
+        ),
       ),
     );
   }
