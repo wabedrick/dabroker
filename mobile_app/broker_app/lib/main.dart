@@ -1,10 +1,11 @@
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'core/config/app_config.dart';
+import 'core/diagnostics/startup_metrics.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/providers/app_providers.dart';
 import 'core/theme/app_theme.dart';
@@ -13,15 +14,15 @@ import 'features/splash/screens/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await AppConfig.load();
-  await FirebaseBootstrapper.ensureInitialized();
-  if (FirebaseBootstrapper.available) {
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-  }
-
-  // Initialize SharedPreferences
-  final sharedPreferences = await SharedPreferences.getInstance();
-  final appDocDir = await getApplicationDocumentsDirectory();
+  StartupMetrics.start();
+  // Only local prerequisites block the first screen. Start them together.
+  final (_, sharedPreferences, appDocDir) = await (
+    AppConfig.load(),
+    SharedPreferences.getInstance(),
+    getApplicationDocumentsDirectory(),
+  ).wait;
+  StartupMetrics.mark('dependencies');
+  GoogleFonts.config.allowRuntimeFetching = false;
 
   runApp(
     ProviderScope(
@@ -42,12 +43,9 @@ class BrokerApp extends ConsumerStatefulWidget {
 }
 
 class _BrokerAppState extends ConsumerState<BrokerApp> {
-  @override
-  void initState() {
-    super.initState();
-    Future.microtask(() {
-      ref.read(notificationServiceProvider).init();
-    });
+  void _initializeNotifications() {
+    if (!mounted) return;
+    ref.read(notificationServiceProvider).init();
   }
 
   @override
@@ -60,7 +58,7 @@ class _BrokerAppState extends ConsumerState<BrokerApp> {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
-      home: const SplashScreen(),
+      home: SplashScreen(onReady: _initializeNotifications),
     );
   }
 }

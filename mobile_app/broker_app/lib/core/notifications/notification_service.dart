@@ -68,9 +68,15 @@ class NotificationService {
       return;
     }
 
-    await _requestPermissions();
-    await _setupMessageStreams();
-    _initialized = true;
+    try {
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+      await _requestPermissions();
+      await _setupMessageStreams();
+      _initialized = true;
+    } catch (_) {
+      // Notifications are optional; setup failure must not interrupt app launch.
+      debugPrint('Notification setup is unavailable.');
+    }
   }
 
   Future<void> _requestPermissions() async {
@@ -122,7 +128,10 @@ class NotificationService {
   Future<void> _sendTokenToBackend(String token) async {
     try {
       final dio = _ref.read(dioClientProvider).dio;
-      await dio.post('/notifications/device-token', data: {'device_token': token});
+      await dio.post(
+        '/notifications/device-token',
+        data: {'device_token': token},
+      );
       debugPrint('FCM device token synced with backend.');
     } catch (e) {
       debugPrint('Unable to sync device token (guest or offline): $e');
