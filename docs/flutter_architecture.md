@@ -99,7 +99,19 @@ After subscription management migrated, the app had **205 authored Dart files** 
 
 Checkout remains gated by debug mode, sandbox availability, the purchases rollout and an eligible paid owner plan. Trials remain personal and require the configured trial allowance. Commands lock account and market changes until completion and until their destination route closes. Failures retain the current offers and support manual retries; the app does not automatically repeat financial writes. The view owns navigation/feedback and renders typed state without direct HTTP access. The active-listing link now passes the chosen organization instead of opening personal listings for an organization account.
 
-The current count is **210 authored Dart files** and **10 remaining UI HTTP-client libraries**. This migration keeps endpoint bodies, server-side price calculation and release/sandbox restrictions intact. No real checkout is enabled; property promotion commands and scheduling remain to be migrated.
+After catalogue/checkout migrated, the count was **210 authored Dart files** and **10 remaining UI HTTP-client libraries**. That migration keeps endpoint bodies, server-side price calculation and release/sandbox restrictions intact. No real checkout is enabled.
+
+## Promotion packages and included boosts
+
+`PromotionRepository` and its Dio adapter own the property promotion catalogue, paginated history, included reservation and package checkout endpoints. Typed models validate allowance/counter strings, dates, exact prices and response shapes. Both screens render typed state and forward intents; they no longer import Dio, the shared HTTP provider, UUID generation or transport-error parsing.
+
+`PropertyBoostController` owns reservation eligibility, schedule/key selection, independent catalogue/history request generations and deduplicated paging. Only the latest history request may merge results. Duplicate page loads are suppressed. A failed reservation retains its key and selection for a manual retry. Explicitly confirming a new schedule or selecting Start now rotates the included-boost key; cancelling either picker makes no change. Confirmed reservation success stays recorded even if the follow-up catalogue/history reads fail, preventing another write while the owner retries the reads. A cached property feed is refreshed once after success, without eagerly constructing an unused feed.
+
+`PromotionPackagesController` keeps keys for each package/start-time selection across uncertain replies and confirmed checkout preparation. Returning to the same selection resolves the same checkout rather than creating another payment. Account/property scope is supplied by route-local providers; account changes dispose old controllers and suppress their late replies and feed callbacks. Release/debug and sandbox availability checks remain in the controller, while the server continues to enforce authorization, pricing and eligibility.
+
+Schedule policy lives in pure models/controllers with an injected clock. Included boosts must start before the monthly reset and leave enough time for the full boost before the subscription ends. Missing reset metadata retains the existing local month-end fallback. Package selection retains the picker’s 89th-day inclusive horizon. Dates are displayed in the device’s local time, and only the repository converts confirmed selections to UTC API strings. A cancelled or invalid selection never mutates the retry key. An uncertain scheduled request can still be retried with its original key after its start time, so the server can resolve an already-created reservation.
+
+There are now **215 authored Dart files** and **8 remaining UI HTTP-client libraries**. Promotion writes, scheduling, retry keys and history are migrated without changing backend code, payment rollout or advertising claims.
 
 ## Dependency checks
 
@@ -114,7 +126,7 @@ flutter test
 
 CI runs the architecture check before analysis and tests. It scans authored import/export directives, including conditional URIs. It rejects core/data imports into features, state/model/repository imports of screen/widget implementation files, and increases to the existing UI HTTP-client reference budget.
 
-`tool/architecture_exceptions.json` records the 10 remaining UI libraries that still reference the shared HTTP client. Reduce the relevant budget or remove its entry when migrating a feature; do not add allowances for new features. This is a lightweight source guard, not a replacement for Dart's analyzer, code review, route validation or security testing. It cannot identify every indirect data-access shortcut or enforce all business ownership rules.
+`tool/architecture_exceptions.json` records the 8 remaining UI libraries that still reference the shared HTTP client. Reduce the relevant budget or remove its entry when migrating a feature; do not add allowances for new features. This is a lightweight source guard, not a replacement for Dart's analyzer, code review, route validation or security testing. It cannot identify every indirect data-access shortcut or enforce all business ownership rules.
 
 Negative probes verified that all three rules reject offending fixture code, followed by a passing valid fixture. The real project passes with zero dependency-rule violations.
 
@@ -147,9 +159,16 @@ Negative probes verified that all three rules reject offending fixture code, fol
 - The staging Android debug APK built successfully. All seven application/catalogue sources checked against its kernel match the workspace. It was installed on the connected Samsung without clearing data. Checkout interactions were validated with intercepted HTTP/widget tests, not live provider payments.
 - No package versions, Laravel code or database schema changed. The existing debug/sandbox controls and server-owned pricing remain intact. No backend deployment is needed.
 
+## Validation for promotions
+
+- The full Flutter suite passed **648 tests**, including **40 added promotion cases**. The eight existing promotion tests passed before and after migration. New coverage includes UTC request bodies and device-local scheduling boundaries, leap-year fallback dates, quota eligibility, picker cancellation, exact prices, pagination races/deduplication, key reuse and rotation, failed post-success refreshes, disposal and account replacement. Both screens retain their enlarged-text/theme checks; package cards also pass at 320 px width and double text size.
+- Project analysis completed with **zero errors and zero warnings**; 163 informational notices remain. The dependency guard passes for **215 authored Dart files** and **8 remaining UI HTTP-client libraries**. The two existing import cycles retain unchanged membership (2 and 31 files); no new cycle was added.
+- The staging Android debug APK built successfully. All eight application/promotion sources checked against its kernel match the workspace. The updated app was installed on the connected Samsung without clearing data. Promotion interactions were verified through automated widget tests rather than live provider payments.
+- No dependency versions, Laravel code or database schema changed. HTTP tests use fakes/interceptors rather than live charges. Release/sandbox gates, server authorization and server-owned pricing remain in place; no backend deployment is needed.
+
 ## Remaining work, in priority order
 
-1. **Marketplace promotions and statistics.** Billing, subscription management and catalogue/checkout are migrated; five marketplace screen libraries still own requests and parse dynamic maps. Continue introducing typed account-scoped repository results and controllers for promotion reservation, packages and statistics, preserving checkout idempotency keys, UTC schedules, pagination, backend validation and search-cache invalidation. Verification and organization requests follow in the moderation slice.
+1. **Owner statistics.** Billing, subscriptions, catalogue/checkout and promotions are migrated. Move the remaining statistics request, range selection, pagination and entitlement errors into typed repository/controller boundaries. Three marketplace screen libraries still own requests: statistics, verification and organizations.
 2. **Verification and moderation commands.** Separate evidence loading, in-person overrides and approval/deletion requests from widgets. Keep server authorization authoritative and preserve the super-admin-only controls. Avoid placing permission policy in visual components.
 3. **Media capability and remaining property shortcuts.** Move capability loading out of the photo-editor library, and route promoted listings/property-detail auxiliary requests through their owning repositories.
 4. **Large listing screens.** The audit found `add_lodging_screen.dart` (751 lines), `lodging_detail_screen.dart` (1147), `lodging_list_screen.dart` (872), `add_property_screen.dart` (977), `home_screen.dart` (1050) and `property_detail_screen.dart` (1966). Extract commands/business rules before splitting visual sections; a file-size reduction alone is not a boundary fix. These are initial-audit counts, not limits.

@@ -142,7 +142,7 @@ Future<List<RequestOptions>> _open(
     ProviderScope(
       overrides: [
         dioClientProvider.overrideWithValue(client),
-        if (ownerMenu) authStateProvider.overrideWith((_) => _OwnerAuth()),
+        authStateProvider.overrideWith((_) => _OwnerAuth()),
       ],
       child: MaterialApp(
         theme: ThemeData(brightness: brightness),
@@ -168,6 +168,34 @@ Future<List<RequestOptions>> _open(
 }
 
 void main() {
+  testWidgets('cancelling the time picker preserves an immediate reservation', (
+    tester,
+  ) async {
+    final requests = await _open(tester);
+    await tester.scrollUntilVisible(
+      find.text('Start now · choose a later time').hitTestable(),
+      160,
+    );
+    await tester.tap(find.text('Start now · choose a later time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(requests.where((request) => request.method == 'POST'), isEmpty);
+    await tester.scrollUntilVisible(
+      find.text('Use included boost').hitTestable(),
+      160,
+    );
+    await tester.tap(find.text('Use included boost'));
+    await tester.pumpAndSettle();
+    final reservation = requests.singleWhere(
+      (request) => request.method == 'POST',
+    );
+    expect((reservation.data as Map).containsKey('starts_at'), isFalse);
+    expect(find.text('Boost reserved'), findsOneWidget);
+  });
   for (final brightness in Brightness.values) {
     testWidgets(
       'promotion eligibility and history fit $brightness with larger text',
@@ -336,7 +364,10 @@ void main() {
       );
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [dioClientProvider.overrideWithValue(client)],
+          overrides: [
+            dioClientProvider.overrideWithValue(client),
+            authStateProvider.overrideWith((_) => _OwnerAuth()),
+          ],
           child: const MaterialApp(
             home: PropertyBoostScreen(propertyId: 'property-id'),
           ),

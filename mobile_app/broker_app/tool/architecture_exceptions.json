@@ -7,8 +7,6 @@
     "features/marketplace/screens/marketplace_verification_screen.dart": 1,
     "features/marketplace/screens/organizations_screen.dart": 3,
     "features/marketplace/screens/owner_statistics_screen.dart": 1,
-    "features/marketplace/screens/promotion_packages_screen.dart": 2,
-    "features/marketplace/screens/property_boost_screen.dart": 3,
     "features/properties/screens/property_detail_screen.dart": 1,
     "features/properties/widgets/promoted_property_strip.dart": 1
   }
