@@ -1,5 +1,6 @@
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/marketplace/screens/marketplace_catalog_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +11,12 @@ class _CatalogClient implements DioClient {
   @override
   final Dio dio = Dio();
 
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
+  _Auth() : super(AuthState());
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -57,7 +64,10 @@ void main() {
     );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [dioClientProvider.overrideWithValue(client)],
+        overrides: [
+          dioClientProvider.overrideWithValue(client),
+          authStateProvider.overrideWith((ref) => _Auth()),
+        ],
         child: const MaterialApp(home: MarketplaceCatalogScreen()),
       ),
     );
