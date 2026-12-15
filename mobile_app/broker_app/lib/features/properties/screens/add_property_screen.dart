@@ -1,3 +1,4 @@
+import 'package:broker_app/features/marketplace/models/listing_organization.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/models/listing_photo_draft.dart';

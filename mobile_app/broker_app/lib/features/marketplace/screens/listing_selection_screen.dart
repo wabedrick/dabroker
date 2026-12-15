@@ -1,8 +1,7 @@
 import 'package:broker_app/core/widgets/app_feedback.dart';
-import 'package:broker_app/core/providers/app_providers.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/subscription_providers.dart';
 
 class ListingSelectionScreen extends ConsumerStatefulWidget {
   const ListingSelectionScreen({
@@ -18,36 +17,16 @@ class ListingSelectionScreen extends ConsumerStatefulWidget {
 }
 
 class _ListingSelectionState extends ConsumerState<ListingSelectionScreen> {
-  late Future<Map<String, dynamic>> _options;
-  final _selected = <String>{};
-  bool _busy = false;
-  @override
-  void initState() {
-    super.initState();
-    _options = _load();
-  }
-
-  Future<Map<String, dynamic>> _load() async {
-    final result = await ref
-        .read(dioClientProvider)
-        .dio
-        .get(
-          '/marketplace/subscriptions/listing-selection',
-          queryParameters: {
-            'country': widget.country,
-            if (widget.organization != null)
-              'organization': widget.organization,
-          },
-        );
-    final data = Map<String, dynamic>.from(result.data['data'] as Map);
-    _selected.clear();
-    for (final item in data['properties'] as List) {
-      if (item['is_available'] == true) _selected.add(item['id'] as String);
-    }
-    return data;
-  }
+  final _route = Object();
+  ListingSelectionKey get _key => (
+    route: _route,
+    country: widget.country,
+    organization: widget.organization,
+  );
 
   Future<void> _save() async {
+    final controller = ref.read(listingSelectionProvider(_key).notifier);
+    if (!ref.read(listingSelectionProvider(_key)).canSave) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -67,94 +46,59 @@ class _ListingSelectionState extends ConsumerState<ListingSelectionScreen> {
         ],
       ),
     );
-    if (confirmed != true || !mounted || _busy) return;
-    setState(() => _busy = true);
-    try {
-      await ref
-          .read(dioClientProvider)
-          .dio
-          .put(
-            '/marketplace/subscriptions/listing-selection',
-            data: {
-              'country': widget.country,
-              if (widget.organization != null)
-                'organization': widget.organization,
-              'properties': _selected.toList(),
-            },
-          );
-      if (mounted) Navigator.pop(context, true);
-    } on DioException catch (error) {
-      if (!mounted) return;
-      final data = error.response?.data;
-      ScaffoldMessenger.of(context).showAppSnackBar(
-        AppSnackBar.error(
-          content: Text(
-            data is Map && data['message'] is String
-                ? data['message'] as String
-                : 'Could not save selection. Retry.',
-          ),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    if (confirmed != true || !mounted || !controller.mounted) return;
+    final saved = await controller.save();
+    if (saved && mounted && controller.mounted) Navigator.pop(context, true);
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Choose active listings')),
-    body: FutureBuilder<Map<String, dynamic>>(
-      future: _options,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting)
-          return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError)
-          return Center(
-            child: AppNotice.error(
-              message: "Could not load listings.",
-              actionLabel: 'Retry',
-              onAction: () => setState(() {
-                _options = _load();
-              }),
-            ),
-          );
-        final limit = snapshot.data!['limit'] as int?;
-        final items = snapshot.data!['properties'] as List;
-        return ListView(
+  Widget build(BuildContext context) {
+    final provider = listingSelectionProvider(_key);
+    final state = ref.watch(provider);
+    ref.listen(provider.select((value) => value.commandError), (_, message) {
+      if (message != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showAppSnackBar(AppSnackBar.error(content: Text(message)));
+      }
+    });
+    return Scaffold(
+      appBar: AppBar(title: const Text('Choose active listings')),
+      body: state.result.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => Center(
+          child: AppNotice.error(
+            message: 'Could not load listings.',
+            actionLabel: 'Retry',
+            onAction: () => ref.read(provider.notifier).load(),
+          ),
+        ),
+        data: (options) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
             Text(
-              'Selected ${_selected.length} · current limit ${limit ?? "not configured"}',
+              'Selected ${state.selected.length} · current limit ${options.limit ?? "not configured"}',
             ),
-            if (items.isEmpty)
+            if (options.listings.isEmpty)
               const Text('No approved personal listings in this market.'),
-            for (final item in items)
+            for (final item in options.listings)
               CheckboxListTile(
-                title: Text(item['title'] as String),
-                value: _selected.contains(item['id']),
-                onChanged: _busy
+                title: Text(item.title),
+                value: state.selected.contains(item.id),
+                onChanged: state.busy || state.saved
                     ? null
-                    : (value) => setState(() {
-                        if (value == true) {
-                          _selected.add(item['id'] as String);
-                        } else {
-                          _selected.remove(item['id']);
-                        }
-                      }),
+                    : (value) => ref
+                          .read(provider.notifier)
+                          .select(item.id, value == true),
               ),
             FilledButton(
-              onPressed:
-                  _busy ||
-                      limit == null ||
-                      _selected.length > limit ||
-                      items.isEmpty
-                  ? null
-                  : _save,
+              onPressed: state.canSave ? _save : null,
               child: const Text('Review selection'),
             ),
+            if (state.busy) const LinearProgressIndicator(),
           ],
-        );
-      },
-    ),
-  );
+        ),
+      ),
+    );
+  }
 }

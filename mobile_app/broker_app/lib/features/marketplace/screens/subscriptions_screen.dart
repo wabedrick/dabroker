@@ -1,10 +1,10 @@
 import 'package:broker_app/core/widgets/app_feedback.dart';
-import 'package:broker_app/core/providers/app_providers.dart';
-import 'package:broker_app/features/properties/providers/property_list_provider.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../models/listing_organization.dart';
+import '../models/subscription.dart';
+import '../providers/subscription_providers.dart';
 import 'billing_history_screen.dart';
 import 'listing_selection_screen.dart';
 import 'marketplace_catalog_screen.dart';
@@ -26,55 +26,24 @@ class SubscriptionsScreen extends ConsumerStatefulWidget {
 }
 
 class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
-  late Future<Map<String, dynamic>> _result;
-  ListingOrganization? _organization;
-  bool _busy = false;
-  int _page = 1;
-  String? _lastSubscriptionId;
+  final _route = Object();
+  SubscriptionsKey get _key => (
+    route: _route,
+    country: widget.country,
+    organization: widget.organization,
+  );
+  ListingOrganization? get _organization =>
+      ref.read(subscriptionsProvider(_key)).organization;
+  bool get _busy => ref.read(subscriptionsProvider(_key)).busy;
 
-  @override
-  void initState() {
-    super.initState();
-    _organization = widget.organization;
-    _result = _load();
-  }
+  Future<void> _reload({int? page}) =>
+      ref.read(subscriptionsProvider(_key).notifier).load(page: page);
 
-  Future<Map<String, dynamic>> _load() async {
-    final dio = ref.read(dioClientProvider).dio;
-    final scope = {
-      'country': widget.country,
-      if (_organization != null) 'organization': _organization!.id,
-    };
-    final responses = await Future.wait([
-      dio.get('/marketplace/subscriptions/overview', queryParameters: scope),
-      dio.get(
-        '/marketplace/subscriptions',
-        queryParameters: {...scope, 'page': _page},
-      ),
-    ]);
-    final current =
-        (responses[0].data['data']['current_plan'] as Map?)?['public_id']
-            ?.toString();
-    if (mounted && current != _lastSubscriptionId) {
-      _lastSubscriptionId = current;
-      refreshCachedPropertyResults(ref);
-    }
-    return {
-      'overview': Map<String, dynamic>.from(responses[0].data['data'] as Map),
-      'history': Map<String, dynamic>.from(responses[1].data as Map),
-    };
-  }
-
-  void _reload({int? page}) => setState(() {
-    _page = page ?? _page;
-    _result = _load();
-  });
-
-  String _date(dynamic value) => value == null
-      ? '—'
-      : DateFormat.yMMMd().format(DateTime.parse(value as String).toLocal());
+  String _date(DateTime? value) =>
+      value == null ? '—' : DateFormat.yMMMd().format(value.toLocal());
 
   Future<void> _chooseAccount() async {
+    final controller = ref.read(subscriptionsProvider(_key).notifier);
     final selected = await Navigator.of(context).push<ListingOrganization>(
       MaterialPageRoute(
         builder: (_) => const OrganizationsScreen(
@@ -83,16 +52,13 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
         ),
       ),
     );
-    if (!mounted || selected == null) return;
-    setState(() {
-      _organization = selected;
-      _page = 1;
-      _result = _load();
-    });
+    if (!mounted || !controller.mounted || selected == null) return;
+    await controller.chooseAccount(selected);
   }
 
   Future<void> _cancel(String id) async {
-    if (_busy) return;
+    final controller = ref.read(subscriptionsProvider(_key).notifier);
+    if (!controller.canCancel(id)) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -112,29 +78,8 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
         ],
       ),
     );
-    if (confirmed != true || !mounted || _busy) return;
-    setState(() => _busy = true);
-    try {
-      await ref
-          .read(dioClientProvider)
-          .dio
-          .post('/marketplace/subscriptions/$id/cancel');
-      if (mounted) _reload();
-    } on DioException catch (error) {
-      if (!mounted) return;
-      final data = error.response?.data;
-      ScaffoldMessenger.of(context).showAppSnackBar(
-        AppSnackBar.error(
-          content: Text(
-            data is Map && data['message'] is String
-                ? data['message'] as String
-                : 'Could not cancel. Retry.',
-          ),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    if (confirmed != true || !mounted || !controller.mounted) return;
+    await controller.cancel(id);
   }
 
   Future<void> _viewPlans() async {
@@ -186,23 +131,17 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
     ),
   );
 
-  List<Widget> _overview(Map<String, dynamic> data) {
-    final plan = data['current_plan'] as Map;
-    final listings = data['listings'] as Map;
-    final boosts = data['boosts'] as Map;
-    final features = data['available_features'] as List? ?? [];
-    final next = data['next_plan'] as Map?;
-    final status = plan['status'] as String;
-    final statusLabel = switch (status) {
-      'trialing' => 'Free trial',
-      'grace' => 'Grace period',
-      'active' => 'Active',
-      'free' => 'Free plan',
-      _ => 'No plan configured',
-    };
+  List<Widget> _overview(SubscriptionOverview data) {
+    final plan = data.plan;
+    final listings = data.listings;
+    final boosts = data.boosts;
+    final features = data.features;
+    final next = data.nextPlan;
+    final status = plan?.status;
+    final statusLabel = plan?.statusLabel ?? 'No plan configured';
     return [
       Text(
-        '${data['country']['name']} · ${_organization?.name ?? 'Personal account'}',
+        '${data.countryName} · ${_organization?.name ?? 'Personal account'}',
         style: Theme.of(context).textTheme.titleMedium,
       ),
       ListTile(
@@ -216,11 +155,9 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                 tooltip: 'Switch to personal account',
                 onPressed: _busy
                     ? null
-                    : () => setState(() {
-                        _organization = null;
-                        _page = 1;
-                        _result = _load();
-                      }),
+                    : () => ref
+                          .read(subscriptionsProvider(_key).notifier)
+                          .chooseAccount(null),
                 icon: const Icon(Icons.clear),
               ),
       ),
@@ -231,23 +168,23 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                plan['name'] as String,
+                plan?.name ?? 'No plan configured',
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
               Text(statusLabel),
-              if (plan['ends_at'] != null)
-                Text('Period ends ${_date(plan['ends_at'])}'),
-              if (plan['access_until'] != null)
-                Text('Access through ${_date(plan['access_until'])}'),
-              if (plan['cancelled_at'] != null)
+              if (plan?.endsAt != null)
+                Text('Period ends ${_date(plan?.endsAt)}'),
+              if (plan?.accessUntil != null)
+                Text('Access through ${_date(plan?.accessUntil)}'),
+              if (plan?.cancelledAt != null)
                 const Text('Cancelled · existing access is preserved'),
               if (status == 'grace')
                 const Text(
                   'Your paid period has ended. New included boosts are unavailable during grace.',
                 ),
               if (next != null)
-                Text('${next['name']} starts ${_date(next['starts_at'])}'),
+                Text('${next.name} starts ${_date(next.startsAt)}'),
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: _busy ? null : _viewPlans,
@@ -259,13 +196,13 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
       ),
       _metric(
         'Active listings',
-        listings['used'] as int,
-        listings['limit'] as int?,
-        listings['enforced'] == true
-            ? '${listings['remaining'] ?? '—'} listing spaces remaining'
+        listings.used,
+        listings.limit,
+        listings.enforced
+            ? '${listings.remaining ?? '—'} listing spaces remaining'
             : 'Plan allowance shown. Listing limits are not currently enforced.',
       ),
-      if (listings['over_limit'] == true)
+      if (listings.overLimit)
         const Padding(
           padding: EdgeInsets.all(12),
           child: Text(
@@ -274,18 +211,18 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
         ),
       _metric(
         'Monthly boosts',
-        boosts['used'] as int,
-        boosts['allowance'] as int,
-        '${boosts['remaining']} remaining · resets ${_date(boosts['resets_at'])}',
+        boosts.used,
+        boosts.allowance,
+        '${boosts.remaining} remaining · resets ${_date(boosts.resetsAt)}',
       ),
-      if ((data['current_plan'] as Map?)?['priority_search'] == true)
+      if (plan?.prioritySearch == true)
         const Padding(
           padding: EdgeInsets.all(12),
           child: Text(
             'Your eligible properties receive priority in matching default search results. Active search promotions appear first.',
           ),
         ),
-      if (boosts['enabled'] != true)
+      if (!boosts.enabled)
         const Padding(
           padding: EdgeInsets.all(12),
           child: Text('Property promotions are not currently enabled.'),
@@ -302,12 +239,12 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
           ),
           child: const Text('View listing statistics'),
         ),
-      if (listings['enforced'] == true && listings['limit'] != null)
+      if (listings.canChooseListings)
         TextButton(
           onPressed: _busy ? null : _chooseListings,
           child: const Text('Choose active listings'),
         ),
-      if (data['checkout_available'] != true)
+      if (!data.checkoutAvailable)
         const Padding(
           padding: EdgeInsets.all(12),
           child: Text(
@@ -329,109 +266,98 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('My subscriptions'),
-      actions: [
-        IconButton(
-          tooltip: 'Refresh subscriptions',
-          onPressed: _busy ? null : () => _reload(),
-          icon: const Icon(Icons.refresh),
+  Widget build(BuildContext context) {
+    final provider = subscriptionsProvider(_key);
+    final state = ref.watch(provider);
+    ref.listen(provider.select((value) => value.commandError), (_, message) {
+      if (message != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showAppSnackBar(AppSnackBar.error(content: Text(message)));
+      }
+    });
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My subscriptions'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh subscriptions',
+            onPressed: _busy ? null : () => _reload(),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: state.result.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => Center(
+          child: AppNotice.error(
+            message: 'Could not load subscriptions.',
+            actionLabel: 'Retry',
+            onAction: _reload,
+          ),
         ),
-      ],
-    ),
-    body: FutureBuilder<Map<String, dynamic>>(
-      future: _result,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(
-            child: AppNotice.error(
-              message: "Could not load subscriptions.",
-              actionLabel: 'Retry',
-              onAction: () => _reload(),
+        data: (result) {
+          final history = result.history;
+          final items = history.entries;
+          return RefreshIndicator(
+            onRefresh: _reload,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              children: [
+                ..._overview(result.overview),
+                const SizedBox(height: 16),
+                Text(
+                  'Subscription history',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const Text(
+                  'Trials never renew automatically. Cancelling preserves access already granted until its end date.',
+                ),
+                if (items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('No subscription history for this account.'),
+                  ),
+                for (final item in items)
+                  Card(
+                    child: ListTile(
+                      title: Text(item.planName),
+                      subtitle: Text(
+                        '${item.country} · ${item.status}\nPeriod ends ${_date(item.endsAt ?? item.graceEndsAt)}${item.cancelledAt != null ? '\nCancelled' : ''}',
+                      ),
+                      trailing: item.supportsCancellation
+                          ? TextButton(
+                              onPressed: _busy ? null : () => _cancel(item.id),
+                              child: const Text('Cancel'),
+                            )
+                          : null,
+                    ),
+                  ),
+                if (history.lastPage > 1)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      TextButton(
+                        onPressed: _busy || state.page <= 1
+                            ? null
+                            : () => _reload(page: state.page - 1),
+                        child: const Text('Previous'),
+                      ),
+                      Text('Page ${state.page} of ${history.lastPage}'),
+                      TextButton(
+                        onPressed: _busy || state.page >= history.lastPage
+                            ? null
+                            : () => _reload(page: state.page + 1),
+                        child: const Text('Next'),
+                      ),
+                    ],
+                  ),
+              ],
             ),
           );
-        }
-        final result = snapshot.data!;
-        final history = result['history'] as Map;
-        final items = history['data'] as List;
-        return RefreshIndicator(
-          onRefresh: () async {
-            _reload();
-            try {
-              await _result;
-            } catch (_) {
-              /* The retry state is rendered by FutureBuilder. */
-            }
-          },
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
-            children: [
-              ..._overview(result['overview'] as Map<String, dynamic>),
-              const SizedBox(height: 16),
-              Text(
-                'Subscription history',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const Text(
-                'Trials never renew automatically. Cancelling preserves access already granted until its end date.',
-              ),
-              if (items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('No subscription history for this account.'),
-                ),
-              for (final item in items)
-                Card(
-                  child: ListTile(
-                    title: Text(item['plan_name'] as String),
-                    subtitle: Text(
-                      '${item['country_code']} · ${item['status']}\nPeriod ends ${_date(item['ends_at'] ?? item['grace_ends_at'])}${item['cancelled_at'] != null ? '\nCancelled' : ''}',
-                    ),
-                    trailing:
-                        item['cancelled_at'] == null &&
-                            item['can_cancel'] != false &&
-                            [
-                              'pending',
-                              'trialing',
-                              'active',
-                            ].contains(item['status'])
-                        ? TextButton(
-                            onPressed: _busy
-                                ? null
-                                : () => _cancel(item['public_id'] as String),
-                            child: const Text('Cancel'),
-                          )
-                        : null,
-                  ),
-                ),
-              if ((history['last_page'] as int? ?? 1) > 1)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    TextButton(
-                      onPressed: _busy || _page <= 1
-                          ? null
-                          : () => _reload(page: _page - 1),
-                      child: const Text('Previous'),
-                    ),
-                    Text('Page $_page of ${history['last_page']}'),
-                    TextButton(
-                      onPressed: _busy || _page >= (history['last_page'] as int)
-                          ? null
-                          : () => _reload(page: _page + 1),
-                      child: const Text('Next'),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-        );
-      },
-    ),
-  );
+        },
+      ),
+    );
+  }
 }

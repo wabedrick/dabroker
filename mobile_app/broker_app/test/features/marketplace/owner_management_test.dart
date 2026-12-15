@@ -13,6 +13,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'subscription_fixtures.dart';
 
 class _Client implements DioClient {
   @override
@@ -82,11 +83,7 @@ void main() {
               ],
             };
           } else if (options.path.endsWith('/overview')) {
-            data = {
-              'data': {
-                'current_plan': {'name': 'Owner Plus', 'status': 'active'},
-              },
-            };
+            data = {'data': subscriptionOverviewJson()};
           } else {
             if (options.method == 'PUT') available = false;
             final page = options.queryParameters['page'] ?? 1;

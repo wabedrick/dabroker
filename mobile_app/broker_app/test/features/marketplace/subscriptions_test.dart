@@ -1,5 +1,6 @@
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/marketplace/screens/subscriptions_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +10,12 @@ import 'package:flutter_test/flutter_test.dart';
 class _Client implements DioClient {
   @override
   final Dio dio = Dio();
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
+  _Auth() : super(AuthState());
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -56,7 +63,10 @@ Future<void> _pump(
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [dioClientProvider.overrideWithValue(client)],
+      overrides: [
+        dioClientProvider.overrideWithValue(client),
+        authStateProvider.overrideWith((ref) => _Auth()),
+      ],
       child: MaterialApp(home: screen),
     ),
   );
@@ -64,6 +74,31 @@ Future<void> _pump(
 }
 
 void main() {
+  testWidgets(
+    'an absent current plan renders without inventing a free subscription',
+    (tester) async {
+      final client = _Client();
+      client.dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (request, handler) {
+            final overview = _overview()..['current_plan'] = null;
+            handler.resolve(
+              Response(
+                requestOptions: request,
+                data: request.path.endsWith('/overview')
+                    ? {'data': overview}
+                    : {'data': [], 'last_page': 1},
+              ),
+            );
+          },
+        ),
+      );
+      await _pump(tester, client);
+      expect(find.text('No plan configured'), findsNWidgets(2));
+      expect(find.text('Free Owner'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets(
     'organization account requests stay scoped and switching back reloads personal usage',
     (tester) async {

@@ -2,6 +2,7 @@ import 'package:broker_app/core/auth/owner_access.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'subscription_providers.dart';
 
 final ownerVerificationSummaryProvider = FutureProvider.autoDispose<String>((
   ref,
@@ -37,19 +38,11 @@ final ownerPlanSummaryProvider = FutureProvider.autoDispose<String>((
 ) async {
   final user = ref.watch(authStateProvider.select((s) => s.user));
   if (!canManageOwnerAccount(user)) throw StateError('Owner account required');
-  final response = await ref
-      .watch(dioClientProvider)
-      .dio
-      .get<Map<String, dynamic>>(
-        '/marketplace/subscriptions/overview',
-        queryParameters: {'country': 'UG'},
-      );
-  final data = response.data?['data'];
-  if (data is! Map || !data.containsKey('current_plan')) {
-    throw const FormatException('Invalid subscription response');
-  }
-  final plan = data['current_plan'];
+  final overview = await ref.watch(subscriptionRepositoryProvider).overview((
+    country: 'UG',
+    organization: null,
+  ));
+  final plan = overview.plan;
   if (plan == null) return 'No current subscription';
-  if (plan is! Map) throw const FormatException('Invalid subscription');
-  return '${plan['name'] ?? 'Subscription'} · ${plan['status'] ?? 'Check status'}';
+  return '${plan.name} · ${plan.status}';
 });

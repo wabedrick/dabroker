@@ -1,3 +1,4 @@
+import 'package:broker_app/features/marketplace/models/listing_organization.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:flutter/material.dart';
