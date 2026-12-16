@@ -8,6 +8,30 @@
 - Android 11 and earlier show the DaBroker logo, wordmark and “Find your next place.” message in the native launch window while Flutter starts. This covers the otherwise blank interval before the loading screen can render. Android 12+ keeps its system splash and displays the same wording in its branding area. Native launch, Flutter loading and system bars share DaBroker's primary brand green (`#0B8A6E`) in both themes. White branding, dark caption text and a white retry button keep the startup content legible. The destination then follows the user's saved theme.
 - Bundle the existing DM Sans and DM Serif Display fonts and disable runtime font fetching in the normal app entry point. Five font files add 245,620 bytes, plus about 9 KB of license text. The font SHA-256 hashes were checked against the installed `google_fonts` descriptors. Their SIL Open Font License notices are in `assets/fonts/`.
 
+## Debug builds versus release builds (December 2026)
+
+Opening the app took over 15 seconds on the test Samsung (Galaxy A10s, SM-A107F, Android 10). The phone was running a **debug** build. Debug builds run unoptimised Dart through the JIT, ship a 172 MB APK, and keep the Java/Kotlin code unshrunk. On this phone, Android alone took 8–9 s to show the first native frame. Launch to the welcome screen took about 13–13.7 s, about 15 s counting the tap and the launcher animation. The Dart startup path is unchanged and only restores the session from local storage; no app-code change was needed.
+
+The same source built in release mode (AOT-compiled Dart, R8-shrunk code, 24.7 MB) was measured with `tool/measure_startup.ps1` (five forced cold launches):
+
+| Build | Launch 1 | Launch 2 | Launch 3 | Launch 4 | Launch 5 |
+|---|---:|---:|---:|---:|---:|
+| Debug (installed app, screen polling) | ~13,055 | ~13,705 | | | |
+| Profile (AOT) | 8,602.7* | 4,243.3 | 4,931.3 | 4,862.6 | |
+| Release | 2,272.2* | 1,166.8 | 1,093.9 | 1,106.8 | 1,050.6 |
+
+\* First launch after installing, while Android optimises the new APK.
+
+The debug figures come from polling the screen until the welcome text appeared, so they are approximate (±1 s). Profile and release figures use the device-clock markers described below. In release, Dart takes about 0.43–0.59 s from `main()` to the welcome frame, most of it session restoration from encrypted storage.
+
+**Use a release build for everyday use on a phone and when judging speed.** Debug builds are for hot reload and debugging only. To install one without clearing account data:
+
+```powershell
+./tool/install_device_release.ps1 -Device <device-id>
+```
+
+Without the `BROKER_ANDROID_*` release keystore variables, the script signs the APK with this computer's Android debug key, the same key as locally installed debug builds. `adb install -r` can then replace the app in place. The script never uninstalls; if the keys differ, Android refuses the update and leaves the app untouched. A debug-key-signed release APK is for local testing only and must not be distributed.
+
 ## Physical-device measurements
 
 Samsung Android 10 / ARMv7, normal app entry point and hosted staging API. Each run force-stops the process and launches the main activity with the launcher intent. The same account data is retained, with no uninstall, clear-data or logout. All three samples in each batch include the first launch after installing that batch's APK.
@@ -47,11 +71,10 @@ adb -s <device-id> install -r -t build/app/outputs/flutter-apk/app-profile.apk
 
 Stop other Flutter runs, unlock the device, and keep DaBroker visible throughout. The helper rejects locked or obscured launches and missing destination markers. It uses the device clock for both endpoints, stores only timing fields in `.dart_tool/startup_sample.json`, and does not save raw logs, tokens or account details. Opt-in markers also emit Dart timeline events for a future deeper native/engine startup trace. Normal builds omit the `STARTUP_TRACE` define and emit no startup metrics.
 
-Restore the normal app after profiling, preserving its data:
+Restore the normal (release) app after profiling, preserving its data:
 
 ```powershell
-flutter build apk --debug --target-platform android-arm -t lib/main.dart --dart-define=APP_ENV=staging --dart-define=API_BASE_URL=https://dabroker-staging.duckdns.org/api/v1
-adb -s <device-id> install -r -t build/app/outputs/flutter-apk/app-debug.apk
+./tool/install_device_release.ps1 -Device <device-id>
 ```
 
 ## Checks and limits
