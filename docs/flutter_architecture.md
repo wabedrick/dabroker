@@ -113,6 +113,14 @@ Schedule policy lives in pure models/controllers with an injected clock. Include
 
 There are now **215 authored Dart files** and **8 remaining UI HTTP-client libraries**. Promotion writes, scheduling, retry keys and history are migrated without changing backend code, payment rollout or advertising claims.
 
+## Owner statistics
+
+`OwnerStatisticsRepository` and its Dio adapter own the `/owner/statistics` request. The adapter validates the page envelope, listing ids/titles/statuses and non-negative counters (including numeric strings), and maps transport errors to `OwnerStatisticsFailure`. A 403 reply is preserved as an entitlement failure, so the screen can show the plan message rather than a generic error.
+
+`OwnerStatisticsController` owns range selection (7, 30, 90 or 365 days), pagination and request generations. Changing the range returns to page 1, and only the latest request may update state. A failed page shows the error rather than the previous page's counts, and Retry repeats the same range and page. A route-local family key scopes the controller to its country/organization, and an account change disposes it. The screen no longer imports Dio or the shared HTTP provider. Its header now scrolls with the results, so the counts and pagination stay reachable at double text size on a 320 px screen.
+
+There are now **220 authored Dart files** and **7 remaining UI HTTP-client libraries**. The endpoint, query parameters and backend entitlement checks are unchanged.
+
 ## Dependency checks
 
 Run from `mobile_app/broker_app`:
@@ -126,7 +134,7 @@ flutter test
 
 CI runs the architecture check before analysis and tests. It scans authored import/export directives, including conditional URIs. It rejects core/data imports into features, state/model/repository imports of screen/widget implementation files, and increases to the existing UI HTTP-client reference budget.
 
-`tool/architecture_exceptions.json` records the 8 remaining UI libraries that still reference the shared HTTP client. Reduce the relevant budget or remove its entry when migrating a feature; do not add allowances for new features. This is a lightweight source guard, not a replacement for Dart's analyzer, code review, route validation or security testing. It cannot identify every indirect data-access shortcut or enforce all business ownership rules.
+`tool/architecture_exceptions.json` records the 7 remaining UI libraries that still reference the shared HTTP client. Reduce the relevant budget or remove its entry when migrating a feature; do not add allowances for new features. This is a lightweight source guard, not a replacement for Dart's analyzer, code review, route validation or security testing. It cannot identify every indirect data-access shortcut or enforce all business ownership rules.
 
 Negative probes verified that all three rules reject offending fixture code, followed by a passing valid fixture. The real project passes with zero dependency-rule violations.
 
@@ -166,14 +174,19 @@ Negative probes verified that all three rules reject offending fixture code, fol
 - The staging Android debug APK built successfully. All eight application/promotion sources checked against its kernel match the workspace. The updated app was installed on the connected Samsung without clearing data. Promotion interactions were verified through automated widget tests rather than live provider payments.
 - No dependency versions, Laravel code or database schema changed. HTTP tests use fakes/interceptors rather than live charges. Release/sandbox gates, server authorization and server-owned pricing remain in place; no backend deployment is needed.
 
+## Validation for owner statistics
+
+- The full Flutter suite passed **672 tests**, including **24 added statistics cases**. Coverage includes query parameters for personal/organization scope, payload validation, 403 entitlement mapping, range/page transitions, stale-reply suppression, retrying a failed page, disposal and account changes. The widget test checks the layout at double text size on a 320 px screen in both themes. It found the zero-height results area and the pagination overflow, and both were fixed.
+- Analysis reports no errors or warnings; only the existing informational notices remain. The architecture guard passes for **220 authored Dart files** with **7 remaining UI HTTP-client libraries**.
+- No dependency versions, Laravel code or database schema changed. No backend deployment is needed.
+
 ## Remaining work, in priority order
 
-1. **Owner statistics.** Billing, subscriptions, catalogue/checkout and promotions are migrated. Move the remaining statistics request, range selection, pagination and entitlement errors into typed repository/controller boundaries. Three marketplace screen libraries still own requests: statistics, verification and organizations.
-2. **Verification and moderation commands.** Separate evidence loading, in-person overrides and approval/deletion requests from widgets. Keep server authorization authoritative and preserve the super-admin-only controls. Avoid placing permission policy in visual components.
-3. **Media capability and remaining property shortcuts.** Move capability loading out of the photo-editor library, and route promoted listings/property-detail auxiliary requests through their owning repositories.
-4. **Large listing screens.** The audit found `add_lodging_screen.dart` (751 lines), `lodging_detail_screen.dart` (1147), `lodging_list_screen.dart` (872), `add_property_screen.dart` (977), `home_screen.dart` (1050) and `property_detail_screen.dart` (1966). Extract commands/business rules before splitting visual sections; a file-size reduction alone is not a boundary fix. These are initial-audit counts, not limits.
-5. **Navigation.** Imperative cross-screen navigation still creates two import cycles: a two-file catalog/subscriptions cycle and a larger presentation cycle covering 31 files. The shared core widget is no longer part of that cycle, but feature navigation remains cyclic. A central route map should be designed and reviewed separately, with tests for deep links, tabs, back stacks, guest access and session transitions before migration. This pass does not switch the app to `go_router`.
-6. **Consistent failures.** Older repositories often throw strings while financial widgets inspect Dio errors. Standardize domain-facing failures incrementally, preserving actionable backend validation rather than replacing it with generic errors.
+1. **Verification and moderation commands.** Separate evidence loading, in-person overrides and approval/deletion requests from widgets. Billing, subscriptions, catalogue/checkout, promotions and statistics are migrated. Two marketplace screen libraries still own requests: verification and organizations. Keep server authorization authoritative and preserve the super-admin-only controls. Avoid placing permission policy in visual components.
+2. **Media capability and remaining property shortcuts.** Move capability loading out of the photo-editor library, and route promoted listings/property-detail auxiliary requests through their owning repositories.
+3. **Large listing screens.** The audit found `add_lodging_screen.dart` (751 lines), `lodging_detail_screen.dart` (1147), `lodging_list_screen.dart` (872), `add_property_screen.dart` (977), `home_screen.dart` (1050) and `property_detail_screen.dart` (1966). Extract commands/business rules before splitting visual sections; a file-size reduction alone is not a boundary fix. These are initial-audit counts, not limits.
+4. **Navigation.** Imperative cross-screen navigation still creates two import cycles: a two-file catalog/subscriptions cycle and a larger presentation cycle covering 31 files. The shared core widget is no longer part of that cycle, but feature navigation remains cyclic. A central route map should be designed and reviewed separately, with tests for deep links, tabs, back stacks, guest access and session transitions before migration. This pass does not switch the app to `go_router`.
+5. **Consistent failures.** Older repositories often throw strings while financial widgets inspect Dio errors. Standardize domain-facing failures incrementally, preserving actionable backend validation rather than replacing it with generic errors.
 
 This is a tested architecture foundation and migration pattern, not a claim that every feature is fully migrated, every import cycle is eliminated, or the application is leak-free.
 

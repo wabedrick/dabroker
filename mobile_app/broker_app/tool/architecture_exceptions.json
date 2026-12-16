@@ -6,7 +6,6 @@
     "features/admin/widgets/in_person_owner_review.dart": 1,
     "features/marketplace/screens/marketplace_verification_screen.dart": 1,
     "features/marketplace/screens/organizations_screen.dart": 3,
-    "features/marketplace/screens/owner_statistics_screen.dart": 1,
     "features/properties/screens/property_detail_screen.dart": 1,
     "features/properties/widgets/promoted_property_strip.dart": 1
   }
