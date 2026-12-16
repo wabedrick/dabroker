@@ -3,12 +3,30 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/core/widgets/marketplace_search.dart';
+import 'package:broker_app/data/models/booking.dart';
+import 'package:broker_app/data/models/property.dart';
+import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
+import 'package:broker_app/features/auth/screens/forgot_password_screen.dart';
+import 'package:broker_app/features/bookings/screens/booking_detail_screen.dart';
+import 'package:broker_app/features/home/screens/main_screen.dart';
+import 'package:broker_app/features/inquiries/screens/owner_inquiry_list_screen.dart';
+import 'package:broker_app/features/lodgings/screens/add_lodging_screen.dart';
+import 'package:broker_app/features/lodgings/screens/host_lodging_list_screen.dart';
+import 'package:broker_app/features/marketplace/screens/owner_dashboard_screen.dart';
+import 'package:broker_app/features/notifications/screens/notification_screen.dart';
+import 'package:broker_app/features/profile/screens/edit_profile_screen.dart';
+import 'package:broker_app/features/profile/screens/profile_screen.dart';
+import 'package:broker_app/features/properties/screens/add_property_screen.dart';
+import 'package:broker_app/features/properties/screens/compare_properties_screen.dart';
+import 'package:broker_app/features/properties/screens/owner_property_list_screen.dart';
+import 'package:broker_app/features/saved_listings/screens/saved_listings_screen.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/data/models/lodging_room.dart';
 import 'package:broker_app/data/models/user.dart';
@@ -29,8 +47,11 @@ import 'package:broker_app/features/properties/screens/property_detail_screen.da
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../features/marketplace/subscription_fixtures.dart';
 
 User _account({String status = 'active'}) => User(
   id: 1,
@@ -122,28 +143,14 @@ class _Suite {
   Future<void> initialize() async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    // First raster frame before readback on this older OpenGLES device.
     runApp(
       const MaterialApp(
         home: Scaffold(body: Text('Preparing profile fixtures')),
       ),
     );
-    await WidgetsBinding.instance.endOfFrame;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    canvas.drawColor(const Color(0xff075e4b), BlendMode.src);
-    canvas.drawCircle(
-      const Offset(1200, 900),
-      650,
-      Paint()..color = Colors.amber,
-    );
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(2400, 1800);
-    final bytes = (await image.toByteData(
-      format: ui.ImageByteFormat.png,
-    ))!.buffer.asUint8List();
-    image.dispose();
-    picture.dispose();
+    // Encoded on the CPU: GPU readback (Picture.toImage) intermittently
+    // hangs on this phone's OpenGL ES driver.
+    final bytes = _fixturePhoto(2400, 1800);
     images = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     images.listen((request) async {
       imagesServed++;
@@ -159,6 +166,11 @@ class _Suite {
             'url': 'http://127.0.0.1:${images.port}/$seed-$i.png',
           },
         );
+    Map<String, dynamic> page(Map<String, dynamic> Function(int) row) => {
+      'data': List.generate(30, row),
+      'meta': {'current_page': 1, 'last_page': 1, 'total': 30, 'per_page': 30},
+      'links': <String, dynamic>{},
+    };
     rooms = List.generate(
       60,
       (i) => <String, dynamic>{
@@ -345,6 +357,90 @@ class _Suite {
               ),
               'bid_count': 50,
             };
+          } else if (path == '/favorites/properties' ||
+              path == '/owner/properties') {
+            data = page(
+              (i) => {
+                ...property,
+                'id': 'property-$i',
+                'title': 'Garden home $i',
+                'gallery': media(i),
+                'is_favorited': true,
+              },
+            );
+          } else if (path == '/favorites/lodgings' ||
+              path == '/host/lodgings') {
+            data = page(
+              (i) => {
+                ...lodging,
+                'id': 'stay-$i',
+                'title': 'Garden lodge $i',
+                'rooms': [],
+                'media': media(i),
+              },
+            );
+          } else if (path == '/inquiries' || path == '/owner/inquiries') {
+            data = page(
+              (i) => {
+                'public_id': 'chat-$i',
+                'status': 'open',
+                'message': 'Is the garden home still available? $i',
+                'created_at': DateTime(2026, 12, 14, 9, i).toIso8601String(),
+                'sender': {'id': 2, 'name': 'Fixture buyer $i'},
+                'property': {...property, 'id': 'property-$i'},
+                'messages': [
+                  {
+                    'public_id': 'message-$i',
+                    'sender_id': 2,
+                    'message': 'Is the garden home still available? $i',
+                    'created_at': DateTime(
+                      2026,
+                      12,
+                      14,
+                      9,
+                      i,
+                    ).toIso8601String(),
+                  },
+                ],
+              },
+            );
+          } else if (path == '/auctions') {
+            data = page(
+              (i) => {
+                'id': i,
+                'public_id': 'auction-$i',
+                'seller_id': 2,
+                'status': 'active',
+                'currency': 'UGX',
+                'starting_price': '100000',
+                'current_price': '150000',
+                'minimum_next_bid': '151000',
+                'bid_increment': '1000',
+                'start_time': DateTime.now()
+                    .subtract(const Duration(hours: 1))
+                    .toIso8601String(),
+                'end_time': DateTime.now()
+                    .add(Duration(hours: 1 + i))
+                    .toIso8601String(),
+                'created_at': DateTime(2026).toIso8601String(),
+                'property': {
+                  ...property,
+                  'id': 'property-$i',
+                  'gallery': media(i),
+                },
+                'bid_count': i,
+              },
+            );
+          } else if (path == '/photo-capabilities') {
+            data = {'ordering': true};
+          } else if (path == '/marketplace/verifications') {
+            data = {
+              'owner_verified': true,
+              'data': <dynamic>[],
+              'contact_verified': {'email': true},
+            };
+          } else if (path == '/marketplace/subscriptions/overview') {
+            data = {'data': subscriptionOverviewJson()};
           } else if (path.endsWith('/availability')) {
             data = {'available_rooms': 4};
           } else {
@@ -451,6 +547,7 @@ class _Suite {
     (navigator.currentContext! as Element).visitChildren(visit);
     if (target == null) throw StateError('Scrollable content missing');
     for (var pass = 0; pass < 2; pass++) {
+      if (pass == 1) debugPrint('FLOW_LAYERS ${jsonEncode(layerCensus())}');
       for (var i = 0; i < steps; i++) {
         final p = target!.position;
         await p.animateTo(
@@ -462,12 +559,112 @@ class _Suite {
     }
   }
 
+  /// Comma-separated scenario names to run; empty runs everything.
+  static const _only = String.fromEnvironment('PROFILE_ONLY');
+
+  /// Runs each selected scenario this many times (later passes get `_r2`…),
+  /// separating first-use costs such as image decoding from steady state.
+  static const _repeat = int.fromEnvironment('PROFILE_REPEAT', defaultValue: 1);
+
+  /// Counts render objects that typically need offscreen passes, to attribute
+  /// raster cost without debug-only layer dumps.
+  Map<String, int> layerCensus() {
+    final counts = <String, int>{};
+    void add(String key) => counts[key] = (counts[key] ?? 0) + 1;
+    void visit(RenderObject node) {
+      switch (node) {
+        case RenderOpacity(:final opacity) when opacity > 0 && opacity < 1:
+          add('Opacity');
+        case RenderAnimatedOpacity(:final opacity)
+            when opacity.value > 0 && opacity.value < 1:
+          add('AnimatedOpacity');
+        case RenderShaderMask():
+          add('ShaderMask');
+        case RenderBackdropFilter():
+          add('BackdropFilter');
+        case RenderPhysicalModel(:final elevation) when elevation > 0:
+          add('PhysicalModel');
+        case RenderPhysicalShape(:final elevation) when elevation > 0:
+          add('PhysicalShape');
+        case RenderClipRRect() || RenderClipPath() || RenderClipOval():
+          add('Clip:${node.runtimeType}');
+        case PlatformViewRenderBox() || TextureBox():
+          add('PlatformView');
+        case RenderSliverOpacity(:final opacity)
+            when opacity > 0 && opacity < 1:
+          add('SliverOpacity');
+        default:
+          final type = node.runtimeType.toString();
+          // The Android stretch overscroll effect adds an inactive image
+          // filter to every scrollable; it is a layer only while overscrolling.
+          if (type.contains('ColorFilter')) {
+            add(type);
+          }
+      }
+      node.visitChildren(visit);
+    }
+
+    final root = WidgetsBinding.instance.rootElement?.renderObject;
+    if (root != null) visit(root);
+    return counts;
+  }
+
+  /// Selects [value] in the dropdown whose label starts with [label], through
+  /// its form field so validation sees the choice.
+  Future<void> choose(String label, String value) async {
+    FormFieldState<String>? field;
+    void visit(Element e) {
+      final widget = e.widget;
+      if (field == null &&
+          widget is DropdownButtonFormField<String> &&
+          e is StatefulElement &&
+          (widget.decoration.labelText ?? '').startsWith(label)) {
+        field = e.state as FormFieldState<String>;
+      }
+      e.visitChildren(visit);
+    }
+
+    (navigator.currentContext! as Element).visitChildren(visit);
+    if (field == null) throw StateError('Dropdown missing: $label');
+    field!.didChange(value);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+  }
+
+  /// Scrolls when the screen has scrollable content; short screens are fine.
+  Future<void> scrollIfAny() async {
+    try {
+      await scroll();
+    } on StateError catch (error) {
+      if (!'$error'.contains('Scrollable content missing')) rethrow;
+      await Future<void>.delayed(const Duration(seconds: 2));
+    }
+  }
+
   Future<void> measure(
     String name,
     Widget screen,
     Future<void> Function() action, {
     bool signedIn = true,
     bool dark = false,
+  }) async {
+    if (_only.isNotEmpty && !_only.split(',').contains(name)) return;
+    for (var pass = 1; pass <= _repeat; pass++) {
+      await _measureOnce(
+        pass == 1 ? name : '${name}_r$pass',
+        screen,
+        action,
+        signedIn: signedIn,
+        dark: dark,
+      );
+    }
+  }
+
+  Future<void> _measureOnce(
+    String name,
+    Widget screen,
+    Future<void> Function() action, {
+    required bool signedIn,
+    required bool dark,
   }) async {
     // Dispose prior routes/providers before mounting a fresh scenario.
     runApp(const SizedBox.shrink());
@@ -654,6 +851,89 @@ class _Suite {
         }
       },
     );
+    await measure('main_shell', const MainScreen(), () async {
+      final bar = widgets<NavigationBar>().single;
+      for (final tab in [1, 2, 3, 0, 1, 0]) {
+        bar.onDestinationSelected!(tab);
+        await Future<void>.delayed(const Duration(milliseconds: 1200));
+      }
+    });
+    await measure('profile', const ProfileScreen(), () => scroll(steps: 6));
+    await measure('notifications', const NotificationScreen(), () async {
+      await scrollIfAny();
+    });
+    await measure('saved_listings', const SavedListingsScreen(), scrollIfAny);
+    await measure('owner_dashboard', const OwnerDashboardScreen(), scrollIfAny);
+    await measure(
+      'owner_properties',
+      const OwnerPropertyListScreen(),
+      scrollIfAny,
+    );
+    await measure('host_lodgings', const HostLodgingListScreen(), scrollIfAny);
+    await measure('auction_list', const AuctionListScreen(), scrollIfAny);
+    await measure(
+      'owner_inquiries',
+      const OwnerInquiryListScreen(),
+      scrollIfAny,
+    );
+    await measure(
+      'booking_detail',
+      BookingDetailScreen(
+        booking: Booking.fromJson({
+          'id': 1,
+          'public_id': 'booking-1',
+          'user_id': 1,
+          'lodging_id': 7,
+          'status': 'pending',
+          'check_in': '2027-01-10',
+          'check_out': '2027-01-12',
+          'guests_count': 2,
+          'rooms_count': 1,
+          'total_price': '300000',
+          'price_currency': 'UGX',
+          'lodging': {...lodging, 'rooms': []},
+          'lodging_room': rooms.first,
+          'user': _account().toJson(),
+        }),
+      ),
+      scrollIfAny,
+    );
+    await measure(
+      'compare',
+      ComparePropertiesScreen(
+        left: Property.fromJson(property),
+        right: Property.fromJson({
+          ...property,
+          'id': 'property-2',
+          'title': 'Entebbe lake view',
+        }),
+      ),
+      scrollIfAny,
+    );
+    await measure('add_property', const AddPropertyScreen(), () async {
+      await press('Next');
+      await type(0, 'Kampala');
+      await type(1, 'Plot 12, Garden Road');
+      await scrollIfAny();
+    });
+    await measure('add_lodging', const AddLodgingScreen(), () async {
+      await choose('Property Type', 'lodge');
+      await press('Next');
+      await type(0, 'Uganda');
+      await type(1, 'Kampala');
+      await scrollIfAny();
+    });
+    await measure(
+      'edit_profile',
+      EditProfileScreen(user: _account()),
+      () => type(0, 'Profile fixture updated'),
+    );
+    await measure(
+      'forgot_password',
+      const ForgotPasswordScreen(),
+      () => type(0, 'profile@example.invalid'),
+      signedIn: false,
+    );
     debugPrint(
       'FLOW_DONE ${jsonEncode({'errors': errors, 'unsupported': unsupported.toList()})}',
     );
@@ -667,8 +947,63 @@ class _Suite {
   }
 }
 
+/// A green photo with an amber disc, encoded as an RGB PNG.
+Uint8List _fixturePhoto(int width, int height) {
+  final crcTable = List<int>.generate(256, (n) {
+    var c = n;
+    for (var k = 0; k < 8; k++) {
+      c = (c & 1) != 0 ? 0xedb88320 ^ (c >> 1) : c >> 1;
+    }
+    return c;
+  });
+  int crc(List<int> data) {
+    var c = 0xffffffff;
+    for (final b in data) {
+      c = crcTable[(c ^ b) & 0xff] ^ (c >> 8);
+    }
+    return c ^ 0xffffffff;
+  }
+
+  final out = BytesBuilder();
+  void chunk(String type, List<int> data) {
+    final body = [...ascii.encode(type), ...data];
+    out
+      ..add((ByteData(4)..setUint32(0, data.length)).buffer.asUint8List())
+      ..add(body)
+      ..add((ByteData(4)..setUint32(0, crc(body))).buffer.asUint8List());
+  }
+
+  final header = ByteData(13)
+    ..setUint32(0, width)
+    ..setUint32(4, height)
+    ..setUint8(8, 8) // bit depth
+    ..setUint8(9, 2); // RGB
+  final rows = Uint8List((width * 3 + 1) * height);
+  var i = 0;
+  for (var y = 0; y < height; y++) {
+    rows[i++] = 0; // no filter
+    for (var x = 0; x < width; x++) {
+      final dx = x - width / 2, dy = y - height / 2;
+      final disc = dx * dx + dy * dy < 650 * 650;
+      rows[i++] = disc ? 0xff : 0x07;
+      rows[i++] = disc ? 0xc1 : 0x5e;
+      rows[i++] = disc ? 0x07 : 0x4b;
+    }
+  }
+  out.add(const [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  chunk('IHDR', header.buffer.asUint8List());
+  chunk('IDAT', ZLibCodec(level: 6).encode(rows));
+  chunk('IEND', const []);
+  return out.toBytes();
+}
+
 Future<void> profileAppFlows() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!kProfileMode) throw StateError('This workload requires profile mode.');
+  // Per-widget build events for attribution; this adds overhead, so compare
+  // timings only between runs with the same setting.
+  if (const bool.fromEnvironment('PROFILE_BUILDS')) {
+    debugProfileBuildsEnabled = true;
+  }
   await _Suite().run();
 }
