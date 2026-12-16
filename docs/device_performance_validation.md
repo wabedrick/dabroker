@@ -1,3 +1,35 @@
+# Physical-device performance validation — 16 December 2026 (Impeller)
+
+## What changed in the method
+
+- **Renderer:** the phone's default Impeller/OpenGL ES backend (`Using the Impeller rendering backend (OpenGLES)`), which is what users get. The 14 December runs forced Skia, so numbers are not directly comparable.
+- **Fixture photo:** generated on the CPU. GPU readback (`Picture.toImage`) intermittently hung on this phone's driver during fixture setup.
+- **Coverage:** 34 flows instead of 19. The new flows are the main tab shell, profile, notifications, saved listings, owner dashboard, owner properties, host lodgings, auction list, owner inquiries, booking detail, compare, both listing wizards, edit profile and forgot password. Fixtures cover every request; the final runs report no unsupported requests and zero Flutter errors.
+- **Options:** `PROFILE_ONLY=a,b` runs selected flows, and `PROFILE_REPEAT=2` adds warm `_r2` passes. Each run also prints a `FLOW_LAYERS` census of render objects that force offscreen passes. `PROFILE_BUILDS=true` adds per-widget build events for attribution (with overhead; compare only like with like).
+
+## Findings
+
+**Forms rebuilt every field on each keystroke.** Flutter's `Form` calls `setState` whenever any field changes, and every field depends on it. Per-widget build traces showed 2–6 `EditableText` subtrees rebuilding in each slow typing frame. `FieldScope` (`lib/core/validation/field_scope.dart`) validates a group of fields without that rebuild and keeps field-level autovalidation. Cross-field checks (password confirmation) re-validate explicitly.
+
+| Flow (Impeller, warm pass) | UI p95 before | UI p95 after | Over budget before → after |
+|---|---:|---:|---:|
+| Registration, light | 22.8 ms | 12.1 ms | 80 → 14 |
+| Registration, dark | 22.7 ms | 11.1 ms | 77 → 13 |
+| Edit profile | 17.2 ms | 9.1 ms | 4 → 0 |
+| Room editor dialog | 25.6 ms | 24.1 ms | 12 → 6 |
+
+The room editor's remaining slow frames come from opening the dialog and the keyboard animation, spread across framework widgets with no app-level hotspot.
+
+**First-flow raster cost is engine warm-up, not image fades.** Whichever image-heavy list runs first after launch encodes about 4–5 render passes per frame (raster p95 26–30 ms). The same list run later encodes 1 (about 14–17 ms). Removing `CachedNetworkImage`'s cross-fade was A/B tested and showed no benefit once run order was controlled, so it was not adopted. The extra passes coincide with first-time glyph-atlas and texture work in Impeller. In normal use this affects the first scroll after a cold start.
+
+**Steady state.** Warm passes of properties, lodgings, details, rooms, search, messaging, bookings, auctions, profile, notifications, dashboards and lists stay within about 8–14 ms raster p95, with single-digit frames over budget. Light-mode landing (first flow) has a one-off 44 ms raster p95 that falls to about 17.6 ms on repeat.
+
+## Open items
+
+- **Listing wizards** (add property/lodging): typing UI p95 is about 15–21 ms. These forms set `autovalidateMode` on the whole `Form`, which shows errors on untouched fields as soon as any field is edited, and that relies on the whole-form rebuild. Switching to `FieldScope` would show errors only for edited fields until Next is pressed. That is a visible behaviour change awaiting the owner's decision.
+- Room editor dialog opening and keyboard animation (about 6–12 slow frames once per open).
+- First-scroll warm-up after cold start (engine-level; possible mitigations need separate measurement).
+
 # Physical-device performance validation — 14 December 2026
 
 ## Device and method
