@@ -1,3 +1,4 @@
+import 'package:broker_app/core/validation/field_scope.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,7 +16,7 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   static final _phonePattern = RegExp(r'^\+?[0-9]{7,15}$');
-  final _formKey = GlobalKey<FormState>();
+  final _formKey = GlobalKey<FieldScopeState>();
   late TextEditingController _nameController;
   late TextEditingController _emailController;
   late TextEditingController _phoneController;
@@ -100,7 +101,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
               padding: const EdgeInsets.all(24.0),
-              child: Form(
+              child: FieldScope(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

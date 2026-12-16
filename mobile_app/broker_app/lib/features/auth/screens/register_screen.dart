@@ -1,3 +1,4 @@
+import 'package:broker_app/core/validation/field_scope.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,7 +16,7 @@ class RegisterScreen extends ConsumerStatefulWidget {
 }
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
-  final _formKey = GlobalKey<FormState>();
+  final _formKey = GlobalKey<FieldScopeState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -173,7 +174,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         body: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Form(
+            child: FieldScope(
               key: _formKey,
               child: Opacity(
                 opacity: authState.isLoading ? 0.6 : 1.0,
@@ -320,6 +321,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       TextFormField(
                         autovalidateMode: AutovalidateMode.onUserInteraction,
                         controller: _passwordController,
+                        // Confirmation is checked against this field.
+                        onChanged: (_) =>
+                            _formKey.currentState?.revalidateEdited(),
                         decoration: InputDecoration(
                           labelText: 'Password',
                           hintText: 'Enter your password (min 10 characters)',

@@ -1,3 +1,4 @@
+import 'package:broker_app/core/validation/field_scope.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'dart:io';
@@ -285,7 +286,7 @@ class _RoomDialog extends ConsumerStatefulWidget {
 }
 
 class _RoomDialogState extends ConsumerState<_RoomDialog> {
-  final _formKey = GlobalKey<FormState>();
+  final _formKey = GlobalKey<FieldScopeState>();
   final _nameController = TextEditingController();
   final _priceController = TextEditingController();
   final _capacityController = TextEditingController();
@@ -406,7 +407,7 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(24),
-        child: Form(
+        child: FieldScope(
           key: _formKey,
           child: SingleChildScrollView(
             child: Column(
