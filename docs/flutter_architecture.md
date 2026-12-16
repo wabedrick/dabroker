@@ -129,6 +129,16 @@ There are now **220 authored Dart files** and **7 remaining UI HTTP-client libra
 
 There are now **225 authored Dart files** and **6 remaining UI HTTP-client libraries**. Endpoints, form fields and server-side review rules are unchanged.
 
+## Admin verification and deletion review
+
+`AdminReviewRepository` (in `features/admin/data`) and its Dio adapter own the verification queue, the deletion-request queue, decisions, private evidence downloads and super-admin in-person verification. The adapter keeps the no-cache policy for queues. It validates cases, deletion requests, owner/lodging review details and evidence bytes. Image evidence is recognised by its file signature; anything else is shown as a PDF to review on the website.
+
+Which decisions an administrator is offered is now a pure, tested policy (`availableDecisions`, `isOwnSubmission`, `decisionReady`) rather than widget code. Only super admins see pending deletion decisions, administrators never see decisions on their own submissions, rejections and suspensions need a reason, and approvals need the evidence (and, for ownership, the location) confirmed. These rules only hide controls; the server still authorizes every decision, and the in-person override is still offered only when both the server allows it and the account is a super admin.
+
+`AdminReviewController` owns filters, pagination, request generations and one in-flight decision or evidence download at a time. Failures stay on the affected card so the reviewer can retry without repeating their checks, and nothing retries automatically. A saved decision reloads the queue and refreshes the dashboard counts. `InPersonVerificationController` records which super admin opened the dialog. A different account, or one that lost the super-admin role, cannot complete it, even if the change happens during the request. The owner overview widget now renders a typed `OwnerReview`.
+
+There are now **230 authored Dart files** and **4 remaining UI HTTP-client libraries**. Endpoints, request bodies and server-side authorization are unchanged.
+
 ## Dependency checks
 
 Run from `mobile_app/broker_app`:
@@ -142,7 +152,7 @@ flutter test
 
 CI runs the architecture check before analysis and tests. It scans authored import/export directives, including conditional URIs. It rejects core/data imports into features, state/model/repository imports of screen/widget implementation files, and increases to the existing UI HTTP-client reference budget.
 
-`tool/architecture_exceptions.json` records the 6 remaining UI libraries that still reference the shared HTTP client. Reduce the relevant budget or remove its entry when migrating a feature; do not add allowances for new features. This is a lightweight source guard, not a replacement for Dart's analyzer, code review, route validation or security testing. It cannot identify every indirect data-access shortcut or enforce all business ownership rules.
+`tool/architecture_exceptions.json` records the 4 remaining UI libraries that still reference the shared HTTP client. Reduce the relevant budget or remove its entry when migrating a feature; do not add allowances for new features. This is a lightweight source guard, not a replacement for Dart's analyzer, code review, route validation or security testing. It cannot identify every indirect data-access shortcut or enforce all business ownership rules.
 
 Negative probes verified that all three rules reject offending fixture code, followed by a passing valid fixture. The real project passes with zero dependency-rule violations.
 
@@ -194,9 +204,15 @@ Negative probes verified that all three rules reject offending fixture code, fol
 - Analysis reports no errors or warnings. The architecture guard passes for **225 authored Dart files** with **6 remaining UI HTTP-client libraries**.
 - No dependency versions, Laravel code or database schema changed. The photo picker was exercised through a mocked platform channel, not on a device. No backend deployment is needed.
 
+## Validation for admin review
+
+- The full Flutter suite passed **739 tests**, including **32 added admin review cases**. All 51 existing admin workflow and lodging tests passed unchanged, including super-admin-only controls, role revocation, self-review blocking, deletion confirmation, account changes during in-person review and enlarged text in both themes. New coverage includes query/endpoint contracts, malformed payloads, the decision policy matrix, generation races, single in-flight commands, card-level failures with manual retry, PDF evidence and disposal.
+- Analysis reports no errors or warnings. The architecture guard passes for **230 authored Dart files** with **4 remaining UI HTTP-client libraries**.
+- No dependency versions, Laravel code or database schema changed. No backend deployment is needed.
+
 ## Remaining work, in priority order
 
-1. **Verification and moderation commands.** Separate evidence loading, in-person overrides and approval/deletion requests from widgets. The owner-facing verification screen is migrated. The admin review screen and in-person owner review widget still own their requests, as does the organizations screen. Keep server authorization authoritative and preserve the super-admin-only controls. Avoid placing permission policy in visual components.
+1. **Organizations.** Verification, moderation and deletion review are migrated. Move the organizations screen's listing, creation and member requests into a repository/controller, keeping membership authorization on the server.
 2. **Media capability and remaining property shortcuts.** Move capability loading out of the photo-editor library, and route promoted listings/property-detail auxiliary requests through their owning repositories.
 3. **Large listing screens.** The audit found `add_lodging_screen.dart` (751 lines), `lodging_detail_screen.dart` (1147), `lodging_list_screen.dart` (872), `add_property_screen.dart` (977), `home_screen.dart` (1050) and `property_detail_screen.dart` (1966). Extract commands/business rules before splitting visual sections; a file-size reduction alone is not a boundary fix. These are initial-audit counts, not limits.
 4. **Navigation.** Imperative cross-screen navigation still creates two import cycles: a two-file catalog/subscriptions cycle and a larger presentation cycle covering 31 files. The shared core widget is no longer part of that cycle, but feature navigation remains cyclic. A central route map should be designed and reviewed separately, with tests for deep links, tabs, back stacks, guest access and session transitions before migration. This pass does not switch the app to `go_router`.

@@ -1,6 +1,7 @@
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../models/admin_review.dart';
 
 /// The applicant and listing context stay visible even without a submitted case.
 class OwnerVerificationOverview extends StatelessWidget {
@@ -10,22 +11,20 @@ class OwnerVerificationOverview extends StatelessWidget {
     this.identityStatus,
   });
 
-  final Map<String, dynamic> review;
+  final OwnerReview review;
   final String? identityStatus;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final owner = Map<String, dynamic>.from(review['owner'] as Map);
-    final property = Map<String, dynamic>.from(review['property'] as Map);
-    final name = owner['name']?.toString().trim() ?? '';
-    final verified = review['owner_verified'] == true;
-    final blocker = review['review_blocker'] as String?;
-    final emailVerified = owner['email_verified_at'] != null;
+    final name = review.ownerName.trim();
+    final verified = review.ownerVerified;
+    final blocker = review.reviewBlocker;
+    final emailVerified = review.ownerEmailVerified;
     final location = [
-      property['city'],
-      property['country'],
+      review.city,
+      review.country,
     ].whereType<String>().where((part) => part.isNotEmpty).join(', ');
     final status = verified
         ? 'Verified owner'
@@ -157,21 +156,20 @@ class OwnerVerificationOverview extends StatelessWidget {
                         emailVerified ? 'Email verified' : 'Email not verified',
                       ),
                     ),
-                    if (owner['status'] != 'active')
-                      Chip(label: Text('Account ${owner['status']}')),
+                    if (review.ownerStatus != 'active')
+                      Chip(label: Text('Account ${review.ownerStatus}')),
                   ],
                 ),
                 detail(
                   Icons.alternate_email,
                   'Email address',
-                  owner['email']?.toString() ?? 'Not supplied',
+                  review.ownerEmail ?? 'Not supplied',
                 ),
-                if (owner['phone'] != null &&
-                    owner['phone'].toString().isNotEmpty)
+                if (review.ownerPhone != null)
                   detail(
                     Icons.phone_outlined,
                     'Phone number',
-                    owner['phone'].toString(),
+                    review.ownerPhone!,
                   ),
                 const Padding(
                   padding: EdgeInsets.only(top: 20),
@@ -180,7 +178,7 @@ class OwnerVerificationOverview extends StatelessWidget {
                 detail(
                   Icons.home_work_outlined,
                   'Linked property',
-                  property['title']?.toString() ?? 'Property',
+                  review.propertyTitle ?? 'Property',
                 ),
                 if (location.isNotEmpty)
                   Padding(
@@ -244,7 +242,7 @@ class OwnerVerificationOverview extends StatelessWidget {
                         : colors.onSecondaryContainer,
                   ),
                 ),
-                if (!verified && blocker != null && owner['id'] != null)
+                if (!verified && blocker != null && review.ownerId != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: OutlinedButton.icon(
@@ -254,7 +252,7 @@ class OwnerVerificationOverview extends StatelessWidget {
                         await Clipboard.setData(
                           ClipboardData(
                             text:
-                                'Hello ${name.isEmpty ? 'property owner' : name}, regarding ${property['title']}: $blocker${emailVerified ? '' : ' Please also verify your email address.'}',
+                                'Hello ${name.isEmpty ? 'property owner' : name}, regarding ${review.propertyTitle ?? 'your property'}: $blocker${emailVerified ? '' : ' Please also verify your email address.'}',
                           ),
                         );
                         if (context.mounted) {

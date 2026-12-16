@@ -1,9 +1,8 @@
 import 'package:broker_app/core/widgets/app_feedback.dart';
-import 'package:broker_app/core/providers/app_providers.dart';
-import 'package:broker_app/core/utils/api_error_handler.dart';
-import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/admin_review_controller.dart';
+import '../providers/admin_review_providers.dart';
 
 class InPersonOwnerReview extends StatelessWidget {
   const InPersonOwnerReview({
@@ -102,22 +101,23 @@ class _InPersonDialog extends ConsumerStatefulWidget {
 }
 
 class _InPersonDialogState extends ConsumerState<_InPersonDialog> {
+  final _route = Object();
   final _reason = TextEditingController();
-  bool _confirmed = false, _location = false, _busy = false;
-  String? _error;
-  int? _reviewerId;
+  bool _confirmed = false, _location = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _reviewerId = ref.read(authStateProvider).user?.id;
-  }
+  InPersonKey get _key => (
+    route: _route,
+    target: widget.lodgingId != null
+        ? (lodging: true, id: widget.lodgingId!)
+        : (lodging: false, id: widget.propertyId!),
+  );
 
-  bool get _sameReviewer {
-    final user = ref.read(authStateProvider).user;
-    return user?.id == _reviewerId &&
-        user?.roles.contains('super_admin') == true;
-  }
+  bool get _ready => InPersonVerificationController.ready(
+    target: _key.target,
+    reason: _reason.text,
+    identityConfirmed: _confirmed,
+    locationConfirmed: _location,
+  );
 
   @override
   void dispose() {
@@ -126,137 +126,93 @@ class _InPersonDialogState extends ConsumerState<_InPersonDialog> {
   }
 
   Future<void> _verify() async {
-    if (!_sameReviewer) {
-      setState(
-        () => _error =
-            'Your account changed. Close this review and open it again.',
-      );
-      return;
-    }
-    if (_busy ||
-        !_confirmed ||
-        (widget.lodgingId != null && !_location) ||
-        _reason.text.trim().length < 10) {
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await ref
-          .read(dioClientProvider)
-          .dio
-          .post(
-            widget.lodgingId != null
-                ? '/admin/marketplace/lodgings/${widget.lodgingId}/verify-in-person'
-                : '/admin/marketplace/properties/${widget.propertyId}/verify-owner-in-person',
-            data: {
-              'reason': _reason.text.trim(),
-              'in_person_confirmed': true,
-              if (widget.lodgingId != null) 'location_confirmed': _location,
-            },
-          );
-      if (mounted) {
-        if (_sameReviewer) {
-          Navigator.pop(context, true);
-        } else {
-          setState(() {
-            _busy = false;
-            _error =
-                'Your account changed. Close this review and open it again.';
-          });
-        }
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = ApiErrorHandler.getErrorMessage(error);
-        });
-      }
-    }
+    final verified = await ref
+        .read(inPersonVerificationProvider(_key).notifier)
+        .verify(
+          reason: _reason.text,
+          identityConfirmed: _confirmed,
+          locationConfirmed: _location,
+        );
+    if (verified && mounted) Navigator.pop(context, true);
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_busy,
-    child: AlertDialog(
-      title: Text(
-        widget.lodgingId != null
-            ? 'Verify lodging in person'
-            : 'Verify owner in person',
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              widget.ownerName,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              widget.lodgingId != null
-                  ? 'This records host identity and lodging ownership/location verification without requiring uploaded documents. It does not publish the lodging. Host email and organization checks still apply.'
-                  : 'This verifies the owner account without requiring uploaded identity documents. Email checks, listing allowances and organization requirements still apply.',
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _reason,
-              enabled: !_busy,
-              minLines: 3,
-              maxLines: 5,
-              maxLength: 1000,
-              decoration: const InputDecoration(
-                labelText: 'Review reason',
-                hintText:
-                    'Describe your in-person review (at least 10 characters).',
+  Widget build(BuildContext context) {
+    final state = ref.watch(inPersonVerificationProvider(_key));
+    final busy = state.busy;
+    return PopScope(
+      canPop: !busy,
+      child: AlertDialog(
+        title: Text(
+          widget.lodgingId != null
+              ? 'Verify lodging in person'
+              : 'Verify owner in person',
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.ownerName,
+                style: Theme.of(context).textTheme.titleMedium,
               ),
-              onChanged: (_) => setState(() {}),
-            ),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _confirmed,
-              title: const Text(
-                'I reviewed this owner in person and confirm their identity.',
+              const SizedBox(height: 12),
+              Text(
+                widget.lodgingId != null
+                    ? 'This records host identity and lodging ownership/location verification without requiring uploaded documents. It does not publish the lodging. Host email and organization checks still apply.'
+                    : 'This verifies the owner account without requiring uploaded identity documents. Email checks, listing allowances and organization requirements still apply.',
               ),
-              onChanged: _busy
-                  ? null
-                  : (value) => setState(() => _confirmed = value ?? false),
-            ),
-            if (widget.lodgingId != null)
+              const SizedBox(height: 16),
+              TextField(
+                controller: _reason,
+                enabled: !busy,
+                minLines: 3,
+                maxLines: 5,
+                maxLength: 1000,
+                decoration: const InputDecoration(
+                  labelText: 'Review reason',
+                  hintText:
+                      'Describe your in-person review (at least 10 characters).',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                value: _location,
+                value: _confirmed,
                 title: const Text(
-                  'I visited this lodging and confirm this host owns it and its listed location is correct.',
+                  'I reviewed this owner in person and confirm their identity.',
                 ),
-                onChanged: _busy
+                onChanged: busy
                     ? null
-                    : (value) => setState(() => _location = value ?? false),
+                    : (value) => setState(() => _confirmed = value ?? false),
               ),
-            if (_error != null) AppNotice.error(message: _error!),
-          ],
+              if (widget.lodgingId != null)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _location,
+                  title: const Text(
+                    'I visited this lodging and confirm this host owns it and its listed location is correct.',
+                  ),
+                  onChanged: busy
+                      ? null
+                      : (value) => setState(() => _location = value ?? false),
+                ),
+              if (state.error != null) AppNotice.error(message: state.error!),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: busy ? null : () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: busy || !_ready ? null : _verify,
+            child: Text(busy ? 'Verifying…' : 'Confirm verification'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed:
-              _busy ||
-                  !_confirmed ||
-                  (widget.lodgingId != null && !_location) ||
-                  _reason.text.trim().length < 10
-              ? null
-              : _verify,
-          child: Text(_busy ? 'Verifying…' : 'Confirm verification'),
-        ),
-      ],
-    ),
-  );
+    );
+  }
 }
