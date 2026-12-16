@@ -17,6 +17,10 @@
 | Registration, dark | 22.7 ms | 11.1 ms | 77 → 13 |
 | Edit profile | 17.2 ms | 9.1 ms | 4 → 0 |
 | Room editor dialog | 25.6 ms | 24.1 ms | 12 → 6 |
+| Add property wizard | 20.5 ms | 12.2 ms | 18 → 5 |
+| Add lodging wizard | 15.6 ms | 8.6 ms | 9 → 5 |
+
+**Wizard behaviour change (approved by the owner).** The add-property and add-lodging steps previously set `autovalidateMode` on the whole `Form`, so editing any field flagged every empty required field on that step. Each field now validates itself once the user edits it. Pressing Next or Save still checks every field on the step and shows all errors. Latitude and longitude are re-checked together because each depends on the other.
 
 The room editor's remaining slow frames come from opening the dialog and the keyboard animation, spread across framework widgets with no app-level hotspot.
 
@@ -26,7 +30,6 @@ The room editor's remaining slow frames come from opening the dialog and the key
 
 ## Open items
 
-- **Listing wizards** (add property/lodging): typing UI p95 is about 15–21 ms. These forms set `autovalidateMode` on the whole `Form`, which shows errors on untouched fields as soon as any field is edited, and that relies on the whole-form rebuild. Switching to `FieldScope` would show errors only for edited fields until Next is pressed. That is a visible behaviour change awaiting the owner's decision.
 - Room editor dialog opening and keyboard animation (about 6–12 slow frames once per open).
 - First-scroll warm-up after cold start (engine-level; possible mitigations need separate measurement).
 

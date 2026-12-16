@@ -1,3 +1,4 @@
+import 'package:broker_app/core/validation/field_scope.dart';
 import 'package:broker_app/features/marketplace/models/listing_organization.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
@@ -29,7 +30,7 @@ class AddLodgingScreen extends ConsumerStatefulWidget {
 
 class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
   ListingOrganization? _organization;
-  final _formKeys = List.generate(5, (_) => GlobalKey<FormState>());
+  final _formKeys = List.generate(5, (_) => GlobalKey<FieldScopeState>());
   bool _saving = false, _changingStep = false, _saved = false;
   late final List<String> _initialDraft;
   late final Listenable _draftChanges;
@@ -408,11 +409,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
             physics: const NeverScrollableScrollPhysics(),
             children: [
               for (var i = 0; i < steps.length; i++)
-                Form(
-                  key: _formKeys[i],
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  child: steps[i],
-                ),
+                FieldScope(key: _formKeys[i], child: steps[i]),
             ],
           ),
         ),
@@ -472,6 +469,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
           ),
         const SizedBox(height: 24),
         DropdownButtonFormField<String>(
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           key: _typeFieldKey,
           isExpanded: true,
           initialValue: _type.isEmpty ? null : _type,
@@ -510,6 +508,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
         ),
         const SizedBox(height: 24),
         TextFormField(
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           controller: _countryController,
           decoration: const InputDecoration(
             labelText: 'Country',
@@ -519,6 +518,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
         ),
         const SizedBox(height: 16),
         TextFormField(
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           controller: _cityController,
           decoration: const InputDecoration(
             labelText: 'City',
@@ -541,7 +541,11 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
           children: [
             Expanded(
               child: TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 controller: _latitudeController,
+                // Latitude and longitude are validated as a pair.
+                onChanged: (_) =>
+                    _formKeys[_currentStep].currentState?.revalidateEdited(),
                 validator: (value) => mapCoordinateError(
                   value,
                   _longitudeController.text,
@@ -560,7 +564,11 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
             const SizedBox(width: 16),
             Expanded(
               child: TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 controller: _longitudeController,
+                // Latitude and longitude are validated as a pair.
+                onChanged: (_) =>
+                    _formKeys[_currentStep].currentState?.revalidateEdited(),
                 validator: (value) => mapCoordinateError(
                   value,
                   _latitudeController.text,
@@ -617,6 +625,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
           children: [
             Expanded(
               child: TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 controller: _totalRoomsController,
                 decoration: const InputDecoration(
                   labelText: 'Total Rooms',
@@ -629,6 +638,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
             const SizedBox(width: 16),
             Expanded(
               child: TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 controller: _maxGuestsController,
                 validator: _count,
                 decoration: const InputDecoration(
@@ -647,6 +657,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
         ),
         const SizedBox(height: 8),
         TextFormField(
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           controller: _descriptionController,
           validator: _required,
           decoration: const InputDecoration(
@@ -688,6 +699,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
         ),
         const SizedBox(height: 24),
         TextFormField(
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           controller: _titleController,
           decoration: const InputDecoration(
             labelText: 'Title',
@@ -733,6 +745,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen> {
             Expanded(
               flex: 2,
               child: TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 controller: _priceController,
                 decoration: const InputDecoration(
                   labelText: 'Price per night',

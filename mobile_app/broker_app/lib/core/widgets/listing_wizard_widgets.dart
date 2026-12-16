@@ -1,3 +1,4 @@
+import 'package:broker_app/core/validation/field_scope.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 
@@ -157,7 +158,7 @@ class ListingWizardFooter extends StatelessWidget {
   );
 }
 
-Future<void> revealListingError(GlobalKey<FormState> key) async {
+Future<void> revealListingError(GlobalKey<FieldScopeState> key) async {
   await WidgetsBinding.instance.endOfFrame;
   final context = key.currentContext;
   if (context == null || !context.mounted) return;

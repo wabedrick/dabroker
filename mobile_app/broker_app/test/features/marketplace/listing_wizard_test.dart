@@ -179,6 +179,63 @@ void main() {
     }
   });
 
+  testWidgets('editing one field only flags that field until Next', (
+    tester,
+  ) async {
+    // The saved country is blank: invalid, but not touched by the user.
+    await open(
+      tester,
+      AddLodgingScreen(lodging: _stay.copyWith(country: '  ')),
+    );
+    await next(tester);
+    expect(find.text('Location · Step 2 of 5'), findsOneWidget);
+    await tester.enterText(field('City'), '');
+    await tester.pump();
+    expect(find.text('Required'), findsOneWidget);
+    await next(tester);
+    expect(find.text('Location · Step 2 of 5'), findsOneWidget);
+    expect(find.text('Required'), findsNWidgets(2));
+    expect(lodgingSave.calls, 0);
+  });
+
+  testWidgets('latitude and longitude are re-checked together', (tester) async {
+    await open(tester, const AddLodgingScreen(lodging: _stay));
+    await next(tester);
+    await tester.enterText(field('Latitude'), '0.3');
+    await tester.enterText(field('Longitude'), '32.5');
+    await tester.pump();
+    expect(find.text('Add both coordinates'), findsNothing);
+    await tester.enterText(field('Latitude'), '');
+    await tester.pump();
+    expect(find.text('Add both coordinates'), findsOneWidget);
+    // Clearing the other coordinate makes the pair optional again.
+    await tester.enterText(field('Longitude'), '');
+    await tester.pump();
+    expect(find.text('Add both coordinates'), findsNothing);
+  });
+
+  testWidgets('typing in a wizard field does not rebuild the other fields', (
+    tester,
+  ) async {
+    await open(tester, const AddLodgingScreen(lodging: _stay));
+    await next(tester);
+    // Focus first: taking focus is a one-off, not a per-keystroke cost.
+    await tester.tap(field('City'));
+    await tester.pump();
+    final countryElement = tester.element(field('Country'));
+    var countryBuilds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (identical(element, countryElement)) countryBuilds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    for (final text in ['E', 'En', 'Ent']) {
+      await tester.enterText(field('City'), text);
+      await tester.pump();
+    }
+    debugOnRebuildDirtyWidget = null;
+    expect(countryBuilds, 0);
+  });
+
   testWidgets(
     'lodging location and room details are validated before advancing',
     (tester) async {

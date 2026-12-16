@@ -1,3 +1,4 @@
+import 'package:broker_app/core/validation/field_scope.dart';
 import 'package:broker_app/features/marketplace/models/listing_organization.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
@@ -243,12 +244,12 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
 
   int _currentStep = 0;
   final PageController _pageController = PageController();
-  final List<GlobalKey<FormState>> _formKeys = [
-    GlobalKey<FormState>(),
-    GlobalKey<FormState>(),
-    GlobalKey<FormState>(),
-    GlobalKey<FormState>(),
-    GlobalKey<FormState>(),
+  final List<GlobalKey<FieldScopeState>> _formKeys = [
+    GlobalKey<FieldScopeState>(),
+    GlobalKey<FieldScopeState>(),
+    GlobalKey<FieldScopeState>(),
+    GlobalKey<FieldScopeState>(),
+    GlobalKey<FieldScopeState>(),
   ];
 
   Future<void> _goToStep(int step) async {
@@ -451,6 +452,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
       padding: const EdgeInsets.only(bottom: 16),
       child: field.options.isNotEmpty
           ? DropdownButtonFormField<String>(
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               initialValue: field.options.contains(controller.text)
                   ? controller.text
                   : null,
@@ -469,6 +471,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                   setState(() => controller.text = value ?? ''),
             )
           : TextFormField(
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               controller: controller,
               decoration: InputDecoration(
                 labelText: label,
@@ -634,6 +637,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         formKey: _formKeys[1],
         children: [
           TextFormField(
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             controller: _cityController,
             maxLength: 120,
             decoration: const InputDecoration(labelText: 'City *'),
@@ -641,6 +645,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
           ),
           const SizedBox(height: 16),
           TextFormField(
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             controller: _countryController,
             maxLength: 120,
             decoration: const InputDecoration(labelText: 'Country *'),
@@ -656,7 +661,11 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
             children: [
               Expanded(
                 child: TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _latitudeController,
+                  // Latitude and longitude are validated as a pair.
+                  onChanged: (_) =>
+                      _formKeys[_currentStep].currentState?.revalidateEdited(),
                   validator: (value) => mapCoordinateError(
                     value,
                     _longitudeController.text,
@@ -672,7 +681,11 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
               const SizedBox(width: 16),
               Expanded(
                 child: TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _longitudeController,
+                  // Latitude and longitude are validated as a pair.
+                  onChanged: (_) =>
+                      _formKeys[_currentStep].currentState?.revalidateEdited(),
                   validator: (value) => mapCoordinateError(
                     value,
                     _latitudeController.text,
@@ -779,6 +792,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
           if (_asset != 'land') ...[
             const SizedBox(height: 16),
             TextFormField(
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               controller: _houseAgeController,
               decoration: const InputDecoration(
                 labelText: 'Building age (years, optional)',
@@ -874,6 +888,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
         formKey: _formKeys[4],
         children: [
           TextFormField(
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             controller: _titleController,
             maxLength: 150,
             decoration: const InputDecoration(labelText: 'Title *'),
@@ -909,6 +924,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
               Expanded(
                 flex: 3,
                 child: TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _priceController,
                   decoration: InputDecoration(
                     labelText:
@@ -943,14 +959,13 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
   Widget _buildStepWrapper({
     required String title,
     required String subtitle,
-    required GlobalKey<FormState> formKey,
+    required GlobalKey<FieldScopeState> formKey,
     required List<Widget> children,
   }) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      child: Form(
+      child: FieldScope(
         key: formKey,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
