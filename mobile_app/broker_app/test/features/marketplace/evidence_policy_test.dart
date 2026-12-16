@@ -1,5 +1,6 @@
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _Client extends Mock implements DioClient {}
+
+class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
+  _Auth() : super(AuthState());
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   testWidgets('shows the server retention policy before accepting evidence', (
@@ -23,6 +30,7 @@ void main() {
             Response(
               requestOptions: request,
               data: {
+                'owner_verified': false,
                 'data': [],
                 'contact_verified': {'phone': true, 'email': false},
                 'evidence_policy': {'version': 'v2', 'retention_days': 90},
@@ -34,7 +42,10 @@ void main() {
     );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [dioClientProvider.overrideWithValue(client)],
+        overrides: [
+          dioClientProvider.overrideWithValue(client),
+          authStateProvider.overrideWith((ref) => _Auth()),
+        ],
         child: const MaterialApp(home: MarketplaceVerificationScreen()),
       ),
     );
@@ -86,7 +97,10 @@ void main() {
     );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [dioClientProvider.overrideWithValue(client)],
+        overrides: [
+          dioClientProvider.overrideWithValue(client),
+          authStateProvider.overrideWith((ref) => _Auth()),
+        ],
         child: const MaterialApp(home: MarketplaceVerificationScreen()),
       ),
     );
@@ -128,7 +142,10 @@ void main() {
       );
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [dioClientProvider.overrideWithValue(client)],
+          overrides: [
+            dioClientProvider.overrideWithValue(client),
+            authStateProvider.overrideWith((ref) => _Auth()),
+          ],
           child: const MaterialApp(home: MarketplaceVerificationScreen()),
         ),
       );

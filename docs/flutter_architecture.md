@@ -121,6 +121,14 @@ There are now **215 authored Dart files** and **8 remaining UI HTTP-client libra
 
 There are now **220 authored Dart files** and **7 remaining UI HTTP-client libraries**. The endpoint, query parameters and backend entitlement checks are unchanged.
 
+## Owner verification
+
+`VerificationRepository` and its Dio adapter own the owner's verification status, listing evidence requirements, email contact codes and evidence uploads. The adapter validates case lists, contact flags, the evidence storage policy and per-listing document limits. It reads selected photos before sending anything, so an unreadable file fails without a partial upload. A 422 reply about `consent_version` becomes an expired-consent failure. The owner dashboard summary uses the same repository instead of parsing the response itself.
+
+`VerificationController` owns the selected documents (capped by the server maximum), consent, the busy state and separate request generations for status and requirements. A refresh keeps the last status visible while it loads. Consent is cleared whenever the storage policy changes. If the server rejects a stale consent version, the old policy is hidden and reloaded, and the owner must agree again; the chosen photos are kept. A failed upload keeps the selection for a manual retry, and nothing is retried automatically. A successful upload clears the form and refreshes the status. The image picker remains in the view because it is platform UI. The screen no longer imports Dio or the shared HTTP provider. Its request statuses now sit under each title, because a trailing status overflowed at double text size.
+
+There are now **225 authored Dart files** and **6 remaining UI HTTP-client libraries**. Endpoints, form fields and server-side review rules are unchanged.
+
 ## Dependency checks
 
 Run from `mobile_app/broker_app`:
@@ -134,7 +142,7 @@ flutter test
 
 CI runs the architecture check before analysis and tests. It scans authored import/export directives, including conditional URIs. It rejects core/data imports into features, state/model/repository imports of screen/widget implementation files, and increases to the existing UI HTTP-client reference budget.
 
-`tool/architecture_exceptions.json` records the 7 remaining UI libraries that still reference the shared HTTP client. Reduce the relevant budget or remove its entry when migrating a feature; do not add allowances for new features. This is a lightweight source guard, not a replacement for Dart's analyzer, code review, route validation or security testing. It cannot identify every indirect data-access shortcut or enforce all business ownership rules.
+`tool/architecture_exceptions.json` records the 6 remaining UI libraries that still reference the shared HTTP client. Reduce the relevant budget or remove its entry when migrating a feature; do not add allowances for new features. This is a lightweight source guard, not a replacement for Dart's analyzer, code review, route validation or security testing. It cannot identify every indirect data-access shortcut or enforce all business ownership rules.
 
 Negative probes verified that all three rules reject offending fixture code, followed by a passing valid fixture. The real project passes with zero dependency-rule violations.
 
@@ -180,9 +188,15 @@ Negative probes verified that all three rules reject offending fixture code, fol
 - Analysis reports no errors or warnings; only the existing informational notices remain. The architecture guard passes for **220 authored Dart files** with **7 remaining UI HTTP-client libraries**.
 - No dependency versions, Laravel code or database schema changed. No backend deployment is needed.
 
+## Validation for owner verification
+
+- The full Flutter suite passed **707 tests**, including **35 added verification cases**. The three existing evidence-policy tests passed after their fixtures gained the auth override and the `owner_verified` flag the server always sends. New coverage includes the endpoint contracts, multipart fields/files, malformed payloads, safe server errors, unreadable photos, generation races, consent/policy changes, expired consent, duplicate taps, manual retry, disposal and account changes. It also covers the email code flow, listing requirements with retry, and enlarged text in both themes at 320 px.
+- Analysis reports no errors or warnings. The architecture guard passes for **225 authored Dart files** with **6 remaining UI HTTP-client libraries**.
+- No dependency versions, Laravel code or database schema changed. The photo picker was exercised through a mocked platform channel, not on a device. No backend deployment is needed.
+
 ## Remaining work, in priority order
 
-1. **Verification and moderation commands.** Separate evidence loading, in-person overrides and approval/deletion requests from widgets. Billing, subscriptions, catalogue/checkout, promotions and statistics are migrated. Two marketplace screen libraries still own requests: verification and organizations. Keep server authorization authoritative and preserve the super-admin-only controls. Avoid placing permission policy in visual components.
+1. **Verification and moderation commands.** Separate evidence loading, in-person overrides and approval/deletion requests from widgets. The owner-facing verification screen is migrated. The admin review screen and in-person owner review widget still own their requests, as does the organizations screen. Keep server authorization authoritative and preserve the super-admin-only controls. Avoid placing permission policy in visual components.
 2. **Media capability and remaining property shortcuts.** Move capability loading out of the photo-editor library, and route promoted listings/property-detail auxiliary requests through their owning repositories.
 3. **Large listing screens.** The audit found `add_lodging_screen.dart` (751 lines), `lodging_detail_screen.dart` (1147), `lodging_list_screen.dart` (872), `add_property_screen.dart` (977), `home_screen.dart` (1050) and `property_detail_screen.dart` (1966). Extract commands/business rules before splitting visual sections; a file-size reduction alone is not a boundary fix. These are initial-audit counts, not limits.
 4. **Navigation.** Imperative cross-screen navigation still creates two import cycles: a two-file catalog/subscriptions cycle and a larger presentation cycle covering 31 files. The shared core widget is no longer part of that cycle, but feature navigation remains cyclic. A central route map should be designed and reviewed separately, with tests for deep links, tabs, back stacks, guest access and session transitions before migration. This pass does not switch the app to `go_router`.

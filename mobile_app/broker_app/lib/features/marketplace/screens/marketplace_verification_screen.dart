@@ -1,10 +1,11 @@
 import 'package:broker_app/core/widgets/app_feedback.dart';
-import 'package:broker_app/core/providers/app_providers.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import '../models/marketplace_verification.dart';
+import '../providers/verification_controller.dart';
+import '../providers/verification_providers.dart';
 
 class MarketplaceVerificationScreen extends ConsumerStatefulWidget {
   const MarketplaceVerificationScreen({
@@ -25,56 +26,17 @@ class MarketplaceVerificationScreen extends ConsumerStatefulWidget {
 
 class _MarketplaceVerificationScreenState
     extends ConsumerState<MarketplaceVerificationScreen> {
-  late Future<List<dynamic>> _cases;
+  final _route = Object();
   final _code = TextEditingController();
-  final List<XFile> _documents = [];
-  final String _channel = 'email';
-  final Set<String> _verifiedContacts = {};
-  bool _ownerVerified = false;
-  bool _updateIdentity = false;
-  bool _ownerPending = false;
-  bool _consent = false;
-  String? _consentVersion;
-  int? _retentionDays;
-  bool _busy = false;
-  int? _minimumDocuments;
-  String? _instructions;
-  List<String> _acceptedEvidence = [];
-  bool _requirementsFailed = false;
 
-  Dio get _dio => ref.read(dioClientProvider).dio;
-
-  @override
-  void initState() {
-    super.initState();
-    _cases = _loadCases();
-    if (widget.kind == 'property' || widget.kind == 'lodging') {
-      _loadRequirements();
-    } else {
-      _minimumDocuments = 1;
-    }
-  }
-
-  Future<void> _loadRequirements() async {
-    try {
-      final response = await _dio.get<Map<String, dynamic>>(
-        '/marketplace/ownership-requirements/${widget.kind}/${widget.subject}',
-      );
-      final rule = response.data!['data'] as Map;
-      final minimum = rule['minimum_documents'] as int;
-      final instructions = rule['instructions'] as String;
-      if (!mounted) return;
-      setState(() {
-        _minimumDocuments = minimum;
-        _instructions = instructions;
-        _acceptedEvidence = (rule['accepted_evidence'] as List? ?? [])
-            .cast<String>();
-        _requirementsFailed = false;
-      });
-    } catch (_) {
-      if (mounted) setState(() => _requirementsFailed = true);
-    }
-  }
+  VerificationKey get _key => (
+    route: _route,
+    target: (
+      kind: VerificationKind.parse(widget.kind),
+      subject: widget.subject,
+      employeeId: widget.employeeId,
+    ),
+  );
 
   @override
   void dispose() {
@@ -82,118 +44,48 @@ class _MarketplaceVerificationScreenState
     super.dispose();
   }
 
-  Future<List<dynamic>> _loadCases() async {
-    final response = await _dio.get<Map<String, dynamic>>(
-      '/marketplace/verifications',
-    );
-    if (mounted) {
-      final identityCases = (response.data?['data'] as List? ?? []).where(
-        (item) => item['kind'] == 'identity',
-      );
-      setState(() {
-        _ownerVerified = response.data?['owner_verified'] == true;
-        _ownerPending =
-            identityCases.isNotEmpty &&
-            ['pending', 'under_review'].contains(identityCases.first['status']);
-      });
-    }
-    final status = response.data?['contact_verified'];
-    final policy = response.data?['evidence_policy'];
-    if (mounted && policy is Map) {
-      setState(() {
-        if (_consentVersion != policy['version'] ||
-            _retentionDays != policy['retention_days']) {
-          _consent = false;
-        }
-        _consentVersion = policy['version'] as String?;
-        _retentionDays = policy['retention_days'] as int?;
-      });
-    }
-    if (mounted && status is Map) {
-      setState(() {
-        _verifiedContacts.clear();
-        for (final channel in ['email']) {
-          if (status[channel] == true) _verifiedContacts.add(channel);
-        }
-      });
-    }
-    return response.data?['data'] as List<dynamic>? ?? [];
+  void _success(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showAppSnackBar(AppSnackBar.success(content: Text(message)));
   }
 
-  Future<void> _submit() async {
-    await _run(() async {
-      final documents = <MapEntry<String, MultipartFile>>[];
-      for (final file in _documents) {
-        documents.add(
-          MapEntry(
-            'documents[]',
-            await MultipartFile.fromFile(file.path, filename: file.name),
-          ),
-        );
-      }
-      final form = FormData.fromMap({
-        'kind': widget.kind,
-        'consent': '1',
-        'consent_version': _consentVersion,
-        if (widget.subject != null) 'subject': widget.subject,
-        if (widget.employeeId != null) 'employee_id': widget.employeeId,
-      });
-      form.files.addAll(documents);
-      await _dio.post('/marketplace/verifications', data: form);
-      if (!mounted) return;
-      setState(() {
-        _documents.clear();
-        _updateIdentity = false;
-        _consent = false;
-        _cases = _loadCases();
-      });
-    }, 'Evidence submitted.');
-  }
-
-  Future<void> _run(Future<void> Function() operation, String success) async {
-    if (_busy) return;
-    setState(() => _busy = true);
+  Future<void> _pickPhoto(VerificationController controller) async {
     try {
-      await operation();
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showAppSnackBar(AppSnackBar.success(content: Text(success)));
-    } on DioException catch (error) {
-      final response = error.response?.data;
-      final message = response is Map ? response['message'] : null;
-      if (!mounted) return;
-      if (response is Map &&
-          response['errors'] is Map &&
-          (response['errors'] as Map).containsKey('consent_version')) {
-        setState(() {
-          _consent = false;
-          _consentVersion = null;
-          _retentionDays = null;
-          _cases = _loadCases();
-        });
-      }
-      ScaffoldMessenger.of(context).showAppSnackBar(
-        AppSnackBar.error(
-          content: Text(
-            message is String ? message : 'Request failed. Please retry.',
-          ),
-        ),
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1800,
+        imageQuality: 85,
       );
+      if (!mounted || photo == null) return;
+      controller.addDocument(EvidenceFile(path: photo.path, name: photo.name));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showAppSnackBar(
         AppSnackBar.error(
-          content: const Text('Could not complete the request.'),
+          content: const Text('Could not open the photo picker.'),
         ),
       );
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final provider = verificationProvider(_key);
+    final state = ref.watch(provider);
+    final controller = ref.read(provider.notifier);
+    ref.listen(provider.select((value) => value.commandError), (_, message) {
+      if (message != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showAppSnackBar(AppSnackBar.error(content: Text(message)));
+      }
+    });
+    final busy = state.busy;
+    final overview = state.overview.valueOrNull;
+    final policy = state.policy;
+    final requirements = state.requirements;
     final personal = widget.kind == 'identity';
     final title = switch (widget.kind) {
       'identity' => 'My owner verification',
@@ -208,11 +100,7 @@ class _MarketplaceVerificationScreenState
           IconButton(
             tooltip: 'Check verification status',
             icon: const Icon(Icons.refresh),
-            onPressed: _busy
-                ? null
-                : () => setState(() {
-                    _cases = _loadCases();
-                  }),
+            onPressed: busy ? null : controller.loadOverview,
           ),
         ],
       ),
@@ -231,18 +119,17 @@ class _MarketplaceVerificationScreenState
             ),
           if (personal) ...[
             const Text('Email verification'),
-            if (_verifiedContacts.contains(_channel))
+            if (overview?.emailVerified ?? false)
               const Text('Email verified')
             else ...[
               OutlinedButton(
-                onPressed: _busy
+                onPressed: busy
                     ? null
-                    : () => _run(() async {
-                        await _dio.post(
-                          '/marketplace/contact/send',
-                          data: {'channel': _channel},
-                        );
-                      }, 'Code sent.'),
+                    : () async {
+                        if (await controller.sendEmailCode()) {
+                          _success('Code sent.');
+                        }
+                      },
                 child: const Text('Send verification code'),
               ),
               TextField(
@@ -255,35 +142,29 @@ class _MarketplaceVerificationScreenState
                 decoration: const InputDecoration(labelText: 'Six-digit code'),
               ),
               OutlinedButton(
-                onPressed: _busy || _code.text.length != 6
+                onPressed: busy || _code.text.length != 6
                     ? null
-                    : () => _run(() async {
-                        await _dio.post(
-                          '/marketplace/contact/verify',
-                          data: {
-                            'channel': _channel,
-                            'code': _code.text.trim(),
-                          },
-                        );
-                        if (!mounted) return;
-                        setState(() {
-                          _verifiedContacts.add(_channel);
+                    : () async {
+                        if (await controller.verifyEmail(_code.text)) {
                           _code.clear();
-                        });
-                      }, 'Contact verified.'),
+                          _success('Contact verified.');
+                        }
+                      },
                 child: const Text('Verify contact'),
               ),
             ],
           ],
-          if (personal && _ownerVerified && !_updateIdentity) ...[
+          if (personal &&
+              (overview?.ownerVerified ?? false) &&
+              !state.updateIdentity) ...[
             const Text(
               'Owner verified. New properties are approved automatically; no repeat owner verification is needed.',
             ),
             TextButton(
-              onPressed: () => setState(() => _updateIdentity = true),
+              onPressed: controller.startIdentityUpdate,
               child: const Text('Update identity documents (optional)'),
             ),
-          ] else if (personal && _ownerPending) ...[
+          ] else if (personal && (overview?.ownerPending ?? false)) ...[
             const Text(
               'Owner verification is under review. Properties remain pending until approval.',
             ),
@@ -304,125 +185,92 @@ class _MarketplaceVerificationScreenState
                 'Evidence of authority to manage organization listings',
               _ => 'Evidence of ownership and location',
             }, style: Theme.of(context).textTheme.titleMedium),
-            if (_requirementsFailed)
-              AppNotice.error(
-                message: "Could not load evidence requirements.",
-                actionLabel: 'Retry',
-                onAction: () {
-                  setState(() => _requirementsFailed = false);
-                  _loadRequirements();
-                },
-              )
-            else if (_minimumDocuments == null)
-              const LinearProgressIndicator()
-            else ...[
-              if (_instructions != null) Text(_instructions!),
-              for (final option in _acceptedEvidence) Text('• $option'),
-              Text(
-                'Choose ${_minimumDocuments == 4 ? '4' : '$_minimumDocuments to 4'} clear photos of supporting evidence.',
-              ),
-            ],
-            OutlinedButton(
-              onPressed: _busy
-                  ? null
-                  : () async {
-                      try {
-                        final photo = await ImagePicker().pickImage(
-                          source: ImageSource.gallery,
-                          maxWidth: 1800,
-                          imageQuality: 85,
-                        );
-                        if (!mounted || photo == null) return;
-                        setState(() {
-                          if (_documents.length < 4) _documents.add(photo);
-                        });
-                      } catch (_) {
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showAppSnackBar(
-                          AppSnackBar.error(
-                            content: const Text(
-                              'Could not open the photo picker.',
-                            ),
-                          ),
-                        );
-                      }
-                    },
-              child: Text('Add photo (${_documents.length}/4)'),
+            ...requirements.when(
+              loading: () => const [LinearProgressIndicator()],
+              error: (_, _) => [
+                AppNotice.error(
+                  message: "Could not load evidence requirements.",
+                  actionLabel: 'Retry',
+                  onAction: controller.loadRequirements,
+                ),
+              ],
+              data: (rule) => [
+                if (rule.instructions != null) Text(rule.instructions!),
+                for (final option in rule.acceptedEvidence) Text('• $option'),
+                Text(
+                  'Choose ${rule.minimumDocuments == rule.maximumDocuments ? '${rule.maximumDocuments}' : '${rule.minimumDocuments} to ${rule.maximumDocuments}'} clear photos of supporting evidence.',
+                ),
+              ],
             ),
-            if (_documents.isNotEmpty)
+            OutlinedButton(
+              onPressed: state.canAddDocument
+                  ? () => _pickPhoto(controller)
+                  : null,
+              child: Text(
+                'Add photo (${state.documents.length}/${requirements.valueOrNull?.maximumDocuments ?? 4})',
+              ),
+            ),
+            if (state.documents.isNotEmpty)
               TextButton(
-                onPressed: _busy ? null : () => setState(_documents.clear),
+                onPressed: busy ? null : controller.clearDocuments,
                 child: const Text('Clear selected photos'),
               ),
             CheckboxListTile(
               title: const Text(
                 'I agree to DaBroker storing these files privately for verification and review.',
               ),
-              subtitle: _retentionDays == null
+              subtitle: policy == null
                   ? const Text('Loading evidence storage policy…')
                   : Text(
-                      'Evidence is retained for $_retentionDays days from submission, then scheduled for deletion. Review records are retained for auditing.',
+                      'Evidence is retained for ${policy.retentionDays} days from submission, then scheduled for deletion. Review records are retained for auditing.',
                     ),
-              value: _consent,
-              onChanged: _busy
+              value: state.consent,
+              onChanged: busy
                   ? null
-                  : (value) => setState(() => _consent = value ?? false),
+                  : (value) => controller.setConsent(value ?? false),
             ),
             FilledButton(
-              onPressed:
-                  _busy ||
-                      !_consent ||
-                      _consentVersion == null ||
-                      _retentionDays == null ||
-                      _minimumDocuments == null ||
-                      _documents.length < _minimumDocuments!
-                  ? null
-                  : _submit,
+              onPressed: state.canSubmit
+                  ? () async {
+                      if (await controller.submit()) {
+                        _success('Evidence submitted.');
+                      }
+                    }
+                  : null,
               child: const Text('Submit evidence'),
             ),
           ],
-          if (_busy) const LinearProgressIndicator(),
+          if (busy) const LinearProgressIndicator(),
           const SizedBox(height: 20),
           Text(
             'Recent verification requests',
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          FutureBuilder<List<dynamic>>(
-            future: _cases,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const LinearProgressIndicator();
-              }
-              if (snapshot.hasError) {
-                return AppNotice.error(
-                  message: "Could not load requests.",
-                  actionLabel: 'Retry',
-                  onAction: () => setState(() {
-                    _cases = _loadCases();
-                  }),
-                );
-              }
-              final cases = snapshot.data ?? [];
-              if (cases.isEmpty) {
-                return const Text('No verification requests yet.');
-              }
-              return Column(
-                children: cases
-                    .map(
-                      (item) => ListTile(
-                        title: Text(item['kind'].toString()),
-                        subtitle: item['decision_reason'] is String
-                            ? Text(item['decision_reason'] as String)
-                            : null,
-                        trailing: Text(
-                          item['status'].toString().replaceAll('_', ' '),
-                        ),
-                      ),
-                    )
-                    .toList(),
-              );
-            },
-          ),
+          if (state.overview.isLoading)
+            const LinearProgressIndicator()
+          else if (state.overview.hasError)
+            AppNotice.error(
+              message: "Could not load requests.",
+              actionLabel: 'Retry',
+              onAction: controller.loadOverview,
+            )
+          else if (overview == null || overview.cases.isEmpty)
+            const Text('No verification requests yet.')
+          else
+            for (final item in overview.cases)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(item.kind),
+                // Status sits below the title so it can wrap at large text
+                // sizes instead of squeezing the title out of the row.
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.statusLabel),
+                    if (item.decisionReason != null) Text(item.decisionReason!),
+                  ],
+                ),
+              ),
         ],
       ),
     );
