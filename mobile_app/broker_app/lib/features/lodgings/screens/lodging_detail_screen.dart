@@ -1,29 +1,30 @@
-import 'package:go_router/go_router.dart';
-import 'package:broker_app/app/routes.dart';
 import 'dart:async';
-import '../models/lodging_inventory.dart';
-import '../models/stay_price_estimate.dart';
-import '../widgets/lodging_inventory_panel.dart';
+
+import 'package:broker_app/app/routes.dart';
+import 'package:broker_app/core/maps/listing_location_map.dart';
+import 'package:broker_app/core/maps/map_support.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
+import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
-import 'package:broker_app/features/saved_listings/widgets/saved_listing_button.dart';
-import 'package:broker_app/features/lodgings/widgets/lodging_reservation_bar.dart';
-import 'package:broker_app/features/lodgings/widgets/lodging_detail_sections.dart';
 import 'package:broker_app/core/widgets/rating_dialog.dart';
-import 'package:broker_app/core/utils/image_helper.dart';
-import 'package:broker_app/features/bookings/providers/booking_provider.dart';
-import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
-import 'package:flutter/material.dart';
-import 'package:broker_app/core/maps/listing_location_map.dart';
-import 'package:broker_app/core/maps/map_support.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/data/models/lodging_room.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
-import 'package:intl/intl.dart';
+import 'package:broker_app/features/lodgings/models/lodging_detail_facts.dart';
+import 'package:broker_app/features/lodgings/providers/lodging_detail_controller.dart';
+import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
 import 'package:broker_app/features/lodgings/screens/room_detail_screen.dart';
+import 'package:broker_app/features/lodgings/widgets/lodging_booking_sheet.dart';
+import 'package:broker_app/features/lodgings/widgets/lodging_detail_sections.dart';
+import 'package:broker_app/features/lodgings/widgets/lodging_inventory_panel.dart';
+import 'package:broker_app/features/lodgings/widgets/lodging_reservation_bar.dart';
+import 'package:broker_app/features/saved_listings/widgets/saved_listing_button.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 class LodgingDetailScreen extends ConsumerStatefulWidget {
   const LodgingDetailScreen({
@@ -42,48 +43,34 @@ class LodgingDetailScreen extends ConsumerStatefulWidget {
 
 class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
     with WidgetsBindingObserver {
-  Lodging? _lodging;
-  bool _isLoading = true;
-  String? _error;
-  bool _isDescriptionExpanded = false;
-  int _fetchVersion = 0;
   bool _bookingOpen = false;
-  late DateTimeRange _inventoryDates;
-  LodgingInventory? _inventory;
-  String? _inventoryError;
-  bool _inventoryLoading = false;
-  int _inventoryVersion = 0;
   Timer? _inventoryTimer;
+
+  LodgingDetailKey get _key =>
+      (id: widget.lodgingId, initial: widget.initialLodging);
+
+  LodgingDetailController get _controller =>
+      ref.read(lodgingDetailProvider(_key).notifier);
+
+  LodgingDetailState get _state => ref.read(lodgingDetailProvider(_key));
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    final browse = ref.read(lodgingListProvider);
-    final today = DateUtils.dateOnly(DateTime.now());
-    final start = browse.checkIn != null && !browse.checkIn!.isBefore(today)
-        ? browse.checkIn!
-        : today;
-    _inventoryDates = DateTimeRange(
-      start: start,
-      end: browse.checkOut != null && browse.checkOut!.isAfter(start)
-          ? browse.checkOut!
-          : start.add(const Duration(days: 1)),
-    );
     _startInventoryTimer();
-    _lodging = widget.initialLodging;
-    _isLoading = _lodging == null;
-    _fetchLodging();
   }
 
+  /// Room availability changes as other guests book, so it is refreshed
+  /// every 30 seconds while this page is on top and the app is open.
   void _startInventoryTimer() {
     _inventoryTimer?.cancel();
     _inventoryTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted &&
           ModalRoute.of(context)?.isCurrent == true &&
-          !_inventoryLoading &&
-          _lodging != null) {
-        _loadInventory();
+          !_state.inventoryLoading &&
+          _state.lodging != null) {
+        _controller.loadInventory();
       }
     });
   }
@@ -92,7 +79,7 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _startInventoryTimer();
-      if (_lodging != null) _loadInventory();
+      if (_state.lodging != null) _controller.loadInventory();
     } else {
       _inventoryTimer?.cancel();
     }
@@ -105,30 +92,8 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
     super.dispose();
   }
 
-  Future<void> _loadInventory() async {
-    final version = ++_inventoryVersion;
-    final dates = _inventoryDates;
-    setState(() {
-      _inventoryLoading = true;
-      _inventory = null;
-      _inventoryError = null;
-    });
-    try {
-      final inventory = await ref
-          .read(lodgingRepositoryProvider)
-          .fetchInventory(widget.lodgingId, dates.start, dates.end);
-      if (!mounted || version != _inventoryVersion) return;
-      setState(() {
-        _inventory = inventory;
-        _inventoryLoading = false;
-      });
-    } catch (error) {
-      if (!mounted || version != _inventoryVersion) return;
-      setState(() {
-        _inventoryError = ApiErrorHandler.getErrorMessage(error);
-        _inventoryLoading = false;
-      });
-    }
+  void _showSnack(SnackBar snack) {
+    if (mounted) ScaffoldMessenger.of(context).showAppSnackBar(snack);
   }
 
   Future<void> _chooseInventoryDates() async {
@@ -137,106 +102,57 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
       context: context,
       firstDate: today,
       lastDate: today.add(const Duration(days: 365)),
-      initialDateRange: _inventoryDates,
+      initialDateRange: _state.dates,
     );
     if (!mounted || picked == null || !picked.end.isAfter(picked.start)) return;
-    setState(() => _inventoryDates = picked);
-    await _loadInventory();
+    await _controller.loadInventory(picked);
   }
 
-  Future<void> _fetchLodging() async {
-    if (!mounted) return;
-    final version = ++_fetchVersion;
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-    try {
-      final lodging = await ref
-          .read(lodgingRepositoryProvider)
-          .fetchLodgingDetail(widget.lodgingId);
-      if (!mounted || version != _fetchVersion) return;
-      setState(() {
-        _lodging = lodging;
-        _error = null;
-        _isLoading = false;
-      });
-      unawaited(_loadInventory());
-    } catch (e) {
-      if (mounted && version == _fetchVersion) {
-        setState(() {
-          _error = e.toString();
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _showRatingDialog(BuildContext context, WidgetRef ref) async {
-    if (_lodging == null) return;
-
+  void _showRatingDialog() {
+    if (_state.lodging == null) return;
     showDialog(
       context: context,
       builder: (context) => RatingDialog(
         onSubmit: (rating, review) async {
           try {
-            await ref
-                .read(lodgingRepositoryProvider)
-                .rateLodging(_lodging!.id, rating.toInt(), review);
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showAppSnackBar(
-                AppSnackBar.success(content: const Text("Rating submitted.")),
-              );
-              _fetchLodging(); // Refresh to show new rating
-            }
-          } catch (e) {
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showAppSnackBar(
-                AppSnackBar.error(
-                  content: Text(ApiErrorHandler.getErrorMessage(e)),
-                ),
-              );
-            }
+            await _controller.rate(rating.toInt(), review);
+            _showSnack(
+              AppSnackBar.success(content: const Text('Rating submitted.')),
+            );
+          } catch (error) {
+            _showSnack(
+              AppSnackBar.error(
+                content: Text(ApiErrorHandler.getErrorMessage(error)),
+              ),
+            );
           }
         },
       ),
     );
   }
 
-  Future<void> _toggleAvailability(bool value) async {
-    if (_lodging == null) return;
-
+  Future<void> _setAvailability(bool available) async {
     try {
-      final updatedLodging = await ref
-          .read(lodgingRepositoryProvider)
-          .updateLodging(_lodging!.id, {'is_available': value});
-
-      if (!mounted) return;
-      _fetchVersion++;
-      setState(() {
-        _isLoading = false;
-        _error = null;
-        _lodging = updatedLodging;
-      });
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showAppSnackBar(
+      await _controller.setAvailability(available);
+      _showSnack(
         AppSnackBar.success(
           content: Text(
-            value ? 'Lodging is now available' : 'Lodging is now unavailable',
+            available
+                ? 'Lodging is now available'
+                : 'Lodging is now unavailable',
           ),
         ),
       );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showAppSnackBar(
-        AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
+    } catch (error) {
+      _showSnack(
+        AppSnackBar.error(
+          content: Text(ApiErrorHandler.getErrorMessage(error)),
+        ),
       );
     }
   }
 
-  Future<void> _confirmDelete(BuildContext context, String lodgingId) async {
-    final colorScheme = Theme.of(context).colorScheme;
+  Future<void> _confirmDelete(String lodgingId) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -250,483 +166,123 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
             child: const Text('Cancel'),
           ),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: colorScheme.error),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Delete'),
           ),
         ],
       ),
     );
-
-    if (confirmed == true) {
-      // Capture navigator and messenger before the async gap to avoid
-      // using the passed BuildContext after awaiting.
-      // ignore: use_build_context_synchronously
-      final navigator = Navigator.of(context);
-      // ignore: use_build_context_synchronously
-      final messenger = ScaffoldMessenger.of(context);
-
-      try {
-        await ref.read(lodgingListProvider.notifier).deleteLodging(lodgingId);
-        if (!mounted) return;
-        navigator.pop(); // Return to list
-        messenger.showAppSnackBar(
-          AppSnackBar.success(content: const Text("Lodging deleted.")),
-        );
-      } catch (e) {
-        if (!mounted) return;
-        messenger.showAppSnackBar(
-          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
-        );
-      }
+    if (confirmed != true || !mounted) return;
+    final navigator = Navigator.of(context);
+    try {
+      await ref.read(lodgingListProvider.notifier).deleteLodging(lodgingId);
+      if (!mounted) return;
+      navigator.pop(); // Return to the list.
+      _showSnack(AppSnackBar.success(content: const Text('Lodging deleted.')));
+    } catch (error) {
+      _showSnack(
+        AppSnackBar.error(
+          content: Text(ApiErrorHandler.getErrorMessage(error)),
+        ),
+      );
     }
   }
 
-  Future<void> _showBookingDialog(
-    BuildContext context,
+  Future<void> _book(
     Lodging lodging, {
     LodgingRoom? room,
-    DateTimeRange? initialDates,
-    int initialRooms = 1,
+    DateTimeRange? dates,
+    int rooms = 1,
   }) async {
     if (_bookingOpen || !mounted) return;
-    final user = ref.read(authStateProvider).user;
-    if (user == null) {
-      ScaffoldMessenger.of(context).showAppSnackBar(
-        AppSnackBar.info(content: const Text("Sign in to request a booking.")),
+    if (ref.read(authStateProvider).user == null) {
+      _showSnack(
+        AppSnackBar.info(content: const Text('Sign in to request a booking.')),
       );
       return;
     }
-
-    final colorScheme = Theme.of(context).colorScheme;
-
-    DateTimeRange? dateRange = initialDates ?? _inventoryDates;
-    int guests = 1;
-    int rooms = initialRooms < 1 ? 1 : initialRooms;
-    String notes = '';
-    int? availableRooms;
-    bool checkingAvailability = false;
     _bookingOpen = true;
-    bool sheetOpen = true;
-    bool submitting = false;
-    int availabilityRequest = 0;
-    bool initialAvailabilityScheduled = false;
-
-    Future<void> checkAvailability(
-      DateTimeRange picked,
-      StateSetter setModalState,
-    ) async {
-      final request = ++availabilityRequest;
-      ++_inventoryVersion;
-      setState(() {
-        _inventoryDates = picked;
-        _inventory = null;
-        _inventoryError = null;
-        _inventoryLoading = true;
-      });
-      setModalState(() {
-        dateRange = picked;
-        checkingAvailability = true;
-        availableRooms = null;
-      });
-      try {
-        final inventory = await ref
-            .read(lodgingRepositoryProvider)
-            .fetchInventory(lodging.id, picked.start, picked.end);
-        if (!sheetOpen || !mounted || request != availabilityRequest) return;
-        final available = room == null
-            ? inventory.availableRooms
-            : inventory.rooms[room.id];
-        setState(() {
-          _inventory = inventory;
-          _inventoryLoading = false;
-        });
-        setModalState(() {
-          availableRooms = available;
-          checkingAvailability = false;
-          if (available != null && available > 0 && rooms > available) {
-            rooms = available;
-          }
-          final maxGuests = (room?.capacity ?? lodging.maxGuests ?? 1) * rooms;
-          if (guests > maxGuests) guests = maxGuests;
-        });
-      } catch (_) {
-        if (!sheetOpen || !mounted || request != availabilityRequest) return;
-        setState(() {
-          _inventoryLoading = false;
-          _inventoryError = 'Could not check availability. Please try again.';
-        });
-        setModalState(() {
-          availableRooms = null;
-          checkingAvailability = false;
-        });
-      }
-    }
-
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) {
-          if (!initialAvailabilityScheduled) {
-            initialAvailabilityScheduled = true;
-            Future.microtask(() {
-              if (sheetOpen && mounted) {
-                checkAvailability(dateRange!, setModalState);
-              }
-            });
-          }
-          final nights = dateRange == null
-              ? 0
-              : StayPriceEstimate.nightsBetween(
-                  dateRange!.start,
-                  dateRange!.end,
-                );
-          final pricePerNight = room?.price ?? lodging.pricePerNight ?? 0;
-          final fitsPriceLimit =
-              nights < 1 ||
-              StayPriceEstimate(
-                rate: pricePerNight,
-                nights: nights,
-                rooms: rooms,
-              ).fitsBookingLimit;
-
-          return Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(context).viewInsets.bottom,
-              left: 16,
-              right: 16,
-              top: 16,
-            ),
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                Text(
-                  room != null ? 'Book ${room.name}' : 'Book ${lodging.title}',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 16),
-                ListTile(
-                  title: const Text('Dates'),
-                  subtitle: Text(
-                    dateRange == null
-                        ? 'Select dates'
-                        : '${DateFormat('MMM d').format(dateRange!.start)} - ${DateFormat('MMM d').format(dateRange!.end)} ($nights nights)',
-                  ),
-                  trailing: const Icon(Icons.calendar_today),
-                  onTap: () async {
-                    if (submitting) return;
-                    final picked = await showDateRangePicker(
-                      context: context,
-                      firstDate: DateTime.now(),
-                      lastDate: DateTime.now().add(const Duration(days: 365)),
-                      confirmText: 'Use dates',
-                      builder: (context, child) => Theme(
-                        data: Theme.of(context).copyWith(
-                          inputDecorationTheme: Theme.of(context)
-                              .inputDecorationTheme
-                              .copyWith(
-                                isDense: true,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 10,
-                                ),
-                                constraints: const BoxConstraints(
-                                  minHeight: 48,
-                                ),
-                              ),
-                          datePickerTheme: Theme.of(context).datePickerTheme
-                              .copyWith(
-                                rangePickerHeaderHeadlineStyle: Theme.of(
-                                  context,
-                                ).textTheme.bodyMedium?.copyWith(fontSize: 12),
-                              ),
-                        ),
-                        child: child!,
-                      ),
-                    );
-                    if (picked != null && sheetOpen && mounted) {
-                      if (!picked.end.isAfter(picked.start)) {
-                        ScaffoldMessenger.of(this.context).showAppSnackBar(
-                          AppSnackBar.warning(
-                            content: const Text(
-                              'Choose checkout after check-in.',
-                            ),
-                          ),
-                        );
-                        return;
-                      }
-                      await checkAvailability(picked, setModalState);
-                    }
-                  },
-                ),
-                if (dateRange != null) ...[
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.meeting_room,
-                        size: 16,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 8),
-                      if (checkingAvailability)
-                        const SizedBox(
-                          width: 12,
-                          height: 12,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      if (!checkingAvailability && availableRooms != null)
-                        Text(
-                          room == null
-                              ? 'Available rooms: $availableRooms'
-                              : '${room.name}: $availableRooms available',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      if (!checkingAvailability && availableRooms == null)
-                        Text(
-                          'Could not check availability.',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      if (!checkingAvailability && availableRooms == null)
-                        TextButton.icon(
-                          onPressed: () =>
-                              checkAvailability(dateRange!, setModalState),
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('Retry availability'),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                _BookingCounter(
-                  label: 'Rooms',
-                  value: rooms,
-                  onDecrease: rooms > 1
-                      ? () => setModalState(() {
-                          rooms--;
-                          final maxGuests =
-                              (room?.capacity ?? lodging.maxGuests ?? 1) *
-                              rooms;
-                          if (guests > maxGuests) guests = maxGuests;
-                        })
-                      : null,
-                  onIncrease:
-                      rooms <
-                          (room == null
-                              ? (availableRooms ?? lodging.totalRooms ?? 1)
-                              : ((room.quantity ?? 1) <
-                                        (availableRooms ??
-                                            lodging.totalRooms ??
-                                            1)
-                                    ? (room.quantity ?? 1)
-                                    : (availableRooms ??
-                                          lodging.totalRooms ??
-                                          1)))
-                      ? () => setModalState(() => rooms++)
-                      : null,
-                ),
-                // Inline availability warning
-                if (availableRooms != null) ...[
-                  const SizedBox(height: 8),
-                  if (availableRooms! <= 0)
-                    Text(
-                      'No rooms available for the selected dates',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.error,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  if (availableRooms! > 0 && rooms >= availableRooms!)
-                    Text(
-                      'You have selected all available rooms',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.tertiary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                ],
-                _BookingCounter(
-                  label: 'Guests',
-                  value: guests,
-                  onDecrease: guests > 1
-                      ? () => setModalState(() => guests--)
-                      : null,
-                  onIncrease:
-                      guests <
-                          ((room?.capacity ?? lodging.maxGuests ?? 1) * rooms)
-                      ? () => setModalState(() => guests++)
-                      : null,
-                ),
-                TextField(
-                  onChanged: (value) => notes = value,
-                  decoration: const InputDecoration(
-                    labelText: 'Notes for host (optional)',
-                    border: OutlineInputBorder(),
-                  ),
-                  maxLines: 2,
-                ),
-                const SizedBox(height: 16),
-                if (dateRange != null && nights > 0)
-                  LodgingBookingEstimate(
-                    rate: pricePerNight,
-                    currency: room?.currency ?? lodging.currency,
-                    nights: nights,
-                    rooms: rooms,
-                  ),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed:
-                        (dateRange == null ||
-                            submitting ||
-                            nights < 1 ||
-                            !fitsPriceLimit ||
-                            checkingAvailability ||
-                            availableRooms == null ||
-                            (availableRooms != null &&
-                                (availableRooms! <= 0 ||
-                                    rooms > availableRooms!)))
-                        ? null
-                        : () async {
-                            setModalState(() => submitting = true);
-                            final navigator = Navigator.of(context);
-                            final messenger = ScaffoldMessenger.of(context);
-
-                            final success = await ref
-                                .read(bookingProvider.notifier)
-                                .createBooking({
-                                  'lodging_id': lodging.id,
-                                  if (room != null) 'lodging_room_id': room.id,
-                                  'check_in': dateRange!.start
-                                      .toIso8601String(),
-                                  'check_out': dateRange!.end.toIso8601String(),
-                                  'guests_count': guests,
-                                  'rooms_count': rooms,
-                                  'notes': notes,
-                                });
-
-                            if (!sheetOpen || !mounted) return;
-                            setModalState(() => submitting = false);
-                            if (success != null) {
-                              navigator.pop();
-                              ref.invalidate(myBookingsProvider);
-                              final available = success.availableRooms;
-                              messenger.showAppSnackBar(
-                                AppSnackBar.success(
-                                  content: Text(
-                                    available != null
-                                        ? "Booking request sent. Rooms are reserved only after confirmation. $available currently available for these dates."
-                                        : "Booking request sent.",
-                                  ),
-                                ),
-                              );
-                            } else {
-                              final error = ref.read(bookingProvider).error;
-                              messenger.showAppSnackBar(
-                                AppSnackBar.error(
-                                  content: Text(
-                                    ApiErrorHandler.getErrorMessage(error),
-                                  ),
-                                ),
-                              );
-                            }
-                          },
-                    child: Text(submitting ? 'Sending request…' : 'Book Now'),
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-            ),
-          );
-        },
-      ),
-    ).whenComplete(() {
-      sheetOpen = false;
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        builder: (_) => LodgingBookingSheet(
+          lodging: lodging,
+          room: room,
+          dates: dates ?? _state.dates,
+          rooms: rooms,
+          checkAvailability: _controller.loadInventory,
+        ),
+      );
+    } finally {
       _bookingOpen = false;
-      if (mounted) unawaited(_loadInventory());
-    });
+      if (mounted) unawaited(_controller.loadInventory());
+    }
   }
 
   Future<void> _manageLodging(String action, Lodging lodging) async {
     switch (action) {
       case 'availability':
-        await _toggleAvailability(!(lodging.isAvailable ?? true));
-        break;
+        await _setAvailability(!(lodging.isAvailable ?? true));
       case 'rooms':
         await context.push(AppRoutes.lodgingRooms(lodging.id), extra: lodging);
-        if (mounted) await _fetchLodging();
-        break;
+        if (mounted) await _controller.load();
       case 'edit':
         await context.push(AppRoutes.editLodging(lodging.id), extra: lodging);
-        if (mounted) await _fetchLodging();
-        break;
+        if (mounted) await _controller.load();
       case 'delete':
-        await _confirmDelete(context, lodging.id);
-        break;
+        await _confirmDelete(lodging.id);
     }
   }
 
-  Widget _locationMap(Lodging lodging) => ListingLocationMap(
-    latitude: lodging.latitude,
-    longitude: lodging.longitude,
-    title: lodging.title,
-  );
+  void _openRoom(Lodging lodging, LodgingRoom room, bool isHost) {
+    final state = _state;
+    final available = state.inventory?.rooms[room.id];
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RoomDetailScreen(
+          room: room,
+          lodging: lodging,
+          initialDates: state.dates,
+          availableRooms: available,
+          loadAvailability: (dates) =>
+              _controller.roomAvailability(room.id, dates),
+          availabilityLabel: available == null
+              ? null
+              : '$available available · ${DateFormat.MMMd().format(state.dates.start)} – ${DateFormat.MMMd().format(state.dates.end)}. Availability is checked again when booking.',
+          onReserveStay: isHost
+              ? null
+              : (dates, rooms) =>
+                    _book(lodging, room: room, dates: dates, rooms: rooms),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading && _lodging == null) {
+    final state = ref.watch(lodgingDetailProvider(_key));
+    final lodging = state.lodging;
+    if (lodging == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Lodging details')),
-        body: const Center(child: CircularProgressIndicator()),
+        body: state.loading
+            ? const Center(child: CircularProgressIndicator())
+            : _LoadFailure(onRetry: _controller.load),
       );
     }
-    if (_lodging == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Lodging details')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.cloud_off_outlined, size: 40),
-                const SizedBox(height: 12),
-                const Text('Could not load this lodging. Please try again.'),
-                TextButton(
-                  onPressed: _fetchLodging,
-                  child: const Text('Retry'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-    final lodging = _lodging!;
-    final user = ref.watch(authStateProvider.select((state) => state.user));
-    final isHost =
-        user != null &&
-        (lodging.host?.id == user.id || lodging.hostId == user.id);
-    final price = lodging.pricePerNight == null
-        ? 'Price on request'
-        : '${detailMoney(lodging.pricePerNight, lodging.currency)} / night';
-    final badges = <String>[
-      if (lodging.host?.isSuperhost == true) 'Superhost',
-      if (lodging.identityChecks?.identityVerified == true)
-        'Verified listing manager',
-      if (lodging.identityChecks?.physicallyInspected == true)
-        'Physically inspected',
-      if (lodging.identityChecks?.organizationVerified == true)
-        'Verified organization',
-      if (lodging.ownershipEvidenceReviewed) 'Ownership evidence reviewed',
-    ];
+
+    final userId = ref.watch(authStateProvider.select((s) => s.user?.id));
+    final isHost = LodgingDetailFacts.hostedBy(lodging, userId);
+    final facts = LodgingDetailFacts(lodging, isHost: isHost);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Lodging details'),
@@ -737,35 +293,16 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
             initialValue: lodging.isFavorited,
           ),
           if (isHost)
-            PopupMenuButton<String>(
-              tooltip: 'Manage lodging',
-              onSelected: (value) => _manageLodging(value, lodging),
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'availability',
-                  child: Text(
-                    lodging.isAvailable == true
-                        ? 'Mark unavailable'
-                        : 'Mark available',
-                  ),
-                ),
-                const PopupMenuItem(
-                  value: 'rooms',
-                  child: Text('Manage rooms'),
-                ),
-                const PopupMenuItem(value: 'edit', child: Text('Edit lodging')),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: Text('Delete lodging'),
-                ),
-              ],
+            _HostMenu(
+              lodging: lodging,
+              onSelected: (action) => _manageLodging(action, lodging),
             ),
         ],
       ),
       body: Stack(
         children: [
           RefreshIndicator(
-            onRefresh: _fetchLodging,
+            onRefresh: _controller.load,
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
@@ -793,148 +330,23 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
                         ),
                       ),
                       SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (_error != null)
-                                MaterialBanner(
-                                  content: const Text(
-                                    'Showing saved details. Refresh to try again.',
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: _fetchLodging,
-                                      child: const Text('Retry'),
-                                    ),
-                                  ],
-                                ),
-                              ListingDetailHeader(
-                                title: lodging.title,
-                                category:
-                                    const {
-                                      'hotel': 'Hotel',
-                                      'lodge': 'Lodge',
-                                      'guest_house': 'Guesthouse',
-                                      'guesthouse': 'Guesthouse',
-                                      'resort': 'Resort',
-                                      'villa': 'Villa',
-                                      'cabin': 'Cabin',
-                                      'campsite': 'Campsite',
-                                      'bnb': 'B&B',
-                                    }[lodging.type] ??
-                                    'Lodging',
-                                location: [lodging.city, lodging.country]
-                                    .whereType<String>()
-                                    .where((value) => value.isNotEmpty)
-                                    .join(', '),
-                                price: price,
-                                caption:
-                                    'Listed nightly rate · Select a room for its price.',
-                                badges: badges,
-                              ),
-                              const SizedBox(height: 16),
-                              Wrap(
-                                spacing: 16,
-                                runSpacing: 8,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Text(
-                                    lodging.ratingsCount > 0
-                                        ? '★ ${lodging.averageRating.toStringAsFixed(1)} · ${lodging.ratingsCount} ${lodging.ratingsCount == 1 ? 'review' : 'reviews'}'
-                                        : 'Not yet reviewed',
-                                  ),
-                                  if (!isHost)
-                                    TextButton.icon(
-                                      onPressed: () =>
-                                          _showRatingDialog(context, ref),
-                                      icon: const Icon(
-                                        Icons.rate_review_outlined,
-                                      ),
-                                      label: const Text('Write a review'),
-                                    ),
-                                ],
-                              ),
-                              ListingDetailSection(
-                                title: 'At a glance',
-                                child: ListingDetailFacts(
-                                  facts: [
-                                    if (lodging.maxGuests != null)
-                                      (
-                                        label: 'Capacity per room',
-                                        value:
-                                            'Up to ${lodging.maxGuests} guests',
-                                      ),
-                                    if (lodging.totalRooms != null)
-                                      (
-                                        label: 'Rooms at this property',
-                                        value: '${lodging.totalRooms}',
-                                      ),
-                                    (
-                                      label: 'Listing availability',
-                                      value: lodging.isAvailable == false
-                                          ? 'Currently unavailable'
-                                          : 'Check your dates',
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              ListingDetailSection(
-                                title: 'About this stay',
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Text(
-                                      lodging.description?.trim().isNotEmpty ==
-                                              true
-                                          ? lodging.description!
-                                          : 'No description provided yet.',
-                                      maxLines: _isDescriptionExpanded
-                                          ? null
-                                          : 6,
-                                      overflow: _isDescriptionExpanded
-                                          ? null
-                                          : TextOverflow.ellipsis,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyLarge
-                                          ?.copyWith(height: 1.5),
-                                    ),
-                                    if ((lodging.description?.length ?? 0) >
-                                        150)
-                                      Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: TextButton(
-                                          onPressed: () => setState(
-                                            () => _isDescriptionExpanded =
-                                                !_isDescriptionExpanded,
-                                          ),
-                                          child: Text(
-                                            _isDescriptionExpanded
-                                                ? 'Show less'
-                                                : 'Read more',
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
+                        child: _LodgingSummary(
+                          facts: facts,
+                          showStaleBanner: state.error != null,
+                          onRetry: _controller.load,
+                          onReview: _showRatingDialog,
                         ),
                       ),
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
                           child: LodgingInventoryPanel(
-                            dates: _inventoryDates,
-                            loading: _inventoryLoading,
-                            availableRooms: _inventory?.availableRooms,
-                            error: _inventoryError,
+                            dates: state.dates,
+                            loading: state.inventoryLoading,
+                            availableRooms: state.inventory?.availableRooms,
+                            error: state.inventoryError,
                             onChooseDates: _chooseInventoryDates,
-                            onRefresh: _loadInventory,
+                            onRefresh: _controller.loadInventory,
                           ),
                         ),
                       ),
@@ -958,124 +370,26 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
                               return LodgingRoomCard(
                                 key: ValueKey(room.id),
                                 room: room,
-                                availableRooms: _inventory?.rooms[room.id],
-                                availabilityDates: _inventoryDates,
-                                checkingAvailability: _inventoryLoading,
-                                onOpen: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => RoomDetailScreen(
-                                      room: room,
-                                      lodging: lodging,
-                                      initialDates: _inventoryDates,
-                                      availableRooms:
-                                          _inventory?.rooms[room.id],
-                                      loadAvailability: (dates) => ref
-                                          .read(lodgingRepositoryProvider)
-                                          .fetchAvailability(
-                                            lodging.id,
-                                            dates.start,
-                                            dates.end,
-                                            roomId: room.id,
-                                          ),
-                                      availabilityLabel:
-                                          _inventory?.rooms[room.id] == null
-                                          ? null
-                                          : '${_inventory!.rooms[room.id]} available · ${DateFormat.MMMd().format(_inventoryDates.start)} – ${DateFormat.MMMd().format(_inventoryDates.end)}. Availability is checked again when booking.',
-                                      onReserveStay: isHost
-                                          ? null
-                                          : (dates, rooms) =>
-                                                _showBookingDialog(
-                                                  context,
-                                                  lodging,
-                                                  room: room,
-                                                  initialDates: dates,
-                                                  initialRooms: rooms,
-                                                ),
-                                    ),
-                                  ),
-                                ),
+                                availableRooms: state.inventory?.rooms[room.id],
+                                availabilityDates: state.dates,
+                                checkingAvailability: state.inventoryLoading,
+                                onOpen: () => _openRoom(lodging, room, isHost),
                                 onReserve: isHost
                                     ? null
-                                    : () => _showBookingDialog(
-                                        context,
-                                        lodging,
-                                        room: room,
-                                      ),
+                                    : () => _book(lodging, room: room),
                               );
                             },
                           ),
                         ),
                       ],
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (lodging.amenities?.isNotEmpty == true)
-                                ListingDetailSection(
-                                  title: 'What this place offers',
-                                  child: ListingFeatureList(
-                                    features: lodging.amenities!,
-                                  ),
-                                ),
-                              if (lodging.rules?.isNotEmpty == true)
-                                ListingDetailSection(
-                                  title: 'House rules',
-                                  child: ListingFeatureList(
-                                    features: lodging.rules!,
-                                  ),
-                                ),
-                              if (validMapCoordinates(
-                                lodging.latitude,
-                                lodging.longitude,
-                              ))
-                                ListingDetailSection(
-                                  title: "Where you'll stay",
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      if (lodging.address?.isNotEmpty == true)
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            bottom: 12,
-                                          ),
-                                          child: Text(lodging.address!),
-                                        ),
-                                      _locationMap(lodging),
-                                    ],
-                                  ),
-                                ),
-                              if (lodging.host != null)
-                                ListingDetailSection(
-                                  title: 'Your host',
-                                  child: ListingDetailFacts(
-                                    facts: [
-                                      (
-                                        label: 'Hosted by',
-                                        value: lodging.host!.name,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ListingDetailSection(
-                                title: 'Guest reviews',
-                                child: LodgingReviewsSection(
-                                  lodgingId: lodging.id,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      SliverToBoxAdapter(child: _LodgingAbout(lodging)),
                     ],
                   ),
                 ),
               ],
             ),
           ),
-          if (_isLoading)
+          if (state.loading)
             const Positioned(
               top: 0,
               left: 0,
@@ -1089,50 +403,213 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
       bottomNavigationBar: isHost
           ? null
           : LodgingReservationBar(
-              price: price,
+              price: facts.price,
               available: lodging.isAvailable != false,
-              onReserve: () => _showBookingDialog(context, lodging),
+              onReserve: () => _book(lodging),
             ),
     );
   }
 }
 
-class _BookingCounter extends StatelessWidget {
-  const _BookingCounter({
-    required this.label,
-    required this.value,
-    this.onDecrease,
-    this.onIncrease,
-  });
-  final String label;
-  final int value;
-  final VoidCallback? onDecrease, onIncrease;
+class _LoadFailure extends StatelessWidget {
+  const _LoadFailure({required this.onRetry});
+
+  final VoidCallback onRetry;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            IconButton.outlined(
-              tooltip: 'Fewer ${label.toLowerCase()}',
-              onPressed: onDecrease,
-              icon: const Icon(Icons.remove),
-            ),
-            Text('$value', style: Theme.of(context).textTheme.titleMedium),
-            IconButton.outlined(
-              tooltip: 'More ${label.toLowerCase()}',
-              onPressed: onIncrease,
-              icon: const Icon(Icons.add),
-            ),
-          ],
-        ),
-      ],
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.cloud_off_outlined, size: 40),
+          const SizedBox(height: 12),
+          const Text('Could not load this lodging. Please try again.'),
+          TextButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
+      ),
     ),
   );
+}
+
+class _HostMenu extends StatelessWidget {
+  const _HostMenu({required this.lodging, required this.onSelected});
+
+  final Lodging lodging;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<String>(
+    tooltip: 'Manage lodging',
+    onSelected: onSelected,
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        value: 'availability',
+        child: Text(
+          lodging.isAvailable == true ? 'Mark unavailable' : 'Mark available',
+        ),
+      ),
+      const PopupMenuItem(value: 'rooms', child: Text('Manage rooms')),
+      const PopupMenuItem(value: 'edit', child: Text('Edit lodging')),
+      const PopupMenuItem(value: 'delete', child: Text('Delete lodging')),
+    ],
+  );
+}
+
+/// Title, price, badges, rating, key facts and the description.
+class _LodgingSummary extends StatefulWidget {
+  const _LodgingSummary({
+    required this.facts,
+    required this.showStaleBanner,
+    required this.onRetry,
+    required this.onReview,
+  });
+
+  final LodgingDetailFacts facts;
+  final bool showStaleBanner;
+  final VoidCallback onRetry;
+  final VoidCallback onReview;
+
+  @override
+  State<_LodgingSummary> createState() => _LodgingSummaryState();
+}
+
+class _LodgingSummaryState extends State<_LodgingSummary> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final facts = widget.facts;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.showStaleBanner)
+            MaterialBanner(
+              content: const Text(
+                'Showing saved details. Refresh to try again.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: widget.onRetry,
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ListingDetailHeader(
+            title: facts.lodging.title,
+            category: facts.category,
+            location: facts.location,
+            price: facts.price,
+            caption: 'Listed nightly rate · Select a room for its price.',
+            badges: facts.badges,
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(facts.rating),
+              if (!facts.isHost)
+                TextButton.icon(
+                  onPressed: widget.onReview,
+                  icon: const Icon(Icons.rate_review_outlined),
+                  label: const Text('Write a review'),
+                ),
+            ],
+          ),
+          ListingDetailSection(
+            title: 'At a glance',
+            child: ListingDetailFacts(facts: facts.glance),
+          ),
+          ListingDetailSection(
+            title: 'About this stay',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  facts.description,
+                  maxLines: _expanded ? null : 6,
+                  overflow: _expanded ? null : TextOverflow.ellipsis,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyLarge?.copyWith(height: 1.5),
+                ),
+                if (facts.descriptionCollapses)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => setState(() => _expanded = !_expanded),
+                      child: Text(_expanded ? 'Show less' : 'Read more'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Amenities, rules, map, host and reviews.
+class _LodgingAbout extends StatelessWidget {
+  const _LodgingAbout(this.lodging);
+
+  final Lodging lodging;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (lodging.amenities?.isNotEmpty == true)
+            ListingDetailSection(
+              title: 'What this place offers',
+              child: ListingFeatureList(features: lodging.amenities!),
+            ),
+          if (lodging.rules?.isNotEmpty == true)
+            ListingDetailSection(
+              title: 'House rules',
+              child: ListingFeatureList(features: lodging.rules!),
+            ),
+          if (validMapCoordinates(lodging.latitude, lodging.longitude))
+            ListingDetailSection(
+              title: "Where you'll stay",
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (lodging.address?.isNotEmpty == true)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(lodging.address!),
+                    ),
+                  ListingLocationMap(
+                    latitude: lodging.latitude,
+                    longitude: lodging.longitude,
+                    title: lodging.title,
+                  ),
+                ],
+              ),
+            ),
+          if (lodging.host != null)
+            ListingDetailSection(
+              title: 'Your host',
+              child: ListingDetailFacts(
+                facts: [(label: 'Hosted by', value: lodging.host!.name)],
+              ),
+            ),
+          ListingDetailSection(
+            title: 'Guest reviews',
+            child: LodgingReviewsSection(lodgingId: lodging.id),
+          ),
+        ],
+      ),
+    );
+  }
 }

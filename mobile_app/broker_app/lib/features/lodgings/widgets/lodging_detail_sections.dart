@@ -1,6 +1,6 @@
 import 'package:broker_app/core/utils/image_helper.dart';
+import '../models/lodging_detail_facts.dart';
 import '../models/stay_price_estimate.dart';
-import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/data/models/lodging_room.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_reviews_provider.dart';
@@ -8,13 +8,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-
-String detailMoney(num? amount, String? currency) => formatMoney(
-  amount,
-  currency,
-  compact: false,
-  fractionDigits: amount != null && amount.remainder(1) != 0 ? 2 : 0,
-);
 
 class LodgingRoomCard extends StatelessWidget {
   const LodgingRoomCard({

@@ -8,6 +8,7 @@ import 'package:broker_app/data/models/lodging_room.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/stay_price_estimate.dart';
+import '../models/lodging_detail_facts.dart';
 import '../widgets/lodging_detail_sections.dart';
 
 class RoomDetailScreen extends StatefulWidget {
