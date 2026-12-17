@@ -10,6 +10,19 @@ import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/core/widgets/marketplace_search.dart';
+import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
+import 'package:broker_app/features/admin/screens/admin_lodging_list_screen.dart';
+import 'package:broker_app/features/admin/screens/admin_property_list_screen.dart';
+import 'package:broker_app/features/admin/screens/admin_review_screen.dart';
+import 'package:broker_app/features/admin/screens/moderation_logs_screen.dart';
+import 'package:broker_app/features/admin/screens/user_management_screen.dart';
+import 'package:broker_app/features/auctions/screens/create_auction_screen.dart';
+import 'package:broker_app/features/auth/screens/reset_password_screen.dart';
+import 'package:broker_app/features/bookings/screens/host_booking_list_screen.dart';
+import 'package:broker_app/features/marketplace/screens/billing_history_screen.dart';
+import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
+import 'package:broker_app/features/marketplace/screens/owner_statistics_screen.dart';
+import 'package:broker_app/features/marketplace/screens/subscriptions_screen.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
@@ -53,12 +66,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/marketplace/subscription_fixtures.dart';
 
-User _account({String status = 'active'}) => User(
+User _account({
+  String status = 'active',
+  List<String> roles = const ['host'],
+}) => User(
   id: 1,
   name: 'Profile fixture',
   email: 'profile@example.invalid',
-  preferredRole: 'host',
-  roles: const ['host'],
+  preferredRole: roles.first,
+  roles: roles,
   status: status,
   createdAt: DateTime(2026),
   updatedAt: DateTime(2026),
@@ -67,10 +83,11 @@ User _account({String status = 'active'}) => User(
 class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
   _Auth() : super(AuthState());
   bool rejectRegistration = true;
-  void signedIn(bool value) => state = AuthState(
-    user: value ? _account() : null,
-    isAuthenticated: value,
-  );
+  void signedIn(bool value, {List<String> roles = const ['host']}) =>
+      state = AuthState(
+        user: value ? _account(roles: roles) : null,
+        isAuthenticated: value,
+      );
   Future<bool> _response(String message) async {
     state = state.copyWith(isLoading: true);
     await Future<void>.delayed(const Duration(milliseconds: 350));
@@ -431,6 +448,204 @@ class _Suite {
                 'bid_count': i,
               },
             );
+          } else if (path == '/notifications') {
+            data = {
+              'data': List.generate(
+                30,
+                (i) => {
+                  'id': 'notification-$i',
+                  'type': i.isEven ? 'booking.confirmed' : 'auction.outbid',
+                  'title': i.isEven
+                      ? 'Booking confirmed'
+                      : 'You have been outbid',
+                  'body':
+                      'Garden lodge $i: your request was updated. Open it for details.',
+                  'target': {'kind': 'booking', 'id': 'booking-$i'},
+                  'read_at': i < 10 ? null : '2026-12-16T09:00:00Z',
+                  'created_at': DateTime(2026, 12, 16, 9, i).toIso8601String(),
+                },
+              ),
+              'meta': {'current_page': 1, 'last_page': 1, 'total': 30},
+            };
+          } else if (path == '/admin/dashboard/stats') {
+            data = {
+              'users': {'total': 1200, 'new_today': 14, 'brokers': 80},
+              'properties': {
+                'total': 640,
+                'pending': 32,
+                'approved': 590,
+                'new_today': 6,
+              },
+              'lodgings': {
+                'total': 210,
+                'pending': 9,
+                'approved': 196,
+                'new_today': 2,
+              },
+            };
+          } else if (path == '/admin/dashboard/analytics') {
+            List<Map<String, dynamic>> days(int base) => List.generate(
+              30,
+              (i) => {
+                'date': DateTime(
+                  2026,
+                  11,
+                  17 + i,
+                ).toIso8601String().split('T').first,
+                'count': base + i % 7,
+              },
+            );
+            data = {
+              'users': {'total': 1200, 'daily_new': days(10)},
+              'properties': {
+                'pending': 32,
+                'daily_new': days(4),
+                'daily_approved': days(3),
+              },
+              'lodgings': {
+                'pending': 9,
+                'daily_new': days(1),
+                'daily_approved': days(1),
+              },
+              'moderation': {'top_actions': <dynamic>[]},
+            };
+          } else if (path == '/admin/properties') {
+            data = page(
+              (i) => {
+                ...property,
+                'id': 'property-$i',
+                'title': 'Garden home $i',
+                'status': 'pending',
+                'gallery': media(i),
+              },
+            );
+          } else if (path == '/admin/lodgings') {
+            data = page(
+              (i) => {
+                ...lodging,
+                'id': 'stay-$i',
+                'title': 'Garden lodge $i',
+                'status': 'pending',
+                'rooms': [],
+                'media': media(i),
+              },
+            );
+          } else if (path == '/admin/users') {
+            data = page(
+              (i) => {
+                ..._account(roles: const ['seller']).toJson(),
+                'id': 100 + i,
+                'name': 'Marketplace member $i',
+                'email': 'member$i@example.invalid',
+              },
+            );
+          } else if (path == '/admin/moderation-logs') {
+            data = page(
+              (i) => {
+                'id': i,
+                'action': i.isEven ? 'property_approved' : 'lodging_rejected',
+                'entity': {
+                  'type': 'property',
+                  'public_id': 'property-$i',
+                  'internal_id': i,
+                },
+                'previous_status': 'pending',
+                'new_status': i.isEven ? 'approved' : 'rejected',
+                'reason': i.isEven ? null : 'Photos do not match the address',
+                'old_values': {'status': 'pending'},
+                'new_values': {'status': 'approved'},
+                'meta': <String, dynamic>{},
+                'performed_by': {
+                  'id': 1,
+                  'name': 'Fixture admin',
+                  'preferred_role': 'admin',
+                },
+                'created_at': DateTime(2026, 12, 16, 9, i).toIso8601String(),
+              },
+            );
+          } else if (path == '/admin/marketplace/verifications') {
+            data = {
+              'data': List.generate(
+                20,
+                (i) => {
+                  'id': 'case-$i',
+                  'kind': 'identity',
+                  'status': 'pending',
+                  'submitted_by': 50 + i,
+                  'applicant': {
+                    'id': 50 + i,
+                    'name': 'Owner applicant $i',
+                    'email': 'owner$i@example.invalid',
+                  },
+                  'documents': ['evidence-$i'],
+                  'notes': 'Please verify my owner account.',
+                },
+              ),
+              'last_page': 2,
+            };
+          } else if (path == '/marketplace/payments') {
+            data = {
+              'data': List.generate(
+                30,
+                (i) => {
+                  'public_id': 'payment-$i',
+                  'purpose': i.isEven ? 'subscription' : 'promotion',
+                  'provider': 'mock',
+                  'sandbox': true,
+                  'can_cancel': false,
+                  'amount_minor': 50000 + i * 1000,
+                  'currency': 'UGX',
+                  'currency_decimals': 0,
+                  'refunded_minor': 0,
+                  'status': i % 3 == 0 ? 'pending' : 'paid',
+                  'refunds': <dynamic>[],
+                },
+              ),
+              'last_page': 1,
+            };
+          } else if (path == '/owner/statistics') {
+            data = {
+              'current_page': 1,
+              'last_page': 1,
+              'data': List.generate(
+                30,
+                (i) => {
+                  'id': 'property-$i',
+                  'title': 'Garden home $i',
+                  'status': 'approved',
+                  'enquiries': 3 + i,
+                  'saves': i,
+                },
+              ),
+            };
+          } else if (path == '/marketplace/organizations') {
+            data = {
+              'data': List.generate(
+                12,
+                (i) => {
+                  'id': 'org-$i',
+                  'legal_name': 'Garden Homes Ltd $i',
+                  'can_list': i.isEven,
+                },
+              ),
+            };
+          } else if (path == '/marketplace/subscriptions') {
+            data = {
+              'last_page': 1,
+              'data': List.generate(
+                20,
+                (i) => {
+                  'public_id': 'subscription-$i',
+                  'plan_name': i.isEven ? 'Owner Plus' : 'Owner Basic',
+                  'country_code': 'UG',
+                  'status': i == 0 ? 'active' : 'expired',
+                  'can_cancel': i == 0,
+                  'ends_at': DateTime(2027, 1, 1 + i).toIso8601String(),
+                  'grace_ends_at': null,
+                  'cancelled_at': null,
+                },
+              ),
+            };
           } else if (path == '/photo-capabilities') {
             data = {'ordering': true};
           } else if (path == '/marketplace/verifications') {
@@ -646,6 +861,7 @@ class _Suite {
     Future<void> Function() action, {
     bool signedIn = true,
     bool dark = false,
+    List<String> roles = const ['host'],
   }) async {
     if (_only.isNotEmpty && !_only.split(',').contains(name)) return;
     for (var pass = 1; pass <= _repeat; pass++) {
@@ -655,6 +871,7 @@ class _Suite {
         action,
         signedIn: signedIn,
         dark: dark,
+        roles: roles,
       );
     }
   }
@@ -665,11 +882,12 @@ class _Suite {
     Future<void> Function() action, {
     required bool signedIn,
     required bool dark,
+    required List<String> roles,
   }) async {
     // Dispose prior routes/providers before mounting a fresh scenario.
     runApp(const SizedBox.shrink());
     await Future<void>.delayed(const Duration(milliseconds: 350));
-    auth.signedIn(signedIn);
+    auth.signedIn(signedIn, roles: roles);
     final frames = <ui.FrameTiming>[];
     final beforeErrors = errors;
     final beforeImages = imagesServed;
@@ -933,6 +1151,91 @@ class _Suite {
       const ForgotPasswordScreen(),
       () => type(0, 'profile@example.invalid'),
       signedIn: false,
+    );
+    // Activity is the first Notifications tab.
+    await measure('notifications_activity', const NotificationScreen(), scroll);
+    await measure('host_reservations', const HostBookingListScreen(), scroll);
+    await measure(
+      'owner_statistics',
+      const OwnerStatisticsScreen(country: 'UG'),
+      scrollIfAny,
+      roles: const ['seller'],
+    );
+    await measure(
+      'billing_history',
+      const BillingHistoryScreen(),
+      scrollIfAny,
+      roles: const ['seller'],
+    );
+    await measure(
+      'subscriptions',
+      const SubscriptionsScreen(),
+      scrollIfAny,
+      roles: const ['seller'],
+    );
+    await measure(
+      'organizations',
+      const OrganizationsScreen(),
+      scrollIfAny,
+      roles: const ['seller'],
+    );
+    await measure(
+      'create_auction',
+      CreateAuctionScreen(property: Property.fromJson(property)),
+      () async {
+        await type(0, '100000');
+        await scrollIfAny();
+      },
+      roles: const ['seller'],
+    );
+    await measure(
+      'reset_password',
+      const ResetPasswordScreen(
+        identifier: 'profile@example.invalid',
+        otp: '123456',
+      ),
+      () async {
+        await type(0, 'FixtureOnly123!');
+        await type(1, 'FixtureOnly123!');
+      },
+      signedIn: false,
+    );
+    const admin = ['admin'];
+    await measure(
+      'admin_dashboard',
+      const AdminDashboardScreen(),
+      scrollIfAny,
+      roles: admin,
+    );
+    await measure(
+      'admin_properties',
+      const AdminPropertyListScreen(),
+      scrollIfAny,
+      roles: admin,
+    );
+    await measure(
+      'admin_lodgings',
+      const AdminLodgingListScreen(),
+      scrollIfAny,
+      roles: admin,
+    );
+    await measure(
+      'admin_users',
+      const UserManagementScreen(),
+      scrollIfAny,
+      roles: admin,
+    );
+    await measure(
+      'moderation_logs',
+      const ModerationLogsScreen(),
+      scrollIfAny,
+      roles: admin,
+    );
+    await measure(
+      'admin_review',
+      const AdminReviewScreen(),
+      scrollIfAny,
+      roles: admin,
     );
     debugPrint(
       'FLOW_DONE ${jsonEncode({'errors': errors, 'unsupported': unsupported.toList()})}',

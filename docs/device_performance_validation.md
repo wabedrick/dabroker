@@ -28,7 +28,11 @@ The room editor's remaining slow frames come from opening the dialog and the key
 
 **Steady state.** Warm passes of properties, lodgings, details, rooms, search, messaging, bookings, auctions, profile, notifications, dashboards and lists stay within about 8–14 ms raster p95, with single-digit frames over budget. Light-mode landing (first flow) has a one-off 44 ms raster p95 that falls to about 17.6 ms on repeat.
 
-## Open items
+## Remaining screens (17 December 2026)
+
+Fourteen more flows were added and measured: Activity, host reservations, owner statistics, billing history, subscriptions, organizations, create auction, reset password, and the admin dashboard, property queue, lodging queue, users, moderation logs and review. All met the 16.7 ms p95 phase target with 0–6 frames over budget, except the **admin property queue**. Its 50 px thumbnails used `Image.network` without a decode size, so every photo was decoded at full resolution and scaled down by the GPU each frame. They now decode at twice the box width (which still fills the square crop for photos up to 2:1). Warm-pass raster p95 fell from 22.8 to 15.1 ms and frames over budget from 70 to 3. The compare screen's cover photos now decode at display width too (decoded cache about 0.2 MB). Every network image in the app now has a decode size.
+
+
 
 - Room editor dialog opening and keyboard animation (about 6–12 slow frames once per open).
 - First-scroll warm-up after cold start (engine-level; possible mitigations need separate measurement).

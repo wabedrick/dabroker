@@ -197,6 +197,11 @@ class _AdminPropertyTile extends ConsumerWidget {
                     width: 50,
                     height: 50,
                     fit: BoxFit.cover,
+                    // Decode near display size instead of the full photo.
+                    // Twice the box width still fills a square crop for
+                    // photos up to 2:1 in either orientation.
+                    cacheWidth: (100 * MediaQuery.devicePixelRatioOf(context))
+                        .ceil(),
                     errorBuilder: (context, error, stackTrace) {
                       return Container(
                         width: 50,

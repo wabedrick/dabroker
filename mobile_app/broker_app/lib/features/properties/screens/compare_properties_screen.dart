@@ -144,14 +144,23 @@ class _PropertyHeaderCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
               child: AspectRatio(
                 aspectRatio: 16 / 9,
-                child: CachedNetworkImage(
-                  imageUrl: coverUrl,
-                  fit: BoxFit.cover,
-                  placeholder: (_, __) => Container(color: surfaceContainer),
-                  errorWidget: (_, __, ___) => Container(
-                    color: surfaceContainer,
-                    child: const Center(
-                      child: Icon(Icons.broken_image_outlined),
+                child: LayoutBuilder(
+                  builder: (context, constraints) => CachedNetworkImage(
+                    imageUrl: coverUrl,
+                    fit: BoxFit.cover,
+                    // A 16:9 box is filled by a landscape photo decoded at
+                    // the box's physical width.
+                    memCacheWidth:
+                        (constraints.maxWidth *
+                                MediaQuery.devicePixelRatioOf(context))
+                            .ceil()
+                            .clamp(128, 2048),
+                    placeholder: (_, __) => Container(color: surfaceContainer),
+                    errorWidget: (_, __, ___) => Container(
+                      color: surfaceContainer,
+                      child: const Center(
+                        child: Icon(Icons.broken_image_outlined),
+                      ),
                     ),
                   ),
                 ),
