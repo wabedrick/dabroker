@@ -163,6 +163,8 @@ CI runs the architecture check before analysis and tests. It scans authored impo
 - `core/` or `data/` importing feature implementations;
 - providers, models or repositories importing screens or widgets;
 - screens or widgets that use `dioClientProvider`, import `package:dio` or `package:http`, or import `core/api/dio_client.dart`.
+- screens or widgets that import a `repositories/` file or use any `*RepositoryProvider`;
+- screens or widgets that declare a provider (providers live in `providers/` folders).
 
 The former budget file (`tool/architecture_exceptions.json`) was removed once the last UI shortcut was migrated. There are no exceptions: new features add a repository and a provider or controller. Probes confirmed that a screen importing Dio, importing the HTTP client and using the HTTP client provider triggers all three UI rules and a failing exit code. This is a lightweight source guard, not a replacement for Dart's analyzer, code review, route validation or security testing. It cannot identify every indirect data-access shortcut or enforce all business ownership rules.
 
@@ -238,6 +240,12 @@ Negative probes verified that all three rules reject offending fixture code, fol
    - Property home (1,013 → 329): `PropertyBrowseFilters` (filter transitions and search bar text), filter sheet, results feed and `NotificationAction` widgets.
    - Lodging list (869 → 316): `LodgingBrowseText` and type labels, stay-search commands on `LodgingListNotifier`, browse widgets.
    - Listing wizards (add property 992 → 697, add lodging 765 → 496): `PropertyListingDraft` and `LodgingListingDraft` (starting values, validators, invalid step, payload), plus the shared `ListingWizardSteps` mixin and `ListingCoordinateFields`.
+4. **No repository use in UI — done.** The duplicate `lodgings/providers/lodging_provider.dart` was deleted (nothing imported it). The four UI files that read repositories now go through controllers:
+   - Property and lodging room management: `RoomListController` (`lib/core/providers/room_list_controller.dart`) with `propertyRoomsProvider` and `lodgingRoomsProvider`. A failed lodging room delete is now reported instead of being ignored.
+   - Auction scheduling: `AuctionSchedule` (time and amount rules, request body) and `auctionSchedulingProvider`.
+   - Admin deletion requests: `deletionRequestProvider`.
+   - `propertyByIdProvider` and `lodgingByIdProvider` moved from widget files to `providers/`; the auction detail screen's time and bid-history providers moved to `auction_providers.dart` (formatting in `models/auction_display.dart`).
+   The guard now fails if a screen or widget imports a repository, uses a repository provider or declares a provider; probes confirmed each rule fires.
 
 This is a tested architecture foundation and migration pattern, not a claim that every feature is fully migrated, every import cycle is eliminated, or the application is leak-free.
 

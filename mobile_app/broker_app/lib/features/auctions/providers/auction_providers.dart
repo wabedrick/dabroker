@@ -1,6 +1,7 @@
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/auction.dart';
+import '../models/auction_display.dart';
 import '../models/auction_schedule.dart';
 import '../repositories/auction_repository.dart';
 
@@ -305,4 +306,15 @@ final auctionSchedulingProvider =
         ref.watch(auctionRepositoryProvider),
         onScheduled: () => ref.invalidate(auctionFeedProvider),
       ),
+    );
+
+/// Formatted start and end times, cached per auction value.
+final auctionTimesProvider = Provider.autoDispose.family<AuctionTimes, Auction>(
+  (ref, auction) => AuctionTimes(auction),
+);
+
+/// Formatted bid history, cached per auction value.
+final auctionBidRowsProvider = Provider.autoDispose
+    .family<List<AuctionBidRow>, Auction>(
+      (ref, auction) => auctionBidRows(auction),
     );

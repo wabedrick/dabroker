@@ -10,6 +10,10 @@ import 'dart:io';
 /// - screens and widgets never reach the network directly: no HTTP client
 ///   provider, no Dio or HTTP package, no app HTTP client. They go through a
 ///   repository and its provider or controller.
+/// - screens and widgets never use a repository: no import from a
+///   `repositories/` folder and no `*RepositoryProvider`. They call a
+///   notifier or controller from a `providers/` folder instead.
+/// - screens and widgets never declare providers; those live in `providers/`.
 /// - no import cycles anywhere in `lib/`. Screens open each other through
 ///   the router (`lib/app/router.dart`), not by importing each other.
 void main(List<String> args) {
@@ -38,6 +42,12 @@ void main(List<String> args) {
   );
   final quoted = RegExp(r'''['"]([^'"]+)['"]''');
   const networkPackages = ['package:dio/', 'package:http/'];
+  final repositoryProvider = RegExp(r'\b\w+RepositoryProvider\b');
+  final providerDeclaration = RegExp(
+    r'^(?:final|const|late final)\s+(?:[\w<>?, ]+\s+)?(\w+)\s*=\s*'
+    r'(?:\w+)?Provider\b',
+    multiLine: true,
+  );
   for (final file in files) {
     final path = file.uri.path.substring(lib.path.length);
     final source = file.readAsStringSync();
@@ -57,6 +67,9 @@ void main(List<String> args) {
         if (target == null || !target.path.startsWith(lib.path)) continue;
         final imported = target.path.substring(lib.path.length);
         (graph[path] ??= {}).add(imported);
+        if (ui && imported.contains('/repositories/')) {
+          errors.add('$path must not import repository $imported');
+        }
         if (ui && imported == 'core/api/dio_client.dart') {
           errors.add('$path must not import the HTTP client $imported');
         }
@@ -80,6 +93,14 @@ void main(List<String> args) {
     if (ui && RegExp(r'\bdioClientProvider\b').hasMatch(source)) {
       errors.add('$path must not use the HTTP client provider');
     }
+    if (ui) {
+      for (final match in repositoryProvider.allMatches(source)) {
+        errors.add('$path must not use repository provider ${match[0]}');
+      }
+      for (final match in providerDeclaration.allMatches(source)) {
+        errors.add('$path must not declare provider ${match[1]}');
+      }
+    }
   }
   for (final cycle in _cycles(graph)) {
     errors.add('Import cycle: ${cycle.join(' -> ')}');
@@ -97,7 +118,8 @@ void main(List<String> args) {
   } else {
     stdout.writeln(
       'Architecture checks passed: ${files.length} authored files; '
-      'no UI file reaches the network directly and no imports form cycles.',
+      'no UI file reaches the network or a repository, declares a provider, '
+      'and no imports form cycles.',
     );
   }
 }

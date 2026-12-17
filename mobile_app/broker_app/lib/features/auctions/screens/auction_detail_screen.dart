@@ -9,7 +9,6 @@ import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/auth/screens/login_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:broker_app/core/utils/device_time.dart';
 import '../models/auction.dart';
 import '../models/auction_moment.dart';
 import '../providers/auction_providers.dart';
@@ -52,8 +51,8 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen>
     _foreground = state == AppLifecycleState.resumed;
     _refresh?.cancel();
     if (_foreground) {
-      ref.invalidate(_scheduleProvider);
-      ref.invalidate(_historyProvider);
+      ref.invalidate(auctionTimesProvider);
+      ref.invalidate(auctionBidRowsProvider);
       if (ModalRoute.of(context)?.isCurrent == true) _reload();
       _startRefresh();
     }
@@ -114,7 +113,7 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen>
       );
     }
     final property = auction.property;
-    final rows = ref.watch(_historyProvider(auction));
+    final rows = ref.watch(auctionBidRowsProvider(auction));
     return Scaffold(
       appBar: AppBar(
         title: const Text('Auction details'),
@@ -251,27 +250,6 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen>
   }
 }
 
-class _Schedule {
-  _Schedule(Auction auction)
-    : start = formatDeviceTime(auction.startTime),
-      end = formatDeviceTime(auction.endTime);
-  final String start, end;
-}
-
-final _scheduleProvider = Provider.autoDispose.family<_Schedule, Auction>(
-  (ref, auction) => _Schedule(auction),
-);
-typedef _BidRow = ({String amount, String time});
-final _historyProvider = Provider.autoDispose.family<List<_BidRow>, Auction>(
-  (ref, auction) => List.unmodifiable([
-    for (final bid in auction.bids)
-      (
-        amount: auctionMoney(bid.amount, auction.currency),
-        time: formatDeviceTime(bid.createdAt),
-      ),
-  ]),
-);
-
 class _AuctionOverview extends ConsumerWidget {
   const _AuctionOverview({required this.auction});
   final Auction auction;
@@ -282,7 +260,7 @@ class _AuctionOverview extends ConsumerWidget {
           ? auctionMomentProvider(auction)
           : pausedAuctionMomentProvider(auction),
     );
-    final schedule = ref.watch(_scheduleProvider(auction));
+    final schedule = ref.watch(auctionTimesProvider(auction));
     final property = auction.property;
     final outcome =
         moment.ended &&
