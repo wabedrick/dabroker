@@ -1,0 +1,205 @@
+// Behaviour the routing migration must preserve. These tests drive the real
+// app shell (BrokerApp) and must pass before and after each routing step.
+import 'dart:async';
+
+import 'package:broker_app/core/api/dio_client.dart';
+import 'package:broker_app/core/notifications/notification_service.dart';
+import 'package:broker_app/core/providers/app_providers.dart';
+import 'package:broker_app/data/models/user.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
+import 'package:broker_app/features/auth/screens/login_screen.dart';
+import 'package:broker_app/features/auth/screens/welcome_screen.dart';
+import 'package:broker_app/features/home/screens/main_screen.dart';
+import 'package:broker_app/features/notifications/providers/push_notifications_provider.dart';
+import 'package:broker_app/main.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _Notifications extends Mock implements NotificationService {}
+
+User _user() => User(
+  id: 1,
+  name: 'Account holder',
+  email: 'account@example.invalid',
+  preferredRole: 'buyer',
+  roles: const ['buyer'],
+  status: 'active',
+  createdAt: DateTime(2026),
+  updatedAt: DateTime(2026),
+);
+
+class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
+  _Auth({bool signedIn = false})
+    : super(
+        signedIn
+            ? AuthState(user: _user(), isAuthenticated: true)
+            : AuthState(),
+      );
+  @override
+  final Future<void> sessionReady = Future.value();
+
+  @override
+  Future<bool> login({
+    required String identifier,
+    required String password,
+  }) async {
+    state = AuthState(user: _user(), isAuthenticated: true);
+    return true;
+  }
+
+  @override
+  Future<void> logout() async => state = AuthState();
+
+  @override
+  void handleSessionExpired() => state = AuthState();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Client implements DioClient {
+  @override
+  final dio = Dio(BaseOptions(baseUrl: 'https://example.invalid'));
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  late List<String> requests;
+  late _Auth auth;
+
+  Future<void> start(WidgetTester tester, {bool signedIn = false}) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    requests = [];
+    auth = _Auth(signedIn: signedIn);
+    final client = _Client();
+    client.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          requests.add(options.path);
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              data: {
+                'data': <dynamic>[],
+                'meta': {'current_page': 1, 'last_page': 1, 'total': 0},
+              },
+            ),
+          );
+        },
+      ),
+    );
+    final notifications = _Notifications();
+    when(() => notifications.init()).thenAnswer((_) async {});
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          cacheDirectoryProvider.overrideWithValue('.'),
+          dioClientProvider.overrideWithValue(client),
+          authStateProvider.overrideWith((ref) => auth),
+          notificationServiceProvider.overrideWithValue(notifications),
+        ],
+        child: const BrokerApp(),
+      ),
+    );
+    // Bundled fonts load asynchronously; let them finish before asserting.
+    GoogleFonts.config.allowRuntimeFetching = false;
+    await tester.runAsync(GoogleFonts.pendingFonts);
+    await tester.pumpAndSettle();
+  }
+
+  bool canGoBack(WidgetTester tester, Type screen) =>
+      Navigator.of(tester.element(find.byType(screen))).canPop();
+
+  testWidgets('a signed-out start opens Welcome with nothing behind it', (
+    tester,
+  ) async {
+    await start(tester);
+    expect(find.byType(WelcomeScreen), findsOneWidget);
+    expect(canGoBack(tester, WelcomeScreen), isFalse);
+  });
+
+  testWidgets('a signed-in start opens the main tabs with nothing behind', (
+    tester,
+  ) async {
+    await start(tester, signedIn: true);
+    expect(find.byType(MainScreen), findsOneWidget);
+    expect(canGoBack(tester, MainScreen), isFalse);
+  });
+
+  testWidgets('guests browse the tabs and Profile asks them to sign in', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(find.text('Browse as Guest'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MainScreen), findsOneWidget);
+    expect(canGoBack(tester, MainScreen), isFalse);
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    expect(find.byType(MainScreen), findsOneWidget);
+  });
+
+  testWidgets('signing in replaces the sign-in screens with the main tabs', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'account@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'Password123!');
+    final submit = find.widgetWithText(ElevatedButton, 'Sign In');
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.byType(MainScreen), findsOneWidget);
+    expect(find.byType(LoginScreen), findsNothing);
+    expect(canGoBack(tester, MainScreen), isFalse);
+  });
+
+  testWidgets('signing out returns to Welcome with nothing behind it', (
+    tester,
+  ) async {
+    await start(tester, signedIn: true);
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Logout'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Logout'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WelcomeScreen), findsOneWidget);
+    expect(canGoBack(tester, WelcomeScreen), isFalse);
+  });
+
+  testWidgets('switching tabs keeps each tab instead of reloading it', (
+    tester,
+  ) async {
+    await start(tester, signedIn: true);
+    await tester.tap(find.text('Lodgings'));
+    await tester.pumpAndSettle();
+    final lodgingLoads = requests.where((p) => p == '/lodgings').length;
+    expect(lodgingLoads, greaterThan(0));
+    await tester.tap(find.text('Properties'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lodgings'));
+    await tester.pumpAndSettle();
+    expect(requests.where((p) => p == '/lodgings').length, lodgingLoads);
+  });
+}
