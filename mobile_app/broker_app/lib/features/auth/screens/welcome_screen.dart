@@ -3,7 +3,6 @@ import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/features/auth/screens/login_screen.dart';
 import 'package:broker_app/features/auth/screens/register_screen.dart';
-import 'package:broker_app/features/home/screens/main_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -16,11 +15,12 @@ class WelcomeScreen extends StatefulWidget {
 class _WelcomeScreenState extends State<WelcomeScreen> {
   bool _opening = false;
 
-  Future<void> _open(Widget screen, {bool guest = false}) async {
+  Future<void> _open(Widget? screen) async {
     if (_opening) return;
     setState(() => _opening = true);
     try {
-      if (guest) {
+      if (screen == null) {
+        // Browsing as a guest replaces Welcome with the main tabs.
         replaceStackWith(context, AppRoutes.home);
       } else {
         await Navigator.of(
@@ -55,7 +55,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       enabled: !_opening,
       onCreate: () => _open(const RegisterScreen()),
       onSignIn: () => _open(const LoginScreen()),
-      onGuest: () => _open(const MainScreen(), guest: true),
+      onGuest: () => _open(null),
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(

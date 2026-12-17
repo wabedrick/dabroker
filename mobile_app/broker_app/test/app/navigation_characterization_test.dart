@@ -15,6 +15,9 @@ import 'package:broker_app/main.dart';
 import 'package:broker_app/app/router.dart';
 import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
 import 'package:broker_app/features/notifications/screens/notification_screen.dart';
+import 'package:broker_app/features/lodgings/screens/lodging_detail_screen.dart';
+import 'package:broker_app/features/lodgings/screens/lodging_list_screen.dart';
+import 'package:broker_app/features/profile/screens/profile_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -266,5 +269,39 @@ void main() {
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(find.byType(NotificationScreen), findsOneWidget);
+  });
+
+  testWidgets('a lodging link opens over the Lodgings tab', (tester) async {
+    await start(tester, link: '/lodgings/stay-3');
+    expect(find.byType(LodgingDetailScreen), findsOneWidget);
+    // Detail pages cover the bottom bar.
+    expect(find.byType(NavigationBar).hitTestable(), findsNothing);
+    Navigator.of(tester.element(find.byType(LodgingDetailScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(LodgingListScreen), findsOneWidget);
+    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(bar.selectedIndex, 1);
+  });
+
+  testWidgets('a guest who signs in from Profile lands on their profile', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(find.text('Browse as Guest'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'account@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'Password123!');
+    final submit = find.widgetWithText(ElevatedButton, 'Sign In');
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(find.byType(LoginScreen), findsNothing);
   });
 }

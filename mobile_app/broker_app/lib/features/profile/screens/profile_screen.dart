@@ -5,7 +5,6 @@ import 'package:broker_app/core/auth/owner_access.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/theme/theme_mode_tile.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
-import 'package:broker_app/features/auth/screens/welcome_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -33,11 +32,7 @@ class ProfileScreen extends ConsumerWidget {
             Expanded(
               child: Center(
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const WelcomeScreen()),
-                    );
-                  },
+                  onPressed: () => context.push(AppRoutes.welcome),
                   child: const Text('Sign In'),
                 ),
               ),
@@ -207,7 +202,7 @@ class ProfileScreen extends ConsumerWidget {
             leading: const Icon(Icons.gavel_outlined),
             title: const Text('Auctions'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push(AppRoutes.auctions),
+            onTap: () => context.go(AppRoutes.auctions),
           ),
           ListTile(
             leading: const Icon(Icons.business_outlined),

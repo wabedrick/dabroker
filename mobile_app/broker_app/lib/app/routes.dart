@@ -33,7 +33,9 @@ abstract final class AppRoutes {
 
   static String property(String id) => '/properties/${_id(id)}';
   static String propertyAuctions(String id) => '${property(id)}/auctions';
-  static String lodging(String id) => '/lodgings/${_id(id)}';
+  static const lodgingsTab = '/lodgings';
+  static const profile = '/profile';
+  static String lodging(String id) => '$lodgingsTab/${_id(id)}';
   static const auctions = '/auctions';
   static String auction(String id) => '$auctions/${_id(id)}';
   static String booking(String id) => '/bookings/${_id(id)}';
@@ -48,7 +50,7 @@ abstract final class AppRoutes {
   static const lodgingMap = '/lodgings/map';
   static String compare(String leftId, String rightId) =>
       _q('/compare', {'left': leftId, 'right': rightId});
-  static const editProfile = '/profile/edit';
+  static const editProfile = '$profile/edit';
 
   // Owners and hosts.
   static const ownerDashboard = '/owner';

@@ -85,7 +85,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       IconButton(
         tooltip: 'Browse auctions',
         icon: const Icon(Icons.gavel_outlined),
-        onPressed: () => context.push(AppRoutes.auctions),
+        onPressed: () => context.go(AppRoutes.auctions),
       ),
       BrowseLocationButton(
         destination: propertyListProvider.select(
@@ -887,7 +887,7 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
               label: const Text('Browse auctions'),
               onPressed: () {
                 Navigator.pop(context);
-                context.push(AppRoutes.auctions);
+                context.go(AppRoutes.auctions);
               },
             ),
             const SizedBox(height: 16),

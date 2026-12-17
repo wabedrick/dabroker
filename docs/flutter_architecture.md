@@ -230,7 +230,7 @@ Negative probes verified that all three rules reject offending fixture code, fol
 
 ## Remaining work, in priority order
 
-1. **Navigation (needs an approved design).** Screens construct each other directly for navigation, which causes the two presentation cycles above. Fixing this means a central route map (for example `go_router` with typed routes) designed and reviewed separately. It needs tests for deep links, tabs, back stacks, guest access, session transitions and notification targets before migration. This is a major architectural change and has not been started.
+1. **Navigation — done.** The app uses `go_router` (see `docs/navigation_routing_design.md`): one route table in `lib/app/router.dart`, one sign-in/staff policy, a stateful tab shell, ID-based routes for links and notifications, and `brokerapp://open/<path>` links. There are no import cycles in `lib/`, and the architecture guard now fails on any new one.
 2. **Consistent failures.** Screens no longer see Dio errors, but eight older repositories still throw strings (auth, auctions, bookings, consultations, inquiries, lodgings, notifications, properties). Convert them to typed failures when each is next changed, keeping actionable backend validation messages.
 3. **Large listing screens.** `property_detail_screen.dart`, `lodging_detail_screen.dart`, `home_screen.dart`, `add_property_screen.dart`, `lodging_list_screen.dart` and `add_lodging_screen.dart` remain large. Extract commands or business rules before splitting visual sections; a file-size reduction alone is not a boundary fix.
 

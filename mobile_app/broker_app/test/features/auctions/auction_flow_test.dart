@@ -8,7 +8,6 @@ import 'package:broker_app/features/auctions/models/auction.dart';
 import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
 import 'package:broker_app/features/auctions/screens/auction_detail_screen.dart';
 import 'package:broker_app/features/auctions/screens/create_auction_screen.dart';
-import 'package:broker_app/features/home/screens/main_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -169,6 +168,7 @@ void main() {
   Future<void> open(
     WidgetTester tester,
     Widget child, {
+    String? location,
     User? user,
     double scale = 1,
     Brightness brightness = Brightness.light,
@@ -182,7 +182,7 @@ void main() {
       ProviderScope(
         key: UniqueKey(),
         overrides: [
-          startRouterAt(child),
+          location == null ? startRouterAt(child) : startRouterAtPath(location),
           dioClientProvider.overrideWithValue(client),
           authStateProvider.overrideWith((ref) => _Auth(user)),
           sharedPreferencesProvider.overrideWithValue(prefs),
@@ -256,7 +256,7 @@ void main() {
   testWidgets('guests can reach Auctions directly from main navigation', (
     tester,
   ) async {
-    await open(tester, const MainScreen(), scale: 2);
+    await open(tester, const SizedBox(), location: '/', scale: 2);
     await tester.tap(find.byIcon(Icons.gavel_outlined).last);
     await settle(tester);
     expect(find.byType(AuctionListScreen), findsOneWidget);

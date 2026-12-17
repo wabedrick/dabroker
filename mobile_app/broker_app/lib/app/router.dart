@@ -1,3 +1,6 @@
+import 'package:broker_app/features/lodgings/screens/lodging_list_screen.dart';
+import 'package:broker_app/features/profile/screens/profile_screen.dart';
+import 'package:broker_app/features/properties/screens/home_screen.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:broker_app/features/admin/screens/admin_lodging_list_screen.dart';
@@ -68,7 +71,11 @@ GoRouter buildAppRouter(
   bool waitForSession = true,
 }) {
   final session = _SessionChanges(ref, waitForSession: waitForSession);
+  // Pages outside the tabs open on the root navigator, covering the bottom
+  // bar; each tab keeps its own state underneath.
+  final rootKey = GlobalKey<NavigatorState>();
   final router = GoRouter(
+    navigatorKey: rootKey,
     initialLocation: initialLocation,
     observers: observers,
     refreshListenable: session,
@@ -94,117 +101,152 @@ GoRouter buildAppRouter(
         pageBuilder: (context, state) =>
             const NoTransitionPage(child: WelcomeScreen()),
       ),
-      GoRoute(
-        path: AppRoutes.home,
-        pageBuilder: (context, state) =>
-            const NoTransitionPage(child: MainScreen()),
-        // Children keep the main tabs underneath, so back from a page opened
-        // by a link returns to the app instead of closing it.
-        routes: [
-          GoRoute(
-            path: 'properties/:id',
-            builder: (context, state) => PropertyDetailScreen(
-              propertyId: state.pathParameters['id']!,
-              initialProperty: state.extra is Property
-                  ? state.extra! as Property
-                  : null,
-            ),
+      StatefulShellRoute.indexedStack(
+        pageBuilder: (context, state, shell) =>
+            NoTransitionPage(child: MainScreen(navigationShell: shell)),
+        branches: [
+          StatefulShellBranch(
             routes: [
               GoRoute(
-                path: 'auctions',
-                builder: (context, state) =>
-                    AuctionListScreen(propertyId: state.pathParameters['id']),
+                path: AppRoutes.home,
+                builder: (context, state) => const HomeScreen(),
+                routes: _onRoot(rootKey, [
+                  GoRoute(
+                    path: 'properties/:id',
+                    builder: (context, state) => PropertyDetailScreen(
+                      propertyId: state.pathParameters['id']!,
+                      initialProperty: state.extra is Property
+                          ? state.extra! as Property
+                          : null,
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'auctions',
+                        builder: (context, state) => AuctionListScreen(
+                          propertyId: state.pathParameters['id'],
+                        ),
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    path: 'bookings/:id',
+                    builder: (context, state) => BookingDetailLoader(
+                      bookingId: state.pathParameters['id']!,
+                      initial: state.extra is Booking
+                          ? state.extra! as Booking
+                          : null,
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'chat',
+                        builder: (context, state) => ChatScreen(
+                          bookingId: state.pathParameters['id']!,
+                          title:
+                              state.uri.queryParameters['title'] ??
+                              'Booking chat',
+                        ),
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    path: 'chats/:id',
+                    builder: (context, state) => ChatScreen(
+                      inquiryId: state.pathParameters['id']!,
+                      title:
+                          state.uri.queryParameters['title'] ?? 'Conversation',
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'bookings',
+                    builder: (context, state) => const BookingListScreen(),
+                  ),
+                  GoRoute(
+                    path: 'compare',
+                    builder: (context, state) {
+                      final pair = state.extra is (Property, Property)
+                          ? state.extra! as (Property, Property)
+                          : null;
+                      final query = state.uri.queryParameters;
+                      return PropertyRecordLoader(
+                        propertyId: query['left'] ?? '',
+                        initial: pair?.$1,
+                        title: 'Compare properties',
+                        builder: (left) => PropertyRecordLoader(
+                          propertyId: query['right'] ?? '',
+                          initial: pair?.$2,
+                          title: 'Compare properties',
+                          builder: (right) =>
+                              ComparePropertiesScreen(left: left, right: right),
+                        ),
+                      );
+                    },
+                  ),
+                  ..._ownerRoutes,
+                  ..._marketplaceRoutes,
+                  _adminRoutes,
+                  GoRoute(
+                    path: 'notifications',
+                    builder: (context, state) => const NotificationScreen(),
+                  ),
+                  GoRoute(
+                    path: 'saved',
+                    builder: (context, state) => const SavedListingsScreen(),
+                  ),
+                ]),
               ),
             ],
           ),
-          // Before `lodgings/:id`, so "map" is not read as an ID.
-          GoRoute(
-            path: 'lodgings/map',
-            builder: (context, state) => const LodgingMapScreen(),
-          ),
-          GoRoute(
-            path: 'lodgings/:id',
-            builder: (context, state) => LodgingDetailScreen(
-              lodgingId: state.pathParameters['id']!,
-              initialLodging: state.extra is Lodging
-                  ? state.extra! as Lodging
-                  : null,
-            ),
-          ),
-          GoRoute(
-            path: 'auctions',
-            builder: (context, state) => const AuctionListScreen(),
+          StatefulShellBranch(
             routes: [
               GoRoute(
-                path: ':id',
-                builder: (context, state) => AuctionDetailScreen(
-                  auctionPublicId: state.pathParameters['id']!,
-                ),
+                path: AppRoutes.lodgingsTab,
+                builder: (context, state) => const LodgingListScreen(),
+                routes: _onRoot(rootKey, [
+                  GoRoute(
+                    path: 'map',
+                    builder: (context, state) => const LodgingMapScreen(),
+                  ),
+                  GoRoute(
+                    path: ':id',
+                    builder: (context, state) => LodgingDetailScreen(
+                      lodgingId: state.pathParameters['id']!,
+                      initialLodging: _lodging(state),
+                    ),
+                  ),
+                ]),
               ),
             ],
           ),
-          GoRoute(
-            path: 'bookings/:id',
-            builder: (context, state) => BookingDetailLoader(
-              bookingId: state.pathParameters['id']!,
-              initial: state.extra is Booking ? state.extra! as Booking : null,
-            ),
+          StatefulShellBranch(
             routes: [
               GoRoute(
-                path: 'chat',
-                builder: (context, state) => ChatScreen(
-                  bookingId: state.pathParameters['id']!,
-                  title: state.uri.queryParameters['title'] ?? 'Booking chat',
-                ),
+                path: AppRoutes.auctions,
+                builder: (context, state) => const AuctionListScreen(),
+                routes: _onRoot(rootKey, [
+                  GoRoute(
+                    path: ':id',
+                    builder: (context, state) => AuctionDetailScreen(
+                      auctionPublicId: state.pathParameters['id']!,
+                    ),
+                  ),
+                ]),
               ),
             ],
           ),
-          GoRoute(
-            path: 'chats/:id',
-            builder: (context, state) => ChatScreen(
-              inquiryId: state.pathParameters['id']!,
-              title: state.uri.queryParameters['title'] ?? 'Conversation',
-            ),
-          ),
-          GoRoute(
-            path: 'bookings',
-            builder: (context, state) => const BookingListScreen(),
-          ),
-          GoRoute(
-            path: 'compare',
-            builder: (context, state) {
-              final pair = state.extra is (Property, Property)
-                  ? state.extra! as (Property, Property)
-                  : null;
-              final query = state.uri.queryParameters;
-              return PropertyRecordLoader(
-                propertyId: query['left'] ?? '',
-                initial: pair?.$1,
-                title: 'Compare properties',
-                builder: (left) => PropertyRecordLoader(
-                  propertyId: query['right'] ?? '',
-                  initial: pair?.$2,
-                  title: 'Compare properties',
-                  builder: (right) =>
-                      ComparePropertiesScreen(left: left, right: right),
-                ),
-              );
-            },
-          ),
-          GoRoute(
-            path: 'profile/edit',
-            builder: (context, state) => const CurrentAccountEditProfile(),
-          ),
-          ..._ownerRoutes,
-          ..._marketplaceRoutes,
-          _adminRoutes,
-          GoRoute(
-            path: 'notifications',
-            builder: (context, state) => const NotificationScreen(),
-          ),
-          GoRoute(
-            path: 'saved',
-            builder: (context, state) => const SavedListingsScreen(),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.profile,
+                builder: (context, state) => const ProfileScreen(),
+                routes: _onRoot(rootKey, [
+                  GoRoute(
+                    path: 'edit',
+                    builder: (context, state) =>
+                        const CurrentAccountEditProfile(),
+                  ),
+                ]),
+              ),
+            ],
           ),
         ],
       ),
@@ -487,3 +529,23 @@ final _adminRoutes = GoRoute(
     ),
   ],
 );
+
+/// Opens [routes] (and their children) on the root navigator.
+List<RouteBase> _onRoot(
+  GlobalKey<NavigatorState> rootKey,
+  List<RouteBase> routes,
+) => [
+  for (final route in routes)
+    if (route is GoRoute)
+      GoRoute(
+        path: route.path,
+        name: route.name,
+        builder: route.builder,
+        pageBuilder: route.pageBuilder,
+        redirect: route.redirect,
+        parentNavigatorKey: rootKey,
+        routes: _onRoot(rootKey, route.routes),
+      )
+    else
+      route,
+];

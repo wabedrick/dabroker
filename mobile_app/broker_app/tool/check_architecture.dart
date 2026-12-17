@@ -10,6 +10,8 @@ import 'dart:io';
 /// - screens and widgets never reach the network directly: no HTTP client
 ///   provider, no Dio or HTTP package, no app HTTP client. They go through a
 ///   repository and its provider or controller.
+/// - no import cycles anywhere in `lib/`. Screens open each other through
+///   the router (`lib/app/router.dart`), not by importing each other.
 void main(List<String> args) {
   final rootArgument = args
       .where((value) => value.startsWith('--root='))
@@ -17,6 +19,7 @@ void main(List<String> args) {
   final root = Directory(rootArgument?.substring(7) ?? '.').absolute.uri;
   final lib = root.resolve('lib/');
   final errors = <String>[];
+  final graph = <String, Set<String>>{};
   final files =
       Directory.fromUri(lib)
           .listSync(recursive: true, followLinks: false)
@@ -53,6 +56,7 @@ void main(List<String> args) {
         }
         if (target == null || !target.path.startsWith(lib.path)) continue;
         final imported = target.path.substring(lib.path.length);
+        (graph[path] ??= {}).add(imported);
         if (ui && imported == 'core/api/dio_client.dart') {
           errors.add('$path must not import the HTTP client $imported');
         }
@@ -77,6 +81,9 @@ void main(List<String> args) {
       errors.add('$path must not use the HTTP client provider');
     }
   }
+  for (final cycle in _cycles(graph)) {
+    errors.add('Import cycle: ${cycle.join(' -> ')}');
+  }
   if (args.contains('--report')) {
     stdout.writeln(
       const JsonEncoder.withIndent(
@@ -90,7 +97,43 @@ void main(List<String> args) {
   } else {
     stdout.writeln(
       'Architecture checks passed: ${files.length} authored files; '
-      'no UI file reaches the network directly.',
+      'no UI file reaches the network directly and no imports form cycles.',
     );
   }
+}
+
+/// Strongly connected components with more than one file (Tarjan).
+List<List<String>> _cycles(Map<String, Set<String>> graph) {
+  final index = <String, int>{}, low = <String, int>{};
+  final stack = <String>[], onStack = <String>{};
+  final cycles = <List<String>>[];
+  var next = 0;
+  void visit(String node) {
+    index[node] = low[node] = next++;
+    stack.add(node);
+    onStack.add(node);
+    for (final target in graph[node] ?? const <String>{}) {
+      if (!index.containsKey(target)) {
+        visit(target);
+        low[node] = low[node]! < low[target]! ? low[node]! : low[target]!;
+      } else if (onStack.contains(target)) {
+        low[node] = low[node]! < index[target]! ? low[node]! : index[target]!;
+      }
+    }
+    if (low[node] == index[node]) {
+      final component = <String>[];
+      String member;
+      do {
+        member = stack.removeLast();
+        onStack.remove(member);
+        component.add(member);
+      } while (member != node);
+      if (component.length > 1) cycles.add(component..sort());
+    }
+  }
+
+  for (final node in graph.keys.toList()..sort()) {
+    if (!index.containsKey(node)) visit(node);
+  }
+  return cycles;
 }

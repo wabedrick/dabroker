@@ -1,6 +1,6 @@
 # Navigation and routing design (proposal)
 
-Status: **approved** (go_router, `brokerapp://` links in step 2, return to the linked page after sign-in). Steps 0–4 are done.
+Status: **approved** (go_router, `brokerapp://` links in step 2, return to the linked page after sign-in). All five steps are done.
 
 **Sequencing change (step 1):** the bottom tabs stay in `MainScreen` until step 5. A `StatefulShellRoute` gives every tab its own navigator. Until all ~100 `Navigator.push` calls go through the router, those pushes would open detail pages *inside* the tab, with the bottom bar visible, which is a visible change. The shell therefore moves to step 5, after every destination is a route at the root level.
 
@@ -53,9 +53,11 @@ Use **`go_router` 14.8.1**, which is already a declared dependency (unused today
 
 **Links.** `brokerapp://property/<id>`, `brokerapp://lodging/<id>`, `brokerapp://auction/<id>`, `brokerapp://booking/<id>`, `brokerapp://chat/<id>` and the admin queues map onto the route table. Notification targets resolve through the same table, replacing the hand-written switch, and push notifications can reuse it later. HTTPS app links (opening `https://<domain>/...` in the app) need a verified domain and hosted `assetlinks.json` / `apple-app-site-association`; they are a later step.
 
-## Guard rule (after migration)
+## Guard rule
 
-Extend `tool/check_architecture.dart`: a screen or widget must not import another screen; only `lib/app/router.dart` may import screens. An import-graph check in CI should report zero presentation cycles.
+`tool/check_architecture.dart` fails on **any import cycle** in `lib/`, naming the files involved; it runs in CI before analysis and tests. A probe with two screens importing each other fails the check.
+
+The original wording ("a screen must never import another screen") was narrowed while implementing. A few screens still push another screen directly, and that is intentional: the auth sub-flow (Welcome → Sign in → Register → Verify), pickers that return a value (organization owner, map location), and room details. These are one-way imports and form no cycles. Cycles were the actual problem, so they are what the guard forbids.
 
 ## Migration plan
 
@@ -68,7 +70,7 @@ Each step is a separate, tested commit that leaves the app fully working. Pushes
 | 2 ✅ | Browse and account routes as children of home: `/properties/:id` (+`/auctions`), `/lodgings/:id`, `/auctions`, `/auctions/:id`, `/bookings/:id` (+`/chat`), `/chats/:id`, `/notifications`, `/saved`. Bookings load by ID (`BookingDetailLoader`), and objects passed as `extra` are only initial data. Links arriving before session restore wait on splash; account pages send signed-out users to sign in and back. Notification targets for these kinds open by path. | Router policy and link tests; 788 Flutter tests |
 | 3 ✅ | Owner (`/owner`, `/owner/properties/...` new/edit/rooms/boost/promotions/auction), host (`/host/lodgings/...` new/edit/rooms, `/host/reservations`), marketplace (`/marketplace/verification`, `catalog`, `subscriptions`, `billing`, `statistics`, `listing-selection`, `organizations/:id/members`), `/bookings`, `/profile/edit`, `/compare`, `/lodgings/map`. Edit pages take the record as `extra` and otherwise load it by ID (`PropertyRecordLoader`, `LodgingRecordLoader`). Organization pickers that return a value stay pushed directly. | 791 Flutter tests; tests that represent signed-in owners now sign in explicitly |
 | 4 ✅ | `/admin`, `/admin/review?property=&lodging=`, `/admin/deletions`, `/admin/properties`, `/admin/lodgings`, `/admin/users`, `/admin/moderation-logs`. Non-staff accounts opening them go home; admin screens keep their own access check. Every notification target now opens by path. | Admin tests (including role revocation and non-staff access); 792 Flutter tests |
-| 5 | Tab shell (`StatefulShellRoute`), remove remaining screen-to-screen imports; enable the guard rule; confirm zero presentation cycles | Full suite, device profile of main flows |
+| 5 ✅ | Tab shell: a `StatefulShellRoute.indexedStack` with branches `/`, `/lodgings`, `/auctions` and `/profile`. `MainScreen` is now only the bottom bar. Lodging and auction details live under their tabs, and every detail page opens on the root navigator so it still covers the bar. Guests tapping Profile still get sign-in pushed on top, then continue to their profile. **Zero import cycles** in `lib/`, enforced by the architecture guard. | Full suite; app-level tests for tab state, links over the right tab, and guest sign-in to Profile |
 
 ## Notes from steps 1–2
 
@@ -77,6 +79,7 @@ Each step is a separate, tested commit that leaves the app fully working. Pushes
 - **Link format:** `go_router` matches the path of an incoming link and ignores its host, so links use the route path directly: `brokerapp://open/properties/<id>`, `brokerapp://open/bookings/<id>`, and so on.
 - **Room details** stay a pushed page from the lodging screen: the room screen takes a booking callback from its lodging, so it is not an independent destination.
 - **Step 3 result:** only one presentation import cycle remains (Welcome, main tabs and Profile), which step 5 removes with the tab shell. The catalogue/subscriptions cycle is gone.
+- **Step 5 behaviour change:** "Auctions" shortcuts on the home and profile screens now switch to the Auctions tab instead of opening a separate auctions page with a back button.
 - **Behaviour change:** after sign-out or session expiry the app returns to Welcome, so screens no longer show their own signed-out messages in that situation (one booking test was updated accordingly).
 
 ## Risks and how they are handled

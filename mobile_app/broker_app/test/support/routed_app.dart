@@ -21,6 +21,12 @@ Override startRouterAt(Widget screen, {List<NavigatorObserver>? observers}) =>
       ),
     );
 
+/// Starts the real app router at [location] (for example `/` for the tabs).
+Override startRouterAtPath(String location) => appRouterProvider.overrideWith(
+  (ref) =>
+      buildAppRouter(ref, initialLocation: location, waitForSession: false),
+);
+
 /// `MaterialApp.router` on the app router, with optional theme and builder.
 class RoutedTestApp extends ConsumerWidget {
   const RoutedTestApp({super.key, this.theme, this.builder});

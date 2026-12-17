@@ -28,7 +28,8 @@ import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
 import 'package:broker_app/features/auth/screens/forgot_password_screen.dart';
 import 'package:broker_app/features/bookings/screens/booking_detail_screen.dart';
-import 'package:broker_app/features/home/screens/main_screen.dart';
+import 'package:broker_app/app/router.dart';
+import 'package:go_router/go_router.dart';
 import 'package:broker_app/features/inquiries/screens/owner_inquiry_list_screen.dart';
 import 'package:broker_app/features/lodgings/screens/add_lodging_screen.dart';
 import 'package:broker_app/features/lodgings/screens/host_lodging_list_screen.dart';
@@ -143,12 +144,18 @@ class _Client implements DioClient {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Exposes a provider [Ref] so the harness can build the app router.
+final _refProvider = Provider<Ref>((ref) => ref);
+
 class _Suite {
   final root = GlobalKey();
-  final navigator = GlobalKey<NavigatorState>();
+  GoRouter? _router;
+  BuildContext get _context =>
+      _router!.routerDelegate.navigatorKey.currentContext!;
   final auth = _Auth();
   final client = _Client();
   late ProviderContainer container;
+  Ref get _routerRef => container.read(_refProvider);
   late HttpServer images;
   int errors = 0;
   int imagesServed = 0;
@@ -695,7 +702,7 @@ class _Suite {
       e.visitChildren(visit);
     }
 
-    (navigator.currentContext! as Element).visitChildren(visit);
+    (_context as Element).visitChildren(visit);
     return found;
   }
 
@@ -737,7 +744,7 @@ class _Suite {
       e.visitChildren(visit);
     }
 
-    (navigator.currentContext! as Element).visitChildren(visit);
+    (_context as Element).visitChildren(visit);
     if (found?.onPressed == null) {
       throw StateError('Enabled button missing: $text');
     }
@@ -759,7 +766,7 @@ class _Suite {
       e.visitChildren(visit);
     }
 
-    (navigator.currentContext! as Element).visitChildren(visit);
+    (_context as Element).visitChildren(visit);
     if (target == null) throw StateError('Scrollable content missing');
     for (var pass = 0; pass < 2; pass++) {
       if (pass == 1) debugPrint('FLOW_LAYERS ${jsonEncode(layerCensus())}');
@@ -839,7 +846,7 @@ class _Suite {
       e.visitChildren(visit);
     }
 
-    (navigator.currentContext! as Element).visitChildren(visit);
+    (_context as Element).visitChildren(visit);
     if (field == null) throw StateError('Dropdown missing: $label');
     field!.didChange(value);
     await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -862,6 +869,7 @@ class _Suite {
     bool signedIn = true,
     bool dark = false,
     List<String> roles = const ['host'],
+    String? location,
   }) async {
     if (_only.isNotEmpty && !_only.split(',').contains(name)) return;
     for (var pass = 1; pass <= _repeat; pass++) {
@@ -872,6 +880,7 @@ class _Suite {
         signedIn: signedIn,
         dark: dark,
         roles: roles,
+        location: location,
       );
     }
   }
@@ -883,6 +892,7 @@ class _Suite {
     required bool signedIn,
     required bool dark,
     required List<String> roles,
+    String? location,
   }) async {
     // Dispose prior routes/providers before mounting a fresh scenario.
     runApp(const SizedBox.shrink());
@@ -897,13 +907,24 @@ class _Suite {
     debugPrint('FLOW_START $name');
     String? failure;
     try {
+      // Every flow runs on the real app router, so route navigation works.
+      _router = buildAppRouter(
+        _routerRef,
+        initialLocation: location ?? '/scenario',
+        waitForSession: false,
+        extraRoutes: [
+          GoRoute(
+            path: '/scenario',
+            builder: (context, state) => KeyedSubtree(key: root, child: screen),
+          ),
+        ],
+      );
       runApp(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp(
-            navigatorKey: navigator,
+          child: MaterialApp.router(
             theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
-            home: KeyedSubtree(key: root, child: screen),
+            routerConfig: _router!,
           ),
         ),
       );
@@ -943,7 +964,7 @@ class _Suite {
         () async {
           await press('Sign In');
           await type(0, 'profile@example.invalid');
-          navigator.currentState!.pop();
+          Navigator.of(_context).pop();
         },
         signedIn: false,
         dark: dark,
@@ -1069,7 +1090,7 @@ class _Suite {
         }
       },
     );
-    await measure('main_shell', const MainScreen(), () async {
+    await measure('main_shell', const SizedBox(), location: '/', () async {
       final bar = widgets<NavigationBar>().single;
       for (final tab in [1, 2, 3, 0, 1, 0]) {
         bar.onDestinationSelected!(tab);
