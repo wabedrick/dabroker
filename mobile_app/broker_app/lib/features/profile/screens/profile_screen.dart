@@ -1,11 +1,10 @@
+import 'package:go_router/go_router.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/auth/owner_access.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/features/marketplace/screens/owner_dashboard_screen.dart';
-import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
 import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
-import 'package:broker_app/features/saved_listings/screens/saved_listings_screen.dart';
 import 'package:broker_app/core/theme/theme_mode_tile.dart';
 import 'package:broker_app/features/marketplace/screens/marketplace_catalog_screen.dart';
 import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
@@ -221,21 +220,13 @@ class ProfileScreen extends ConsumerWidget {
             leading: const Icon(Icons.favorite_border),
             title: const Text('Saved listings'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const SavedListingsScreen(),
-              ),
-            ),
+            onTap: () => context.push(AppRoutes.saved),
           ),
           ListTile(
             leading: const Icon(Icons.gavel_outlined),
             title: const Text('Auctions'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const AuctionListScreen(),
-              ),
-            ),
+            onTap: () => context.push(AppRoutes.auctions),
           ),
           ListTile(
             leading: const Icon(Icons.business_outlined),

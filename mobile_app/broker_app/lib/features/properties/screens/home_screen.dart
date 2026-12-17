@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/widgets/browse_controls.dart';
@@ -10,12 +12,9 @@ import 'package:broker_app/core/widgets/skeleton_box.dart';
 import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/notifications/providers/notification_counters_provider.dart';
-import 'package:broker_app/features/notifications/screens/notification_screen.dart';
 import 'package:broker_app/features/properties/models/property_query_params.dart';
 import 'package:broker_app/features/properties/providers/property_list_provider.dart';
-import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
 import 'package:broker_app/features/properties/screens/property_map_screen.dart';
-import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
 import 'package:broker_app/features/properties/widgets/property_card.dart';
 import 'package:broker_app/features/properties/providers/property_discovery_providers.dart';
 import 'package:broker_app/features/properties/widgets/promoted_property_strip.dart';
@@ -87,9 +86,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       IconButton(
         tooltip: 'Browse auctions',
         icon: const Icon(Icons.gavel_outlined),
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const AuctionListScreen()),
-        ),
+        onPressed: () => context.push(AppRoutes.auctions),
       ),
       BrowseLocationButton(
         destination: propertyListProvider.select(
@@ -528,13 +525,9 @@ class _PropertyFeedSliver extends ConsumerWidget {
               child: PropertyCard(
                 property: property,
                 onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => PropertyDetailScreen(
-                        propertyId: property.id,
-                        initialProperty: property,
-                      ),
-                    ),
+                  context.push(
+                    AppRoutes.property(property.id),
+                    extra: property,
                   );
                 },
               ),
@@ -602,9 +595,7 @@ class _NotificationAction extends ConsumerWidget {
               final notifier = ref.read(notificationCountersProvider.notifier);
               await notifier.refresh();
               if (context.mounted) {
-                await Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const NotificationScreen()),
-                );
+                await context.push(AppRoutes.notifications);
                 await notifier.refresh();
               }
             },
@@ -899,11 +890,7 @@ class _FiltersBottomSheetState extends State<_FiltersBottomSheet> {
               label: const Text('Browse auctions'),
               onPressed: () {
                 Navigator.pop(context);
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AuctionListScreen(),
-                  ),
-                );
+                context.push(AppRoutes.auctions);
               },
             ),
             const SizedBox(height: 16),

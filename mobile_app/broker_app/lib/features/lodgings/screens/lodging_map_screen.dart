@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/maps/listing_map.dart';
 import 'package:broker_app/core/maps/map_support.dart';
 import 'package:broker_app/core/utils/money_format.dart';
@@ -6,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
-import 'package:broker_app/features/lodgings/screens/lodging_detail_screen.dart';
 
 class LodgingMapScreen extends ConsumerWidget {
   const LodgingMapScreen({super.key});
@@ -73,12 +74,7 @@ class LodgingMapScreen extends ConsumerWidget {
                     : '${formatMoney(l.pricePerNight, l.currency, compact: false, fractionDigits: l.pricePerNight!.remainder(1) == 0 ? 0 : 2)} / night',
                 address: l.address ?? l.city ?? '',
                 imageUrl: l.media?.firstOrNull?.url,
-                onOpen: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        LodgingDetailScreen(lodgingId: l.id, initialLodging: l),
-                  ),
-                ),
+                onOpen: () => context.push(AppRoutes.lodging(l.id), extra: l),
               ),
             )
             .toList(),

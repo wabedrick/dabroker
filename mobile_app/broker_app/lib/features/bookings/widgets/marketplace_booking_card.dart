@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/bookings/providers/booking_decision_provider.dart';
 import 'package:broker_app/features/bookings/providers/booking_provider.dart';
@@ -5,7 +7,6 @@ import 'package:broker_app/features/bookings/widgets/booking_decision_dialog.dar
 import 'package:broker_app/features/bookings/models/booking_presentation.dart';
 import 'package:broker_app/core/utils/status_badge.dart';
 import 'package:broker_app/data/models/booking.dart';
-import 'package:broker_app/features/bookings/screens/booking_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -38,11 +39,9 @@ class MarketplaceBookingCard extends ConsumerWidget {
       ),
       child: InkWell(
         onTap: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  BookingDetailScreen(booking: booking, isHost: isHost),
-            ),
+          await context.push(
+            AppRoutes.booking(booking.publicId),
+            extra: booking,
           );
           if (!context.mounted) return;
           final provider = isHost ? hostBookingsProvider : myBookingsProvider;

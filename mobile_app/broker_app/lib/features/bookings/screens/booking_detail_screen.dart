@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/features/bookings/models/booking_presentation.dart';
 import 'package:broker_app/core/utils/status_badge.dart';
@@ -6,8 +8,9 @@ import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/bookings/providers/booking_decision_provider.dart';
+import 'package:broker_app/features/bookings/providers/booking_provider.dart';
+import 'package:broker_app/core/widgets/marketplace_status_view.dart';
 import 'package:broker_app/features/bookings/widgets/booking_decision_dialog.dart';
-import 'package:broker_app/features/inquiries/screens/chat_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -28,7 +31,7 @@ class BookingDetailScreen extends ConsumerWidget {
   ) async {
     final name = hostView ? current.user?.name : current.lodging?.host?.name;
     final email = hostView ? current.user?.email?.trim() : null;
-    final navigator = Navigator.of(context);
+    final router = GoRouter.of(context);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -54,14 +57,12 @@ class BookingDetailScreen extends ConsumerWidget {
                   title: const Text('Chat in App'),
                   onTap: () {
                     Navigator.pop(sheetContext);
-                    navigator.push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => ChatScreen(
-                          bookingId: current.publicId,
-                          title: name?.isNotEmpty == true
-                              ? name!
-                              : 'Booking conversation',
-                        ),
+                    router.push(
+                      AppRoutes.bookingChat(
+                        current.publicId,
+                        title: name?.isNotEmpty == true
+                            ? name!
+                            : 'Booking conversation',
                       ),
                     );
                   },
@@ -390,6 +391,40 @@ class BookingDetailScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Opens a booking from its id (links, notifications). [initial] shows at
+/// once while the latest copy loads. The viewer is the host when the booking
+/// is not their own.
+class BookingDetailLoader extends ConsumerWidget {
+  const BookingDetailLoader({super.key, required this.bookingId, this.initial});
+  final String bookingId;
+  final Booking? initial;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final userId = ref.watch(authStateProvider.select((s) => s.user?.id));
+    final result = ref.watch(bookingByIdProvider(bookingId));
+    final booking = result.valueOrNull ?? initial;
+    if (booking != null) {
+      return BookingDetailScreen(
+        booking: booking,
+        isHost: booking.userId != userId,
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(title: const Text('Booking')),
+      body: result.hasError
+          ? MarketplaceStatusView(
+              tone: FeedbackTone.error,
+              icon: Icons.cloud_off_outlined,
+              title: 'Could not open this booking',
+              message: 'Check your connection and try again.',
+              onRetry: () => ref.invalidate(bookingByIdProvider(bookingId)),
+            )
+          : const Center(child: CircularProgressIndicator()),
     );
   }
 }

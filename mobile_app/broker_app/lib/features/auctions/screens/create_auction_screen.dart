@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
@@ -6,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:broker_app/core/utils/device_time.dart';
 import '../providers/auction_providers.dart';
 import '../repositories/auction_repository.dart';
-import 'auction_detail_screen.dart';
 
 class CreateAuctionScreen extends ConsumerStatefulWidget {
   const CreateAuctionScreen({super.key, required this.property});
@@ -96,12 +97,7 @@ class _CreateAuctionState extends ConsumerState<CreateAuctionScreen>
       });
       if (!mounted) return;
       ref.invalidate(auctionFeedProvider);
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) =>
-              AuctionDetailScreen(auctionPublicId: auction.publicId),
-        ),
-      );
+      context.pushReplacement(AppRoutes.auction(auction.publicId));
     } catch (error) {
       if (mounted) {
         setState(() {

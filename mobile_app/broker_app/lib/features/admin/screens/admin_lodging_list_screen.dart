@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
@@ -5,7 +7,6 @@ import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
-import 'package:broker_app/features/lodgings/screens/lodging_detail_screen.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/moderation_failure.dart';
 import 'package:flutter/material.dart';
@@ -239,12 +240,8 @@ class _LodgingCard extends ConsumerWidget {
       lodging.city,
       lodging.country,
     ].whereType<String>().where((e) => e.isNotEmpty).join(', ');
-    void details() => Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            LodgingDetailScreen(lodgingId: lodging.id, initialLodging: lodging),
-      ),
-    );
+    void details() =>
+        context.push(AppRoutes.lodging(lodging.id), extra: lodging);
     return Card(
       margin: const EdgeInsets.only(bottom: 24),
       elevation: 0,

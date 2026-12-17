@@ -1,9 +1,10 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/browse_listing_card.dart';
 import 'package:broker_app/features/saved_listings/widgets/saved_listing_button.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/data/models/lodging.dart';
-import 'package:broker_app/features/lodgings/screens/lodging_detail_screen.dart';
 import 'package:flutter/material.dart';
 
 class LodgingCard extends StatelessWidget {
@@ -59,14 +60,7 @@ class LodgingCard extends StatelessWidget {
         id: lodging.id,
         initialValue: lodging.isFavorited,
       ),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => LodgingDetailScreen(
-            lodgingId: lodging.id,
-            initialLodging: lodging,
-          ),
-        ),
-      ),
+      onTap: () => context.push(AppRoutes.lodging(lodging.id), extra: lodging),
     );
   }
 }

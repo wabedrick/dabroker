@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/widgets/marketplace_status_view.dart';
@@ -5,14 +7,11 @@ import 'package:broker_app/core/widgets/skeleton_box.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
-import 'package:broker_app/features/bookings/screens/booking_detail_screen.dart';
-import 'package:broker_app/features/inquiries/screens/chat_screen.dart';
 import 'package:broker_app/features/notifications/models/notification_item.dart';
 import 'package:broker_app/features/notifications/providers/notification_counters_provider.dart';
 import 'package:broker_app/features/notifications/providers/notification_list_provider.dart';
 import 'package:broker_app/features/notifications/providers/activity_providers.dart';
 import 'package:broker_app/features/notifications/screens/activity_list_view.dart';
-import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -270,15 +269,7 @@ class _NotificationTile extends ConsumerWidget {
               item.metadata != null) {
             try {
               final booking = Booking.fromJson(item.metadata!);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => BookingDetailScreen(
-                    booking: booking,
-                    isHost: item.category == NotificationCategory.reservations,
-                  ),
-                ),
-              );
+              context.push(AppRoutes.booking(booking.publicId), extra: booking);
             } catch (e) {
               ScaffoldMessenger.of(context).showAppSnackBar(
                 AppSnackBar.error(
@@ -292,13 +283,7 @@ class _NotificationTile extends ConsumerWidget {
             try {
               final inquiryId = item.metadata!['inquiry_id'] as String?;
               if (inquiryId != null) {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        ChatScreen(inquiryId: inquiryId, title: item.title),
-                  ),
-                );
+                context.push(AppRoutes.chat(inquiryId, title: item.title));
               }
             } catch (e) {
               ScaffoldMessenger.of(context).showAppSnackBar(
@@ -324,14 +309,9 @@ class _NotificationTile extends ConsumerWidget {
                 }
               }
 
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => PropertyDetailScreen(
-                    propertyId: item.relatedPropertyId!,
-                    initialProperty: initialProperty,
-                  ),
-                ),
+              context.push(
+                AppRoutes.property(item.relatedPropertyId!),
+                extra: initialProperty,
               );
             } catch (e) {
               ScaffoldMessenger.of(context).showAppSnackBar(

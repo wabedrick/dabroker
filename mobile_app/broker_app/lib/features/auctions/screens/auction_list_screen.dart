@@ -1,10 +1,11 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'dart:async';
 import 'package:broker_app/core/widgets/browse_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auction_providers.dart';
 import '../widgets/auction_card.dart';
-import 'auction_detail_screen.dart';
 
 class AuctionListScreen extends ConsumerStatefulWidget {
   const AuctionListScreen({super.key, this.propertyId});
@@ -176,13 +177,8 @@ class _AuctionListScreenState extends ConsumerState<AuctionListScreen>
                   return AuctionCard(
                     key: ValueKey(auction.publicId),
                     auction: auction,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => AuctionDetailScreen(
-                          auctionPublicId: auction.publicId,
-                        ),
-                      ),
-                    ),
+                    onTap: () =>
+                        context.push(AppRoutes.auction(auction.publicId)),
                   );
                 },
               ),

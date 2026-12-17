@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
@@ -7,7 +9,6 @@ import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/properties/providers/owner_property_provider.dart';
 import 'package:broker_app/features/properties/screens/add_property_screen.dart';
 import 'package:broker_app/features/properties/screens/manage_rooms_screen.dart';
-import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:broker_app/features/marketplace/widgets/owner_listing_widgets.dart';
@@ -135,15 +136,7 @@ class _OwnerPropertyTile extends ConsumerWidget {
     ].where((e) => e != null && e.isNotEmpty).join(', ');
 
     Future<void> open() async {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => PropertyDetailScreen(
-            propertyId: property.id,
-            initialProperty: property,
-          ),
-        ),
-      );
+      await context.push(AppRoutes.property(property.id), extra: property);
       if (context.mounted) {
         ref.read(ownerPropertiesProvider(status).notifier).refresh();
       }

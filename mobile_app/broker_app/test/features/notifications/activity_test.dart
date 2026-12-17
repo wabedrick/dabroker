@@ -16,6 +16,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/routed_app.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _Client extends Mock implements DioClient {}
@@ -337,10 +339,11 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            startRouterAt(const NotificationScreen()),
             dioClientProvider.overrideWithValue(client),
             authStateProvider.overrideWith((ref) => _Auth(roles)),
           ],
-          child: const MaterialApp(home: NotificationScreen()),
+          child: const RoutedTestApp(),
         ),
       );
       await tester.pumpAndSettle();

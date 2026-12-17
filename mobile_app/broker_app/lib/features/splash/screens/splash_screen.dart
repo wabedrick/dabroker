@@ -4,11 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:broker_app/core/diagnostics/startup_metrics.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
+import 'package:broker_app/app/router_policy.dart';
 import 'package:broker_app/app/routes.dart';
 import 'package:go_router/go_router.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
-  const SplashScreen({super.key, this.onReady});
+  const SplashScreen({super.key, this.onReady, this.from});
+
+  /// The page requested before the session was restored (for example by a
+  /// link); opened instead of the default destination.
+  final String? from;
 
   /// Optional services start after the destination's first frame, so platform
   /// setup does not compete with secure-storage/session restoration.
@@ -36,7 +41,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       final signedIn = ref.read(authStateProvider).isAuthenticated;
       StartupMetrics.mark('session_ready');
       // Destination pages have no transition, so the next frame shows them.
-      context.go(signedIn ? AppRoutes.home : AppRoutes.welcome);
+      final from = widget.from;
+      context.go(
+        isSafeReturnPath(from)
+            ? from!
+            : signedIn
+            ? AppRoutes.home
+            : AppRoutes.welcome,
+      );
       WidgetsBinding.instance.addPostFrameCallback((_) {
         StartupMetrics.mark('ready_frame');
         widget.onReady?.call();

@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
@@ -10,7 +12,6 @@ import '../widgets/request_deletion_dialog.dart';
 // ignore: unused_import
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/admin/providers/admin_property_provider.dart';
-import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -245,12 +246,7 @@ class _AdminPropertyTile extends ConsumerWidget {
                   )
                 : null,
             onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => PropertyDetailScreen(propertyId: property.id),
-                ),
-              );
+              context.push(AppRoutes.property(property.id));
             },
           ),
           Padding(

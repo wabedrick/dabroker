@@ -1,6 +1,7 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/features/lodgings/widgets/lodging_card.dart';
-import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
 import 'package:broker_app/features/properties/widgets/property_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,14 +20,8 @@ class SavedListingsScreen extends ConsumerWidget {
     SavedProperty(:final property) => PropertyCard(
       key: ValueKey(property.id),
       property: property,
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => PropertyDetailScreen(
-            propertyId: property.id,
-            initialProperty: property,
-          ),
-        ),
-      ),
+      onTap: () =>
+          context.push(AppRoutes.property(property.id), extra: property),
     ),
   };
 

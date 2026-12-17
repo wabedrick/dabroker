@@ -9,7 +9,10 @@ import 'package:broker_app/features/bookings/screens/booking_list_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:broker_app/features/auth/screens/welcome_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/routed_app.dart';
 
 User account(int id) => User(
   id: id,
@@ -156,10 +159,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          startRouterAt(screen),
           authStateProvider.overrideWith((_) => auth),
           dioClientProvider.overrideWithValue(client),
         ],
-        child: MaterialApp(
+        child: RoutedTestApp(
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(
               seedColor: Colors.teal,
@@ -172,7 +176,6 @@ void main() {
             ).copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,
           ),
-          home: screen,
         ),
       ),
     );
@@ -221,7 +224,9 @@ void main() {
       auth.change(null);
       await tester.pumpAndSettle();
       expect(find.text('USD 123.75'), findsNothing);
-      expect(find.text('Sign in to view your bookings.'), findsOneWidget);
+      // Signing out returns to Welcome (router policy) with nothing behind.
+      expect(find.byType(WelcomeScreen), findsOneWidget);
+      expect(find.byType(BookingListScreen), findsNothing);
     },
   );
   testWidgets(

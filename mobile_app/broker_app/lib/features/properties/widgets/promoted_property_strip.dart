@@ -1,5 +1,6 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/features/properties/models/property_query_params.dart';
-import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/property_discovery_providers.dart';
@@ -39,13 +40,9 @@ class PromotedPropertyStrip extends ConsumerWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(property.city ?? ''),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => PropertyDetailScreen(
-                                propertyId: property.id,
-                                initialProperty: property,
-                              ),
-                            ),
+                          onTap: () => context.push(
+                            AppRoutes.property(property.id),
+                            extra: property,
                           ),
                         ),
                       ),

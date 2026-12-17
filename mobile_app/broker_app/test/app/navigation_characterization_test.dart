@@ -12,6 +12,9 @@ import 'package:broker_app/features/auth/screens/welcome_screen.dart';
 import 'package:broker_app/features/home/screens/main_screen.dart';
 import 'package:broker_app/features/notifications/providers/push_notifications_provider.dart';
 import 'package:broker_app/main.dart';
+import 'package:broker_app/app/router.dart';
+import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
+import 'package:broker_app/features/notifications/screens/notification_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,7 +76,11 @@ void main() {
   late List<String> requests;
   late _Auth auth;
 
-  Future<void> start(WidgetTester tester, {bool signedIn = false}) async {
+  Future<void> start(
+    WidgetTester tester, {
+    bool signedIn = false,
+    String? link,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     requests = [];
@@ -105,6 +112,10 @@ void main() {
           dioClientProvider.overrideWithValue(client),
           authStateProvider.overrideWith((ref) => auth),
           notificationServiceProvider.overrideWithValue(notifications),
+          if (link != null)
+            appRouterProvider.overrideWith(
+              (ref) => buildAppRouter(ref, initialLocation: link),
+            ),
         ],
         child: const BrokerApp(),
       ),
@@ -226,5 +237,34 @@ void main() {
     auth.handleSessionExpired();
     await tester.pumpAndSettle();
     expect(find.byType(MainScreen), findsOneWidget);
+  });
+
+  testWidgets('a link opens its page with the main tabs behind it', (
+    tester,
+  ) async {
+    await start(tester, link: '/properties/property-7');
+    expect(find.byType(PropertyDetailScreen), findsOneWidget);
+    expect(requests, contains('/properties/property-7'));
+    Navigator.of(tester.element(find.byType(PropertyDetailScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(MainScreen), findsOneWidget);
+  });
+
+  testWidgets('an account link asks a guest to sign in and then opens it', (
+    tester,
+  ) async {
+    await start(tester, link: '/notifications');
+    expect(find.byType(LoginScreen), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'account@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'Password123!');
+    final submit = find.widgetWithText(ElevatedButton, 'Sign In');
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationScreen), findsOneWidget);
   });
 }

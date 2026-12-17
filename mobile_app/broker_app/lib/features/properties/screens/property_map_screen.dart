@@ -1,8 +1,9 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/maps/listing_map.dart';
 import 'package:broker_app/core/maps/map_support.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/data/models/property.dart';
-import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -46,12 +47,7 @@ class PropertyMapScreen extends StatelessWidget {
                 : '${formatMoney(p.price, p.currency, compact: false, fractionDigits: p.price!.remainder(1) == 0 ? 0 : 2)}${p.category == 'rent' ? ' / month' : ''}',
             address: p.address ?? p.city ?? '',
             imageUrl: p.gallery?.firstOrNull?.url,
-            onOpen: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    PropertyDetailScreen(propertyId: p.id, initialProperty: p),
-              ),
-            ),
+            onOpen: () => context.push(AppRoutes.property(p.id), extra: p),
           ),
         )
         .toList(),

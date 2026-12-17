@@ -1,7 +1,8 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/inquiries/models/inquiry_page.dart';
 import 'package:broker_app/features/inquiries/providers/owner_inquiry_provider.dart';
-import 'package:broker_app/features/inquiries/screens/chat_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -90,12 +91,10 @@ class OwnerInquiryListScreen extends ConsumerWidget {
                       child: _InquiryCard(
                         item: item,
                         onOpen: () async {
-                          await Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => ChatScreen(
-                                inquiryId: item.inquiry.publicId,
-                                title: item.counterpart,
-                              ),
+                          await context.push(
+                            AppRoutes.chat(
+                              item.inquiry.publicId,
+                              title: item.counterpart,
                             ),
                           );
                           if (context.mounted) notifier.loadInquiries();

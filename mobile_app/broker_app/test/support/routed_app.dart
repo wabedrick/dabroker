@@ -10,6 +10,8 @@ Override startRouterAt(Widget screen, {List<NavigatorObserver>? observers}) =>
       (ref) => buildAppRouter(
         ref,
         initialLocation: '/test-start',
+        // Screen tests start after sign-in state is known.
+        waitForSession: false,
         observers: observers,
         extraRoutes: [
           GoRoute(path: '/test-start', builder: (context, state) => screen),

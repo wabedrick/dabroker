@@ -6,10 +6,12 @@ void main() {
     String location, {
     bool signedIn = false,
     bool signedOut = false,
+    bool restored = true,
   }) => redirectFor(
     location: Uri.parse(location),
     signedIn: signedIn,
     signedOutSinceLastCheck: signedOut,
+    sessionRestored: restored,
   );
 
   test('guests can stay anywhere that is not account-only', () {
@@ -38,5 +40,38 @@ void main() {
     expect(go('/login?from=%2Fbookings%2F7', signedIn: true), '/bookings/7');
     expect(go('/login?from=%2F%2Fevil.example', signedIn: true), '/');
     expect(go('/login?from=https%3A%2F%2Fevil.example', signedIn: true), '/');
+  });
+
+  test('links wait on the splash screen until the session is restored', () {
+    expect(
+      go('/properties/7', restored: false),
+      '/splash?from=%2Fproperties%2F7',
+    );
+    expect(go('/splash', restored: false), isNull);
+  });
+
+  test('account pages ask signed-out users to sign in, then return', () {
+    for (final path in [
+      '/bookings/7',
+      '/bookings/7/chat',
+      '/chats/9',
+      '/notifications',
+      '/saved',
+    ]) {
+      expect(go(path), '/login?from=${Uri.encodeQueryComponent(path)}');
+      expect(go(path, signedIn: true), isNull);
+    }
+  });
+
+  test('browsing pages stay open to guests', () {
+    for (final path in [
+      '/properties/7',
+      '/properties/7/auctions',
+      '/lodgings/3',
+      '/auctions',
+      '/auctions/5',
+    ]) {
+      expect(go(path), isNull, reason: path);
+    }
   });
 }

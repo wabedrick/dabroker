@@ -1,9 +1,10 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/features/saved_listings/providers/saved_listing_providers.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/maps/listing_location_map.dart';
 import 'package:broker_app/core/maps/map_support.dart';
-import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
 import 'package:broker_app/features/auctions/screens/create_auction_screen.dart';
 import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
@@ -18,7 +19,6 @@ import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/data/models/room.dart';
 import 'package:broker_app/features/properties/providers/property_list_provider.dart';
 import 'package:broker_app/features/inquiries/repositories/inquiry_repository.dart';
-import 'package:broker_app/features/inquiries/screens/chat_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -508,12 +508,8 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                                 ),
                                 const SizedBox(height: 12),
                                 OutlinedButton.icon(
-                                  onPressed: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => AuctionListScreen(
-                                        propertyId: property.id,
-                                      ),
-                                    ),
+                                  onPressed: () => context.push(
+                                    AppRoutes.propertyAuctions(property.id),
                                   ),
                                   icon: const Icon(Icons.gavel_outlined),
                                   label: const Text('View property auctions'),
@@ -548,14 +544,9 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                             SimilarPropertiesSection(
                               properties: property.similarProperties!,
                               onTap: (selected) {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => PropertyDetailScreen(
-                                      propertyId: selected.id,
-                                      initialProperty: selected,
-                                    ),
-                                  ),
+                                context.push(
+                                  AppRoutes.property(selected.id),
+                                  extra: selected,
                                 );
                               },
                               onCompare: (selected) {
@@ -721,13 +712,10 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
       if (existingInquiry != null) {
         // Existing inquiry found, navigate to chat
         if (!mounted) return;
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ChatScreen(
-              inquiryId: existingInquiry.publicId,
-              title: 'Chat: ${property.title}',
-            ),
+        context.push(
+          AppRoutes.chat(
+            existingInquiry.publicId,
+            title: 'Chat: ${property.title}',
           ),
         );
         setState(() {
@@ -826,14 +814,8 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
             .read(inquiryRepositoryProvider)
             .sendMessage(existing.publicId, message);
         if (!mounted) return;
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ChatScreen(
-              inquiryId: existing.publicId,
-              title: 'Chat: ${property.title}',
-            ),
-          ),
+        context.push(
+          AppRoutes.chat(existing.publicId, title: 'Chat: ${property.title}'),
         );
       } else {
         await ref

@@ -12,6 +12,8 @@ import 'package:broker_app/features/home/screens/main_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/routed_app.dart';
 import 'package:dio/dio.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -180,11 +182,12 @@ void main() {
       ProviderScope(
         key: UniqueKey(),
         overrides: [
+          startRouterAt(child),
           dioClientProvider.overrideWithValue(client),
           authStateProvider.overrideWith((ref) => _Auth(user)),
           sharedPreferencesProvider.overrideWithValue(prefs),
         ],
-        child: MaterialApp(
+        child: RoutedTestApp(
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(
               seedColor: Colors.teal,
@@ -198,7 +201,6 @@ void main() {
             ),
             child: child!,
           ),
-          home: child,
         ),
       ),
     );
