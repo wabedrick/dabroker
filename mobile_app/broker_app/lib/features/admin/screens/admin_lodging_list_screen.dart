@@ -7,7 +7,7 @@ import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/lodgings/screens/lodging_detail_screen.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:dio/dio.dart';
+import '../models/moderation_failure.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/admin_lodging_provider.dart';
@@ -231,11 +231,8 @@ class _LodgingCard extends ConsumerWidget {
     final action = ref.watch(adminLodgingActionProvider(lodging.id));
     final busy = action.isLoading;
     final error = action.hasError ? action.error : null;
-    final validation = error is DioException ? error.response?.data : null;
     final needsVerification =
-        validation is Map &&
-        validation['errors'] is Map &&
-        (validation['errors'] as Map).containsKey('verification');
+        error is ModerationFailure && error.needsVerification;
     final photo = lodging.media?.firstOrNull;
     final url = photo?.previewUrl ?? photo?.thumbUrl ?? photo?.url;
     final location = [

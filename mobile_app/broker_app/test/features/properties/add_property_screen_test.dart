@@ -1,5 +1,5 @@
 import 'package:broker_app/core/models/listing_photo_draft.dart';
-import 'package:broker_app/core/widgets/listing_photo_editor.dart';
+import 'package:broker_app/core/media/photo_capabilities.dart';
 import 'dart:io';
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/properties/providers/property_management_provider.dart';

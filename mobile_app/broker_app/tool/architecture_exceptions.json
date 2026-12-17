@@ -1,8 +1,0 @@
-{
-  "description": "Existing UI-to-HTTP client references pending incremental migration. Reduce these counts as features move to repositories; do not add new exceptions.",
-  "uiHttpReferences": {
-    "core/widgets/listing_photo_editor.dart": 1,
-    "features/properties/screens/property_detail_screen.dart": 1,
-    "features/properties/widgets/promoted_property_strip.dart": 1
-  }
-}

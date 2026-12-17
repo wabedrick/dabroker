@@ -10,7 +10,7 @@ import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/features/properties/models/property_amenities.dart';
 import 'package:broker_app/features/saved_listings/widgets/saved_listing_button.dart';
 import 'package:broker_app/features/properties/widgets/property_contact_bar.dart';
-import 'package:broker_app/core/providers/app_providers.dart';
+import 'package:broker_app/features/properties/providers/property_discovery_providers.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
@@ -95,9 +95,8 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     if (!mounted || reason == null) return;
     try {
       await ref
-          .read(dioClientProvider)
-          .dio
-          .post('/properties/$propertyId/reports', data: {'reason': reason});
+          .read(listingReportRepositoryProvider)
+          .report(propertyId, reason);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showAppSnackBar(
         AppSnackBar.success(content: const Text('Report received for review.')),

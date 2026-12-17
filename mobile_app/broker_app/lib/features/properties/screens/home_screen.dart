@@ -17,6 +17,7 @@ import 'package:broker_app/features/properties/screens/property_detail_screen.da
 import 'package:broker_app/features/properties/screens/property_map_screen.dart';
 import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
 import 'package:broker_app/features/properties/widgets/property_card.dart';
+import 'package:broker_app/features/properties/providers/property_discovery_providers.dart';
 import 'package:broker_app/features/properties/widgets/promoted_property_strip.dart';
 import 'package:broker_app/features/properties/widgets/property_card_skeleton.dart';
 import 'package:broker_app/core/providers/location_provider.dart';

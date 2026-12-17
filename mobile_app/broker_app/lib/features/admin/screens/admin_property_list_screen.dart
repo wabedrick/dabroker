@@ -1,7 +1,7 @@
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
-import 'package:dio/dio.dart';
+import '../models/moderation_failure.dart';
 import '../providers/admin_dashboard_provider.dart';
 import 'admin_review_screen.dart';
 import '../widgets/admin_access_denied.dart';
@@ -316,13 +316,8 @@ class _AdminPropertyTile extends ConsumerWidget {
     WidgetRef ref,
     Object error,
   ) async {
-    final data = error is DioException ? error.response?.data : null;
-    final errors = data is Map ? data['errors'] : null;
     final needsVerification =
-        error is DioException &&
-        error.response?.statusCode == 422 &&
-        errors is Map &&
-        errors.containsKey('verification');
+        error is ModerationFailure && error.needsVerification;
     final review = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(

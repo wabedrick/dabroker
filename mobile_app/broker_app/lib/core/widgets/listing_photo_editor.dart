@@ -1,24 +1,10 @@
 import 'dart:math' as math;
 import 'package:broker_app/core/models/listing_photo_draft.dart';
-import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Older backends keep ordinary uploads working and do not expose unsupported controls.
-final photoOrderingProvider = FutureProvider.autoDispose<bool>((ref) async {
-  try {
-    final response = await ref
-        .read(dioClientProvider)
-        .dio
-        .get('/photo-capabilities')
-        .timeout(const Duration(seconds: 5));
-    return response.data is Map && response.data['ordering'] == true;
-  } catch (_) {
-    return false;
-  }
-});
 
 class ListingPhotoEditor extends StatelessWidget {
   const ListingPhotoEditor({

@@ -3,6 +3,7 @@ import 'package:broker_app/features/marketplace/models/listing_organization.dart
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/models/listing_photo_draft.dart';
+import 'package:broker_app/core/media/photo_capabilities.dart';
 import 'package:broker_app/core/widgets/listing_photo_editor.dart';
 import 'package:broker_app/core/widgets/listing_wizard_widgets.dart';
 import 'package:broker_app/core/validation/listing_amount.dart';

@@ -3,22 +3,20 @@ import 'dart:io';
 
 /// Lightweight dependency checks for authored Dart imports/exports. The Dart
 /// analyzer remains responsible for syntax, types and actual URI resolution.
+///
+/// Rules:
+/// - `core/` and `data/` never import feature implementations.
+/// - providers, models and repositories never import screens or widgets.
+/// - screens and widgets never reach the network directly: no HTTP client
+///   provider, no Dio or HTTP package, no app HTTP client. They go through a
+///   repository and its provider or controller.
 void main(List<String> args) {
   final rootArgument = args
       .where((value) => value.startsWith('--root='))
       .firstOrNull;
   final root = Directory(rootArgument?.substring(7) ?? '.').absolute.uri;
   final lib = root.resolve('lib/');
-  final policy =
-      jsonDecode(
-            File.fromUri(
-              root.resolve('tool/architecture_exceptions.json'),
-            ).readAsStringSync(),
-          )
-          as Map;
-  final budget = Map<String, int>.from(policy['uiHttpReferences'] as Map);
   final errors = <String>[];
-  final shortcuts = <String, int>{};
   final files =
       Directory.fromUri(lib)
           .listSync(recursive: true, followLinks: false)
@@ -36,12 +34,17 @@ void main(List<String> args) {
     multiLine: true,
   );
   final quoted = RegExp(r'''['"]([^'"]+)['"]''');
+  const networkPackages = ['package:dio/', 'package:http/'];
   for (final file in files) {
     final path = file.uri.path.substring(lib.path.length);
     final source = file.readAsStringSync();
+    final ui = path.contains('/screens/') || path.contains('/widgets/');
     for (final match in directive.allMatches(source)) {
       for (final uriMatch in quoted.allMatches(match[1]!)) {
         final uri = uriMatch[1]!;
+        if (ui && networkPackages.any(uri.startsWith)) {
+          errors.add('$path must not import network package $uri');
+        }
         Uri? target;
         if (uri.startsWith('package:broker_app/')) {
           target = lib.resolve(uri.substring('package:broker_app/'.length));
@@ -50,6 +53,9 @@ void main(List<String> args) {
         }
         if (target == null || !target.path.startsWith(lib.path)) continue;
         final imported = target.path.substring(lib.path.length);
+        if (ui && imported == 'core/api/dio_client.dart') {
+          errors.add('$path must not import the HTTP client $imported');
+        }
         if ((path.startsWith('core/') || path.startsWith('data/')) &&
             imported.startsWith('features/')) {
           errors.add(
@@ -67,24 +73,15 @@ void main(List<String> args) {
         }
       }
     }
-    final ui = path.contains('/screens/') || path.contains('/widgets/');
-    if (ui) {
-      final count = RegExp(r'\bdioClientProvider\b').allMatches(source).length;
-      if (count > 0) shortcuts[path] = count;
-      if (count > (budget[path] ?? 0)) {
-        errors.add(
-          '$path has $count HTTP client references; permitted legacy budget: ${budget[path] ?? 0}',
-        );
-      }
+    if (ui && RegExp(r'\bdioClientProvider\b').hasMatch(source)) {
+      errors.add('$path must not use the HTTP client provider');
     }
   }
   if (args.contains('--report')) {
     stdout.writeln(
-      const JsonEncoder.withIndent('  ').convert({
-        'authored_dart_files': files.length,
-        'remaining_ui_http_references': shortcuts,
-        'violations': errors,
-      }),
+      const JsonEncoder.withIndent(
+        '  ',
+      ).convert({'authored_dart_files': files.length, 'violations': errors}),
     );
   }
   if (errors.isNotEmpty) {
@@ -93,7 +90,7 @@ void main(List<String> args) {
   } else {
     stdout.writeln(
       'Architecture checks passed: ${files.length} authored files; '
-      '${shortcuts.length} legacy UI files still await repository migration.',
+      'no UI file reaches the network directly.',
     );
   }
 }
