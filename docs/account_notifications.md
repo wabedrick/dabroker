@@ -52,6 +52,24 @@ Notifications shows **Activity** first, then lists that match what the account c
 
 Tapping an Activity entry marks it read and opens its target: a booking, conversation, property, lodging, auction, verification, billing, subscriptions, organizations or the relevant admin review queue. The server still checks access on every screen.
 
+## Deployment
+
+The app's Activity tab needs the updated backend: against an older server it shows "Could not load your activity", while the other tabs keep working. No database migration is required (the `notifications` table already exists), and the new notifications are written immediately, not queued. On the Droplet:
+
+```bash
+cd /var/www/dabroker/dabroker/backend/api
+git pull --ff-only origin main
+php artisan optimize:clear
+sudo systemctl reload php8.3-fpm
+```
+
+Then install the updated app (`mobile_app/broker_app/tool/install_device_release.ps1 -Device <device-id>`). No deployment was performed from the development session.
+
+## Checks
+
+- Backend: 10 new notification feature tests (inbox shape and read state, bookings, listing decisions, bids, auction closing, verification, deletions, organizations, reports, lodging submissions). The booking test fails against the previous code. The full backend suite shows no new failures: the remaining failures also occur on the previous code. They come from the local PHP lacking the GD extension (photo upload tests) and one browser sign-in session test.
+- App: 14 new tests (repository, controller, list parsing, badge, role tabs, opening a target) and the full suite (762 tests) pass.
+
 ## Not included
 
 - **Push notifications to the phone.** The app stores device tokens, but nothing on the server sends push messages, and Firebase is not configured for Android (`google-services.json` is absent). Delivering inbox entries as phone notifications needs a Firebase project and server credentials.
