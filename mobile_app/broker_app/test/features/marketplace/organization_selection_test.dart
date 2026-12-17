@@ -1,6 +1,7 @@
 import 'package:broker_app/features/marketplace/models/listing_organization.dart';
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +10,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _Client extends Mock implements DioClient {}
+
+class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
+  _Auth() : super(AuthState());
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   testWidgets('a listing can switch between an authorized organization and personal ownership', (tester) async {
@@ -26,7 +33,10 @@ void main() {
     }));
     ListingOrganization? selected;
     await tester.pumpWidget(ProviderScope(
-      overrides: [dioClientProvider.overrideWithValue(client)],
+      overrides: [
+        dioClientProvider.overrideWithValue(client),
+        authStateProvider.overrideWith((ref) => _Auth()),
+      ],
       child: MaterialApp(home: Scaffold(body: StatefulBuilder(
         builder: (context, setState) => ListingOwnerField(
           value: selected, onChanged: (value) => setState(() => selected = value),

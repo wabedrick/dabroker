@@ -1,10 +1,11 @@
 import 'package:broker_app/features/marketplace/models/listing_organization.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
-import 'package:broker_app/core/providers/app_providers.dart';
-import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/organization.dart';
+import '../providers/organization_controller.dart';
+import '../providers/organization_providers.dart';
 
 class ListingOwnerField extends StatelessWidget {
   const ListingOwnerField({
@@ -54,52 +55,13 @@ class OrganizationsScreen extends ConsumerStatefulWidget {
 }
 
 class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
-  int _page = 1;
-  late Future<Map<String, dynamic>> _result;
-  bool _saving = false;
+  final _route = Object();
+
+  OrganizationsKey get _key =>
+      (route: _route, organizationId: widget.organization?.id);
   bool get _members => widget.organization != null;
-  String get _path => _members
-      ? '/marketplace/organizations/${widget.organization!.id}/members'
-      : '/marketplace/organizations';
 
-  @override
-  void initState() {
-    super.initState();
-    _result = _load();
-  }
-
-  Future<Map<String, dynamic>> _load() async {
-    final response = await ref
-        .read(dioClientProvider)
-        .dio
-        .get<Map<String, dynamic>>(_path, queryParameters: {'page': _page});
-    return response.data!;
-  }
-
-  void _reload(int page) => setState(() {
-    _page = page;
-    _result = _load();
-  });
-
-  Future<void> _save(Future<void> Function() action) async {
-    if (_saving) return;
-    setState(() => _saving = true);
-    try {
-      await action();
-      if (mounted) _reload(1);
-    } catch (error) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showAppSnackBar(
-          AppSnackBar.error(
-            content: Text(ApiErrorHandler.getErrorMessage(error)),
-          ),
-        );
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  Future<void> _add() async {
+  Future<void> _add(OrganizationsController controller) async {
     String input = '';
     final value = await showDialog<String>(
       context: context,
@@ -127,31 +89,24 @@ class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
       ),
     );
     if (!mounted || value == null || value.isEmpty) return;
-    final id = int.tryParse(value);
-    if (_members && (id == null || id < 1)) {
+    final outcome = await controller.add(value);
+    if (outcome == AddOutcome.invalid && _members && mounted) {
       ScaffoldMessenger.of(context).showAppSnackBar(
         AppSnackBar.warning(
           content: const Text('Enter a valid employee account ID.'),
         ),
       );
-      return;
     }
-    await _save(() async {
-      await ref
-          .read(dioClientProvider)
-          .dio
-          .post(
-            _path,
-            data: _members ? {'user_id': id} : {'legal_name': value},
-          );
-    });
   }
 
-  Future<void> _revoke(Map item) async {
+  Future<void> _revoke(
+    OrganizationsController controller,
+    OrganizationMember member,
+  ) async {
     final remove = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text('Revoke access for ${item['name']}?'),
+        title: Text('Revoke access for ${member.name}?'),
         content: const Text(
           'This employee will lose access to the organization’s listings.',
         ),
@@ -168,9 +123,7 @@ class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
       ),
     );
     if (!mounted || remove != true) return;
-    await _save(() async {
-      await ref.read(dioClientProvider).dio.delete('$_path/${item['user_id']}');
-    });
+    await controller.revoke(member);
   }
 
   void _verify(String kind, String subject, [int? employeeId]) =>
@@ -184,30 +137,26 @@ class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
         ),
       );
 
-  Widget _row(Map item) {
-    if (_members) {
-      return ListTile(
-        title: Text(item['name'] as String),
-        subtitle: Text('Account ${item['user_id']}'),
-        onTap: () => _verify(
-          'authorization',
-          widget.organization!.id,
-          item['user_id'] as int,
-        ),
-        trailing: IconButton(
-          icon: const Icon(Icons.person_remove_outlined),
-          tooltip: 'Revoke access',
-          onPressed: _saving ? null : () => _revoke(item),
-        ),
-      );
-    }
-    final organization = (
-      id: item['id'] as String,
-      name: item['legal_name'] as String,
+  Widget _member(
+    OrganizationMember member,
+    OrganizationsController controller,
+    bool busy,
+  ) => ListTile(
+    title: Text(member.name),
+    subtitle: Text('Account ${member.userId}'),
+    onTap: () =>
+        _verify('authorization', widget.organization!.id, member.userId),
+    trailing: IconButton(
+      icon: const Icon(Icons.person_remove_outlined),
+      tooltip: 'Revoke access',
+      onPressed: busy ? null : () => _revoke(controller, member),
+    ),
+  );
+
+  Widget _organization(OrganizationSummary organization) {
+    final eligible = organization.selectable(
+      representativeOnly: widget.representativeOnly,
     );
-    final eligible =
-        item['can_list'] == true &&
-        (!widget.representativeOnly || item['is_representative'] == true);
     if (widget.selectOwner) {
       return ListTile(
         title: Text(organization.name),
@@ -215,7 +164,7 @@ class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
         subtitle: eligible
             ? null
             : const Text('Verification or employee authorization required'),
-        onTap: () => Navigator.pop(context, organization),
+        onTap: () => Navigator.pop(context, organization.asListingOwner),
       );
     }
     return ExpansionTile(
@@ -224,7 +173,7 @@ class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
         eligible ? 'Authorized to list' : 'Listing authorization pending',
       ),
       children: [
-        if (item['is_representative'] == true) ...[
+        if (organization.isRepresentative) ...[
           ListTile(
             title: const Text('Verify organization'),
             onTap: () => _verify('organization', organization.id),
@@ -233,7 +182,9 @@ class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
             title: const Text('Manage employees'),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => OrganizationsScreen(organization: organization),
+                builder: (_) => OrganizationsScreen(
+                  organization: organization.asListingOwner,
+                ),
               ),
             ),
           ),
@@ -245,64 +196,96 @@ class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(widget.organization?.name ?? 'Property-owning organizations'),
-    ),
-    body: FutureBuilder<Map<String, dynamic>>(
-      future: _result,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done)
-          return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError)
-          return Center(
-            child: AppNotice.error(
-              message: "Could not load records.",
-              actionLabel: 'Retry',
-              onAction: () => _reload(_page),
+  Widget _list({
+    required OrganizationsController controller,
+    required OrganizationsState state,
+    required List<Widget> rows,
+    required bool hasNext,
+  }) => ListView(
+    padding: const EdgeInsets.all(16),
+    children: [
+      if (!widget.selectOwner)
+        OutlinedButton(
+          onPressed: state.busy ? null : () => _add(controller),
+          child: Text(_members ? 'Add employee' : 'Register organization'),
+        ),
+      if (_members && rows.isNotEmpty)
+        const Text('Select an employee to submit authorization evidence.'),
+      if (rows.isEmpty)
+        Text(
+          _members
+              ? 'No active employees.'
+              : 'No organizations on this account.',
+        ),
+      ...rows,
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          if (state.page > 1)
+            TextButton(
+              onPressed: () => controller.load(page: state.page - 1),
+              child: const Text('Previous'),
             ),
-          );
-        final rows = snapshot.requireData['data'] as List;
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (!widget.selectOwner)
-              OutlinedButton(
-                onPressed: _saving ? null : _add,
-                child: Text(
-                  _members ? 'Add employee' : 'Register organization',
-                ),
-              ),
-            if (_members && rows.isNotEmpty)
-              const Text(
-                'Select an employee to submit authorization evidence.',
-              ),
-            if (rows.isEmpty)
-              Text(
-                _members
-                    ? 'No active employees.'
-                    : 'No organizations on this account.',
-              ),
-            for (final item in rows) _row(item as Map),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                if (_page > 1)
-                  TextButton(
-                    onPressed: () => _reload(_page - 1),
-                    child: const Text('Previous'),
-                  ),
-                if (snapshot.requireData['next_page_url'] != null)
-                  TextButton(
-                    onPressed: () => _reload(_page + 1),
-                    child: const Text('Next'),
-                  ),
-              ],
+          if (hasNext)
+            TextButton(
+              onPressed: () => controller.load(page: state.page + 1),
+              child: const Text('Next'),
             ),
-          ],
-        );
-      },
-    ),
+        ],
+      ),
+    ],
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = organizationsProvider(_key);
+    final state = ref.watch(provider);
+    final controller = ref.read(provider.notifier);
+    ref.listen(provider.select((value) => value.commandError), (_, message) {
+      if (message != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showAppSnackBar(AppSnackBar.error(content: Text(message)));
+      }
+    });
+    Widget failed() => Center(
+      child: AppNotice.error(
+        message: 'Could not load records.',
+        actionLabel: 'Retry',
+        onAction: controller.load,
+      ),
+    );
+    const loading = Center(child: CircularProgressIndicator());
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.organization?.name ?? 'Property-owning organizations',
+        ),
+      ),
+      body: _members
+          ? state.members.when(
+              loading: () => loading,
+              error: (_, _) => failed(),
+              data: (page) => _list(
+                controller: controller,
+                state: state,
+                hasNext: page.hasNext,
+                rows: [
+                  for (final member in page.items)
+                    _member(member, controller, state.busy),
+                ],
+              ),
+            )
+          : state.organizations.when(
+              loading: () => loading,
+              error: (_, _) => failed(),
+              data: (page) => _list(
+                controller: controller,
+                state: state,
+                hasNext: page.hasNext,
+                rows: [for (final item in page.items) _organization(item)],
+              ),
+            ),
+    );
+  }
 }
