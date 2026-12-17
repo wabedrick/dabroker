@@ -185,7 +185,14 @@ void main() {
         expect(find.text(_user.name), findsNothing);
         expect(tester.takeException(), isNull);
         await open(tester, const NotificationScreen(), brightness);
-        expect(find.text('Chats'), findsOneWidget);
+        expect(find.text('Activity'), findsOneWidget);
+        expect(find.text('My chats'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        // Six tabs scroll horizontally on narrow screens.
+        await tester.ensureVisible(find.text('My chats'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('My chats'));
+        await tester.pumpAndSettle();
         expect(find.textContaining('Chat: A property'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },

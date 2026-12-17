@@ -645,23 +645,12 @@ class _NotificationBadge extends StatelessWidget {
     final counters = state.counters;
     if (counters == null) return 'Notifications';
 
-    final inquiryUnread =
-        counters.unreadInquiries + counters.buyerUnreadInquiries;
-    final favoriteUnread = counters.unreadFavorites;
-    final pendingReservations = counters.pendingReservations;
-    final confirmedBookings = counters.confirmedBookings;
-
-    final totalUnread =
-        inquiryUnread +
-        favoriteUnread +
-        pendingReservations +
-        confirmedBookings;
+    final totalUnread = counters.badgeTotal;
 
     if (totalUnread <= 0) return 'Notifications';
 
     return 'Unread notifications: $totalUnread\n'
-        'Buyer inquiries: ${counters.buyerUnreadInquiries}\n'
-        'General inquiries: ${counters.unreadInquiries}\n'
+        'Unread activity: ${counters.unreadNotifications ?? counters.unreadInquiries + counters.buyerUnreadInquiries}\n'
         'Favorite updates: ${counters.unreadFavorites}\n'
         'Pending reservations: ${counters.pendingReservations}\n'
         'Confirmed bookings: ${counters.confirmedBookings}';
@@ -676,17 +665,7 @@ class _NotificationBadge extends StatelessWidget {
     final counters = state.counters;
     if (counters == null) return const SizedBox.shrink();
 
-    final inquiryUnread =
-        counters.unreadInquiries + counters.buyerUnreadInquiries;
-    final favoriteUnread = counters.unreadFavorites;
-    final pendingReservations = counters.pendingReservations;
-    final confirmedBookings = counters.confirmedBookings;
-
-    final totalUnread =
-        inquiryUnread +
-        favoriteUnread +
-        pendingReservations +
-        confirmedBookings;
+    final totalUnread = counters.badgeTotal;
 
     if (totalUnread <= 0) {
       return const SizedBox.shrink();

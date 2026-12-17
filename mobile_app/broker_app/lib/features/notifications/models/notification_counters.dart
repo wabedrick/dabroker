@@ -6,6 +6,18 @@ class NotificationCounters {
   final int pendingReservations;
   final int confirmedBookings;
 
+  /// Unread entries in the notification inbox; null from servers that
+  /// predate the inbox.
+  final int? unreadNotifications;
+
+  /// The badge total. New enquiries and replies already create inbox
+  /// entries, so unread chats are counted only when the inbox is unavailable.
+  int get badgeTotal =>
+      (unreadNotifications ?? unreadInquiries + buyerUnreadInquiries) +
+      unreadFavorites +
+      pendingReservations +
+      confirmedBookings;
+
   const NotificationCounters({
     required this.unreadInquiries,
     required this.buyerUnreadInquiries,
@@ -13,6 +25,7 @@ class NotificationCounters {
     required this.savedFavorites,
     required this.pendingReservations,
     required this.confirmedBookings,
+    this.unreadNotifications,
   });
 
   factory NotificationCounters.fromJson(Map<String, dynamic> json) {
@@ -23,6 +36,7 @@ class NotificationCounters {
       savedFavorites: json['saved_favorites'] as int? ?? 0,
       pendingReservations: json['pending_reservations'] as int? ?? 0,
       confirmedBookings: json['confirmed_bookings'] as int? ?? 0,
+      unreadNotifications: json['unread_notifications'] as int?,
     );
   }
 }

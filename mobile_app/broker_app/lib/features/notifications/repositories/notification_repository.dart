@@ -40,12 +40,11 @@ class NotificationRepository {
   ) async {
     try {
       final String endpoint = switch (category) {
-        // For inquiries: /inquiries returns buyer's sent inquiries (chats)
-        // /owner/inquiries returns owner's received inquiries
         NotificationCategory.inquiries => ApiEndpoints.inquiries,
-        // Favorites: /favorites/properties returns buyer's saved properties
-        // /owner/interested-buyers returns interested buyers for owner
+        NotificationCategory.receivedInquiries => ApiEndpoints.ownerInquiries,
         NotificationCategory.favorites => ApiEndpoints.favoriteProperties,
+        NotificationCategory.interestedBuyers =>
+          ApiEndpoints.ownerInterestedBuyers,
         NotificationCategory.bookings => ApiEndpoints.bookings,
         NotificationCategory.reservations => ApiEndpoints.hostBookings,
       };

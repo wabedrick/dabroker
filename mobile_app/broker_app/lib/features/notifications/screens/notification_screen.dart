@@ -10,6 +10,8 @@ import 'package:broker_app/features/inquiries/screens/chat_screen.dart';
 import 'package:broker_app/features/notifications/models/notification_item.dart';
 import 'package:broker_app/features/notifications/providers/notification_counters_provider.dart';
 import 'package:broker_app/features/notifications/providers/notification_list_provider.dart';
+import 'package:broker_app/features/notifications/providers/activity_providers.dart';
+import 'package:broker_app/features/notifications/screens/activity_list_view.dart';
 import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,43 +27,35 @@ class NotificationScreen extends ConsumerStatefulWidget {
 class _NotificationScreenState extends ConsumerState<NotificationScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
-  late final List<NotificationCategory> _categories;
+
+  /// `null` is the Activity tab; the rest are lists for this account.
+  late final List<NotificationCategory?> _tabs;
 
   @override
   void initState() {
     super.initState();
-    final user = ref.read(authStateProvider).user;
-    final isHost = user?.roles.contains('host') ?? false;
-    final isSeller = user?.roles.contains('seller') ?? false;
-    final isOwner =
-        isHost ||
-        isSeller ||
-        user?.roles.any(const {'owner', 'admin', 'super_admin'}.contains) ==
-            true;
+    final roles = ref.read(authStateProvider).user?.roles ?? const <String>[];
+    final propertyOwner = roles.any(const {'owner', 'seller'}.contains);
+    final host = roles.contains('host');
+    // Everyone can enquire and book; owners and hosts also receive enquiries,
+    // saves and reservations for their listings.
+    _tabs = [
+      null,
+      if (propertyOwner || host) NotificationCategory.receivedInquiries,
+      if (host) NotificationCategory.reservations,
+      NotificationCategory.inquiries,
+      NotificationCategory.bookings,
+      if (propertyOwner)
+        NotificationCategory.interestedBuyers
+      else
+        NotificationCategory.favorites,
+    ];
 
-    // For buyers (non-owners), show: Chats, Bookings, Favourites
-    // For owners/hosts, show: Inquiries (received), Interested Buyers, Reservations
-    _categories = isOwner
-        ? [
-            NotificationCategory.inquiries,
-            NotificationCategory.favorites,
-            NotificationCategory.reservations,
-          ]
-        : [
-            NotificationCategory.inquiries,
-            NotificationCategory.bookings,
-            NotificationCategory.favorites,
-          ];
-
-    _tabController = TabController(length: _categories.length, vsync: this);
+    _tabController = TabController(length: _tabs.length, vsync: this);
     _tabController.addListener(_handleTabChange);
-    Future.microtask(() async {
-      if (_categories.isNotEmpty) {
-        final notifier = ref.read(notificationListProvider.notifier);
-        await notifier.load(_categories.first);
-      }
-      await ref.read(notificationCountersProvider.notifier).refresh();
-    });
+    Future.microtask(
+      () => ref.read(notificationCountersProvider.notifier).refresh(),
+    );
   }
 
   @override
@@ -73,50 +67,74 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen>
 
   @override
   Widget build(BuildContext context) {
+    final onActivity = _tabs[_tabController.index] == null;
+    final hasUnread = ref.watch(
+      activityProvider.select((state) => state.hasUnread),
+    );
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
-          tabs: _categories
-              .map((category) => Tab(text: category.label))
-              .toList(growable: false),
+          tabAlignment: TabAlignment.start,
+          tabs: [for (final tab in _tabs) Tab(text: tab?.label ?? 'Activity')],
         ),
         actions: [
+          if (onActivity && hasUnread)
+            IconButton(
+              tooltip: 'Mark all as read',
+              icon: const Icon(Icons.done_all),
+              onPressed: () async {
+                final done = await ref
+                    .read(activityProvider.notifier)
+                    .markAllRead();
+                if (!done && context.mounted) {
+                  ScaffoldMessenger.of(context).showAppSnackBar(
+                    AppSnackBar.error(
+                      content: const Text(
+                        'Could not mark notifications as read. Please try again.',
+                      ),
+                    ),
+                  );
+                }
+              },
+            ),
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
-            onPressed: () => _refreshCurrentTab(force: true),
+            onPressed: _refreshCurrentTab,
           ),
         ],
       ),
-      body: Column(
+      body: TabBarView(
+        controller: _tabController,
         children: [
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: _categories
-                  .map((category) => _NotificationListView(category: category))
-                  .toList(growable: false),
-            ),
-          ),
+          for (final tab in _tabs)
+            tab == null
+                ? const ActivityListView()
+                : _NotificationListView(category: tab),
         ],
       ),
     );
   }
 
-  Future<void> _refreshCurrentTab({bool force = false}) async {
-    final category = _categories[_tabController.index];
+  Future<void> _refreshCurrentTab() async {
+    final tab = _tabs[_tabController.index];
     await Future.wait([
-      ref.read(notificationListProvider.notifier).load(category, force: force),
+      if (tab == null)
+        ref.read(activityProvider.notifier).load()
+      else
+        ref.read(notificationListProvider.notifier).load(tab, force: true),
       ref.read(notificationCountersProvider.notifier).refresh(),
     ]);
   }
 
   void _handleTabChange() {
     if (_tabController.indexIsChanging) return;
-    final category = _categories[_tabController.index];
-    ref.read(notificationListProvider.notifier).load(category);
+    setState(() {});
+    final tab = _tabs[_tabController.index];
+    if (tab != null) ref.read(notificationListProvider.notifier).load(tab);
   }
 }
 
@@ -222,7 +240,8 @@ class _NotificationTile extends ConsumerWidget {
     final formatter = DateFormat('MMM d, h:mm a');
     final colorScheme = Theme.of(context).colorScheme;
     final accent = switch (item.category) {
-      NotificationCategory.favorites => colorScheme.error,
+      NotificationCategory.favorites ||
+      NotificationCategory.interestedBuyers => colorScheme.error,
       NotificationCategory.bookings ||
       NotificationCategory.reservations => colorScheme.tertiary,
       _ => colorScheme.primary,
@@ -267,7 +286,8 @@ class _NotificationTile extends ConsumerWidget {
                 ),
               );
             }
-          } else if (item.category == NotificationCategory.inquiries &&
+          } else if ((item.category == NotificationCategory.inquiries ||
+                  item.category == NotificationCategory.receivedInquiries) &&
               item.metadata != null) {
             try {
               final inquiryId = item.metadata!['inquiry_id'] as String?;
@@ -287,7 +307,8 @@ class _NotificationTile extends ConsumerWidget {
                 ),
               );
             }
-          } else if (item.category == NotificationCategory.favorites &&
+          } else if ((item.category == NotificationCategory.favorites ||
+                  item.category == NotificationCategory.interestedBuyers) &&
               item.relatedPropertyId != null) {
             try {
               // Try to deserialize the property from metadata to avoid re-fetching
@@ -337,7 +358,9 @@ class _NotificationTile extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(switch (item.category) {
-                      NotificationCategory.favorites => Icons.favorite_outline,
+                      NotificationCategory.favorites ||
+                      NotificationCategory.interestedBuyers =>
+                        Icons.favorite_outline,
                       NotificationCategory.bookings => Icons.calendar_today,
                       NotificationCategory.reservations =>
                         Icons.bedroom_parent_outlined,
@@ -470,8 +493,10 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MarketplaceStatusView(
     icon: switch (category) {
-      NotificationCategory.inquiries => Icons.chat_outlined,
-      NotificationCategory.favorites => Icons.favorite_border,
+      NotificationCategory.inquiries ||
+      NotificationCategory.receivedInquiries => Icons.chat_outlined,
+      NotificationCategory.favorites ||
+      NotificationCategory.interestedBuyers => Icons.favorite_border,
       _ => Icons.calendar_month_outlined,
     },
     title: 'No ${category.label.toLowerCase()} updates yet',

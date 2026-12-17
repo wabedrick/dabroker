@@ -1,12 +1,30 @@
-enum NotificationCategory { inquiries, favorites, bookings, reservations }
+enum NotificationCategory {
+  /// Conversations the account started about other people's listings.
+  inquiries,
+
+  /// Enquiries other people sent about the account's listings.
+  receivedInquiries,
+
+  /// The account's own saved properties.
+  favorites,
+
+  /// People who saved the account's listings.
+  interestedBuyers,
+  bookings,
+  reservations,
+}
 
 extension NotificationCategoryPath on NotificationCategory {
   String get pathSegment {
     switch (this) {
       case NotificationCategory.inquiries:
         return 'inquiries';
+      case NotificationCategory.receivedInquiries:
+        return 'received-inquiries';
       case NotificationCategory.favorites:
         return 'favorites';
+      case NotificationCategory.interestedBuyers:
+        return 'interested-buyers';
       case NotificationCategory.bookings:
         return 'bookings';
       case NotificationCategory.reservations:
@@ -17,9 +35,13 @@ extension NotificationCategoryPath on NotificationCategory {
   String get label {
     switch (this) {
       case NotificationCategory.inquiries:
-        return 'Chats';
+        return 'My chats';
+      case NotificationCategory.receivedInquiries:
+        return 'Enquiries';
       case NotificationCategory.favorites:
         return 'Favourites';
+      case NotificationCategory.interestedBuyers:
+        return 'Interested buyers';
       case NotificationCategory.bookings:
         return 'Bookings';
       case NotificationCategory.reservations:
@@ -53,16 +75,22 @@ class NotificationItem {
     Map<String, dynamic> json,
     NotificationCategory category,
   ) {
-    if (category == NotificationCategory.inquiries) {
+    if (category == NotificationCategory.inquiries ||
+        category == NotificationCategory.receivedInquiries) {
       final property = json['property'] as Map<String, dynamic>? ?? {};
+      final sender = json['sender'] as Map<String, dynamic>? ?? {};
+      final received = category == NotificationCategory.receivedInquiries;
       return NotificationItem(
         id: json['public_id'] as String? ?? json['id'].toString(),
-        title: 'Chat: ${property['title'] ?? 'Unknown Property'}',
+        title: received
+            ? 'Enquiry from ${sender['name'] ?? 'a buyer'}: ${property['title'] ?? 'your listing'}'
+            : 'Chat: ${property['title'] ?? 'Unknown Property'}',
         body: json['message'] as String? ?? 'No message',
         createdAt:
             DateTime.tryParse(json['created_at'] as String? ?? '') ??
             DateTime.now(),
-        isRead: json['buyer_read_at'] != null,
+        // Each side of a conversation has its own read marker.
+        isRead: json[received ? 'read_at' : 'buyer_read_at'] != null,
         category: category,
         relatedPropertyId:
             property['public_id']?.toString() ?? property['id']?.toString(),
@@ -71,8 +99,24 @@ class NotificationItem {
           'inquiry_id': json['public_id'] as String? ?? json['id'].toString(),
         },
       );
+    } else if (category == NotificationCategory.interestedBuyers) {
+      final property = json['property'] as Map<String, dynamic>? ?? {};
+      final buyer = json['buyer'] as Map<String, dynamic>? ?? {};
+      return NotificationItem(
+        id: json['id']?.toString() ?? '',
+        title: 'New interested buyer',
+        body:
+            '${buyer['name'] ?? 'Someone'} saved ${property['title'] ?? 'your property'}',
+        createdAt:
+            DateTime.tryParse(json['favorited_at'] as String? ?? '') ??
+            DateTime.now(),
+        isRead: json['owner_read_at'] != null,
+        category: category,
+        relatedPropertyId: property['id']?.toString(),
+        metadata: const {},
+      );
     } else if (category == NotificationCategory.favorites) {
-      // Check if this is a property (buyer's favorites) or interested buyer (owner's view)
+      // Older responses mixed interested buyers into this list.
       final isProperty = json['owner'] != null || json['price'] != null;
 
       if (isProperty) {

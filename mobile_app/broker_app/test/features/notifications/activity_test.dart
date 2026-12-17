@@ -1,0 +1,391 @@
+import 'dart:async';
+
+import 'package:broker_app/core/api/dio_client.dart';
+import 'package:broker_app/core/providers/app_providers.dart';
+import 'package:broker_app/data/models/user.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
+import 'package:broker_app/features/inquiries/screens/chat_screen.dart';
+import 'package:broker_app/features/notifications/models/account_activity.dart';
+import 'package:broker_app/features/notifications/models/notification_counters.dart';
+import 'package:broker_app/features/notifications/models/notification_item.dart';
+import 'package:broker_app/features/notifications/providers/activity_controller.dart';
+import 'package:broker_app/features/notifications/repositories/activity_repository.dart';
+import 'package:broker_app/features/notifications/repositories/dio_activity_repository.dart';
+import 'package:broker_app/features/notifications/screens/notification_screen.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _Client extends Mock implements DioClient {}
+
+class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
+  _Auth(List<String> roles)
+    : super(
+        AuthState(
+          isAuthenticated: true,
+          user: User(
+            id: 1,
+            name: 'Account',
+            preferredRole: roles.first,
+            roles: roles,
+            status: 'active',
+            createdAt: DateTime.utc(2026),
+            updatedAt: DateTime.utc(2026),
+          ),
+        ),
+      );
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Map<String, dynamic> entry(
+  String id, {
+  String type = 'auction.outbid',
+  Object? target = const {'kind': 'auction', 'id': 'auction-1'},
+  String? readAt,
+}) => {
+  'id': id,
+  'type': type,
+  'title': 'Title $id',
+  'body': 'Body $id',
+  'target': target,
+  'read_at': readAt,
+  'created_at': '2026-12-16T09:00:00Z',
+};
+
+AccountActivity activity(String id, {bool read = false}) => AccountActivity(
+  id: id,
+  type: 'booking.confirmed',
+  title: id,
+  body: '',
+  createdAt: DateTime.utc(2026),
+  readAt: read ? DateTime.utc(2026) : null,
+);
+
+class _FakeRepository implements ActivityRepository {
+  final pages = <int, Completer<AccountActivityPage>>{};
+  final reads = <String>[];
+  Object? readError;
+  bool allRead = false;
+  @override
+  Future<AccountActivityPage> fetch({int page = 1}) =>
+      (pages[page] = Completer()).future;
+  @override
+  Future<void> markRead(String id) async {
+    reads.add(id);
+    if (readError != null) throw readError!;
+  }
+
+  @override
+  Future<void> markAllRead() async {
+    if (readError != null) throw readError!;
+    allRead = true;
+  }
+}
+
+void main() {
+  group('repository', () {
+    late Dio dio;
+    late Object? Function(RequestOptions) reply;
+    late List<RequestOptions> requests;
+    setUp(() {
+      dio = Dio();
+      requests = [];
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (request, handler) {
+            requests.add(request);
+            handler.resolve(
+              Response(requestOptions: request, data: reply(request)),
+            );
+          },
+        ),
+      );
+    });
+
+    test('reads entries, targets, read state and paging', () async {
+      reply = (_) => {
+        'data': [
+          entry('a'),
+          entry('b', target: null, readAt: '2026-12-16T10:00:00Z'),
+          entry('c', target: {'kind': '', 'id': 'x'}),
+        ],
+        'meta': {'current_page': 2, 'last_page': 3, 'total': 43},
+      };
+      final page = await DioActivityRepository(dio).fetch(page: 2);
+      expect(requests.single.path, '/notifications');
+      expect(requests.single.queryParameters, {'page': 2});
+      expect((page.page, page.lastPage), (2, 3));
+      expect(page.items.first.target, (kind: 'auction', id: 'auction-1'));
+      expect(page.items.first.family, 'auction');
+      expect(page.items[1].isRead, isTrue);
+      expect(page.items[1].target, isNull);
+      expect(page.items[2].target, isNull, reason: 'incomplete targets');
+    });
+
+    test('malformed pages fail with a readable message', () async {
+      for (final body in <Object?>[
+        ['not a map'],
+        {'data': 'x'},
+        {
+          'data': [
+            {...entry('a'), 'created_at': 'yesterday'},
+          ],
+        },
+        {
+          'data': [
+            {...entry('a'), 'target': 'auction-1'},
+          ],
+        },
+      ]) {
+        reply = (_) => body;
+        await expectLater(
+          DioActivityRepository(dio).fetch(),
+          throwsA(
+            isA<ActivityFailure>().having(
+              (f) => f.message,
+              'message',
+              contains('Could not read your notifications'),
+            ),
+          ),
+        );
+      }
+    });
+
+    test('read commands use the inbox endpoints', () async {
+      reply = (_) => {'data': {}};
+      await DioActivityRepository(dio).markRead('a/b');
+      await DioActivityRepository(dio).markAllRead();
+      expect(requests.map((r) => '${r.method} ${r.path}'), [
+        'POST /notifications/a%2Fb/read',
+        'POST /notifications/read-all',
+      ]);
+    });
+  });
+
+  group('controller', () {
+    late _FakeRepository repository;
+    late int readChanges;
+    late ActivityController controller;
+    setUp(() {
+      repository = _FakeRepository();
+      readChanges = 0;
+      controller = ActivityController(
+        repository,
+        onReadChanged: () => readChanges++,
+        now: () => DateTime.utc(2026, 12, 17),
+      );
+    });
+
+    Future<void> loaded(List<AccountActivity> items, {int lastPage = 1}) async {
+      unawaited(controller.load());
+      repository.pages[1]!.complete(
+        AccountActivityPage(items: items, page: 1, lastPage: lastPage),
+      );
+      await pumpEventQueue();
+    }
+
+    test('later pages append without duplicates', () async {
+      await loaded([activity('a'), activity('b')], lastPage: 2);
+      expect(controller.state.hasMore, isTrue);
+      unawaited(controller.loadMore());
+      unawaited(controller.loadMore());
+      repository.pages[2]!.complete(
+        AccountActivityPage(
+          items: [activity('b'), activity('c')],
+          page: 2,
+          lastPage: 2,
+        ),
+      );
+      await pumpEventQueue();
+      expect(controller.state.items.map((i) => i.id), ['a', 'b', 'c']);
+      expect(controller.state.hasMore, isFalse);
+    });
+
+    test('a failed later page keeps loaded entries for a retry', () async {
+      await loaded([activity('a')], lastPage: 2);
+      unawaited(controller.loadMore());
+      repository.pages[2]!.completeError(const ActivityFailure('Offline'));
+      await pumpEventQueue();
+      expect(controller.state.items, hasLength(1));
+      expect(controller.state.moreError, 'Offline');
+    });
+
+    test(
+      'reading shows at once, refreshes counters and undoes on failure',
+      () async {
+        await loaded([activity('a'), activity('b')]);
+        await controller.markRead('a');
+        expect(controller.state.items.first.isRead, isTrue);
+        expect(readChanges, 1);
+        await controller.markRead('a');
+        expect(repository.reads, ['a'], reason: 'already read');
+        repository.readError = const ActivityFailure('Offline');
+        await controller.markRead('b');
+        expect(controller.state.items.last.isRead, isFalse);
+        expect(readChanges, 1);
+      },
+    );
+
+    test('mark all read updates every entry or restores them', () async {
+      await loaded([activity('a'), activity('b', read: true)]);
+      repository.readError = const ActivityFailure('Offline');
+      expect(await controller.markAllRead(), isFalse);
+      expect(controller.state.hasUnread, isTrue);
+      repository.readError = null;
+      expect(await controller.markAllRead(), isTrue);
+      expect(controller.state.hasUnread, isFalse);
+      expect(repository.allRead, isTrue);
+      expect(await controller.markAllRead(), isFalse, reason: 'nothing unread');
+    });
+
+    test('a disposed controller ignores late pages', () async {
+      unawaited(controller.load());
+      controller.dispose();
+      repository.pages[1]!.complete(
+        AccountActivityPage(items: [activity('a')], page: 1, lastPage: 1),
+      );
+      await pumpEventQueue();
+    });
+  });
+
+  group('lists', () {
+    test('received enquiries use the owner read marker', () {
+      final json = {
+        'public_id': 'chat-1',
+        'message': 'Is it available?',
+        'read_at': null,
+        'buyer_read_at': '2026-12-16T09:00:00Z',
+        'sender': {'name': 'Amina'},
+        'property': {'title': 'Garden home'},
+      };
+      final received = NotificationItem.fromJson(
+        json,
+        NotificationCategory.receivedInquiries,
+      );
+      final sent = NotificationItem.fromJson(
+        json,
+        NotificationCategory.inquiries,
+      );
+      expect(received.isRead, isFalse);
+      expect(received.title, 'Enquiry from Amina: Garden home');
+      expect(sent.isRead, isTrue);
+    });
+
+    test('interested buyers read the API fields', () {
+      final item = NotificationItem.fromJson({
+        'id': 'fav-1',
+        'favorited_at': '2026-12-15T09:00:00Z',
+        'owner_read_at': null,
+        'property': {'id': 'property-1', 'title': 'Garden home'},
+        'buyer': {'id': 9, 'name': 'Amina'},
+      }, NotificationCategory.interestedBuyers);
+      expect(item.body, 'Amina saved Garden home');
+      expect(item.relatedPropertyId, 'property-1');
+      expect(item.createdAt, DateTime.utc(2026, 12, 15, 9));
+      expect(item.isRead, isFalse);
+    });
+
+    test('the badge counts inbox entries instead of chats once available', () {
+      NotificationCounters counters({int? inbox}) => NotificationCounters(
+        unreadInquiries: 2,
+        buyerUnreadInquiries: 1,
+        unreadFavorites: 1,
+        savedFavorites: 9,
+        pendingReservations: 1,
+        confirmedBookings: 0,
+        unreadNotifications: inbox,
+      );
+      expect(counters(inbox: 4).badgeTotal, 6);
+      expect(counters().badgeTotal, 5, reason: 'older servers');
+    });
+  });
+
+  group('screen', () {
+    late List<String> paths;
+    Future<void> open(WidgetTester tester, List<String> roles) async {
+      paths = [];
+      final client = _Client();
+      final dio = Dio();
+      when(() => client.dio).thenReturn(dio);
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (request, handler) {
+            paths.add(request.path);
+            final data = switch (request.path) {
+              '/notifications' => {
+                'data': [
+                  entry(
+                    'n1',
+                    type: 'inquiry.reply',
+                    target: {'kind': 'inquiry', 'id': 'chat-1'},
+                  ),
+                ],
+                'meta': {'current_page': 1, 'last_page': 1},
+              },
+              '/notifications/counters' => {
+                'data': {'unread_notifications': 1},
+              },
+              _ => {'data': []},
+            };
+            handler.resolve(Response(requestOptions: request, data: data));
+          },
+        ),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            dioClientProvider.overrideWithValue(client),
+            authStateProvider.overrideWith((ref) => _Auth(roles)),
+          ],
+          child: const MaterialApp(home: NotificationScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    List<String> tabs(WidgetTester tester) => tester
+        .widgetList<Tab>(find.byType(Tab))
+        .map((tab) => tab.text!)
+        .toList();
+
+    testWidgets('buyers see activity, chats, bookings and favourites', (
+      tester,
+    ) async {
+      await open(tester, ['buyer']);
+      expect(tabs(tester), ['Activity', 'My chats', 'Bookings', 'Favourites']);
+      expect(find.text('Title n1'), findsOneWidget);
+    });
+
+    testWidgets('owners who host also get enquiries, reservations and buyers', (
+      tester,
+    ) async {
+      await open(tester, ['seller', 'host']);
+      expect(tabs(tester), [
+        'Activity',
+        'Enquiries',
+        'Reservations',
+        'My chats',
+        'Bookings',
+        'Interested buyers',
+      ]);
+      await tester.tap(find.text('Enquiries'));
+      await tester.pumpAndSettle();
+      expect(paths, contains('/owner/inquiries'));
+    });
+
+    testWidgets('tapping an entry marks it read and opens its target', (
+      tester,
+    ) async {
+      await open(tester, ['buyer']);
+      expect(find.byTooltip('Mark all as read'), findsOneWidget);
+      await tester.tap(find.text('Title n1'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(paths, contains('/notifications/n1/read'));
+      expect(find.byType(ChatScreen), findsOneWidget);
+    });
+  });
+}
