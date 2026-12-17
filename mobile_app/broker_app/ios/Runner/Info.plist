@@ -49,6 +49,8 @@
 	<string>We need FaceID to securely lock your app.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>DaBroker uses your location while you use the app to find nearby properties and lodgings.</string>
+	<key>FlutterDeepLinkingEnabled</key>
+	<true/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

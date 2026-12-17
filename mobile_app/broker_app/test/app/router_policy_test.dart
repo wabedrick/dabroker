@@ -74,4 +74,12 @@ void main() {
       expect(go(path), isNull, reason: path);
     }
   });
+
+  test('links keep only their in-app path and query', () {
+    expect(
+      go('brokerapp://open/properties/7?tab=photos', restored: false),
+      '/splash?from=%2Fproperties%2F7%3Ftab%3Dphotos',
+    );
+    expect(go('brokerapp://open/bookings/7'), '/login?from=%2Fbookings%2F7');
+  });
 }

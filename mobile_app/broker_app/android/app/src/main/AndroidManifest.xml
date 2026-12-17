@@ -29,6 +29,10 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Deliver brokerapp:// links to the Flutter router. -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="true" />
             <!-- Deep linking setup -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

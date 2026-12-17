@@ -23,18 +23,24 @@ String? redirectFor({
   bool sessionRestored = true,
 }) {
   final path = location.path;
+  // Links arrive with their scheme and host (brokerapp://open/...); only the
+  // in-app part is carried forward.
+  final inApp = Uri(
+    path: path,
+    query: location.hasQuery ? location.query : null,
+  ).toString();
   if (!sessionRestored) {
     if (path == AppRoutes.splash) return null;
     return Uri(
       path: AppRoutes.splash,
-      queryParameters: {'from': location.toString()},
+      queryParameters: {'from': inApp},
     ).toString();
   }
   if (signedOutSinceLastCheck && !signedIn) {
     return path == AppRoutes.welcome ? null : AppRoutes.welcome;
   }
   if (!signedIn && AppRoutes.isAccountOnly(path)) {
-    return AppRoutes.loginFrom(location.toString());
+    return AppRoutes.loginFrom(inApp);
   }
   if (signedIn && AppRoutes.signedOutOnly.contains(path)) {
     final from = location.queryParameters['from'];
