@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:broker_app/core/diagnostics/startup_metrics.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
-import 'package:broker_app/features/auth/screens/welcome_screen.dart';
-import 'package:broker_app/features/home/screens/main_screen.dart';
+import 'package:broker_app/app/routes.dart';
+import 'package:go_router/go_router.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key, this.onReady});
@@ -35,16 +35,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       if (!mounted) return;
       final signedIn = ref.read(authStateProvider).isAuthenticated;
       StartupMetrics.mark('session_ready');
-      final route = PageRouteBuilder<void>(
-        pageBuilder: (_, __, ___) =>
-            signedIn ? const MainScreen() : const WelcomeScreen(),
-        transitionDuration: Duration.zero,
-        reverseTransitionDuration: Duration.zero,
-      );
-      Navigator.of(context).pushReplacement(route);
-      StartupMetrics.trackRoute(route);
-      final onReady = widget.onReady;
-      WidgetsBinding.instance.addPostFrameCallback((_) => onReady?.call());
+      // Destination pages have no transition, so the next frame shows them.
+      context.go(signedIn ? AppRoutes.home : AppRoutes.welcome);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        StartupMetrics.mark('ready_frame');
+        widget.onReady?.call();
+      });
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }

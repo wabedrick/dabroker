@@ -1,4 +1,5 @@
 import 'package:broker_app/core/validation/field_scope.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,7 +7,6 @@ import '../providers/auth_provider.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/core/widgets/country_code_picker.dart';
 import 'email_verification_screen.dart';
-import 'login_screen.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -146,10 +146,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           content: const Text("Account created. You can now sign in."),
         ),
       );
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (route) => false,
-      );
+      replaceStackWith(context, AppRoutes.login);
       return;
     }
     Navigator.push(

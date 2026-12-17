@@ -10,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/routed_app.dart';
+
 class Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
   Auth() : super(AuthState());
   @override
@@ -67,11 +69,14 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          startRouterAt(
+            const WelcomeScreen(),
+            observers: [if (observer != null) observer],
+          ),
           authStateProvider.overrideWith((ref) => Auth()),
           dioClientProvider.overrideWithValue(client),
         ],
-        child: MaterialApp(
-          navigatorObservers: [if (observer != null) observer],
+        child: RoutedTestApp(
           theme: ThemeData(brightness: brightness),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
@@ -80,7 +85,6 @@ void main() {
             ),
             child: child!,
           ),
-          home: const WelcomeScreen(),
         ),
       ),
     );

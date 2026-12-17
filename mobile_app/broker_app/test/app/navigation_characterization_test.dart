@@ -202,4 +202,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(requests.where((p) => p == '/lodgings').length, lodgingLoads);
   });
+
+  // New in the router migration (previously the user stayed on the page).
+  testWidgets('an expired session returns to Welcome with nothing behind', (
+    tester,
+  ) async {
+    await start(tester, signedIn: true);
+    await tester.tap(find.text('Lodgings'));
+    await tester.pumpAndSettle();
+    auth.handleSessionExpired();
+    await tester.pumpAndSettle();
+    expect(find.byType(WelcomeScreen), findsOneWidget);
+    expect(find.byType(MainScreen), findsNothing);
+    expect(canGoBack(tester, WelcomeScreen), isFalse);
+  });
+
+  testWidgets('guests who never signed in are not sent to Welcome', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(find.text('Browse as Guest'));
+    await tester.pumpAndSettle();
+    auth.handleSessionExpired();
+    await tester.pumpAndSettle();
+    expect(find.byType(MainScreen), findsOneWidget);
+  });
 }

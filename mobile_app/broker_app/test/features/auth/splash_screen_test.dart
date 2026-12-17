@@ -10,6 +10,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:broker_app/app/router.dart';
+
+import '../../support/routed_app.dart';
 
 class _Session extends StateNotifier<AuthState> implements AuthStateNotifier {
   _Session(this.sessionReady, {bool signedIn = false})
@@ -65,8 +68,9 @@ void main() {
         overrides: [
           authStateProvider.overrideWith((_) => session()),
           dioClientProvider.overrideWithValue(client),
+          optionalServicesProvider.overrideWithValue(onReady),
         ],
-        child: MaterialApp(
+        child: RoutedTestApp(
           theme: ThemeData(brightness: brightness),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
@@ -75,7 +79,6 @@ void main() {
             ),
             child: child!,
           ),
-          home: SplashScreen(onReady: onReady),
         ),
       ),
     );

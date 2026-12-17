@@ -6,12 +6,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _Repository extends Mock implements AuthRepository {}
+
 class _Storage extends Mock implements StorageService {}
 
 void main() {
   final profile = User(
-    id: 4, name: 'Pat', preferredRole: 'seller', status: 'active',
-    createdAt: DateTime.utc(2026), updatedAt: DateTime.utc(2026),
+    id: 4,
+    name: 'Pat',
+    preferredRole: 'seller',
+    status: 'active',
+    createdAt: DateTime.utc(2026),
+    updatedAt: DateTime.utc(2026),
   ).toJson();
   late _Storage storage;
   late _Repository repository;
@@ -29,12 +34,15 @@ void main() {
     return auth;
   }
 
-  test('a cached registration profile does not restore a signed-in session', () async {
-    final auth = await restore(null);
-    expect(auth.state.isAuthenticated, isFalse);
-    expect(auth.state.user, isNull);
-    verifyNever(storage.getUser);
-  });
+  test(
+    'a cached registration profile does not restore a signed-in session',
+    () async {
+      final auth = await restore(null);
+      expect(auth.state.isAuthenticated, isFalse);
+      expect(auth.state.user, isNull);
+      verifyNever(storage.getUser);
+    },
+  );
 
   test('restores the owner profile when a token is present', () async {
     final auth = await restore('test-session');
@@ -44,9 +52,21 @@ void main() {
 
   test('verifying a registration code still requires sign-in', () async {
     final auth = await restore(null);
-    when(() => repository.verifyOtp(identifier: 'test@example.org', otp: '123456', purpose: 'registration'))
-        .thenAnswer((_) async {});
-    expect(await auth.verifyOtp(identifier: 'test@example.org', otp: '123456', purpose: 'registration'), isTrue);
+    when(
+      () => repository.verifyOtp(
+        identifier: 'test@example.org',
+        otp: '123456',
+        purpose: 'registration',
+      ),
+    ).thenAnswer((_) async {});
+    expect(
+      await auth.verifyOtp(
+        identifier: 'test@example.org',
+        otp: '123456',
+        purpose: 'registration',
+      ),
+      isTrue,
+    );
     expect(auth.state.isAuthenticated, isFalse);
     expect(auth.state.isLoading, isFalse);
   });

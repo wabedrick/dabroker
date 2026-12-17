@@ -1,4 +1,5 @@
 import 'package:broker_app/core/widgets/app_feedback.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
 import 'package:flutter/material.dart';
@@ -6,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
-import 'login_screen.dart';
 import 'reset_password_screen.dart';
 
 class EmailVerificationScreen extends ConsumerStatefulWidget {
@@ -83,10 +83,7 @@ class _EmailVerificationScreenState
     if (!mounted) return;
 
     if (success) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (route) => false,
-      );
+      replaceStackWith(context, AppRoutes.login);
 
       ScaffoldMessenger.of(context).showAppSnackBar(
         AppSnackBar.success(

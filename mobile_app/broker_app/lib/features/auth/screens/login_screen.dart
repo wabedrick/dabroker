@@ -1,6 +1,6 @@
 import 'package:broker_app/core/widgets/app_feedback.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
-import 'package:broker_app/features/home/screens/main_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,7 +10,10 @@ import 'forgot_password_screen.dart';
 import 'email_verification_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.from});
+
+  /// Where to continue after signing in; home when null.
+  final String? from;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -50,10 +53,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         .login(identifier: identifier, password: _passwordController.text);
     if (!mounted) return;
     if (success) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const MainScreen()),
-        (route) => false,
-      );
+      replaceStackWith(context, widget.from ?? AppRoutes.home);
       return;
     }
     final message = ref.read(authStateProvider).error ?? 'Could not sign in.';

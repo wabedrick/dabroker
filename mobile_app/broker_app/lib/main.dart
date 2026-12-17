@@ -10,7 +10,7 @@ import 'features/notifications/providers/push_notifications_provider.dart';
 import 'core/providers/app_providers.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
-import 'features/splash/screens/splash_screen.dart';
+import 'app/router.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,36 +29,31 @@ void main() async {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(sharedPreferences),
         cacheDirectoryProvider.overrideWithValue(appDocDir.path),
+        // Notifications start after the first destination frame.
+        optionalServicesProvider.overrideWith(
+          (ref) =>
+              () => ref.read(notificationServiceProvider).init(),
+        ),
       ],
       child: const BrokerApp(),
     ),
   );
 }
 
-class BrokerApp extends ConsumerStatefulWidget {
+class BrokerApp extends ConsumerWidget {
   const BrokerApp({super.key});
 
   @override
-  ConsumerState<BrokerApp> createState() => _BrokerAppState();
-}
-
-class _BrokerAppState extends ConsumerState<BrokerApp> {
-  void _initializeNotifications() {
-    if (!mounted) return;
-    ref.read(notificationServiceProvider).init();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
 
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'DaBroker',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
-      home: SplashScreen(onReady: _initializeNotifications),
+      routerConfig: ref.watch(appRouterProvider),
     );
   }
 }

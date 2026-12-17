@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/features/auth/screens/login_screen.dart';
 import 'package:broker_app/features/auth/screens/register_screen.dart';
@@ -19,11 +20,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     if (_opening) return;
     setState(() => _opening = true);
     try {
-      final route = MaterialPageRoute<void>(builder: (_) => screen);
       if (guest) {
-        await Navigator.of(context).pushAndRemoveUntil(route, (_) => false);
+        replaceStackWith(context, AppRoutes.home);
       } else {
-        await Navigator.of(context).push(route);
+        await Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => screen));
       }
     } finally {
       if (mounted) setState(() => _opening = false);

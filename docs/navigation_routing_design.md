@@ -1,6 +1,8 @@
 # Navigation and routing design (proposal)
 
-Status: **proposed — awaiting owner approval.** No code has been changed for this design.
+Status: **approved** (go_router, `brokerapp://` links in step 2, return to the linked page after sign-in). Step 0 and step 1 are done.
+
+**Sequencing change (step 1):** the bottom tabs stay in `MainScreen` until step 5. A `StatefulShellRoute` gives every tab its own navigator. Until all ~100 `Navigator.push` calls go through the router, those pushes would open detail pages *inside* the tab, with the bottom bar visible, which is a visible change. The shell therefore moves to step 5, after every destination is a route at the root level.
 
 ## Why change navigation
 
@@ -62,11 +64,11 @@ Each step is a separate, tested commit that leaves the app fully working. Pushes
 | Step | Change | Checks |
 |---|---|---|
 | 0 | Characterization tests for today's behaviour: startup routing (signed in, signed out, guest), sign-in/out, registration and verification, tab state and back stack, admin and guest gating, notification targets, wizard discard prompts | Tests pass on current code |
-| 1 | `MaterialApp.router`, splash/auth routes, the tab shell and the redirect policy; remove manual `pushAndRemoveUntil` | Step 0 tests; startup timing on the Galaxy A10s within the current ~1.1 s release median |
+| 1 ✅ | `MaterialApp.router`, splash/welcome/home/login routes and the redirect policy (sign-out and expired sessions return to Welcome; signed-in accounts skip the signed-out screens and continue to `from`); manual `pushAndRemoveUntil` removed from auth flows | Step 0 tests unchanged, plus policy and session-expiry tests; startup timing on the Galaxy A10s |
 | 2 | Browse and account details (property, lodging, room, auction, booking, chat, notifications, saved); ID-based loading; notification targets and `brokerapp://` links through the table | Link tests via `adb shell am start -d brokerapp://...` |
 | 3 | Owner, host and marketplace routes, including pickers that return values | Wizard, picker and organization tests |
 | 4 | Admin routes with the staff redirect | Admin workflow tests (83 today) |
-| 5 | Remove remaining screen-to-screen imports; enable the guard rule; confirm zero presentation cycles | Full suite, device profile of main flows |
+| 5 | Tab shell (`StatefulShellRoute`), remove remaining screen-to-screen imports; enable the guard rule; confirm zero presentation cycles | Full suite, device profile of main flows |
 
 ## Risks and how they are handled
 

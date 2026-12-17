@@ -7,6 +7,8 @@ import 'package:broker_app/features/auth/screens/reset_password_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/routed_app.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _Repository extends Mock implements AuthRepository {}
@@ -33,13 +35,13 @@ void main() {
     await notifier.sessionReady;
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [authStateProvider.overrideWith((ref) => notifier)],
-        child: MaterialApp(
-          home: EmailVerificationScreen(
-            identifier: identifier,
-            purpose: purpose,
+        overrides: [
+          authStateProvider.overrideWith((ref) => notifier),
+          startRouterAt(
+            EmailVerificationScreen(identifier: identifier, purpose: purpose),
           ),
-        ),
+        ],
+        child: const RoutedTestApp(),
       ),
     );
   }
@@ -111,7 +113,8 @@ void main() {
       ),
     ).thenThrow('Too many requests. Please wait a moment and try again.');
     await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle(); // Finish the floating notice's exit animation.
+    await tester
+        .pumpAndSettle(); // Finish the floating notice's exit animation.
     await tester.ensureVisible(resendButton);
     await tester.tap(resendButton);
     await tester.pumpAndSettle();

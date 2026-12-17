@@ -1,4 +1,5 @@
 import 'package:broker_app/core/widgets/app_feedback.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/auth/owner_access.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/features/marketplace/screens/owner_dashboard_screen.dart';
@@ -365,10 +366,7 @@ class ProfileScreen extends ConsumerWidget {
             onTap: () async {
               await ref.read(authStateProvider.notifier).logout();
               if (context.mounted) {
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const WelcomeScreen()),
-                  (route) => false,
-                );
+                replaceStackWith(context, AppRoutes.welcome);
               }
             },
           ),
