@@ -2,7 +2,7 @@ import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/admin_dashboard_provider.dart';
+import '../providers/deletion_request_provider.dart';
 
 String adminError(Object error) {
   return ApiErrorHandler.getErrorMessage(error);
@@ -43,78 +43,66 @@ class _DeletionDialog extends ConsumerStatefulWidget {
 
 class _DeletionDialogState extends ConsumerState<_DeletionDialog> {
   final _reason = TextEditingController();
-  bool _busy = false;
-  String? _error;
   @override
   void dispose() {
     _reason.dispose();
     super.dispose();
   }
 
+  Future<void> _submit() async {
+    final sent = await ref
+        .read(deletionRequestProvider.notifier)
+        .submit(widget.kind, widget.targetKey, _reason.text);
+    if (sent && mounted) Navigator.pop(context, true);
+  }
+
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_busy,
-    child: AlertDialog(
-      title: const Text('Request deletion'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(widget.label),
-            const SizedBox(height: 12),
-            const Text(
-              'The record stays available until a super admin approves this request.',
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _reason,
-              enabled: !_busy,
-              maxLength: 1000,
-              minLines: 2,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Reason (at least 5 characters)',
+  Widget build(BuildContext context) {
+    final (:busy, :error) = ref.watch(deletionRequestProvider);
+    return PopScope(
+      canPop: !busy,
+      child: AlertDialog(
+        title: const Text('Request deletion'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(widget.label),
+              const SizedBox(height: 12),
+              const Text(
+                'The record stays available until a super admin approves this request.',
               ),
-              onChanged: (_) => setState(() {}),
-            ),
-            if (_error != null) AppNotice.error(message: _error!),
-          ],
+              const SizedBox(height: 16),
+              TextField(
+                controller: _reason,
+                enabled: !busy,
+                maxLength: 1000,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'Reason (at least 5 characters)',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              if (error != null) AppNotice.error(message: error),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: busy ? null : () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed:
+                busy || !DeletionRequestNotifier.reasonValid(_reason.text)
+                ? null
+                : _submit,
+            child: Text(busy ? 'Submitting…' : 'Submit request'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _busy || _reason.text.trim().length < 5
-              ? null
-              : () async {
-                  setState(() {
-                    _busy = true;
-                    _error = null;
-                  });
-                  try {
-                    await ref
-                        .read(adminRepositoryProvider)
-                        .requestDeletion(
-                          widget.kind,
-                          widget.targetKey,
-                          _reason.text.trim(),
-                        );
-                    if (context.mounted) Navigator.pop(context, true);
-                  } catch (error) {
-                    if (mounted)
-                      setState(() {
-                        _busy = false;
-                        _error = adminError(error);
-                      });
-                  }
-                },
-          child: Text(_busy ? 'Submitting…' : 'Submit request'),
-        ),
-      ],
-    ),
-  );
+    );
+  }
 }
