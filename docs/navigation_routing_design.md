@@ -1,6 +1,6 @@
 # Navigation and routing design (proposal)
 
-Status: **approved** (go_router, `brokerapp://` links in step 2, return to the linked page after sign-in). Steps 0–3 are done.
+Status: **approved** (go_router, `brokerapp://` links in step 2, return to the linked page after sign-in). Steps 0–4 are done.
 
 **Sequencing change (step 1):** the bottom tabs stay in `MainScreen` until step 5. A `StatefulShellRoute` gives every tab its own navigator. Until all ~100 `Navigator.push` calls go through the router, those pushes would open detail pages *inside* the tab, with the bottom bar visible, which is a visible change. The shell therefore moves to step 5, after every destination is a route at the root level.
 
@@ -67,7 +67,7 @@ Each step is a separate, tested commit that leaves the app fully working. Pushes
 | 1 ✅ | `MaterialApp.router`, splash/welcome/home/login routes and the redirect policy (sign-out and expired sessions return to Welcome; signed-in accounts skip the signed-out screens and continue to `from`); manual `pushAndRemoveUntil` removed from auth flows | Step 0 tests unchanged, plus policy and session-expiry tests; startup timing on the Galaxy A10s |
 | 2 ✅ | Browse and account routes as children of home: `/properties/:id` (+`/auctions`), `/lodgings/:id`, `/auctions`, `/auctions/:id`, `/bookings/:id` (+`/chat`), `/chats/:id`, `/notifications`, `/saved`. Bookings load by ID (`BookingDetailLoader`), and objects passed as `extra` are only initial data. Links arriving before session restore wait on splash; account pages send signed-out users to sign in and back. Notification targets for these kinds open by path. | Router policy and link tests; 788 Flutter tests |
 | 3 ✅ | Owner (`/owner`, `/owner/properties/...` new/edit/rooms/boost/promotions/auction), host (`/host/lodgings/...` new/edit/rooms, `/host/reservations`), marketplace (`/marketplace/verification`, `catalog`, `subscriptions`, `billing`, `statistics`, `listing-selection`, `organizations/:id/members`), `/bookings`, `/profile/edit`, `/compare`, `/lodgings/map`. Edit pages take the record as `extra` and otherwise load it by ID (`PropertyRecordLoader`, `LodgingRecordLoader`). Organization pickers that return a value stay pushed directly. | 791 Flutter tests; tests that represent signed-in owners now sign in explicitly |
-| 4 | Admin routes with the staff redirect | Admin workflow tests (83 today) |
+| 4 ✅ | `/admin`, `/admin/review?property=&lodging=`, `/admin/deletions`, `/admin/properties`, `/admin/lodgings`, `/admin/users`, `/admin/moderation-logs`. Non-staff accounts opening them go home; admin screens keep their own access check. Every notification target now opens by path. | Admin tests (including role revocation and non-staff access); 792 Flutter tests |
 | 5 | Tab shell (`StatefulShellRoute`), remove remaining screen-to-screen imports; enable the guard rule; confirm zero presentation cycles | Full suite, device profile of main flows |
 
 ## Notes from steps 1–2

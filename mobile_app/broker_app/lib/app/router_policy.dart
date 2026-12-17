@@ -14,6 +14,8 @@ bool isSafeReturnPath(String? path) =>
 ///   session) goes to Welcome.
 /// - Account pages need a signed-in account: others are asked to sign in
 ///   and return afterwards.
+/// - Admin pages need an active staff account; others go home (each admin
+///   screen also checks access, and the server authorizes every request).
 /// - A signed-in account never sees the signed-out screens; it continues to
 ///   the page it was heading for, or home.
 String? redirectFor({
@@ -21,6 +23,7 @@ String? redirectFor({
   required bool signedIn,
   required bool signedOutSinceLastCheck,
   bool sessionRestored = true,
+  bool isStaff = false,
 }) {
   final path = location.path;
   // Links arrive with their scheme and host (brokerapp://open/...); only the
@@ -41,6 +44,9 @@ String? redirectFor({
   }
   if (!signedIn && AppRoutes.isAccountOnly(path)) {
     return AppRoutes.loginFrom(inApp);
+  }
+  if (signedIn && !isStaff && AppRoutes.isStaffOnly(path)) {
+    return AppRoutes.home;
   }
   if (signedIn && AppRoutes.signedOutOnly.contains(path)) {
     final from = location.queryParameters['from'];

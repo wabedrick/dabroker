@@ -5,7 +5,6 @@ import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import '../models/moderation_failure.dart';
 import '../providers/admin_dashboard_provider.dart';
-import 'admin_review_screen.dart';
 import '../widgets/admin_access_denied.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import '../widgets/request_deletion_dialog.dart';
@@ -335,11 +334,7 @@ class _AdminPropertyTile extends ConsumerWidget {
       ),
     );
     if (review != true || !context.mounted) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => AdminReviewScreen(propertyId: property.id),
-      ),
-    );
+    await context.push(AppRoutes.adminReview(propertyId: property.id));
     if (!context.mounted) return;
     // Owner approval can automatically publish pending properties.
     ref.invalidate(adminPropertiesProvider);

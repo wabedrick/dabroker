@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/widgets/app_error_view.dart';
@@ -51,18 +53,14 @@ class AdminDashboardScreen extends ConsumerWidget {
             tooltip: 'Manage Users',
             icon: const Icon(Icons.people),
             onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const UserManagementScreen()),
-              );
+              context.push(AppRoutes.adminUsers);
             },
           ),
           IconButton(
             tooltip: 'Moderation logs',
             icon: const Icon(Icons.list_alt),
             onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ModerationLogsScreen()),
-              );
+              context.push(AppRoutes.moderationLogs);
             },
           ),
           IconButton(
@@ -91,11 +89,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                           'Review identity documents and approve owners',
                         ),
                         trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const AdminReviewScreen(),
-                          ),
-                        ),
+                        onTap: () => context.push(AppRoutes.adminReview()),
                       ),
                       ListTile(
                         leading: const Icon(Icons.delete_outline),
@@ -104,12 +98,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                           'Super-admin approval for users and listings',
                         ),
                         trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                const AdminReviewScreen(deletions: true),
-                          ),
-                        ),
+                        onTap: () => context.push(AppRoutes.adminDeletions),
                       ),
                     ],
                   ),
@@ -122,11 +111,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   const Expanded(child: _SectionHeader(title: 'Users')),
                   TextButton(
                     onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const UserManagementScreen(),
-                        ),
-                      );
+                      context.push(AppRoutes.adminUsers);
                     },
                     child: const Text('Manage'),
                   ),
@@ -149,11 +134,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   const Expanded(child: _SectionHeader(title: 'Properties')),
                   TextButton(
                     onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const AdminPropertyListScreen(),
-                        ),
-                      );
+                      context.push(AppRoutes.adminProperties);
                     },
                     child: const Text('Manage'),
                   ),
@@ -180,11 +161,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   const Expanded(child: _SectionHeader(title: 'Lodgings')),
                   TextButton(
                     onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const AdminLodgingListScreen(),
-                        ),
-                      );
+                      context.push(AppRoutes.adminLodgings);
                     },
                     child: const Text('Manage'),
                   ),
@@ -383,11 +360,7 @@ class _AnalyticsSection extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: TextButton.icon(
                 onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const ModerationLogsScreen(),
-                    ),
-                  );
+                  context.push(AppRoutes.moderationLogs);
                 },
                 icon: const Icon(Icons.list_alt),
                 label: const Text('View moderation logs'),

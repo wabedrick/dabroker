@@ -7,11 +7,13 @@ void main() {
     bool signedIn = false,
     bool signedOut = false,
     bool restored = true,
+    bool staff = false,
   }) => redirectFor(
     location: Uri.parse(location),
     signedIn: signedIn,
     signedOutSinceLastCheck: signedOut,
     sessionRestored: restored,
+    isStaff: staff,
   );
 
   test('guests can stay anywhere that is not account-only', () {
@@ -104,5 +106,19 @@ void main() {
   test('comparison and the lodging map stay open to guests', () {
     expect(go('/compare?left=1&right=2'), isNull);
     expect(go('/lodgings/map'), isNull);
+  });
+
+  test('admin pages are for staff; other accounts go home', () {
+    for (final path in [
+      '/admin',
+      '/admin/review?property=7',
+      '/admin/deletions',
+      '/admin/users',
+    ]) {
+      expect(go(path), startsWith('/login?from='), reason: 'signed out');
+      expect(go(path, signedIn: true), '/', reason: 'not staff');
+      expect(go(path, signedIn: true, staff: true), isNull, reason: path);
+    }
+    expect(go('/administrator', signedIn: true), isNull, reason: 'prefix');
   });
 }

@@ -9,7 +9,6 @@ import 'package:broker_app/core/providers/geocoding_provider.dart';
 import 'package:broker_app/core/widgets/marketplace_search.dart';
 import '../models/property_amenities.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
-import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/notifications/providers/notification_counters_provider.dart';
 import 'package:broker_app/features/properties/models/property_query_params.dart';
@@ -620,9 +619,7 @@ class _AdminDashboardAction extends StatelessWidget {
       tooltip: 'Admin dashboard',
       icon: const Icon(Icons.dashboard_customize_outlined),
       onPressed: () {
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const AdminDashboardScreen()));
+        context.push(AppRoutes.admin);
       },
     );
   }

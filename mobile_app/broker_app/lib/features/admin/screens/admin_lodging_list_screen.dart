@@ -14,7 +14,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/admin_lodging_provider.dart';
 import '../widgets/admin_access_denied.dart';
 import '../widgets/request_deletion_dialog.dart';
-import 'admin_review_screen.dart';
 
 class AdminLodgingListScreen extends ConsumerWidget {
   const AdminLodgingListScreen({super.key});
@@ -182,11 +181,7 @@ class _LodgingCard extends ConsumerWidget {
 
   Future<void> _review(BuildContext context, WidgetRef ref) async {
     final actor = ref.read(authStateProvider).user?.id;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => AdminReviewScreen(lodgingId: lodging.id),
-      ),
-    );
+    await context.push(AppRoutes.adminReview(lodgingId: lodging.id));
     if (context.mounted && ref.read(authStateProvider).user?.id == actor) {
       ref.invalidate(adminLodgingsProvider);
       ref.invalidate(adminLodgingActionProvider(lodging.id));

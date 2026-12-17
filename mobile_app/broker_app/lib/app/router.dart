@@ -1,3 +1,10 @@
+import 'package:broker_app/core/auth/administration_access.dart';
+import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
+import 'package:broker_app/features/admin/screens/admin_lodging_list_screen.dart';
+import 'package:broker_app/features/admin/screens/admin_property_list_screen.dart';
+import 'package:broker_app/features/admin/screens/admin_review_screen.dart';
+import 'package:broker_app/features/admin/screens/moderation_logs_screen.dart';
+import 'package:broker_app/features/admin/screens/user_management_screen.dart';
 import 'package:broker_app/features/auctions/screens/create_auction_screen.dart';
 import 'package:broker_app/features/bookings/screens/booking_list_screen.dart';
 import 'package:broker_app/features/bookings/screens/host_booking_list_screen.dart';
@@ -70,6 +77,7 @@ GoRouter buildAppRouter(
       signedIn: ref.read(authStateProvider).isAuthenticated,
       signedOutSinceLastCheck: session.takeSignOut(),
       sessionRestored: session.restored,
+      isStaff: canAccessAdministration(ref.read(authStateProvider).user),
     ),
     routes: [
       GoRoute(
@@ -189,6 +197,7 @@ GoRouter buildAppRouter(
           ),
           ..._ownerRoutes,
           ..._marketplaceRoutes,
+          _adminRoutes,
           GoRoute(
             path: 'notifications',
             builder: (context, state) => const NotificationScreen(),
@@ -440,3 +449,41 @@ final _marketplaceRoutes = <RouteBase>[
     ],
   ),
 ];
+
+/// Staff pages. The router keeps other accounts out; each screen still
+/// checks access and the server authorizes every request.
+final _adminRoutes = GoRoute(
+  path: 'admin',
+  builder: (context, state) => const AdminDashboardScreen(),
+  routes: [
+    GoRoute(
+      path: 'review',
+      builder: (context, state) => AdminReviewScreen(
+        propertyId: state.uri.queryParameters['property'],
+        lodgingId: state.uri.queryParameters['property'] == null
+            ? state.uri.queryParameters['lodging']
+            : null,
+      ),
+    ),
+    GoRoute(
+      path: 'deletions',
+      builder: (context, state) => const AdminReviewScreen(deletions: true),
+    ),
+    GoRoute(
+      path: 'properties',
+      builder: (context, state) => const AdminPropertyListScreen(),
+    ),
+    GoRoute(
+      path: 'lodgings',
+      builder: (context, state) => const AdminLodgingListScreen(),
+    ),
+    GoRoute(
+      path: 'users',
+      builder: (context, state) => const UserManagementScreen(),
+    ),
+    GoRoute(
+      path: 'moderation-logs',
+      builder: (context, state) => const ModerationLogsScreen(),
+    ),
+  ],
+);

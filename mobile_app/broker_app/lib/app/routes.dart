@@ -113,6 +113,19 @@ abstract final class AppRoutes {
     'organization': organization,
   });
 
+  // Staff (admin and super admin) only.
+  static const admin = '/admin';
+  static String adminReview({String? propertyId, String? lodgingId}) =>
+      _q('$admin/review', {'property': propertyId, 'lodging': lodgingId});
+  static const adminDeletions = '$admin/deletions';
+  static const adminProperties = '$admin/properties';
+  static const adminLodgings = '$admin/lodgings';
+  static const adminUsers = '$admin/users';
+  static const moderationLogs = '$admin/moderation-logs';
+
+  static bool isStaffOnly(String path) =>
+      path == admin || path.startsWith('$admin/');
+
   /// Paths that need a signed-in account. Signed-out users are sent to sign
   /// in and brought back afterwards.
   static const accountOnlyPrefixes = [
@@ -124,6 +137,7 @@ abstract final class AppRoutes {
     ownerDashboard,
     '/host',
     '/marketplace',
+    admin,
   ];
 
   static bool isAccountOnly(String path) => accountOnlyPrefixes.any(

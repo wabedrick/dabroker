@@ -3,7 +3,6 @@ import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/auth/owner_access.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
-import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:broker_app/core/theme/theme_mode_tile.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/auth/screens/welcome_screen.dart';
@@ -157,11 +156,7 @@ class ProfileScreen extends ConsumerWidget {
                 title: const Text('Admin Dashboard'),
                 subtitle: const Text('Review owners, users and listings'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AdminDashboardScreen(),
-                  ),
-                ),
+                onTap: () => context.push(AppRoutes.admin),
               ),
             ),
           if (!user.roles.contains('admin') &&

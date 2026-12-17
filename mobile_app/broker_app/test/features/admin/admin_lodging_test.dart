@@ -16,6 +16,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/routed_app.dart';
+
 class Client implements DioClient {
   @override
   final dio = Dio(BaseOptions(baseUrl: 'https://example.invalid'));
@@ -319,10 +321,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          startRouterAt(const AdminLodgingListScreen()),
           dioClientProvider.overrideWithValue(client),
           authStateProvider.overrideWith((ref) => auth),
         ],
-        child: MaterialApp(
+        child: RoutedTestApp(
           theme: ThemeData(brightness: brightness),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
@@ -330,7 +333,6 @@ void main() {
             ).copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,
           ),
-          home: const AdminLodgingListScreen(),
         ),
       ),
     );
