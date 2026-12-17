@@ -1,9 +1,10 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/promotion.dart';
 import '../providers/promotion_providers.dart';
-import 'billing_history_screen.dart';
 
 class PromotionPackagesScreen extends ConsumerStatefulWidget {
   const PromotionPackagesScreen({super.key, required this.propertyId});
@@ -61,9 +62,7 @@ class _PromotionPackagesState extends ConsumerState<PromotionPackagesScreen> {
     if (!await controller.checkout(package)) return;
     try {
       if (!mounted || !controller.mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const BillingHistoryScreen()),
-      );
+      await context.push(AppRoutes.billing);
     } finally {
       controller.finishCheckout();
     }

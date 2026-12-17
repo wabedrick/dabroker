@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,11 +7,7 @@ import 'package:intl/intl.dart';
 import '../models/listing_organization.dart';
 import '../models/subscription.dart';
 import '../providers/subscription_providers.dart';
-import 'billing_history_screen.dart';
-import 'listing_selection_screen.dart';
-import 'marketplace_catalog_screen.dart';
 import 'organizations_screen.dart';
-import 'owner_statistics_screen.dart';
 
 class SubscriptionsScreen extends ConsumerStatefulWidget {
   const SubscriptionsScreen({
@@ -83,24 +81,21 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
   }
 
   Future<void> _viewPlans() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => MarketplaceCatalogScreen(
-          initialCountry: widget.country,
-          initialOrganization: _organization,
-        ),
+    await context.push(
+      AppRoutes.catalog(
+        country: widget.country,
+        organizationId: _organization?.id,
+        organizationName: _organization?.name,
       ),
     );
     if (mounted) _reload();
   }
 
   Future<void> _chooseListings() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ListingSelectionScreen(
-          country: widget.country,
-          organization: _organization?.id,
-        ),
+    await context.push(
+      AppRoutes.listingSelection(
+        country: widget.country,
+        organization: _organization?.id,
       ),
     );
     if (mounted) _reload();
@@ -229,12 +224,10 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
         ),
       if (features.contains('advanced_statistics'))
         TextButton(
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => OwnerStatisticsScreen(
-                country: widget.country,
-                organization: _organization?.id,
-              ),
+          onPressed: () => context.push(
+            AppRoutes.statistics(
+              country: widget.country,
+              organization: _organization?.id,
             ),
           ),
           child: const Text('View listing statistics'),
@@ -253,11 +246,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
         ),
       TextButton(
         onPressed: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const BillingHistoryScreen(),
-            ),
-          );
+          await context.push(AppRoutes.billing);
           if (mounted) _reload();
         },
         child: const Text('Billing history and receipts'),

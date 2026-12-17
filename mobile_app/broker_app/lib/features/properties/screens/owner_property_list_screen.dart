@@ -2,13 +2,9 @@ import 'package:go_router/go_router.dart';
 import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
-import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
-import 'package:broker_app/features/marketplace/screens/property_boost_screen.dart';
 import 'package:broker_app/features/properties/models/property_listing_form.dart';
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/properties/providers/owner_property_provider.dart';
-import 'package:broker_app/features/properties/screens/add_property_screen.dart';
-import 'package:broker_app/features/properties/screens/manage_rooms_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:broker_app/features/marketplace/widgets/owner_listing_widgets.dart';
@@ -80,10 +76,7 @@ class _OwnerPropertyListScreenState
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add property',
         onPressed: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AddPropertyScreen()),
-          );
+          await context.push(AppRoutes.newProperty);
           if (mounted) ref.invalidate(ownerPropertiesProvider);
         },
         child: const Icon(Icons.add),
@@ -278,54 +271,34 @@ class _OwnerPropertyTile extends ConsumerWidget {
       return;
     }
     if (action == 'promote') {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => PropertyBoostScreen(propertyId: property.id),
-        ),
-      );
+      await context.push(AppRoutes.propertyBoost(property.id));
       return;
     }
     if (action == 'verify_owner') {
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => const MarketplaceVerificationScreen(),
-        ),
-      );
+      await context.push(AppRoutes.verification());
       if (context.mounted) {
         ref.read(ownerPropertiesProvider(status).notifier).refresh();
       }
       return;
     }
     if (action == 'verify_ownership') {
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => MarketplaceVerificationScreen(
-            kind: 'property',
-            subject: property.id,
-          ),
-        ),
+      await context.push(
+        AppRoutes.verification(kind: 'property', subject: property.id),
       );
       return;
     }
     switch (action) {
       case 'edit':
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => AddPropertyScreen(property: property),
-          ),
+        await context.push(
+          AppRoutes.editProperty(property.id),
+          extra: property,
         );
         if (context.mounted) {
           ref.read(ownerPropertiesProvider(status).notifier).refresh();
         }
         break;
       case 'rooms':
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ManageRoomsScreen(property: property),
-          ),
-        );
+        context.push(AppRoutes.propertyRooms(property.id), extra: property);
         break;
       case 'delete':
         final confirmed = await showDialog<bool>(

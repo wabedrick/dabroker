@@ -1,6 +1,7 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/features/marketplace/models/listing_organization.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
-import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/organization.dart';
@@ -126,16 +127,13 @@ class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
     await controller.revoke(member);
   }
 
-  void _verify(String kind, String subject, [int? employeeId]) =>
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => MarketplaceVerificationScreen(
-            kind: kind,
-            subject: subject,
-            employeeId: employeeId,
-          ),
-        ),
-      );
+  void _verify(String kind, String subject, [int? employeeId]) => context.push(
+    AppRoutes.verification(
+      kind: kind,
+      subject: subject,
+      employeeId: employeeId,
+    ),
+  );
 
   Widget _member(
     OrganizationMember member,
@@ -180,11 +178,10 @@ class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
           ),
           ListTile(
             title: const Text('Manage employees'),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => OrganizationsScreen(
-                  organization: organization.asListingOwner,
-                ),
+            onTap: () => context.push(
+              AppRoutes.organizationMembers(
+                organization.asListingOwner.id,
+                name: organization.asListingOwner.name,
               ),
             ),
           ),

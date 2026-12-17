@@ -3,20 +3,10 @@ import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/auth/owner_access.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
-import 'package:broker_app/features/marketplace/screens/owner_dashboard_screen.dart';
 import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:broker_app/core/theme/theme_mode_tile.dart';
-import 'package:broker_app/features/marketplace/screens/marketplace_catalog_screen.dart';
-import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
-import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/auth/screens/welcome_screen.dart';
-import 'package:broker_app/features/bookings/screens/booking_list_screen.dart';
-import 'package:broker_app/features/bookings/screens/host_booking_list_screen.dart';
-import 'package:broker_app/features/inquiries/screens/owner_inquiry_list_screen.dart';
-import 'package:broker_app/features/lodgings/screens/host_lodging_list_screen.dart';
-import 'package:broker_app/features/profile/screens/edit_profile_screen.dart';
-import 'package:broker_app/features/properties/screens/owner_property_list_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -72,11 +62,7 @@ class ProfileScreen extends ConsumerWidget {
             icon: const Icon(Icons.edit_outlined),
             tooltip: 'Edit Profile',
             onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => EditProfileScreen(user: user),
-                ),
-              );
+              context.push(AppRoutes.editProfile);
             },
           ),
         ],
@@ -232,9 +218,7 @@ class ProfileScreen extends ConsumerWidget {
             leading: const Icon(Icons.business_outlined),
             title: const Text('Property-owning organizations'),
             subtitle: Text('My account ID: ${user.id}'),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const OrganizationsScreen()),
-            ),
+            onTap: () => context.push(AppRoutes.organizations),
           ),
           if (isHost) ...[
             Padding(
@@ -249,18 +233,12 @@ class ProfileScreen extends ConsumerWidget {
               title: const Text('Owner dashboard'),
               subtitle: const Text('Listings, verification and subscriptions'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const OwnerDashboardScreen()),
-              ),
+              onTap: () => context.push(AppRoutes.ownerDashboard),
             ),
             ListTile(
               leading: const Icon(Icons.list_alt_outlined),
               title: const Text('Owner plans and promotions'),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const MarketplaceCatalogScreen(),
-                ),
-              ),
+              onTap: () => context.push(AppRoutes.catalog()),
             ),
             ListTile(
               leading: const Icon(Icons.verified_user_outlined),
@@ -268,22 +246,14 @@ class ProfileScreen extends ConsumerWidget {
               subtitle: const Text(
                 'Submit documents and check your review status',
               ),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const MarketplaceVerificationScreen(),
-                ),
-              ),
+              onTap: () => context.push(AppRoutes.verification()),
             ),
             ListTile(
               leading: const Icon(Icons.hotel_outlined),
               title: const Text('My Lodgings'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const HostLodgingListScreen(),
-                  ),
-                );
+                context.push(AppRoutes.hostLodgings);
               },
             ),
             ListTile(
@@ -291,11 +261,7 @@ class ProfileScreen extends ConsumerWidget {
               title: const Text('Reservations (Host)'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const HostBookingListScreen(),
-                  ),
-                );
+                context.push(AppRoutes.reservations());
               },
             ),
           ],
@@ -305,11 +271,7 @@ class ProfileScreen extends ConsumerWidget {
               title: const Text('My Properties'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const OwnerPropertyListScreen(),
-                  ),
-                );
+                context.push(AppRoutes.ownerProperties);
               },
             ),
             ListTile(
@@ -317,11 +279,7 @@ class ProfileScreen extends ConsumerWidget {
               title: const Text('Inquiries & Messages'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const OwnerInquiryListScreen(),
-                  ),
-                );
+                context.push(AppRoutes.ownerInquiries);
               },
             ),
           ],
@@ -330,9 +288,7 @@ class ProfileScreen extends ConsumerWidget {
             title: const Text('My Bookings'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const BookingListScreen()),
-              );
+              context.push(AppRoutes.bookings);
             },
           ),
 

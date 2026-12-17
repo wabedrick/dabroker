@@ -5,7 +5,6 @@ import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/maps/listing_location_map.dart';
 import 'package:broker_app/core/maps/map_support.dart';
-import 'package:broker_app/features/auctions/screens/create_auction_screen.dart';
 import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/features/properties/models/property_amenities.dart';
@@ -25,11 +24,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/auth/screens/login_screen.dart';
-import 'package:broker_app/features/properties/screens/add_property_screen.dart';
-import 'package:broker_app/features/properties/screens/compare_properties_screen.dart';
 import 'package:broker_app/features/properties/widgets/property_detail_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:broker_app/features/marketplace/screens/property_boost_screen.dart';
 
 class PropertyDetailScreen extends ConsumerStatefulWidget {
   const PropertyDetailScreen({
@@ -114,27 +110,18 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
   Future<void> _manageProperty(String action, Property property) async {
     switch (action) {
       case 'auction':
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => CreateAuctionScreen(property: property),
-          ),
-        );
+        await context.push(AppRoutes.newAuction(property.id), extra: property);
         break;
       case 'boost':
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => PropertyBoostScreen(propertyId: property.id),
-          ),
-        );
+        await context.push(AppRoutes.propertyBoost(property.id));
         break;
       case 'availability':
         await _toggleAvailability(!(property.isAvailable ?? true));
         break;
       case 'edit':
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => AddPropertyScreen(property: property),
-          ),
+        await context.push(
+          AppRoutes.editProperty(property.id),
+          extra: property,
         );
         if (mounted) await _fetchProperty();
         break;
@@ -550,14 +537,9 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                                 );
                               },
                               onCompare: (selected) {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => ComparePropertiesScreen(
-                                      left: property,
-                                      right: selected,
-                                    ),
-                                  ),
+                                context.push(
+                                  AppRoutes.compare(property.id, selected.id),
+                                  extra: (property, selected),
                                 );
                               },
                             ),

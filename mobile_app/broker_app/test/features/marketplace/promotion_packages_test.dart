@@ -6,6 +6,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/routed_app.dart';
 import 'package:mocktail/mocktail.dart';
 import 'promotion_fixtures.dart';
 
@@ -44,10 +46,14 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            startRouterAt(
+              const PromotionPackagesScreen(propertyId: 'property'),
+            ),
             dioClientProvider.overrideWithValue(client),
             storageServiceProvider.overrideWithValue(storage),
+            signedInAccount(),
           ],
-          child: MaterialApp(
+          child: RoutedTestApp(
             theme: ThemeData(brightness: brightness),
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(
@@ -55,7 +61,6 @@ void main() {
               ).copyWith(textScaler: const TextScaler.linear(2)),
               child: child!,
             ),
-            home: const PromotionPackagesScreen(propertyId: 'property'),
           ),
         ),
       );
@@ -131,12 +136,14 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            startRouterAt(
+              const PromotionPackagesScreen(propertyId: 'property-id'),
+            ),
             dioClientProvider.overrideWithValue(client),
             storageServiceProvider.overrideWithValue(storage),
+            signedInAccount(),
           ],
-          child: const MaterialApp(
-            home: PromotionPackagesScreen(propertyId: 'property-id'),
-          ),
+          child: const RoutedTestApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -179,12 +186,14 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          startRouterAt(
+            const PromotionPackagesScreen(propertyId: 'property-id'),
+          ),
           dioClientProvider.overrideWithValue(client),
           storageServiceProvider.overrideWithValue(storage),
+          signedInAccount(),
         ],
-        child: const MaterialApp(
-          home: PromotionPackagesScreen(propertyId: 'property-id'),
-        ),
+        child: const RoutedTestApp(),
       ),
     );
     await tester.pumpAndSettle();

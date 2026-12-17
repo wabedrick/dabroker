@@ -1,10 +1,11 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/promotion.dart';
 import '../providers/promotion_providers.dart';
-import 'promotion_packages_screen.dart';
 
 class PropertyBoostScreen extends ConsumerStatefulWidget {
   const PropertyBoostScreen({super.key, required this.propertyId});
@@ -197,12 +198,8 @@ class _PropertyBoostScreenState extends ConsumerState<PropertyBoostScreen> {
               OutlinedButton(
                 onPressed: _busy
                     ? null
-                    : () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => PromotionPackagesScreen(
-                            propertyId: widget.propertyId,
-                          ),
-                        ),
+                    : () => context.push(
+                        AppRoutes.propertyPromotions(widget.propertyId),
                       ),
                 child: const Text('View promotion packages'),
               ),

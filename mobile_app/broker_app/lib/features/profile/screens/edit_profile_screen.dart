@@ -212,3 +212,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     );
   }
 }
+
+/// Edits the signed-in account (the `/profile/edit` route).
+class CurrentAccountEditProfile extends ConsumerWidget {
+  const CurrentAccountEditProfile({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authStateProvider.select((state) => state.user));
+    // The route requires sign-in; this only covers the moment of sign-out.
+    if (user == null) return const Scaffold();
+    return EditProfileScreen(user: user);
+  }
+}

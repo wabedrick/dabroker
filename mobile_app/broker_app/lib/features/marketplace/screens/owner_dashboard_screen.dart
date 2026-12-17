@@ -1,14 +1,10 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/auth/owner_access.dart';
 import 'package:broker_app/features/marketplace/providers/owner_dashboard_provider.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
-import 'package:broker_app/features/bookings/screens/host_booking_list_screen.dart';
-import 'package:broker_app/features/inquiries/screens/owner_inquiry_list_screen.dart';
-import 'package:broker_app/features/lodgings/screens/host_lodging_list_screen.dart';
-import 'package:broker_app/features/properties/screens/owner_property_list_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'marketplace_verification_screen.dart';
-import 'subscriptions_screen.dart';
 
 class OwnerDashboardScreen extends ConsumerWidget {
   const OwnerDashboardScreen({super.key});
@@ -27,9 +23,7 @@ class OwnerDashboardScreen extends ConsumerWidget {
     }
     final verification = ref.watch(ownerVerificationSummaryProvider);
     final plan = ref.watch(ownerPlanSummaryProvider);
-    Future<void> open(Widget screen) => Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => screen));
+    Future<void> open(String location) => context.push(location);
     return Scaffold(
       appBar: AppBar(title: const Text('Owner dashboard')),
       body: RefreshIndicator(
@@ -65,7 +59,7 @@ class OwnerDashboardScreen extends ConsumerWidget {
               onRetry: () => ref.invalidate(ownerVerificationSummaryProvider),
               action: 'Review verification',
               onOpen: () async {
-                await open(const MarketplaceVerificationScreen());
+                await open(AppRoutes.verification());
                 if (context.mounted) {
                   ref.invalidate(ownerVerificationSummaryProvider);
                 }
@@ -80,7 +74,7 @@ class OwnerDashboardScreen extends ConsumerWidget {
               onRetry: () => ref.invalidate(ownerPlanSummaryProvider),
               action: 'Manage subscription',
               onOpen: () async {
-                await open(const SubscriptionsScreen());
+                await open(AppRoutes.subscriptions());
                 if (context.mounted) ref.invalidate(ownerPlanSummaryProvider);
               },
             ),
@@ -95,25 +89,25 @@ class OwnerDashboardScreen extends ConsumerWidget {
               subtitle:
                   'Edit listings, manage rooms and promote eligible properties',
               icon: Icons.home_work_outlined,
-              onTap: () => open(const OwnerPropertyListScreen()),
+              onTap: () => open(AppRoutes.ownerProperties),
             ),
             _Shortcut(
               title: 'My Lodgings',
               subtitle: 'Manage stays, room inventory and availability',
               icon: Icons.hotel_outlined,
-              onTap: () => open(const HostLodgingListScreen()),
+              onTap: () => open(AppRoutes.hostLodgings),
             ),
             _Shortcut(
               title: 'Inquiries and messages',
               subtitle: 'Follow up with prospective buyers and tenants',
               icon: Icons.chat_bubble_outline,
-              onTap: () => open(const OwnerInquiryListScreen()),
+              onTap: () => open(AppRoutes.ownerInquiries),
             ),
             _Shortcut(
               title: 'Reservations',
               subtitle: 'Review your guest bookings',
               icon: Icons.event_note_outlined,
-              onTap: () => open(const HostBookingListScreen()),
+              onTap: () => open(AppRoutes.reservations()),
             ),
           ],
         ),

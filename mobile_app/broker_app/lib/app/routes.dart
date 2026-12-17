@@ -44,13 +44,86 @@ abstract final class AppRoutes {
   static const notifications = '/notifications';
   static const saved = '/saved';
 
+  static const bookings = '/bookings';
+  static const lodgingMap = '/lodgings/map';
+  static String compare(String leftId, String rightId) =>
+      _q('/compare', {'left': leftId, 'right': rightId});
+  static const editProfile = '/profile/edit';
+
+  // Owners and hosts.
+  static const ownerDashboard = '/owner';
+  static const ownerProperties = '/owner/properties';
+  static const newProperty = '$ownerProperties/new';
+  static String _owned(String id) => '$ownerProperties/${_id(id)}';
+  static String editProperty(String id) => '${_owned(id)}/edit';
+  static String propertyRooms(String id) => '${_owned(id)}/rooms';
+  static String propertyBoost(String id) => '${_owned(id)}/boost';
+  static String propertyPromotions(String id) => '${_owned(id)}/promotions';
+  static String newAuction(String id) => '${_owned(id)}/auction/new';
+  static const ownerInquiries = '/owner/inquiries';
+  static const hostLodgings = '/host/lodgings';
+  static const newLodging = '$hostLodgings/new';
+  static String editLodging(String id) => '$hostLodgings/${_id(id)}/edit';
+  static String lodgingRooms(String id) => '$hostLodgings/${_id(id)}/rooms';
+  static String reservations({String? lodgingId, String? lodgingTitle}) =>
+      _q('/host/reservations', {'lodging': lodgingId, 'title': lodgingTitle});
+
+  // Marketplace. Organizations travel as id + name.
+  static String verification({
+    String? kind,
+    String? subject,
+    int? employeeId,
+  }) => _q('/marketplace/verification', {
+    'kind': kind,
+    'subject': subject,
+    'employee': employeeId?.toString(),
+  });
+  static String catalog({
+    String? country,
+    String? organizationId,
+    String? organizationName,
+  }) => _q('/marketplace/catalog', {
+    'country': country,
+    'organization': organizationId,
+    'organizationName': organizationName,
+  });
+  static String subscriptions({
+    String? country,
+    String? organizationId,
+    String? organizationName,
+  }) => _q('/marketplace/subscriptions', {
+    'country': country,
+    'organization': organizationId,
+    'organizationName': organizationName,
+  });
+  static const billing = '/marketplace/billing';
+  static String statistics({required String country, String? organization}) =>
+      _q('/marketplace/statistics', {
+        'country': country,
+        'organization': organization,
+      });
+  static const organizations = '/marketplace/organizations';
+  static String organizationMembers(String id, {String? name}) =>
+      _q('$organizations/${_id(id)}/members', {'name': name});
+  static String listingSelection({
+    required String country,
+    String? organization,
+  }) => _q('/marketplace/listing-selection', {
+    'country': country,
+    'organization': organization,
+  });
+
   /// Paths that need a signed-in account. Signed-out users are sent to sign
   /// in and brought back afterwards.
   static const accountOnlyPrefixes = [
-    '/bookings',
+    bookings,
     '/chats',
     notifications,
     saved,
+    '/profile',
+    ownerDashboard,
+    '/host',
+    '/marketplace',
   ];
 
   static bool isAccountOnly(String path) => accountOnlyPrefixes.any(

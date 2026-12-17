@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/widgets/browse_controls.dart';
 import 'package:broker_app/core/widgets/browse_location_button.dart';
@@ -7,7 +9,6 @@ import 'package:broker_app/features/lodgings/widgets/lodging_card.dart';
 import 'package:intl/intl.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
-import 'package:broker_app/features/lodgings/screens/lodging_map_screen.dart';
 import 'package:broker_app/core/widgets/marketplace_search.dart';
 import 'package:broker_app/core/providers/location_provider.dart';
 import 'package:flutter/material.dart';
@@ -286,10 +287,7 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
         floatingActionButton: BrowseMapButton(
           heroTag: 'lodging_browse_map',
           onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const LodgingMapScreen()),
-            );
+            context.push(AppRoutes.lodgingMap);
           },
         ),
         floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,

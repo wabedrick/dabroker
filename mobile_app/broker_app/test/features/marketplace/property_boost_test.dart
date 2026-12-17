@@ -9,6 +9,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/routed_app.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _Client extends Mock implements DioClient {}
@@ -141,24 +143,26 @@ Future<List<RequestOptions>> _open(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        startRouterAt(
+          Consumer(
+            builder: (context, ref, _) {
+              if (watchSearch) ref.watch(propertyListProvider);
+              return ownerMenu
+                  ? const OwnerPropertyListScreen()
+                  : const PropertyBoostScreen(propertyId: 'property-id');
+            },
+          ),
+        ),
         dioClientProvider.overrideWithValue(client),
         authStateProvider.overrideWith((_) => _OwnerAuth()),
       ],
-      child: MaterialApp(
+      child: RoutedTestApp(
         theme: ThemeData(brightness: brightness),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,
           ).copyWith(textScaler: TextScaler.linear(scale)),
           child: child!,
-        ),
-        home: Consumer(
-          builder: (context, ref, _) {
-            if (watchSearch) ref.watch(propertyListProvider);
-            return ownerMenu
-                ? const OwnerPropertyListScreen()
-                : const PropertyBoostScreen(propertyId: 'property-id');
-          },
         ),
       ),
     ),
@@ -365,12 +369,11 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            startRouterAt(const PropertyBoostScreen(propertyId: 'property-id')),
             dioClientProvider.overrideWithValue(client),
             authStateProvider.overrideWith((_) => _OwnerAuth()),
           ],
-          child: const MaterialApp(
-            home: PropertyBoostScreen(propertyId: 'property-id'),
-          ),
+          child: const RoutedTestApp(),
         ),
       );
       await tester.pumpAndSettle();

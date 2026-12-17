@@ -1,19 +1,14 @@
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
-import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/marketplace/screens/marketplace_catalog_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/routed_app.dart';
 import 'catalog_fixtures.dart';
 import 'subscription_fixtures.dart';
-
-class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
-  _Auth() : super(AuthState());
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 class _Client implements DioClient {
   @override
@@ -34,10 +29,11 @@ Future<void> _pumpCatalog(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        startRouterAt(screen),
         dioClientProvider.overrideWithValue(client),
-        authStateProvider.overrideWith((ref) => _Auth()),
+        signedInAccount(),
       ],
-      child: MaterialApp(home: screen),
+      child: RoutedTestApp(),
     ),
   );
   await tester.pumpAndSettle();

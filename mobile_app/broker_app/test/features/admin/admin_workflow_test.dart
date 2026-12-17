@@ -19,6 +19,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/routed_app.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -313,6 +315,7 @@ void main() {
       ProviderScope(
         key: UniqueKey(),
         overrides: [
+          startRouterAt(screen),
           dioClientProvider.overrideWithValue(client),
           sharedPreferencesProvider.overrideWithValue(preferences),
           authStateProvider.overrideWith(
@@ -327,7 +330,7 @@ void main() {
             ),
           ),
         ],
-        child: MaterialApp(
+        child: RoutedTestApp(
           theme: ThemeData(brightness: brightness),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
@@ -335,7 +338,6 @@ void main() {
             ).copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,
           ),
-          home: screen,
         ),
       ),
     );

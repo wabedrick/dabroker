@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'dart:async';
 import '../models/lodging_inventory.dart';
 import '../models/stay_price_estimate.dart';
@@ -13,8 +15,6 @@ import 'package:broker_app/core/widgets/rating_dialog.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/features/bookings/providers/booking_provider.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
-import 'package:broker_app/features/lodgings/screens/add_lodging_screen.dart';
-import 'package:broker_app/features/lodgings/screens/host_lodging_room_list_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_app/core/maps/listing_location_map.dart';
 import 'package:broker_app/core/maps/map_support.dart';
@@ -660,19 +660,11 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
         await _toggleAvailability(!(lodging.isAvailable ?? true));
         break;
       case 'rooms':
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => HostLodgingRoomListScreen(lodging: lodging),
-          ),
-        );
+        await context.push(AppRoutes.lodgingRooms(lodging.id), extra: lodging);
         if (mounted) await _fetchLodging();
         break;
       case 'edit':
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => AddLodgingScreen(lodging: lodging),
-          ),
-        );
+        await context.push(AppRoutes.editLodging(lodging.id), extra: lodging);
         if (mounted) await _fetchLodging();
         break;
       case 'delete':

@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/validation/field_scope.dart';
 import 'package:broker_app/features/marketplace/models/listing_organization.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
@@ -16,7 +18,6 @@ import '../models/property_amenities.dart';
 import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
 
 import 'package:broker_app/core/widgets/location_picker_screen.dart';
-import 'package:broker_app/features/properties/screens/manage_rooms_screen.dart';
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/properties/providers/property_management_provider.dart';
 import 'package:flutter/material.dart';
@@ -369,11 +370,9 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
           ),
         );
         if (_asset != 'land' && (_type == 'apartment' || _category == 'rent')) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (context) => ManageRoomsScreen(property: property!),
-            ),
+          context.pushReplacement(
+            AppRoutes.propertyRooms(property.id),
+            extra: property,
           );
         } else {
           Navigator.pop(context);

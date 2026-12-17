@@ -1,6 +1,6 @@
 # Navigation and routing design (proposal)
 
-Status: **approved** (go_router, `brokerapp://` links in step 2, return to the linked page after sign-in). Steps 0–2 are done.
+Status: **approved** (go_router, `brokerapp://` links in step 2, return to the linked page after sign-in). Steps 0–3 are done.
 
 **Sequencing change (step 1):** the bottom tabs stay in `MainScreen` until step 5. A `StatefulShellRoute` gives every tab its own navigator. Until all ~100 `Navigator.push` calls go through the router, those pushes would open detail pages *inside* the tab, with the bottom bar visible, which is a visible change. The shell therefore moves to step 5, after every destination is a route at the root level.
 
@@ -66,7 +66,7 @@ Each step is a separate, tested commit that leaves the app fully working. Pushes
 | 0 | Characterization tests for today's behaviour: startup routing (signed in, signed out, guest), sign-in/out, registration and verification, tab state and back stack, admin and guest gating, notification targets, wizard discard prompts | Tests pass on current code |
 | 1 ✅ | `MaterialApp.router`, splash/welcome/home/login routes and the redirect policy (sign-out and expired sessions return to Welcome; signed-in accounts skip the signed-out screens and continue to `from`); manual `pushAndRemoveUntil` removed from auth flows | Step 0 tests unchanged, plus policy and session-expiry tests; startup timing on the Galaxy A10s |
 | 2 ✅ | Browse and account routes as children of home: `/properties/:id` (+`/auctions`), `/lodgings/:id`, `/auctions`, `/auctions/:id`, `/bookings/:id` (+`/chat`), `/chats/:id`, `/notifications`, `/saved`. Bookings load by ID (`BookingDetailLoader`), and objects passed as `extra` are only initial data. Links arriving before session restore wait on splash; account pages send signed-out users to sign in and back. Notification targets for these kinds open by path. | Router policy and link tests; 788 Flutter tests |
-| 3 | Owner, host and marketplace routes, including pickers that return values | Wizard, picker and organization tests |
+| 3 ✅ | Owner (`/owner`, `/owner/properties/...` new/edit/rooms/boost/promotions/auction), host (`/host/lodgings/...` new/edit/rooms, `/host/reservations`), marketplace (`/marketplace/verification`, `catalog`, `subscriptions`, `billing`, `statistics`, `listing-selection`, `organizations/:id/members`), `/bookings`, `/profile/edit`, `/compare`, `/lodgings/map`. Edit pages take the record as `extra` and otherwise load it by ID (`PropertyRecordLoader`, `LodgingRecordLoader`). Organization pickers that return a value stay pushed directly. | 791 Flutter tests; tests that represent signed-in owners now sign in explicitly |
 | 4 | Admin routes with the staff redirect | Admin workflow tests (83 today) |
 | 5 | Tab shell (`StatefulShellRoute`), remove remaining screen-to-screen imports; enable the guard rule; confirm zero presentation cycles | Full suite, device profile of main flows |
 
@@ -76,6 +76,7 @@ Each step is a separate, tested commit that leaves the app fully working. Pushes
 - **Device check (step 2, Galaxy A10s, release build):** `adb shell am start -a android.intent.action.VIEW -d brokerapp://open/properties/<id>` opened the staging property from a cold start and while running; back returned to the Properties tab. The first attempt landed on home: links reach the router with their scheme and host, so only the path and query are now carried forward (unit-tested). Link delivery is also enabled explicitly (`flutter_deeplinking_enabled` on Android, `FlutterDeepLinkingEnabled` on iOS; iOS is configured but not device-tested).
 - **Link format:** `go_router` matches the path of an incoming link and ignores its host, so links use the route path directly: `brokerapp://open/properties/<id>`, `brokerapp://open/bookings/<id>`, and so on.
 - **Room details** stay a pushed page from the lodging screen: the room screen takes a booking callback from its lodging, so it is not an independent destination.
+- **Step 3 result:** only one presentation import cycle remains (Welcome, main tabs and Profile), which step 5 removes with the tab shell. The catalogue/subscriptions cycle is gone.
 - **Behaviour change:** after sign-out or session expiry the app returns to Welcome, so screens no longer show their own signed-out messages in that situation (one booking test was updated accordingly).
 
 ## Risks and how they are handled

@@ -1,3 +1,29 @@
+import 'package:broker_app/features/auctions/screens/create_auction_screen.dart';
+import 'package:broker_app/features/bookings/screens/booking_list_screen.dart';
+import 'package:broker_app/features/bookings/screens/host_booking_list_screen.dart';
+import 'package:broker_app/features/inquiries/screens/owner_inquiry_list_screen.dart';
+import 'package:broker_app/features/lodgings/screens/add_lodging_screen.dart';
+import 'package:broker_app/features/lodgings/screens/host_lodging_list_screen.dart';
+import 'package:broker_app/features/lodgings/screens/host_lodging_room_list_screen.dart';
+import 'package:broker_app/features/lodgings/screens/lodging_map_screen.dart';
+import 'package:broker_app/features/lodgings/widgets/lodging_record_loader.dart';
+import 'package:broker_app/features/marketplace/models/listing_organization.dart';
+import 'package:broker_app/features/marketplace/screens/billing_history_screen.dart';
+import 'package:broker_app/features/marketplace/screens/listing_selection_screen.dart';
+import 'package:broker_app/features/marketplace/screens/marketplace_catalog_screen.dart';
+import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
+import 'package:broker_app/features/marketplace/screens/organizations_screen.dart';
+import 'package:broker_app/features/marketplace/screens/owner_dashboard_screen.dart';
+import 'package:broker_app/features/marketplace/screens/owner_statistics_screen.dart';
+import 'package:broker_app/features/marketplace/screens/promotion_packages_screen.dart';
+import 'package:broker_app/features/marketplace/screens/property_boost_screen.dart';
+import 'package:broker_app/features/marketplace/screens/subscriptions_screen.dart';
+import 'package:broker_app/features/profile/screens/edit_profile_screen.dart';
+import 'package:broker_app/features/properties/screens/add_property_screen.dart';
+import 'package:broker_app/features/properties/screens/compare_properties_screen.dart';
+import 'package:broker_app/features/properties/screens/manage_rooms_screen.dart';
+import 'package:broker_app/features/properties/screens/owner_property_list_screen.dart';
+import 'package:broker_app/features/properties/widgets/property_record_loader.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/data/models/property.dart';
@@ -83,6 +109,11 @@ GoRouter buildAppRouter(
               ),
             ],
           ),
+          // Before `lodgings/:id`, so "map" is not read as an ID.
+          GoRoute(
+            path: 'lodgings/map',
+            builder: (context, state) => const LodgingMapScreen(),
+          ),
           GoRoute(
             path: 'lodgings/:id',
             builder: (context, state) => LodgingDetailScreen(
@@ -127,6 +158,37 @@ GoRouter buildAppRouter(
               title: state.uri.queryParameters['title'] ?? 'Conversation',
             ),
           ),
+          GoRoute(
+            path: 'bookings',
+            builder: (context, state) => const BookingListScreen(),
+          ),
+          GoRoute(
+            path: 'compare',
+            builder: (context, state) {
+              final pair = state.extra is (Property, Property)
+                  ? state.extra! as (Property, Property)
+                  : null;
+              final query = state.uri.queryParameters;
+              return PropertyRecordLoader(
+                propertyId: query['left'] ?? '',
+                initial: pair?.$1,
+                title: 'Compare properties',
+                builder: (left) => PropertyRecordLoader(
+                  propertyId: query['right'] ?? '',
+                  initial: pair?.$2,
+                  title: 'Compare properties',
+                  builder: (right) =>
+                      ComparePropertiesScreen(left: left, right: right),
+                ),
+              );
+            },
+          ),
+          GoRoute(
+            path: 'profile/edit',
+            builder: (context, state) => const CurrentAccountEditProfile(),
+          ),
+          ..._ownerRoutes,
+          ..._marketplaceRoutes,
           GoRoute(
             path: 'notifications',
             builder: (context, state) => const NotificationScreen(),
@@ -209,3 +271,172 @@ class _SessionChanges extends ChangeNotifier {
     return value;
   }
 }
+
+Property? _property(GoRouterState state) =>
+    state.extra is Property ? state.extra! as Property : null;
+Lodging? _lodging(GoRouterState state) =>
+    state.extra is Lodging ? state.extra! as Lodging : null;
+String _id(GoRouterState state) => state.pathParameters['id']!;
+
+ListingOrganization? _organization(Map<String, String> query) {
+  final id = query['organization'];
+  return id == null ? null : (id: id, name: query['organizationName'] ?? id);
+}
+
+/// Owner and host pages. Pages that edit a record accept it as `extra` and
+/// load it by ID otherwise (links).
+final _ownerRoutes = <RouteBase>[
+  GoRoute(
+    path: 'owner',
+    builder: (context, state) => const OwnerDashboardScreen(),
+    routes: [
+      GoRoute(
+        path: 'inquiries',
+        builder: (context, state) => const OwnerInquiryListScreen(),
+      ),
+      GoRoute(
+        path: 'properties',
+        builder: (context, state) => const OwnerPropertyListScreen(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const AddPropertyScreen(),
+          ),
+          GoRoute(
+            path: ':id/edit',
+            builder: (context, state) => PropertyRecordLoader(
+              propertyId: _id(state),
+              initial: _property(state),
+              title: 'Edit property',
+              builder: (property) => AddPropertyScreen(property: property),
+            ),
+          ),
+          GoRoute(
+            path: ':id/rooms',
+            builder: (context, state) => PropertyRecordLoader(
+              propertyId: _id(state),
+              initial: _property(state),
+              title: 'Rooms',
+              builder: (property) => ManageRoomsScreen(property: property),
+            ),
+          ),
+          GoRoute(
+            path: ':id/boost',
+            builder: (context, state) =>
+                PropertyBoostScreen(propertyId: _id(state)),
+          ),
+          GoRoute(
+            path: ':id/promotions',
+            builder: (context, state) =>
+                PromotionPackagesScreen(propertyId: _id(state)),
+          ),
+          GoRoute(
+            path: ':id/auction/new',
+            builder: (context, state) => PropertyRecordLoader(
+              propertyId: _id(state),
+              initial: _property(state),
+              title: 'Create auction',
+              builder: (property) => CreateAuctionScreen(property: property),
+            ),
+          ),
+        ],
+      ),
+    ],
+  ),
+  GoRoute(
+    path: 'host/lodgings',
+    builder: (context, state) => const HostLodgingListScreen(),
+    routes: [
+      GoRoute(
+        path: 'new',
+        builder: (context, state) => const AddLodgingScreen(),
+      ),
+      GoRoute(
+        path: ':id/edit',
+        builder: (context, state) => LodgingRecordLoader(
+          lodgingId: _id(state),
+          initial: _lodging(state),
+          title: 'Edit lodging',
+          builder: (lodging) => AddLodgingScreen(lodging: lodging),
+        ),
+      ),
+      GoRoute(
+        path: ':id/rooms',
+        builder: (context, state) => LodgingRecordLoader(
+          lodgingId: _id(state),
+          initial: _lodging(state),
+          title: 'Rooms',
+          builder: (lodging) => HostLodgingRoomListScreen(lodging: lodging),
+        ),
+      ),
+    ],
+  ),
+  GoRoute(
+    path: 'host/reservations',
+    builder: (context, state) => HostBookingListScreen(
+      lodgingId: state.uri.queryParameters['lodging'],
+      lodgingTitle: state.uri.queryParameters['title'],
+    ),
+  ),
+];
+
+final _marketplaceRoutes = <RouteBase>[
+  GoRoute(
+    path: 'marketplace/verification',
+    builder: (context, state) {
+      final query = state.uri.queryParameters;
+      return MarketplaceVerificationScreen(
+        kind: query['kind'] ?? 'identity',
+        subject: query['subject'],
+        employeeId: int.tryParse(query['employee'] ?? ''),
+      );
+    },
+  ),
+  GoRoute(
+    path: 'marketplace/catalog',
+    builder: (context, state) => MarketplaceCatalogScreen(
+      initialCountry: state.uri.queryParameters['country'],
+      initialOrganization: _organization(state.uri.queryParameters),
+    ),
+  ),
+  GoRoute(
+    path: 'marketplace/subscriptions',
+    builder: (context, state) => SubscriptionsScreen(
+      country: state.uri.queryParameters['country'] ?? 'UG',
+      organization: _organization(state.uri.queryParameters),
+    ),
+  ),
+  GoRoute(
+    path: 'marketplace/billing',
+    builder: (context, state) => const BillingHistoryScreen(),
+  ),
+  GoRoute(
+    path: 'marketplace/statistics',
+    builder: (context, state) => OwnerStatisticsScreen(
+      country: state.uri.queryParameters['country'] ?? 'UG',
+      organization: state.uri.queryParameters['organization'],
+    ),
+  ),
+  GoRoute(
+    path: 'marketplace/listing-selection',
+    builder: (context, state) => ListingSelectionScreen(
+      country: state.uri.queryParameters['country'] ?? 'UG',
+      organization: state.uri.queryParameters['organization'],
+    ),
+  ),
+  GoRoute(
+    path: 'marketplace/organizations',
+    builder: (context, state) => const OrganizationsScreen(),
+    routes: [
+      GoRoute(
+        path: ':id/members',
+        builder: (context, state) => OrganizationsScreen(
+          organization: (
+            id: _id(state),
+            name: state.uri.queryParameters['name'] ?? 'Employees',
+          ),
+        ),
+      ),
+    ],
+  ),
+];

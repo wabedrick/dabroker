@@ -1,14 +1,12 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/features/marketplace/models/listing_organization.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/marketplace_catalog.dart';
 import '../providers/catalog_providers.dart';
-import 'subscriptions_screen.dart';
-import 'billing_history_screen.dart';
-import 'listing_selection_screen.dart';
 import 'organizations_screen.dart';
-import 'owner_statistics_screen.dart';
 
 class MarketplaceCatalogScreen extends ConsumerStatefulWidget {
   const MarketplaceCatalogScreen({
@@ -42,9 +40,7 @@ class _MarketplaceCatalogScreenState
     if (!await controller.checkout(plan, interval)) return;
     try {
       if (!mounted || !controller.mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const BillingHistoryScreen()),
-      );
+      await context.push(AppRoutes.billing);
     } finally {
       controller.finishCommand();
     }
@@ -56,11 +52,7 @@ class _MarketplaceCatalogScreenState
     if (!await controller.startTrial(plan)) return;
     try {
       if (!mounted || !controller.mounted || country == null) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => SubscriptionsScreen(country: country),
-        ),
-      );
+      await context.push(AppRoutes.subscriptions(country: country));
     } finally {
       controller.finishCommand();
     }
@@ -149,12 +141,11 @@ class _MarketplaceCatalogScreenState
               TextButton(
                 onPressed: _startingTrial || _countryCode == null
                     ? null
-                    : () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => SubscriptionsScreen(
-                            country: _countryCode ?? 'UG',
-                            organization: _billingOrganization,
-                          ),
+                    : () => context.push(
+                        AppRoutes.subscriptions(
+                          country: _countryCode ?? 'UG',
+                          organizationId: _billingOrganization?.id,
+                          organizationName: _billingOrganization?.name,
                         ),
                       ),
                 child: const Text('My plan and usage'),
@@ -197,12 +188,10 @@ class _MarketplaceCatalogScreenState
                 TextButton(
                   onPressed: _startingTrial
                       ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => ListingSelectionScreen(
-                              country: _countryCode!,
-                              organization: _billingOrganization?.id,
-                            ),
+                      : () => context.push(
+                          AppRoutes.listingSelection(
+                            country: _countryCode!,
+                            organization: _billingOrganization?.id,
                           ),
                         ),
                   child: const Text('Choose active listings'),
@@ -229,11 +218,8 @@ class _MarketplaceCatalogScreenState
                 TextButton(
                   onPressed: _startingTrial
                       ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                OwnerStatisticsScreen(country: _countryCode!),
-                          ),
+                      : () => context.push(
+                          AppRoutes.statistics(country: _countryCode!),
                         ),
                   child: const Text('View listing statistics'),
                 ),

@@ -82,4 +82,27 @@ void main() {
     );
     expect(go('brokerapp://open/bookings/7'), '/login?from=%2Fbookings%2F7');
   });
+
+  test('owner, host, marketplace and profile pages need an account', () {
+    for (final path in [
+      '/owner',
+      '/owner/properties/7/edit',
+      '/owner/properties/7/rooms',
+      '/owner/inquiries',
+      '/host/lodgings/3/rooms',
+      '/host/reservations',
+      '/marketplace/billing',
+      '/marketplace/organizations/o1/members',
+      '/profile/edit',
+      '/bookings',
+    ]) {
+      expect(go(path), startsWith('/login?from='), reason: path);
+      expect(go(path, signedIn: true), isNull, reason: path);
+    }
+  });
+
+  test('comparison and the lodging map stay open to guests', () {
+    expect(go('/compare?left=1&right=2'), isNull);
+    expect(go('/lodgings/map'), isNull);
+  });
 }

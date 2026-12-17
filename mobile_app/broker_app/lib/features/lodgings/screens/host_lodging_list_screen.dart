@@ -1,12 +1,9 @@
+import 'package:go_router/go_router.dart';
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
-import 'package:broker_app/features/lodgings/screens/add_lodging_screen.dart';
-import 'package:broker_app/features/lodgings/screens/host_lodging_room_list_screen.dart';
-import 'package:broker_app/features/bookings/screens/host_booking_list_screen.dart';
-import 'package:broker_app/features/lodgings/screens/lodging_detail_screen.dart';
-import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
 import 'package:broker_app/features/marketplace/widgets/owner_listing_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,10 +15,7 @@ class HostLodgingListScreen extends ConsumerWidget {
     final state = ref.watch(hostLodgingListProvider);
     final notifier = ref.read(hostLodgingListProvider.notifier);
     Future<void> add() async {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const AddLodgingScreen()),
-      );
+      await context.push(AppRoutes.newLodging);
       if (context.mounted) ref.invalidate(hostLodgingListProvider);
     }
 
@@ -52,8 +46,8 @@ class _HostLodgingCard extends ConsumerWidget {
     final busy = ref.watch(
       hostLodgingListProvider.select((s) => s.busyIds.contains(lodging.id)),
     );
-    Future<void> open(Widget screen) async {
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    Future<void> open(String location, {Object? extra}) async {
+      await context.push(location, extra: extra);
       if (context.mounted) ref.read(hostLodgingListProvider.notifier).refresh();
     }
 
@@ -73,9 +67,7 @@ class _HostLodgingCard extends ConsumerWidget {
       price: lodging.pricePerNight == null
           ? 'Price not set'
           : '${formatMoney(lodging.pricePerNight, lodging.currency, fractionDigits: 0, compact: false)} / night',
-      onOpen: () => open(
-        LodgingDetailScreen(lodgingId: lodging.id, initialLodging: lodging),
-      ),
+      onOpen: () => open(AppRoutes.lodging(lodging.id), extra: lodging),
       actions: PopupMenuButton<String>(
         tooltip: 'Lodging actions',
         enabled: !busy,
@@ -100,16 +92,13 @@ class _HostLodgingCard extends ConsumerWidget {
               }
             }
           }
-          if (action == 'edit') open(AddLodgingScreen(lodging: lodging));
-          if (action == 'documents') {
-            open(
-              MarketplaceVerificationScreen(
-                kind: 'lodging',
-                subject: lodging.id,
-              ),
-            );
+          if (action == 'edit') {
+            open(AppRoutes.editLodging(lodging.id), extra: lodging);
           }
-          if (action == 'verify') open(const MarketplaceVerificationScreen());
+          if (action == 'documents') {
+            open(AppRoutes.verification(kind: 'lodging', subject: lodging.id));
+          }
+          if (action == 'verify') open(AppRoutes.verification());
         },
         itemBuilder: (_) => [
           PopupMenuItem(
@@ -134,13 +123,14 @@ class _HostLodgingCard extends ConsumerWidget {
       ),
       buttons: [
         TextButton.icon(
-          onPressed: () => open(HostLodgingRoomListScreen(lodging: lodging)),
+          onPressed: () =>
+              open(AppRoutes.lodgingRooms(lodging.id), extra: lodging),
           icon: const Icon(Icons.meeting_room_outlined, size: 18),
           label: const Text('Manage rooms'),
         ),
         TextButton.icon(
           onPressed: () => open(
-            HostBookingListScreen(
+            AppRoutes.reservations(
               lodgingId: lodging.id,
               lodgingTitle: lodging.title,
             ),
