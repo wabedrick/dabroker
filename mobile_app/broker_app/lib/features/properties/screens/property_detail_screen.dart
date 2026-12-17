@@ -1,30 +1,28 @@
-import 'package:go_router/go_router.dart';
 import 'package:broker_app/app/routes.dart';
-import 'package:broker_app/features/saved_listings/providers/saved_listing_providers.dart';
-import 'package:broker_app/core/utils/api_error_handler.dart';
-import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/maps/listing_location_map.dart';
 import 'package:broker_app/core/maps/map_support.dart';
-import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
-import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
-import 'package:broker_app/features/properties/models/property_amenities.dart';
-import 'package:broker_app/features/saved_listings/widgets/saved_listing_button.dart';
-import 'package:broker_app/features/properties/widgets/property_contact_bar.dart';
-import 'package:broker_app/features/properties/providers/property_discovery_providers.dart';
+import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/utils/money_format.dart';
-import 'package:broker_app/core/widgets/skeleton_box.dart';
+import 'package:broker_app/core/widgets/app_feedback.dart';
+import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
+import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/data/models/property.dart';
-import 'package:broker_app/data/models/room.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
+import 'package:broker_app/features/auth/screens/login_screen.dart';
+import 'package:broker_app/features/properties/models/property_detail_facts.dart';
+import 'package:broker_app/features/properties/providers/property_detail_controller.dart';
 import 'package:broker_app/features/properties/providers/property_list_provider.dart';
-import 'package:broker_app/features/inquiries/repositories/inquiry_repository.dart';
+import 'package:broker_app/features/properties/widgets/property_contact_bar.dart';
+import 'package:broker_app/features/properties/widgets/property_detail_sections.dart';
+import 'package:broker_app/features/properties/widgets/property_detail_widgets.dart';
+import 'package:broker_app/features/properties/widgets/property_inquiry_sheets.dart';
+import 'package:broker_app/features/saved_listings/providers/saved_listing_providers.dart';
+import 'package:broker_app/features/saved_listings/widgets/saved_listing_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
-import 'package:broker_app/features/auth/providers/auth_provider.dart';
-import 'package:broker_app/features/auth/screens/login_screen.dart';
-import 'package:broker_app/features/properties/widgets/property_detail_widgets.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class PropertyDetailScreen extends ConsumerStatefulWidget {
@@ -43,157 +41,40 @@ class PropertyDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
-  Property? _property;
-  bool _isLoading = true;
-  String? _error;
-  int _fetchVersion = 0;
-  bool _isContacting = false;
-  bool _isOverviewExpanded = false;
+  PropertyDetailKey get _key =>
+      (id: widget.propertyId, initial: widget.initialProperty);
 
-  @override
-  void initState() {
-    super.initState();
-    _property = widget.initialProperty;
-    _isLoading = _property == null;
-    _fetchProperty();
-  }
-
-  Future<void> _reportMarketplaceProperty(
-    String propertyId,
-    bool signedIn,
-  ) async {
-    if (!signedIn) {
-      ScaffoldMessenger.of(context).showAppSnackBar(
-        AppSnackBar.info(
-          content: const Text('Sign in to submit a free property report.'),
-        ),
-      );
-      return;
-    }
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Report property'),
-        children: [
-          for (final entry in const {
-            'ownership': 'Suspected ownership fraud',
-            'duplicate': 'Duplicate property',
-            'misleading': 'Misleading listing',
-            'other': 'Other concern',
-          }.entries)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(context).pop(entry.key),
-              child: Text(entry.value),
-            ),
-        ],
-      ),
-    );
-    if (!mounted || reason == null) return;
-    try {
-      await ref
-          .read(listingReportRepositoryProvider)
-          .report(propertyId, reason);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showAppSnackBar(
-        AppSnackBar.success(content: const Text('Report received for review.')),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showAppSnackBar(
-        AppSnackBar.error(
-          content: const Text('Could not submit the report. Please retry.'),
-        ),
-      );
-    }
-  }
-
-  Future<void> _manageProperty(String action, Property property) async {
-    switch (action) {
-      case 'auction':
-        await context.push(AppRoutes.newAuction(property.id), extra: property);
-        break;
-      case 'boost':
-        await context.push(AppRoutes.propertyBoost(property.id));
-        break;
-      case 'availability':
-        await _toggleAvailability(!(property.isAvailable ?? true));
-        break;
-      case 'edit':
-        await context.push(
-          AppRoutes.editProperty(property.id),
-          extra: property,
-        );
-        if (mounted) await _fetchProperty();
-        break;
-      case 'delete':
-        await _confirmDelete(context, property.id);
-        break;
-      case 'report':
-        await _reportMarketplaceProperty(
-          property.id,
-          ref.read(authStateProvider).user != null,
-        );
-        break;
-    }
-  }
+  PropertyDetailController get _controller =>
+      ref.read(propertyDetailProvider(_key).notifier);
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final state = ref.watch(propertyDetailProvider(_key));
+    final property = state.property;
 
-    if (_property == null && _isLoading) {
+    if (property == null && state.loading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Property details')),
         body: const PropertyDetailSkeleton(),
       );
     }
-
-    final property = _property;
     if (property == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Property details')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.error_outline, size: 48, color: colorScheme.error),
-                const SizedBox(height: 12),
-                Text(
-                  _error ?? 'Unable to load property details',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: _fetchProperty,
-                  child: const Text('Retry'),
-                ),
-              ],
-            ),
-          ),
+        body: _LoadFailure(
+          message: state.error?.toString() ?? 'Unable to load property details',
+          onRetry: _controller.load,
         ),
       );
     }
 
-    final location = _formatLocation(property.city, property.state);
-    final price =
-        '${_formatPrice(property.price, property.currency)}${property.category == 'rent' && property.price != null ? ' / month' : ''}';
     final user = ref.watch(authStateProvider.select((state) => state.user));
     final isOwner = user != null && property.owner?.id == user.id;
-    final keyFacts = _extractKeyFacts(property);
+    final facts = PropertyDetailFacts.of(property, isOwner: isOwner);
+    final amenities = facts.amenities;
+    final details = facts.details;
+    final textTheme = Theme.of(context).textTheme;
 
-    final asset = property.type == 'bank_property'
-        ? (property.metadata?['asset_type']?.toString())
-        : property.type;
-    final details = _sortedMetadata(
-      property.metadata,
-      excludeNormalizedKeys: keyFacts.consumedNormalizedKeys,
-    );
-    final amenities = _formatAmenities(
-      PropertyAmenities.clean(asset, property.amenities ?? []),
-    );
     return Scaffold(
       appBar: AppBar(
         title: const Text('Property details'),
@@ -203,44 +84,9 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
             id: property.id,
             initialValue: property.isFavorited == true,
           ),
-          PopupMenuButton<String>(
-            tooltip: isOwner ? 'Manage property' : 'Property options',
-            onSelected: (value) => _manageProperty(value, property),
-            itemBuilder: (_) => [
-              if (isOwner) ...[
-                PopupMenuItem(
-                  value: 'auction',
-                  enabled:
-                      property.status == 'approved' &&
-                      property.isAvailable != false,
-                  child: const Text('Schedule auction'),
-                ),
-                const PopupMenuItem(
-                  value: 'boost',
-                  child: Text('Included property boost'),
-                ),
-                PopupMenuItem(
-                  value: 'availability',
-                  child: Text(
-                    property.isAvailable == false
-                        ? 'Mark available'
-                        : 'Mark unavailable',
-                  ),
-                ),
-                const PopupMenuItem(
-                  value: 'edit',
-                  child: Text('Edit property'),
-                ),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: Text('Delete property'),
-                ),
-              ] else
-                const PopupMenuItem(
-                  value: 'report',
-                  child: Text('Report property'),
-                ),
-            ],
+          _PropertyMenu(
+            facts: facts,
+            onSelected: (action) => _manageProperty(action, property),
           ),
         ],
       ),
@@ -273,205 +119,83 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                         children: [
                           ListingDetailHeader(
                             title: property.title,
-                            category:
-                                '${property.category == 'rent' ? 'For rent' : 'For sale'} · ${property.type == 'bank_property' ? 'Bank-owned property' : _titleCase((property.type ?? 'Property').replaceAll('_', ' '))}',
-                            location: location,
-                            price: price,
-                            caption: property.category == 'rent'
-                                ? 'Monthly rent'
-                                : 'Asking price',
-                            badges: [
-                              if (property.identityChecks?.identityVerified ==
-                                      true ||
-                                  property.metadata?['owner_identity_verified'] ==
-                                      true)
-                                'Verified owner',
-                              if (property
-                                      .identityChecks
-                                      ?.physicallyInspected ==
-                                  true)
-                                'Physically inspected',
-                              if (property
-                                      .identityChecks
-                                      ?.organizationVerified ==
-                                  true)
-                                'Verified organization',
-                              if (property.verifiedAt != null)
-                                'Ownership evidence reviewed',
-                            ],
+                            category: facts.category,
+                            location: facts.location,
+                            price: facts.price,
+                            caption: facts.priceCaption,
+                            badges: facts.badges,
                           ),
                           if (property.address?.isNotEmpty == true)
                             Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: Text(
                                 property.address!,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
+                                style: textTheme.bodyMedium?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           if (property.updatedAt != null)
                             Padding(
                               padding: const EdgeInsets.only(top: 12),
                               child: Text(
-                                'Updated ${_formatTimeAgo(property.updatedAt!)}',
-                                style: Theme.of(context).textTheme.bodySmall,
+                                'Updated ${formatTimeAgo(property.updatedAt!)}',
+                                style: textTheme.bodySmall,
                               ),
                             ),
-                          if (_error != null)
+                          if (state.error != null)
                             TextButton.icon(
-                              onPressed: _fetchProperty,
+                              onPressed: _controller.load,
                               icon: const Icon(Icons.refresh),
                               label: const Text(
                                 'Could not refresh details. Retry',
                               ),
                             ),
                           const SizedBox(height: 16),
-                          _DecisionSnapshotCard(property: property),
-
+                          if (facts.pricing case final pricing
+                              when pricing.isNotEmpty)
+                            ListingDetailSection(
+                              title: 'Pricing & history',
+                              child: ListingDetailFacts(facts: pricing),
+                            ),
                           if (property.rooms?.isNotEmpty ?? false) ...[
                             const SizedBox(height: 24),
-                            _RoomsSection(
+                            PropertyRoomsSection(
                               rooms: property.rooms!,
                               currency: property.currency ?? 'USD',
                             ),
                           ],
-
                           ListingDetailSection(
                             title: 'At a glance',
-                            child: ListingDetailFacts(
-                              facts: [
-                                if (asset != null)
-                                  (
-                                    label: property.type == 'bank_property'
-                                        ? 'Bank-owned asset'
-                                        : 'Property type',
-                                    value: _titleCase(
-                                      asset.replaceAll('_', ' '),
-                                    ),
-                                  ),
-                                if (property.size != null)
-                                  (
-                                    label: 'Size',
-                                    value:
-                                        '${formatArea(property.size)} ${property.sizeUnit ?? ''}'
-                                            .trim(),
-                                  ),
-                                if (asset != 'land' &&
-                                    property.houseAge != null)
-                                  (
-                                    label: 'Building age',
-                                    value: '${property.houseAge} years',
-                                  ),
-                                if (isOwner && property.status != null)
-                                  (
-                                    label: 'Publication status',
-                                    value: _titleCase(property.status!),
-                                  ),
-                                ...keyFacts.facts.map(
-                                  (fact) =>
-                                      (label: fact.label, value: fact.value),
-                                ),
-                              ],
-                            ),
+                            child: ListingDetailFacts(facts: facts.glance),
                           ),
                           const SizedBox(height: 24),
                           if (property.owner != null)
-                            _OwnerCard(
+                            PropertyOwnerCard(
                               owner: property.owner!,
-                              onContact: _handleContactOwner,
+                              onContact: _contactOwner,
                               onWhatsApp: property.whatsAppNumber == null
                                   ? null
-                                  : _handleWhatsAppConnect,
+                                  : _openWhatsApp,
                             ),
                           if (property.description?.isNotEmpty ?? false) ...[
                             const SizedBox(height: 32),
-                            Text(
-                              'Overview',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              property.description!,
-                              maxLines: _isOverviewExpanded ? null : 6,
-                              overflow: _isOverviewExpanded
-                                  ? null
-                                  : TextOverflow.ellipsis,
-                              style: Theme.of(
-                                context,
-                              ).textTheme.bodyLarge?.copyWith(height: 1.5),
-                            ),
-                            const SizedBox(height: 8),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: TextButton(
-                                onPressed: () {
-                                  setState(() {
-                                    _isOverviewExpanded = !_isOverviewExpanded;
-                                  });
-                                },
-                                child: Text(
-                                  _isOverviewExpanded
-                                      ? 'Show less'
-                                      : 'Read more',
-                                ),
-                              ),
+                            PropertyOverview(
+                              description: property.description!,
                             ),
                           ],
                           if (amenities.isNotEmpty) ...[
                             const SizedBox(height: 32),
-                            Text(
-                              'Amenities',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
+                            Text('Amenities', style: textTheme.titleLarge),
                             const SizedBox(height: 12),
                             ListingFeatureList(features: amenities),
                           ],
                           if (details.isNotEmpty) ...[
                             const SizedBox(height: 32),
-                            Text(
-                              'Details',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: 12),
-                            ...details.map(
-                              (entry) => Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 6,
-                                ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      flex: 2,
-                                      child: Text(
-                                        _formatMetadataKey(entry.key),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.copyWith(
-                                              color:
-                                                  colorScheme.onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      flex: 3,
-                                      child: Text(
-                                        _formatMetadataValue(entry.value),
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.bodyMedium,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                            PropertyDetailsTable(rows: details),
                           ],
-
                           if (validMapCoordinates(
                             property.latitude,
                             property.longitude,
@@ -484,37 +208,12 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                                 title: property.title,
                               ),
                             ),
-
-                          ListingDetailSection(
-                            title: 'Auctions',
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                const Text(
-                                  'View upcoming, live and past auctions for this property.',
-                                ),
-                                const SizedBox(height: 12),
-                                OutlinedButton.icon(
-                                  onPressed: () => context.push(
-                                    AppRoutes.propertyAuctions(property.id),
-                                  ),
-                                  icon: const Icon(Icons.gavel_outlined),
-                                  label: const Text('View property auctions'),
-                                ),
-                                if (isOwner)
-                                  FilledButton(
-                                    onPressed:
-                                        property.status == 'approved' &&
-                                            property.isAvailable != false
-                                        ? () => _manageProperty(
-                                            'auction',
-                                            property,
-                                          )
-                                        : null,
-                                    child: const Text('Schedule auction'),
-                                  ),
-                              ],
-                            ),
+                          _AuctionsSection(
+                            propertyId: property.id,
+                            isOwner: isOwner,
+                            onSchedule: facts.canScheduleAuction
+                                ? () => _manageProperty('auction', property)
+                                : null,
                           ),
                           VirtualTourSection(
                             videoUrl: property.videoUrl,
@@ -530,18 +229,14 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                           if (property.similarProperties?.isNotEmpty ?? false)
                             SimilarPropertiesSection(
                               properties: property.similarProperties!,
-                              onTap: (selected) {
-                                context.push(
-                                  AppRoutes.property(selected.id),
-                                  extra: selected,
-                                );
-                              },
-                              onCompare: (selected) {
-                                context.push(
-                                  AppRoutes.compare(property.id, selected.id),
-                                  extra: (property, selected),
-                                );
-                              },
+                              onTap: (selected) => context.push(
+                                AppRoutes.property(selected.id),
+                                extra: selected,
+                              ),
+                              onCompare: (selected) => context.push(
+                                AppRoutes.compare(property.id, selected.id),
+                                extra: (property, selected),
+                              ),
                             ),
                         ],
                       ),
@@ -551,7 +246,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
               ),
             ),
           ),
-          if (_isLoading)
+          if (state.loading)
             const Positioned(
               top: 0,
               left: 0,
@@ -568,278 +263,174 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
             savedListingProvider((kind: 'properties', id: property.id)),
           );
           return PropertyContactBar(
-            price: price,
-            priceLabel: property.category == 'rent'
-                ? 'Monthly rent'
-                : 'Asking price',
+            price: facts.price,
+            priceLabel: facts.priceCaption,
             isFavorite: savedState.saved ?? property.isFavorited == true,
             isSaving: savedState.busy,
-            isContacting: _isContacting,
-            onFavorite: _handleToggleFavorite,
-            onWhatsApp: property.whatsAppNumber == null
-                ? null
-                : _handleWhatsAppConnect,
-            onVisit: _handleScheduleSiteVisit,
-            onContact: _handleContactOwner,
+            isContacting: state.contacting,
+            onFavorite: _toggleSaved,
+            onWhatsApp: property.whatsAppNumber == null ? null : _openWhatsApp,
+            onVisit: _requestViewing,
+            onContact: _contactOwner,
           );
         },
       ),
     );
   }
 
-  Future<void> _fetchProperty() async {
-    if (!mounted) return;
-    final version = ++_fetchVersion;
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-    try {
-      final property = await ref
-          .read(propertyRepositoryProvider)
-          .fetchPropertyDetail(widget.propertyId);
-      if (!mounted || version != _fetchVersion) return;
-      setState(() => _property = property);
-    } catch (error) {
-      if (!mounted || version != _fetchVersion) return;
-      setState(() => _error = error.toString());
-    } finally {
-      if (mounted && version == _fetchVersion) {
-        setState(() => _isLoading = false);
-      }
+  Property? get _property => ref.read(propertyDetailProvider(_key)).property;
+
+  void _showSnack(SnackBar snack) {
+    if (mounted) ScaffoldMessenger.of(context).showAppSnackBar(snack);
+  }
+
+  void _showError(Object error) => _showSnack(
+    AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(error))),
+  );
+
+  /// Returns false and offers sign-in when nobody is signed in.
+  bool _requireSignIn(String reason) {
+    if (ref.read(authStateProvider).isAuthenticated) return true;
+    _showSnack(
+      AppSnackBar.info(
+        content: Text(reason),
+        action: SnackBarAction(
+          label: 'Sign in',
+          onPressed: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
+        ),
+      ),
+    );
+    return false;
+  }
+
+  Future<void> _manageProperty(String action, Property property) async {
+    switch (action) {
+      case 'auction':
+        await context.push(AppRoutes.newAuction(property.id), extra: property);
+      case 'boost':
+        await context.push(AppRoutes.propertyBoost(property.id));
+      case 'availability':
+        await _setAvailability(!(property.isAvailable ?? true));
+      case 'edit':
+        await context.push(
+          AppRoutes.editProperty(property.id),
+          extra: property,
+        );
+        if (mounted) await _controller.load();
+      case 'delete':
+        await _confirmDelete(property.id);
+      case 'report':
+        await _report();
     }
   }
 
-  Future<void> _handleToggleFavorite() async {
+  Future<void> _toggleSaved() async {
     final property = _property;
-    if (property == null) return;
-
-    final authState = ref.read(authStateProvider);
-    if (!authState.isAuthenticated) {
-      ScaffoldMessenger.of(context).showAppSnackBar(
-        AppSnackBar.info(
-          content: const Text("Sign in to save this listing."),
-          action: SnackBarAction(
-            label: 'Sign in',
-            onPressed: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const LoginScreen()));
-            },
-          ),
-        ),
-      );
+    if (property == null || !_requireSignIn('Sign in to save this listing.')) {
       return;
     }
-
-    if (ref
-        .read(savedListingProvider((kind: 'properties', id: property.id)))
-        .busy) {
-      return;
-    }
+    final key = (kind: 'properties', id: property.id);
+    if (ref.read(savedListingProvider(key)).busy) return;
     try {
       final saved = await ref
-          .read(
-            savedListingProvider((
-              kind: 'properties',
-              id: property.id,
-            )).notifier,
-          )
+          .read(savedListingProvider(key).notifier)
           .toggle(property.isFavorited == true);
       if (!mounted) return;
-      _property = (_property ?? property).copyWith(isFavorited: saved);
-      ScaffoldMessenger.of(context).showAppSnackBar(
+      _controller.markSaved(saved);
+      _showSnack(
         AppSnackBar.success(
           content: Text(
-            saved ? "Listing saved." : "Listing removed from saved listings.",
+            saved ? 'Listing saved.' : 'Listing removed from saved listings.',
           ),
         ),
       );
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showAppSnackBar(
-          AppSnackBar.error(
-            content: const Text(
-              'Could not update saved listings. Please retry.',
-            ),
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _handleContactOwner() async {
-    if (_isContacting) return;
-    final property = _property;
-    if (property == null) return;
-
-    setState(() {
-      _isContacting = true;
-    });
-
-    try {
-      // Check for existing inquiry with this property owner
-      final inquiries = await ref
-          .read(inquiryRepositoryProvider)
-          .getOwnerInquiries();
-
-      // Find inquiry for this property, if one already exists.
-      final matchingInquiries = inquiries
-          .where((inquiry) => inquiry.property?.id == property.id)
-          .toList();
-      final existingInquiry = matchingInquiries.isEmpty
-          ? null
-          : matchingInquiries.first;
-
-      if (existingInquiry != null) {
-        // Existing inquiry found, navigate to chat
-        if (!mounted) return;
-        context.push(
-          AppRoutes.chat(
-            existingInquiry.publicId,
-            title: 'Chat: ${property.title}',
-          ),
-        );
-        setState(() {
-          _isContacting = false;
-        });
-        return;
-      }
-
-      // No existing inquiry, show contact sheet
-      if (!mounted) return;
-      final message = await showModalBottomSheet<String>(
-        context: context,
-        isScrollControlled: true,
-        builder: (context) => _ContactOwnerSheet(propertyTitle: property.title),
-      );
-
-      if (!mounted) return;
-      if (message == null || message.trim().isEmpty) {
-        setState(() {
-          _isContacting = false;
-        });
-        return;
-      }
-
-      // Create new inquiry
-      await ref
-          .read(propertyRepositoryProvider)
-          .contactOwner(propertyId: property.id, message: message.trim());
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showAppSnackBar(
-        AppSnackBar.success(content: const Text("Message sent to the owner.")),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showAppSnackBar(
+      _showSnack(
         AppSnackBar.error(
-          content: Text(ApiErrorHandler.getErrorMessage(error)),
+          content: const Text('Could not update saved listings. Please retry.'),
         ),
       );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isContacting = false;
-        });
-      }
     }
   }
 
-  Future<void> _handleScheduleSiteVisit() async {
+  /// Opens the existing conversation, or asks for a first message.
+  Future<void> _contactOwner() async {
     final property = _property;
     if (property == null) return;
-
-    final authState = ref.read(authStateProvider);
-    if (!authState.isAuthenticated) {
-      ScaffoldMessenger.of(context).showAppSnackBar(
-        AppSnackBar.info(
-          content: const Text("Sign in to request a viewing."),
-          action: SnackBarAction(
-            label: 'Sign in',
-            onPressed: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const LoginScreen()));
-            },
+    try {
+      await _controller.whileContacting(() async {
+        final conversation = await _controller.existingConversation();
+        if (!mounted) return;
+        if (conversation != null) {
+          context.push(
+            AppRoutes.chat(conversation, title: 'Chat: ${property.title}'),
+          );
+          return;
+        }
+        final message = await showModalBottomSheet<String>(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => ContactOwnerSheet(propertyTitle: property.title),
+        );
+        if (!mounted || message == null || message.trim().isEmpty) return;
+        await _controller.contactOwner(message.trim());
+        _showSnack(
+          AppSnackBar.success(
+            content: const Text('Message sent to the owner.'),
           ),
-        ),
-      );
+        );
+      });
+    } catch (error) {
+      _showError(error);
+    }
+  }
+
+  Future<void> _requestViewing() async {
+    final property = _property;
+    if (property == null || !_requireSignIn('Sign in to request a viewing.')) {
       return;
     }
-
     final message = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _ScheduleSiteVisitSheet(property: property),
+      builder: (_) => ViewingRequestSheet(property: property),
     );
-
-    if (message == null || message.trim().isEmpty) return;
-
-    setState(() {
-      _isContacting = true;
-    });
-
+    if (!mounted || message == null || message.trim().isEmpty) return;
     try {
-      final inquiries = await ref
-          .read(inquiryRepositoryProvider)
-          .getOwnerInquiries();
-      final matching = inquiries
-          .where((i) => i.property?.id == property.id)
-          .toList();
-      final existing = matching.isEmpty ? null : matching.first;
-
-      if (existing != null) {
-        await ref
-            .read(inquiryRepositoryProvider)
-            .sendMessage(existing.publicId, message);
+      await _controller.whileContacting(() async {
+        final conversation = await _controller.requestViewing(message);
         if (!mounted) return;
-        context.push(
-          AppRoutes.chat(existing.publicId, title: 'Chat: ${property.title}'),
-        );
-      } else {
-        await ref
-            .read(propertyRepositoryProvider)
-            .contactOwner(propertyId: property.id, message: message);
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showAppSnackBar(
-          AppSnackBar.success(
-            content: const Text('Viewing request sent to the owner.'),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showAppSnackBar(
-          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isContacting = false;
-        });
-      }
+        if (conversation != null) {
+          context.push(
+            AppRoutes.chat(conversation, title: 'Chat: ${property.title}'),
+          );
+        } else {
+          _showSnack(
+            AppSnackBar.success(
+              content: const Text('Viewing request sent to the owner.'),
+            ),
+          );
+        }
+      });
+    } catch (error) {
+      _showError(error);
     }
   }
 
-  Future<void> _handleWhatsAppConnect() async {
+  Future<void> _openWhatsApp() async {
     final property = _property;
-    if (property == null) return;
-
+    final phone = property?.whatsAppNumber;
     HapticFeedback.selectionClick();
+    if (property == null || phone == null) return;
 
-    final phone = property.whatsAppNumber;
-    if (phone == null) return;
-
-    final priceStr = property.price != null
+    final price = property.price != null
         ? formatMoney(property.price, property.currency, fractionDigits: 0)
         : '';
     final text =
-        'Hello! I am interested in "${property.title}" (Ref: ${property.id}) on DaBroker${priceStr.isNotEmpty ? ' for $priceStr' : ''}. Is it available for a viewing?';
-
+        'Hello! I am interested in "${property.title}" (Ref: ${property.id}) on DaBroker${price.isNotEmpty ? ' for $price' : ''}. Is it available for a viewing?';
     final uri = Uri.parse(
       'https://wa.me/$phone?text=${Uri.encodeComponent(text)}',
     );
@@ -847,60 +438,35 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showAppSnackBar(
-            AppSnackBar.warning(
-              content: const Text('Unable to open WhatsApp on this device.'),
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showAppSnackBar(
-          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
-        );
-      }
-    }
-  }
-
-  Future<void> _toggleAvailability(bool value) async {
-    if (_property == null) return;
-
-    try {
-      final updatedProperty = await ref
-          .read(propertyRepositoryProvider)
-          .updateProperty(_property!.id, {'is_available': value});
-
-      if (!mounted) return;
-      _fetchVersion++;
-      setState(() {
-        _isLoading = false;
-        _error = null;
-        _property = updatedProperty;
-      });
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showAppSnackBar(
-          AppSnackBar.success(
-            content: Text(
-              value
-                  ? 'Property is now available'
-                  : 'Property is now unavailable',
-            ),
+        _showSnack(
+          AppSnackBar.warning(
+            content: const Text('Unable to open WhatsApp on this device.'),
           ),
         );
       }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showAppSnackBar(
-          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
-        );
-      }
+    } catch (error) {
+      _showError(error);
     }
   }
 
-  Future<void> _confirmDelete(BuildContext context, String propertyId) async {
+  Future<void> _setAvailability(bool available) async {
+    try {
+      await _controller.setAvailability(available);
+      _showSnack(
+        AppSnackBar.success(
+          content: Text(
+            available
+                ? 'Property is now available'
+                : 'Property is now unavailable',
+          ),
+        ),
+      );
+    } catch (error) {
+      _showError(error);
+    }
+  }
+
+  Future<void> _confirmDelete(String propertyId) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -923,830 +489,88 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
         ],
       ),
     );
-
-    if (confirmed == true) {
-      // Capture navigator & messenger before the async gap to avoid using
-      // the passed BuildContext after awaiting.
-      // ignore: use_build_context_synchronously
-      final navigator = Navigator.of(context);
-      // ignore: use_build_context_synchronously
-      final messenger = ScaffoldMessenger.of(context);
-
-      try {
-        await ref
-            .read(propertyListProvider.notifier)
-            .deleteProperty(propertyId);
-        if (!mounted) return;
-        navigator.pop(); // Return to list
-        messenger.showAppSnackBar(
-          AppSnackBar.success(content: const Text("Property deleted.")),
-        );
-      } catch (e) {
-        if (!mounted) return;
-        messenger.showAppSnackBar(
-          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
-        );
-      }
+    if (confirmed != true || !mounted) return;
+    final navigator = Navigator.of(context);
+    try {
+      await ref.read(propertyListProvider.notifier).deleteProperty(propertyId);
+      if (!mounted) return;
+      navigator.pop(); // Return to the list.
+      _showSnack(AppSnackBar.success(content: const Text('Property deleted.')));
+    } catch (error) {
+      _showError(error);
     }
   }
 
-  String? _formatLocation(String? city, String? state) {
-    if ((city?.isEmpty ?? true) && (state?.isEmpty ?? true)) return null;
-    if (city != null && state != null) return '$city, $state';
-    return city ?? state;
-  }
-
-  String _formatPrice(double? price, String? currency) {
-    if (price == null) return 'Contact for price';
-    return formatMoney(
-      price,
-      currency,
-      compact: false,
-      fractionDigits: price.remainder(1) == 0 ? 0 : 2,
-    );
-  }
-
-  List<String> _formatAmenities(List<String> raw) {
-    final normalized = raw
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .map(_titleCase)
-        .toSet()
-        .toList();
-    normalized.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    return normalized;
-  }
-
-  List<MapEntry<String, dynamic>> _sortedMetadata(
-    Map<String, dynamic>? raw, {
-    Set<String> excludeNormalizedKeys = const {},
-  }) {
-    if (raw == null || raw.isEmpty) return const [];
-
-    final entries = raw.entries
-        .where((e) => e.key.trim().isNotEmpty)
-        .where((e) => !_shouldHideMetadataKey(e.key))
-        .where((e) => _isUsefulMetadataValue(e.value))
-        .where(
-          (e) => !excludeNormalizedKeys.contains(_normalizeMetadataKey(e.key)),
-        )
-        .toList();
-    entries.sort((a, b) {
-      return _formatMetadataKey(
-        a.key,
-      ).toLowerCase().compareTo(_formatMetadataKey(b.key).toLowerCase());
-    });
-    return entries;
-  }
-
-  _KeyFactsResult _extractKeyFacts(Property property) {
-    final metadata = property.metadata ?? const <String, dynamic>{};
-
-    String? findValue(List<String> matchers) {
-      for (final entry in metadata.entries) {
-        final normalizedKey = _normalizeMetadataKey(entry.key);
-        for (final matcher in matchers) {
-          if (normalizedKey == matcher) {
-            final value = _formatMetadataValue(entry.value);
-            if (value != '-' && value.trim().isNotEmpty) return value;
-          }
-        }
-      }
-      return null;
-    }
-
-    String? findValueByContains(List<String> needles) {
-      for (final entry in metadata.entries) {
-        final normalizedKey = _normalizeMetadataKey(entry.key);
-        for (final needle in needles) {
-          if (normalizedKey.contains(needle)) {
-            final value = _formatMetadataValue(entry.value);
-            if (value != '-' && value.trim().isNotEmpty) return value;
-          }
-        }
-      }
-      return null;
-    }
-
-    String? findKeyNormalized(List<String> matchers, {bool contains = false}) {
-      for (final entry in metadata.entries) {
-        final normalizedKey = _normalizeMetadataKey(entry.key);
-        for (final matcher in matchers) {
-          final matches = contains
-              ? normalizedKey.contains(matcher)
-              : normalizedKey == matcher;
-          if (matches) return normalizedKey;
-        }
-      }
-      return null;
-    }
-
-    final asset = property.type == 'bank_property'
-        ? metadata['asset_type']
-        : property.type;
-    if (asset == 'land') {
-      final landFields = {
-        'tenure': 'Tenure',
-        'title_status': 'Title status',
-        'road_access': 'Road access',
-        'land_use': 'Land use',
-      };
-      return _KeyFactsResult(
-        facts: [
-          for (final entry in landFields.entries)
-            if (findValue([entry.key]) != null)
-              _KeyFact(
-                label: entry.value,
-                value: _titleCase(findValue([entry.key])!.replaceAll('_', ' ')),
-              ),
-        ],
-        consumedNormalizedKeys: landFields.keys.toSet(),
-      );
-    }
-
-    final facts = <_KeyFact>[];
-    final consumed = <String>{};
-
-    void add(String label, String? value, {String? consumedKey}) {
-      if (value == null) return;
-      final trimmed = value.trim();
-      if (trimmed.isEmpty || trimmed == '-') return;
-      facts.add(_KeyFact(label: label, value: trimmed));
-      if (consumedKey != null) consumed.add(consumedKey);
-    }
-
-    final bedsKey = findKeyNormalized(const [
-      'bedrooms',
-      'beds',
-      'bed_rooms',
-      'bedroom_count',
-    ]);
-    add(
-      'Beds',
-      findValue(const ['bedrooms', 'beds', 'bed_rooms', 'bedroom_count']),
-      consumedKey: bedsKey,
-    );
-
-    final bathsKey = findKeyNormalized(const [
-      'bathrooms',
-      'baths',
-      'bath_rooms',
-      'bathroom_count',
-    ]);
-    add(
-      'Baths',
-      findValue(const ['bathrooms', 'baths', 'bath_rooms', 'bathroom_count']),
-      consumedKey: bathsKey,
-    );
-
-    final parkingKey = findKeyNormalized(const [
-      'parking',
-      'parking_spaces',
-      'garage',
-      'garage_spaces',
-    ]);
-    add(
-      'Parking',
-      findValue(const ['parking', 'parking_spaces', 'garage', 'garage_spaces']),
-      consumedKey: parkingKey,
-    );
-
-    final floorKey = findKeyNormalized(const [
-      'floor',
-      'floor_number',
-      'level',
-    ]);
-    add(
-      'Floor',
-      findValue(const ['floor', 'floor_number', 'level']),
-      consumedKey: floorKey,
-    );
-
-    final furnishedKey = findKeyNormalized(const [
-      'furnished',
-      'furnishing',
-      'furnish_status',
-    ], contains: false);
-    add(
-      'Furnishing',
-      findValue(const ['furnished', 'furnishing', 'furnish_status']) ??
-          findValueByContains(const ['furnish']),
-      consumedKey:
-          furnishedKey ?? findKeyNormalized(const ['furnish'], contains: true),
-    );
-
-    final petKey = findKeyNormalized(const [
-      'pet_friendly',
-      'pets_allowed',
-      'pets',
-    ], contains: false);
-    add(
-      'Pets',
-      findValue(const ['pet_friendly', 'pets_allowed', 'pets']) ??
-          findValueByContains(const ['pet']),
-      consumedKey: petKey ?? findKeyNormalized(const ['pet'], contains: true),
-    );
-
-    final hoaKey = findKeyNormalized(const [
-      'hoa_fee',
-      'association_fee',
-      'maintenance_fee',
-    ], contains: false);
-    add(
-      'Fees',
-      findValue(const ['hoa_fee', 'association_fee', 'maintenance_fee']) ??
-          findValueByContains(const ['hoa', 'fee', 'maintenance']),
-      consumedKey:
-          hoaKey ??
-          findKeyNormalized(const [
-            'hoa',
-            'association',
-            'maintenance',
-          ], contains: true),
-    );
-
-    final lotKey = findKeyNormalized(const [
-      'lot_size',
-      'land_size',
-      'plot_size',
-    ], contains: false);
-    add(
-      'Lot',
-      findValue(const ['lot_size', 'land_size', 'plot_size']) ??
-          findValueByContains(const ['lot', 'land', 'plot']),
-      consumedKey:
-          lotKey ??
-          findKeyNormalized(const ['lot', 'land', 'plot'], contains: true),
-    );
-
-    // Keep the section compact.
-    final cappedFacts = facts.take(8).toList();
-    return _KeyFactsResult(
-      facts: cappedFacts,
-      consumedNormalizedKeys: consumed,
-    );
-  }
-
-  String _normalizeMetadataKey(String raw) {
-    return raw
-        .trim()
-        .toLowerCase()
-        .replaceAll('-', '_')
-        .replaceAll(RegExp(r'\s+'), '_');
-  }
-
-  bool _shouldHideMetadataKey(String rawKey) {
-    final key = _normalizeMetadataKey(rawKey);
-    if (key.isEmpty) return true;
-    if (key.startsWith('_')) return true;
-    if (key.contains('internal')) return true;
-    if (const {
-      'owner_identity_verified',
-      'promotion_label',
-      'asset_type',
-      'owner_verified',
-    }.contains(key)) {
-      return true;
-    }
-    final asset = _property?.type == 'bank_property'
-        ? (_property?.metadata?['asset_type'])
-        : _property?.type;
-    if (asset == 'land' &&
-        const {
-          'bedrooms',
-          'beds',
-          'bathrooms',
-          'baths',
-          'floor',
-          'floor_number',
-          'furnished',
-          'furnishing',
-          'parking',
-          'parking_spaces',
-        }.contains(key)) {
-      return true;
-    }
-    if (key == 'pivot') return true;
-    if (key == 'deleted_at') return true;
-    return false;
-  }
-
-  bool _isUsefulMetadataValue(Object? value) {
-    if (value == null) return false;
-    if (value is String) {
-      final trimmed = value.trim();
-      if (trimmed.isEmpty) return false;
-      if (trimmed.toLowerCase() == 'null') return false;
-      return true;
-    }
-    if (value is Iterable) return value.isNotEmpty;
-    if (value is Map) return value.isNotEmpty;
-    return true;
-  }
-
-  String _formatMetadataKey(String raw) {
-    final cleaned = raw.replaceAll('_', ' ').replaceAll('-', ' ').trim();
-    return _titleCase(cleaned);
-  }
-
-  String _formatMetadataValue(Object? value) {
-    if (value == null) return '-';
-    if (value is bool) return value ? 'Yes' : 'No';
-    if (value is num) {
-      if (value is int) return value.toString();
-      final number = NumberFormat('#,##0.##', 'en_US');
-      return number.format(value);
-    }
-    if (value is String) {
-      final trimmed = value.trim();
-      if (trimmed.isEmpty) return '-';
-      final parsed = DateTime.tryParse(trimmed);
-      if (parsed != null) {
-        return DateFormat.yMMMd().format(parsed);
-      }
-      return trimmed;
-    }
-    return value.toString();
-  }
-
-  String _titleCase(String value) {
-    final words = value
-        .split(RegExp(r'\s+'))
-        .map((w) => w.trim())
-        .where((w) => w.isNotEmpty)
-        .toList();
-    return words
-        .map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase())
-        .join(' ');
-  }
-
-  String _formatTimeAgo(DateTime value) {
-    final now = DateTime.now();
-    final diff = now.difference(value);
-
-    if (diff.inMinutes < 1) return 'just now';
-    if (diff.inHours < 1) return '${diff.inMinutes}m ago';
-    if (diff.inDays < 1) return '${diff.inHours}h ago';
-    if (diff.inDays < 30) return '${diff.inDays}d ago';
-
-    final months = (diff.inDays / 30).floor();
-    if (months < 12) return '${months}mo ago';
-
-    final years = (diff.inDays / 365).floor();
-    return '${years}y ago';
-  }
-}
-
-class _DecisionSnapshotCard extends StatelessWidget {
-  const _DecisionSnapshotCard({required this.property});
-  final Property property;
-  @override
-  Widget build(BuildContext context) {
-    final history = [...?property.priceHistory]
-      ..sort(
-        (a, b) => (b.changedAt ?? DateTime(1970)).compareTo(
-          a.changedAt ?? DateTime(1970),
+  Future<void> _report() async {
+    if (ref.read(authStateProvider).user == null) {
+      _showSnack(
+        AppSnackBar.info(
+          content: const Text('Sign in to submit a free property report.'),
         ),
       );
-    final facts = <ListingFact>[
-      if (property.price != null && property.size != null && property.size! > 0)
-        (
-          label: property.category == 'rent'
-              ? 'Monthly rent per ${property.sizeUnit ?? 'unit'}'
-              : 'Price per ${property.sizeUnit ?? 'unit'}',
-          value: formatMoney(
-            property.price! / property.size!,
-            property.currency,
-            compact: false,
-            fractionDigits: 2,
-          ),
-        ),
-      if (history.isNotEmpty &&
-          history.first.newPrice != null &&
-          history.first.oldPrice != null)
-        (
-          label: 'Last price change',
-          value:
-              '${history.first.newPrice! < history.first.oldPrice! ? '−' : '+'}${formatMoney((history.first.newPrice! - history.first.oldPrice!).abs(), property.currency, compact: false)}',
-        ),
-      if (property.createdAt != null)
-        (
-          label: 'Listed on',
-          value: DateFormat.yMMMd().format(property.createdAt!),
-        ),
-    ];
-    if (facts.isEmpty) return const SizedBox.shrink();
-    return ListingDetailSection(
-      title: 'Pricing & history',
-      child: ListingDetailFacts(facts: facts),
-    );
-  }
-}
-
-class _KeyFact {
-  const _KeyFact({required this.label, required this.value});
-
-  final String label;
-  final String value;
-}
-
-class _KeyFactsResult {
-  const _KeyFactsResult({
-    required this.facts,
-    required this.consumedNormalizedKeys,
-  });
-
-  final List<_KeyFact> facts;
-  final Set<String> consumedNormalizedKeys;
-}
-
-class PropertyDetailSkeleton extends StatelessWidget {
-  const PropertyDetailSkeleton({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        children: const [
-          SkeletonBox(width: double.infinity, height: 220, borderRadius: 0),
-          SizedBox(height: 24),
-          SkeletonBox(width: 180, height: 24),
-          SizedBox(height: 12),
-          SkeletonBox(width: 140, height: 16),
-          SizedBox(height: 24),
-          SkeletonBox(width: double.infinity, height: 100),
-          SizedBox(height: 24),
-          SkeletonBox(width: double.infinity, height: 160),
-        ],
-      ),
-    );
-  }
-}
-
-class _ContactOwnerSheet extends StatefulWidget {
-  const _ContactOwnerSheet({required this.propertyTitle});
-
-  final String propertyTitle;
-
-  @override
-  State<_ContactOwnerSheet> createState() => _ContactOwnerSheetState();
-}
-
-class _ContactOwnerSheetState extends State<_ContactOwnerSheet> {
-  final _messageController = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
-
-  @override
-  void dispose() {
-    _messageController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SingleChildScrollView(
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-          left: 20,
-          right: 20,
-          top: 24,
-        ),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Contact Owner',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Send a quick note about "${widget.propertyTitle}"',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _messageController,
-                maxLines: 5,
-                decoration: const InputDecoration(
-                  hintText: 'Tell the owner what interests you... ',
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter a message';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    if (!_formKey.currentState!.validate()) return;
-                    Navigator.of(context).pop(_messageController.text.trim());
-                  },
-                  child: const Text('Send'),
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ScheduleSiteVisitSheet extends StatefulWidget {
-  final Property property;
-
-  const _ScheduleSiteVisitSheet({required this.property});
-
-  @override
-  State<_ScheduleSiteVisitSheet> createState() =>
-      _ScheduleSiteVisitSheetState();
-}
-
-class _ScheduleSiteVisitSheetState extends State<_ScheduleSiteVisitSheet> {
-  late DateTime _selectedDate;
-  String _selectedSlot = 'Morning (09:00 AM - 12:00 PM)';
-  final _noteController = TextEditingController();
-
-  final List<String> _slots = const [
-    'Morning (09:00 AM - 12:00 PM)',
-    'Afternoon (12:00 PM - 04:00 PM)',
-    'Evening (04:00 PM - 07:00 PM)',
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedDate = DateTime.now().add(const Duration(days: 1));
-  }
-
-  @override
-  void dispose() {
-    _noteController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pickDate() async {
-    final picked = await showDatePicker(
+      return;
+    }
+    final reason = await showDialog<String>(
       context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 60)),
+      builder: (context) => SimpleDialog(
+        title: const Text('Report property'),
+        children: [
+          for (final entry in const {
+            'ownership': 'Suspected ownership fraud',
+            'duplicate': 'Duplicate property',
+            'misleading': 'Misleading listing',
+            'other': 'Other concern',
+          }.entries)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop(entry.key),
+              child: Text(entry.value),
+            ),
+        ],
+      ),
     );
-    if (picked != null) {
-      setState(() {
-        _selectedDate = picked;
-      });
+    if (!mounted || reason == null) return;
+    try {
+      await _controller.report(reason);
+      _showSnack(
+        AppSnackBar.success(content: const Text('Report received for review.')),
+      );
+    } catch (_) {
+      _showSnack(
+        AppSnackBar.error(
+          content: const Text('Could not submit the report. Please retry.'),
+        ),
+      );
     }
   }
+}
+
+class _LoadFailure extends StatelessWidget {
+  const _LoadFailure({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final dateStr = DateFormat('EEEE, MMM d, yyyy').format(_selectedDate);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: SingleChildScrollView(
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+            Icon(
+              Icons.error_outline,
+              size: 48,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyLarge,
             ),
             const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    'Request a free viewing',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Choose a date and time to propose to the owner of "${widget.property.title}".',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Date Selection Card
-            Text(
-              'Preferred viewing date',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            InkWell(
-              onTap: _pickDate,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  border: Border.all(color: colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(12),
-                  color: colorScheme.surfaceContainerHighest.withAlpha(50),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.calendar_month_rounded,
-                          color: colorScheme.primary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          dateStr,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      'Change',
-                      style: TextStyle(
-                        color: colorScheme.primary,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Time Slot
-            Text(
-              'Preferred Time Slot',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Column(
-              children: _slots.map((slot) {
-                final isSelected = _selectedSlot == slot;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: InkWell(
-                    onTap: () {
-                      setState(() {
-                        _selectedSlot = slot;
-                      });
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? colorScheme.primaryContainer.withAlpha(100)
-                            : colorScheme.surface,
-                        border: Border.all(
-                          color: isSelected
-                              ? colorScheme.primary
-                              : colorScheme.outlineVariant,
-                          width: isSelected ? 1.5 : 1.0,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            isSelected
-                                ? Icons.check_circle_rounded
-                                : Icons.radio_button_unchecked,
-                            color: isSelected
-                                ? colorScheme.primary
-                                : colorScheme.outline,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              slot,
-                              style: TextStyle(
-                                fontWeight: isSelected
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                                color: isSelected
-                                    ? colorScheme.onSurface
-                                    : colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-
-            const SizedBox(height: 16),
-
-            // Notes field
-            Text(
-              'Special Requests / Notes (Optional)',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _noteController,
-              maxLines: 3,
-              decoration: InputDecoration(
-                hintText:
-                    'e.g. Would like to verify boundary beacons and land title copy...',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            // Submit Button
-            SizedBox(
-              height: 52,
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  HapticFeedback.mediumImpact();
-                  final noteText = _noteController.text.trim();
-                  final notePart = noteText.isNotEmpty
-                      ? '\nNote: $noteText'
-                      : '';
-                  final message =
-                      '📅 [SITE VISIT REQUEST]\nProperty: ${widget.property.title}\nDate: $dateStr\nTime: $_selectedSlot$notePart\nStatus: Pending Confirmation';
-                  Navigator.of(context).pop(message);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colorScheme.primary,
-                  foregroundColor: colorScheme.onPrimary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                icon: const Icon(Icons.send_rounded, size: 18),
-                label: const Text(
-                  'Send viewing request',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
+            ElevatedButton(onPressed: onRetry, child: const Text('Retry')),
           ],
         ),
       ),
@@ -1754,176 +578,84 @@ class _ScheduleSiteVisitSheetState extends State<_ScheduleSiteVisitSheet> {
   }
 }
 
-class _OwnerCard extends StatelessWidget {
-  const _OwnerCard({required this.owner, this.onContact, this.onWhatsApp});
+/// Owner management actions, or a report option for everyone else.
+class _PropertyMenu extends StatelessWidget {
+  const _PropertyMenu({required this.facts, required this.onSelected});
 
-  final PropertyUserSummary owner;
-  final VoidCallback? onContact;
-  final VoidCallback? onWhatsApp;
+  final PropertyDetailFacts facts;
+  final ValueChanged<String> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colorScheme.outlineVariant),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 28,
-            backgroundColor: colorScheme.primary.withAlpha((0.1 * 255).round()),
+    final property = facts.property;
+    return PopupMenuButton<String>(
+      tooltip: facts.isOwner ? 'Manage property' : 'Property options',
+      onSelected: onSelected,
+      itemBuilder: (_) => [
+        if (facts.isOwner) ...[
+          PopupMenuItem(
+            value: 'auction',
+            enabled: facts.canScheduleAuction,
+            child: const Text('Schedule auction'),
+          ),
+          const PopupMenuItem(
+            value: 'boost',
+            child: Text('Included property boost'),
+          ),
+          PopupMenuItem(
+            value: 'availability',
             child: Text(
-              owner.name?.isNotEmpty == true
-                  ? owner.name![0].toUpperCase()
-                  : '?',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(color: colorScheme.primary),
+              property.isAvailable == false
+                  ? 'Mark available'
+                  : 'Mark unavailable',
             ),
           ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  owner.name ?? 'Unknown',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                if (owner.preferredRole != null)
-                  Text(
-                    owner.formattedRole,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (onWhatsApp != null)
-            IconButton(
-              tooltip: 'Chat on WhatsApp',
-              onPressed: onWhatsApp,
-              icon: const Icon(
-                Icons.chat_bubble_outline_rounded,
-                color: Color(0xFF25D366),
-              ),
-            ),
-          if (onContact != null)
-            IconButton(
-              tooltip: 'Message in App',
-              onPressed: onContact,
-              icon: const Icon(Icons.chat_bubble_outline),
-            ),
-        ],
-      ),
+          const PopupMenuItem(value: 'edit', child: Text('Edit property')),
+          const PopupMenuItem(value: 'delete', child: Text('Delete property')),
+        ] else
+          const PopupMenuItem(value: 'report', child: Text('Report property')),
+      ],
     );
   }
 }
 
-class _RoomsSection extends StatelessWidget {
-  final List<Room> rooms;
-  final String currency;
+class _AuctionsSection extends StatelessWidget {
+  const _AuctionsSection({
+    required this.propertyId,
+    required this.isOwner,
+    required this.onSchedule,
+  });
 
-  const _RoomsSection({required this.rooms, required this.currency});
+  final String propertyId;
+  final bool isOwner;
+
+  /// Null while the listing cannot be auctioned.
+  final VoidCallback? onSchedule;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Rooms Available', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        ...rooms.map(
-          (room) => Card(
-            elevation: 0,
-            margin: const EdgeInsets.only(bottom: 8),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                color: Theme.of(context).colorScheme.outlineVariant,
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        room.name,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        formatMoney(
-                          room.price,
-                          room.currency,
-                          compact: false,
-                          fractionDigits: room.price.remainder(1) == 0 ? 0 : 2,
-                        ),
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(
-                        room.isAvailable ? Icons.check_circle : Icons.cancel,
-                        size: 16,
-                        color: room.isAvailable ? Colors.green : Colors.red,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        room.isAvailable ? 'Available' : 'Occupied',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: room.isAvailable ? Colors.green : Colors.red,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (room.features.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: room.features
-                          .map(
-                            (f) => Chip(
-                              label: Text(f),
-                              visualDensity: VisualDensity.compact,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ],
-                  if (room.description?.isNotEmpty ?? false) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      room.description!,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ],
-                ],
-              ),
-            ),
+    return ListingDetailSection(
+      title: 'Auctions',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'View upcoming, live and past auctions for this property.',
           ),
-        ),
-      ],
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () =>
+                context.push(AppRoutes.propertyAuctions(propertyId)),
+            icon: const Icon(Icons.gavel_outlined),
+            label: const Text('View property auctions'),
+          ),
+          if (isOwner)
+            FilledButton(
+              onPressed: onSchedule,
+              child: const Text('Schedule auction'),
+            ),
+        ],
+      ),
     );
   }
 }
