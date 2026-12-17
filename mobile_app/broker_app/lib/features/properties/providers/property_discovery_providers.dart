@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/property_query_params.dart';
 import '../repositories/listing_report_repository.dart';
 import '../repositories/promoted_property_repository.dart';
+import 'property_list_provider.dart';
 
 final promotedPropertyRepositoryProvider = Provider<PromotedPropertyRepository>(
   (ref) => DioPromotedPropertyRepository(ref.watch(dioClientProvider).dio),
@@ -29,3 +30,10 @@ String promotedKey(PropertyQueryParams params) =>
 
 void refreshPromotedProperties(WidgetRef ref, PropertyQueryParams params) =>
     ref.invalidate(promotedPropertiesProvider(promotedKey(params)));
+
+/// One property by ID, for routes that carry only the ID (links).
+final propertyByIdProvider = FutureProvider.autoDispose
+    .family<Property, String>(
+      (ref, id) =>
+          ref.watch(propertyRepositoryProvider).fetchPropertyDetail(id),
+    );

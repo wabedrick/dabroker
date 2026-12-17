@@ -3,11 +3,7 @@ import 'package:broker_app/core/widgets/marketplace_status_view.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/lodging_list_provider.dart';
-
-final _lodgingByIdProvider = FutureProvider.autoDispose.family<Lodging, String>(
-  (ref, id) => ref.watch(lodgingRepositoryProvider).fetchLodgingDetail(id),
-);
+import '../providers/lodging_record_provider.dart';
 
 /// Gives [builder] a lodging for routes that carry only its ID (links).
 /// [initial] is used directly when the caller already has the lodging.
@@ -29,7 +25,7 @@ class LodgingRecordLoader extends ConsumerWidget {
     final known = initial;
     if (known != null) return builder(known);
     return ref
-        .watch(_lodgingByIdProvider(lodgingId))
+        .watch(lodgingByIdProvider(lodgingId))
         .when(
           data: builder,
           loading: () => Scaffold(
@@ -43,7 +39,7 @@ class LodgingRecordLoader extends ConsumerWidget {
               icon: Icons.cloud_off_outlined,
               title: 'Could not open this lodging',
               message: 'Check your connection and try again.',
-              onRetry: () => ref.invalidate(_lodgingByIdProvider(lodgingId)),
+              onRetry: () => ref.invalidate(lodgingByIdProvider(lodgingId)),
             ),
           ),
         );

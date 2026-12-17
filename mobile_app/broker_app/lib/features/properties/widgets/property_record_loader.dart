@@ -3,13 +3,7 @@ import 'package:broker_app/core/widgets/marketplace_status_view.dart';
 import 'package:broker_app/data/models/property.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/property_list_provider.dart';
-
-final _propertyByIdProvider = FutureProvider.autoDispose
-    .family<Property, String>(
-      (ref, id) =>
-          ref.watch(propertyRepositoryProvider).fetchPropertyDetail(id),
-    );
+import '../providers/property_discovery_providers.dart';
 
 /// Gives [builder] a property for routes that carry only its ID (links).
 /// [initial] is used directly when the caller already has the property.
@@ -31,7 +25,7 @@ class PropertyRecordLoader extends ConsumerWidget {
     final known = initial;
     if (known != null) return builder(known);
     return ref
-        .watch(_propertyByIdProvider(propertyId))
+        .watch(propertyByIdProvider(propertyId))
         .when(
           data: builder,
           loading: () => Scaffold(
@@ -45,7 +39,7 @@ class PropertyRecordLoader extends ConsumerWidget {
               icon: Icons.cloud_off_outlined,
               title: 'Could not open this property',
               message: 'Check your connection and try again.',
-              onRetry: () => ref.invalidate(_propertyByIdProvider(propertyId)),
+              onRetry: () => ref.invalidate(propertyByIdProvider(propertyId)),
             ),
           ),
         );
