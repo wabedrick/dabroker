@@ -44,6 +44,7 @@ class NotificationCounterController extends Controller
                 'saved_favorites' => $savedFavorites,
                 'pending_reservations' => $pendingReservations,
                 'confirmed_bookings' => $confirmedBookings,
+                'unread_notifications' => $user->unreadNotifications()->count(),
             ],
         ]);
     }

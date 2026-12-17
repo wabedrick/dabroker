@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Booking;
 use App\Models\Lodging;
+use App\Models\User;
+use App\Notifications\AccountNotification;
 use Illuminate\Support\Facades\DB;
 
 class BookingStatusService
@@ -40,11 +42,43 @@ class BookingStatusService
             if ($status === 'cancelled') {
                 $booking->cancelled_at = now();
             }
+            $previous = $booking->status;
             $booking->status = $status;
             $booking->save();
+            $this->notifyOtherParty($booking, $lodging, $previous, $actorId);
 
             return $booking;
         }, 3);
+    }
+
+    /** Tells the guest about host decisions, and the host about guest cancellations. */
+    private function notifyOtherParty(Booking $booking, Lodging $lodging, string $previous, int $actorId): void
+    {
+        $dates = $booking->check_in->toFormattedDateString().' – '.$booking->check_out->toFormattedDateString();
+        $target = AccountNotification::target('booking', $booking->public_id);
+        if ((int) $booking->user_id === $actorId) {
+            if ($booking->status !== 'cancelled' || (int) $lodging->host_id === $actorId) {
+                return;
+            }
+            $guest = User::find($booking->user_id)?->name ?? 'A guest';
+            AccountNotification::send(User::find($lodging->host_id), new AccountNotification(
+                'booking.cancelled_by_guest', 'Booking cancelled',
+                "{$guest} cancelled their booking at {$lodging->title} ({$dates}).", $target,
+            ));
+
+            return;
+        }
+        [$type, $title, $body] = match ($booking->status) {
+            'confirmed' => ['booking.confirmed', 'Booking confirmed', "Your booking at {$lodging->title} ({$dates}) is confirmed."],
+            'cancelled' => $previous === 'pending'
+                ? ['booking.declined', 'Booking request declined', "The host declined your booking request at {$lodging->title} ({$dates})."]
+                : ['booking.cancelled_by_host', 'Booking cancelled', "The host cancelled your booking at {$lodging->title} ({$dates})."],
+            'completed' => ['booking.completed', 'Stay completed', "Your stay at {$lodging->title} is complete. You can now leave a rating."],
+            default => [null, null, null],
+        };
+        if ($type !== null) {
+            AccountNotification::send(User::find($booking->user_id), new AccountNotification($type, $title, $body, $target));
+        }
     }
 
     private function checkInventory(Booking $booking, Lodging $lodging): void

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\API;
 
+use App\Notifications\AccountNotification;
 use App\Enums\PropertyStatus;
 use App\Http\Controllers\Controller;
 use App\Models\ModerationLog;
@@ -23,6 +24,14 @@ class PropertyReportController extends Controller
             ...$data, 'reported_by' => $request->user()->id, 'property_id' => $property->id,
             'public_id' => (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now(),
         ]);
+
+        if ($saved) {
+            AccountNotification::staff(new AccountNotification(
+                'moderation.report', 'Listing reported',
+                "\"{$property->title}\" was reported ({$data['reason']}).",
+                AccountNotification::target('property', $property->public_id),
+            ), exceptUserId: $request->user()->id);
+        }
 
         return response()->json(['message' => $saved ? 'Report submitted for review.' : 'A report already exists.'], $saved ? 201 : 200);
     }

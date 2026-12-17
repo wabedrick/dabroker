@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\API;
 
+use App\Notifications\AccountNotification;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\LodgingResource;
 use App\Models\Lodging;
@@ -72,7 +73,17 @@ class HostLodgingController extends Controller
         $creationKey = $validated['client_request_id'] ?? null;
         unset($validated['client_request_id']);
         $lodging = app(\App\Services\ListingCreation::class)->once($request->user(), Lodging::class, 'host_id', $creationKey,
-            fn (?string $key) => Lodging::create([...$validated, 'public_id' => $key]), $validated['property_organization_id'] ?? null);
+            function (?string $key) use ($validated, $request): Lodging {
+                $lodging = Lodging::create([...$validated, 'public_id' => $key]);
+                // Runs only for a newly created listing, never for a retried request.
+                AccountNotification::staff(new AccountNotification(
+                    'listing.submitted', 'Lodging awaiting approval',
+                    "{$request->user()->name} listed \"{$lodging->title}\" for review.",
+                    AccountNotification::target('lodging_review', $lodging->public_id),
+                ), exceptUserId: $request->user()->id);
+
+                return $lodging;
+            }, $validated['property_organization_id'] ?? null);
 
         return (new LodgingResource($lodging))->response()->setStatusCode(201);
     }

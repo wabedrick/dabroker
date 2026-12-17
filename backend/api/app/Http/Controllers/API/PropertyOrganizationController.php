@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\API;
 
+use App\Models\User;
+use App\Notifications\AccountNotification;
 use App\Http\Controllers\Controller;
 use App\Models\MarketplaceVerification;
 use App\Models\PropertyOrganization;
@@ -55,6 +57,11 @@ class PropertyOrganizationController extends Controller
             $limit = app(\App\Services\MarketplaceEntitlements::class)->organizationStaffLimit($organization->id);
             abort_if($limit !== null && $organization->members()->whereNull('revoked_at')->count() >= $limit, 422, 'The organization has reached its plan staff limit. Existing staff records are preserved.');
             $member = $organization->members()->firstOrCreate(['user_id' => $data['user_id']]);
+            AccountNotification::send(User::find($data['user_id']), new AccountNotification(
+                'organization.member_added', 'Added to an organization',
+                "You were added as staff for {$organization->legal_name}.",
+                AccountNotification::target('organization', $organization->public_id),
+            ));
             if ($member->revoked_at) {
                 MarketplaceVerification::where('member_id', $member->id)
                     ->whereIn('status', ['pending', 'under_review', 'approved'])->update(['status' => 'suspended']);
@@ -77,7 +84,14 @@ class PropertyOrganizationController extends Controller
     public function revokeMember(Request $request, string $id, int $userId)
     {
         $organization = $this->ownedOrganization($request, $id);
-        $organization->members()->where('user_id', $userId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        $revoked = $organization->members()->where('user_id', $userId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        if ($revoked > 0) {
+            AccountNotification::send(User::find($userId), new AccountNotification(
+                'organization.member_removed', 'Organization access removed',
+                "Your staff access to {$organization->legal_name} was removed.",
+                AccountNotification::target('organization', $organization->public_id),
+            ));
+        }
 
         return response()->noContent();
     }

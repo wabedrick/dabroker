@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\API;
 
+use App\Notifications\AccountNotification;
 use App\Enums\PropertyStatus;
 use App\Http\Controllers\Controller;
 use App\Models\MarketplaceVerification;
@@ -56,6 +57,12 @@ class SuperAdminOwnerVerificationController extends Controller
 
             return $case;
         }, 3);
+
+        AccountNotification::send($property->owner, new AccountNotification(
+            'verification.approved', 'Owner verified',
+            'An administrator verified your owner account in person. Eligible pending properties are published automatically.',
+            AccountNotification::target('verification', $case->public_id),
+        ));
 
         return response()->json(['message' => 'Owner identity review is complete.',
             'data' => ['id' => $case->public_id, 'status' => $case->status, 'verification_method' => $case->verification_method]])

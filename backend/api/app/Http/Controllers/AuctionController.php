@@ -9,6 +9,8 @@ use App\Http\Resources\BidResource;
 use App\Models\Auction;
 use App\Models\Bid;
 use App\Models\Property;
+use App\Models\User;
+use App\Notifications\AccountNotification;
 use App\Services\MarketplaceVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -133,6 +135,7 @@ class AuctionController extends Controller
                 return response()->json(['message' => 'The bid is too low. Refresh the auction for the current minimum.', 'minimum_next_bid' => $minBid], 422);
             }
 
+            $previousLeader = $lockedAuction->bids()->orderByDesc('amount')->orderBy('id')->value('user_id');
             $bid = Bid::create([
                 'public_id' => (string) Str::uuid(),
                 'auction_id' => $lockedAuction->id,
@@ -143,11 +146,28 @@ class AuctionController extends Controller
             ]);
 
             $lockedAuction->update(['current_price' => $amount]);
+            $this->notifyBid($lockedAuction, $amount, $previousLeader);
 
             $bid->load('auction');
             app(\App\Services\AuctionLifecycle::class)->broadcast(new BidPlaced($bid), toOthers: true);
 
             return response()->json((new BidResource($bid))->resolve($request), 201);
         }, 3);
+    }
+
+    /** Tells the seller about a new bid and the previous leader that they were outbid. */
+    private function notifyBid(Auction $auction, string $amount, ?int $previousLeader): void
+    {
+        $title = $auction->property?->title ?? 'your auction';
+        $price = strtoupper($auction->property?->currency ?? 'UGX').' '.number_format((float) $amount, 2);
+        $target = AccountNotification::target('auction', $auction->public_id);
+        AccountNotification::send(User::find($auction->seller_id), new AccountNotification(
+            'auction.bid_received', 'New bid', "A bid of {$price} was placed on {$title}.", $target,
+        ));
+        if ($previousLeader !== null && $previousLeader !== Auth::id()) {
+            AccountNotification::send(User::find($previousLeader), new AccountNotification(
+                'auction.outbid', 'You have been outbid', "Someone bid {$price} on {$title}. Bid again to stay in the lead.", $target,
+            ));
+        }
     }
 }

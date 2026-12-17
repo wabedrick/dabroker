@@ -131,12 +131,7 @@ class BookingController extends Controller
 
         $booking = $statuses->change($booking, $validated['status'], (int) Auth::id());
 
-        // Notify the user if status changed
-        if ($booking->wasChanged('status')) {
-            $booking->load(['lodging', 'user']);
-            $booking->user->notify(new \App\Notifications\BookingStatusChangedNotification($booking));
-        }
-
+        // BookingStatusService notifies the other party about the change.
         return response()->json([
             'message' => 'Booking updated successfully',
             'data' => new \App\Http\Resources\BookingResource($booking),

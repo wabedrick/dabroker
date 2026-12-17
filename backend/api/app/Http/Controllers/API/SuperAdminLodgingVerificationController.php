@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\API;
 
+use App\Notifications\AccountNotification;
 use App\Http\Controllers\Controller;
 use App\Models\Lodging;
 use App\Models\MarketplaceVerification;
@@ -74,6 +75,12 @@ class SuperAdminLodgingVerificationController extends Controller
 
             return $case;
         }, 3);
+
+        AccountNotification::send($lodging->host, new AccountNotification(
+            'verification.approved', 'Lodging verified',
+            "An administrator verified your identity and ownership of \"{$lodging->title}\" in person. It still needs listing approval before guests can book.",
+            AccountNotification::target('lodging', $lodging->public_id),
+        ));
 
         return response()->json(['message' => 'Host identity and lodging ownership review are complete.',
             'data' => ['id' => $case->public_id, 'status' => $case->status]])->header('Cache-Control', 'private, no-store');

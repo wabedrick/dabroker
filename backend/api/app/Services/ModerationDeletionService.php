@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Notifications\AccountNotification;
 use App\Models\Lodging;
 use App\Models\ModerationDeletionRequest;
 use App\Models\ModerationLog;
@@ -50,6 +51,11 @@ class ModerationDeletionService
                 'pending_key' => $kind.':'.$target->id, 'status' => 'pending',
             ]);
             $this->audit($case, $actor, 'deletion_requested');
+            AccountNotification::staff(new AccountNotification(
+                'moderation.deletion_requested', 'Deletion awaiting approval',
+                "{$actor->name} asked to remove {$case->target_type} \"{$case->target_label}\".",
+                AccountNotification::target('deletion_review', $case->public_id),
+            ), ['super_admin'], $actor->id);
 
             return $case;
         }, 3);
@@ -80,6 +86,13 @@ class ModerationDeletionService
             $case->update(['status' => $decision, 'reviewed_by' => $actor->id, 'reviewed_at' => now(),
                 'decision_reason' => $reason, 'pending_key' => null]);
             $this->audit($case, $actor, 'deletion_'.$decision);
+            AccountNotification::send(User::find($case->requested_by), new AccountNotification(
+                'moderation.deletion_'.$decision, $decision === 'approved' ? 'Deletion approved' : 'Deletion not approved',
+                $decision === 'approved'
+                    ? "Your request to remove \"{$case->target_label}\" was approved."
+                    : "Your request to remove \"{$case->target_label}\" was not approved: {$reason}",
+                AccountNotification::target('deletion_review', $case->public_id),
+            ));
 
             return $case;
         }, 3);

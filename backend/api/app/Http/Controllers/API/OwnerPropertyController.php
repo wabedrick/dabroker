@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\API;
 
+use App\Notifications\AccountNotification;
 use App\Enums\PropertyStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Property\StorePropertyRequest;
@@ -66,8 +67,17 @@ class OwnerPropertyController extends Controller
                     'approved_at' => null, 'rejection_reason' => null,
                 ]);
                 $publication->approvePending($property);
+                $property = $property->fresh('owner');
+                // Runs only for a newly created listing, never for a retried request.
+                if ($property->status === PropertyStatus::Pending) {
+                    AccountNotification::staff(new AccountNotification(
+                        'listing.submitted', 'Property awaiting approval',
+                        "{$property->owner?->name} listed \"{$property->title}\" for review.",
+                        AccountNotification::target('property_review', $property->public_id),
+                    ), exceptUserId: $property->owner_id);
+                }
 
-                return $property->fresh('owner');
+                return $property;
             }, 3), $data['property_organization_id'] ?? null);
         $property->setAttribute('identity_checks', $verification->publicIdentityChecks($property));
 

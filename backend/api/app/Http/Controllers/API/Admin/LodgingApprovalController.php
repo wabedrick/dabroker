@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\API\Admin;
 
+use App\Notifications\AccountNotification;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\LodgingResource;
 use App\Models\Lodging;
@@ -40,6 +41,11 @@ class LodgingApprovalController extends Controller
             return $lodging;
         }, 3);
 
+        AccountNotification::send($lodging->host, new AccountNotification(
+            'listing.approved', 'Lodging approved', "Your lodging \"{$lodging->title}\" is approved and open for bookings.",
+            AccountNotification::target('lodging', $lodging->public_id),
+        ));
+
         return new LodgingResource($lodging->fresh(['host', 'approver']));
     }
 
@@ -65,6 +71,11 @@ class LodgingApprovalController extends Controller
             ['status' => $previousStatus],
             ['status' => 'rejected'],
         );
+
+        AccountNotification::send($lodging->host, new AccountNotification(
+            'listing.rejected', 'Lodging not approved', "Your lodging \"{$lodging->title}\" was not approved: {$validated['reason']}",
+            AccountNotification::target('lodging', $lodging->public_id),
+        ));
 
         return new LodgingResource($lodging->fresh(['host', 'approver']));
     }

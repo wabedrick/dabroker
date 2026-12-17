@@ -73,8 +73,29 @@ class MarketplacePaymentService
             ]);
             app(SubscriptionBillingService::class)->applyVerifiedPayment($current);
             app(PromotionBillingService::class)->applyVerifiedPayment($current);
+            $this->notifyPayer($current);
 
             return $current;
         }, 3);
+    }
+
+    /** Tells the payer when a payment is confirmed or fails. */
+    private function notifyPayer(MarketplacePaymentIntent $payment): void
+    {
+        $purpose = match ($payment->purpose) {
+            'booking' => 'booking',
+            'promotion' => 'listing promotion',
+            default => 'subscription',
+        };
+        [$type, $title, $body] = match ($payment->status) {
+            'paid' => ['payment.paid', 'Payment confirmed', "Your {$purpose} payment was confirmed."],
+            'failed' => ['payment.failed', 'Payment failed', "Your {$purpose} payment did not go through. No charge was confirmed; you can try again."],
+            default => [null, null, null],
+        };
+        if ($type !== null) {
+            \App\Notifications\AccountNotification::send(User::find($payment->user_id), new \App\Notifications\AccountNotification(
+                $type, $title, $body, \App\Notifications\AccountNotification::target('payment', $payment->public_id),
+            ));
+        }
     }
 }

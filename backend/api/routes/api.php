@@ -273,6 +273,9 @@ Route::prefix('v1')->group(function (): void {
         Route::prefix('notifications')->group(function (): void {
             Route::get('preferences', [NotificationPreferenceController::class, 'show']);
             Route::put('preferences', [NotificationPreferenceController::class, 'update']);
+            Route::get('/', [App\Http\Controllers\API\NotificationInboxController::class, 'index']);
+            Route::post('read-all', [App\Http\Controllers\API\NotificationInboxController::class, 'readAll']);
+            Route::post('{id}/read', [App\Http\Controllers\API\NotificationInboxController::class, 'read'])->whereUuid('id');
             Route::get('counters', NotificationCounterController::class);
             Route::post('favorites/acknowledge', [FavoriteNotificationController::class, 'acknowledge']);
             Route::post('device-token', [App\Http\Controllers\API\DeviceTokenController::class, 'update']);

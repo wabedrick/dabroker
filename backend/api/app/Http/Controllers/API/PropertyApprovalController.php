@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\API;
 
+use App\Notifications\AccountNotification;
 use App\Enums\PropertyStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Property\RejectPropertyRequest;
@@ -46,6 +47,11 @@ class PropertyApprovalController extends Controller
             return $property;
         }, 3);
 
+        AccountNotification::send($property->owner, new AccountNotification(
+            'listing.approved', 'Listing approved', "Your property \"{$property->title}\" is approved and visible to buyers.",
+            AccountNotification::target('property', $property->public_id),
+        ));
+
         return new PropertyResource($property->fresh(['owner', 'approver']));
     }
 
@@ -69,6 +75,12 @@ class PropertyApprovalController extends Controller
             ['status' => $previousStatus?->value],
             ['status' => PropertyStatus::Rejected->value],
         );
+
+        AccountNotification::send($property->owner, new AccountNotification(
+            'listing.rejected', 'Listing not approved',
+            "Your property \"{$property->title}\" was not approved: {$request->validated()['reason']}",
+            AccountNotification::target('property', $property->public_id),
+        ));
 
         return new PropertyResource($property->fresh(['owner', 'approver']));
     }

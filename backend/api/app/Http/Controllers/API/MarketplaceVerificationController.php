@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\API;
 
+use App\Notifications\AccountNotification;
 use App\Http\Controllers\Controller;
 use App\Models\Lodging;
 use App\Models\MarketplaceVerification;
@@ -242,6 +243,12 @@ class MarketplaceVerificationController extends Controller
             throw $error;
         }
 
+        AccountNotification::staff(new AccountNotification(
+            'verification.submitted', 'Verification awaiting review',
+            "{$actor->name} submitted {$this->kindLabel($case->kind)} evidence for review.",
+            AccountNotification::target('verification_review', $case->public_id),
+        ), exceptUserId: $actor->id);
+
         return response()->json(['data' => $this->summary($case)], 201)->header('Cache-Control', 'private, no-store');
     }
 
@@ -308,6 +315,7 @@ class MarketplaceVerificationController extends Controller
 
             return $case->load('evidence');
         });
+        $this->notifyDecision($case);
 
         return response()->json(['data' => $this->summary($case)]);
     }
@@ -439,5 +447,37 @@ class MarketplaceVerificationController extends Controller
             'action' => $action, 'previous_status' => $previous, 'new_status' => $next,
             'meta' => $meta,
         ]);
+    }
+
+    private function kindLabel(string $kind): string
+    {
+        return match ($kind) {
+            'identity' => 'identity',
+            'ownership' => 'ownership',
+            'organization' => 'organization',
+            'authorization' => 'staff authorization',
+            default => $kind,
+        };
+    }
+
+    /** Tells the applicant about a decision on their evidence. */
+    private function notifyDecision(MarketplaceVerification $case): void
+    {
+        $label = $this->kindLabel($case->kind);
+        $reason = $case->decision_reason ? " Reason: {$case->decision_reason}" : '';
+        [$type, $title, $body] = match ($case->status) {
+            'under_review' => ['verification.under_review', 'Verification under review', "An administrator is reviewing your {$label} evidence."],
+            'approved' => ['verification.approved', 'Verification approved', $case->kind === 'identity'
+                ? 'Your owner verification is approved. Eligible pending properties are published automatically.'
+                : "Your {$label} verification is approved."],
+            'rejected' => ['verification.rejected', 'Verification not approved', "Your {$label} evidence was not approved.{$reason}"],
+            'suspended' => ['verification.suspended', 'Verification suspended', "Your {$label} verification was suspended.{$reason}"],
+            default => [null, null, null],
+        };
+        if ($type !== null) {
+            AccountNotification::send(User::find($case->submitted_by), new AccountNotification(
+                $type, $title, $body, AccountNotification::target('verification', $case->public_id),
+            ));
+        }
     }
 }
