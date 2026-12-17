@@ -232,7 +232,12 @@ Negative probes verified that all three rules reject offending fixture code, fol
 
 1. **Navigation — done.** The app uses `go_router` (see `docs/navigation_routing_design.md`): one route table in `lib/app/router.dart`, one sign-in/staff policy, a stateful tab shell, ID-based routes for links and notifications, and `brokerapp://open/<path>` links. There are no import cycles in `lib/`, and the architecture guard now fails on any new one.
 2. **Consistent failures — done.** The eight older repositories (auth, auctions, bookings, consultations, inquiries, lodgings, notifications, properties) now throw `RequestFailure` (`lib/core/errors/request_failure.dart`) instead of strings. It keeps the safe user message, the HTTP status and Laravel's per-field validation messages; its `toString()` is the message, so existing callers that display `error.toString()` are unchanged. Callers can branch on `statusCode` or `fieldErrors` rather than matching text.
-3. **Large listing screens.** `property_detail_screen.dart`, `lodging_detail_screen.dart`, `home_screen.dart`, `add_property_screen.dart`, `lodging_list_screen.dart` and `add_lodging_screen.dart` remain large. Extract commands or business rules before splitting visual sections; a file-size reduction alone is not a boundary fix.
+3. **Large listing screens — done.** Each screen now forwards intents to tested rules and controllers, and its sections live in widget files:
+   - Property detail (1,929 → 661 lines): `PropertyDetailFacts` (display rules), `PropertyDetailController` (load, availability, owner contact, viewing requests, reports), section and inquiry-sheet widgets.
+   - Lodging detail (1,138 → 615): `LodgingBookingDraft` (room/guest limits, price limit, request body), `LodgingDetailFacts`, `LodgingDetailController` (lodging, room inventory, availability, ratings), `LodgingBookingSheet`.
+   - Property home (1,013 → 329): `PropertyBrowseFilters` (filter transitions and search bar text), filter sheet, results feed and `NotificationAction` widgets.
+   - Lodging list (869 → 316): `LodgingBrowseText` and type labels, stay-search commands on `LodgingListNotifier`, browse widgets.
+   - Listing wizards (add property 992 → 697, add lodging 765 → 496): `PropertyListingDraft` and `LodgingListingDraft` (starting values, validators, invalid step, payload), plus the shared `ListingWizardSteps` mixin and `ListingCoordinateFields`.
 
 This is a tested architecture foundation and migration pattern, not a claim that every feature is fully migrated, every import cycle is eliminated, or the application is leak-free.
 

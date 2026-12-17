@@ -6,7 +6,11 @@ import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/data/models/lodging_list_response.dart';
 import 'package:broker_app/features/lodgings/repositories/lodging_repository.dart';
 
+import '../models/lodging_browse_filters.dart';
+
 import 'package:broker_app/features/lodgings/repositories/lodging_api_client.dart';
+
+export '../models/lodging_browse_filters.dart' show LodgingBrowseFilters;
 
 final lodgingApiClientProvider = Provider<LodgingApiClient>((ref) {
   final client = ref.watch(dioClientProvider);
@@ -54,25 +58,6 @@ final hostLodgingListProvider =
             repository.updateLodging(id, {'is_available': value}),
       );
     });
-// Value equality keeps feed-only updates outside the header's rebuild scope.
-typedef LodgingBrowseFilters = ({
-  String? typeFilter,
-  String? searchQuery,
-  double? latitude,
-  double? longitude,
-  double? radius,
-  double? north,
-  double? south,
-  double? east,
-  double? west,
-  String? sortBy,
-  double? minPrice,
-  double? maxPrice,
-  String? currency,
-  DateTime? checkIn,
-  DateTime? checkOut,
-  int guests,
-});
 
 class LodgingListState {
   final List<Lodging> items;
@@ -510,6 +495,50 @@ class LodgingListNotifier extends StateNotifier<LodgingListState> {
       clearDates: checkIn == null,
     );
   }
+
+  /// Applies a search sheet choice in one load: a map point searches
+  /// within 50 km, text searches by name. Type and price filters stay.
+  void applyStaySearch({
+    required String query,
+    required double? latitude,
+    required double? longitude,
+    required DateTime? checkIn,
+    required DateTime? checkOut,
+    required int guests,
+  }) => load(
+    search: latitude != null || query.isEmpty ? null : query,
+    clearSearchQuery: latitude != null || query.isEmpty,
+    latitude: latitude,
+    longitude: longitude,
+    radius: latitude == null ? null : 50,
+    clearLatLng: latitude == null,
+    clearBounds: true,
+    clearSortBy: latitude == null && state.sortBy == 'nearest',
+    checkIn: checkIn,
+    checkOut: checkOut,
+    clearDates: checkIn == null,
+    guests: guests,
+  );
+
+  /// Drops the place, dates and party size searched for.
+  void clearStaySearch() => load(
+    clearSearchQuery: true,
+    clearLatLng: true,
+    clearBounds: true,
+    clearDates: true,
+    guests: 1,
+    clearSortBy: state.sortBy == 'nearest',
+  );
+
+  /// Searches within 50 km of the device, nearest first.
+  void searchNear(double latitude, double longitude) => load(
+    latitude: latitude,
+    longitude: longitude,
+    radius: 50,
+    sortBy: 'nearest',
+    clearSearchQuery: true,
+    clearBounds: true,
+  );
 
   Future<void> deleteLodging(String id) async {
     await _repository.deleteLodging(id);
