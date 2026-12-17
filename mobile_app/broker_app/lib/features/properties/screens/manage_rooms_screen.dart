@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/data/models/room.dart';
-import 'package:broker_app/features/properties/providers/property_list_provider.dart';
+import 'package:broker_app/features/properties/providers/property_rooms_provider.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 
 class ManageRoomsScreen extends ConsumerStatefulWidget {
@@ -18,34 +18,14 @@ class ManageRoomsScreen extends ConsumerStatefulWidget {
 }
 
 class _ManageRoomsScreenState extends ConsumerState<ManageRoomsScreen> {
-  bool _isLoading = true;
-  List<Room> _rooms = [];
+  PropertyRoomsController get _controller =>
+      ref.read(propertyRoomsProvider(widget.property.id).notifier);
 
-  @override
-  void initState() {
-    super.initState();
-    _loadRooms();
-  }
-
-  Future<void> _loadRooms() async {
-    setState(() => _isLoading = true);
-    try {
-      final repository = ref.read(propertyRepositoryProvider);
-      final rooms = await repository.getRooms(widget.property.id);
-      if (mounted) {
-        setState(() {
-          _rooms = rooms;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showAppSnackBar(
-          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
-        );
-      }
-    }
+  void _showError(Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showAppSnackBar(
+      AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(error))),
+    );
   }
 
   Future<void> _deleteRoom(Room room) async {
@@ -69,19 +49,10 @@ class _ManageRoomsScreenState extends ConsumerState<ManageRoomsScreen> {
     );
 
     if (confirm != true) return;
-
-    setState(() => _isLoading = true);
     try {
-      final repository = ref.read(propertyRepositoryProvider);
-      await repository.deleteRoom(widget.property.id, room.id);
-      await _loadRooms();
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showAppSnackBar(
-          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
-        );
-      }
+      await _controller.remove(room);
+    } catch (error) {
+      _showError(error);
     }
   }
 
@@ -91,24 +62,30 @@ class _ManageRoomsScreenState extends ConsumerState<ManageRoomsScreen> {
       builder: (context) => _RoomDialog(
         property: widget.property,
         room: room,
-        onSaved: _loadRooms,
+        controller: _controller,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final provider = propertyRoomsProvider(widget.property.id);
+    ref.listen(provider.select((state) => state.error), (_, error) {
+      if (error != null) _showError(error);
+    });
+    final state = ref.watch(provider);
+    final rooms = state.rooms;
     return Scaffold(
       appBar: AppBar(title: Text('Manage Rooms - ${widget.property.title}')),
-      body: _isLoading
+      body: state.loading
           ? const Center(child: CircularProgressIndicator())
-          : _rooms.isEmpty
+          : rooms.isEmpty
           ? const Center(child: Text('No rooms added yet.'))
           : ListView.builder(
               padding: const EdgeInsets.all(16),
-              itemCount: _rooms.length,
+              itemCount: rooms.length,
               itemBuilder: (context, index) {
-                final room = _rooms[index];
+                final room = rooms[index];
                 return Card(
                   child: ListTile(
                     title: Text(room.name),
@@ -140,18 +117,22 @@ class _ManageRoomsScreenState extends ConsumerState<ManageRoomsScreen> {
   }
 }
 
-class _RoomDialog extends ConsumerStatefulWidget {
+class _RoomDialog extends StatefulWidget {
   final Property property;
   final Room? room;
-  final VoidCallback onSaved;
+  final PropertyRoomsController controller;
 
-  const _RoomDialog({required this.property, this.room, required this.onSaved});
+  const _RoomDialog({
+    required this.property,
+    this.room,
+    required this.controller,
+  });
 
   @override
-  ConsumerState<_RoomDialog> createState() => _RoomDialogState();
+  State<_RoomDialog> createState() => _RoomDialogState();
 }
 
-class _RoomDialogState extends ConsumerState<_RoomDialog> {
+class _RoomDialogState extends State<_RoomDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
@@ -190,33 +171,18 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
 
     setState(() => _isSaving = true);
     try {
-      final repository = ref.read(propertyRepositoryProvider);
-
-      final features = _featuresController.text
-          .split(',')
-          .map((e) => e.trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
-
-      final data = {
-        'name': _nameController.text,
-        'price': double.parse(_priceController.text),
-        'currency': widget.property.currency,
-        'description': _descriptionController.text,
-        'features': features,
-        'is_available': _isAvailable,
-      };
-
-      if (widget.room == null) {
-        await repository.createRoom(widget.property.id, data);
-      } else {
-        await repository.updateRoom(widget.property.id, widget.room!.id, data);
-      }
-
-      if (mounted) {
-        Navigator.pop(context);
-        widget.onSaved();
-      }
+      await widget.controller.save(
+        widget.room,
+        PropertyRoomsController.payload(
+          name: _nameController.text,
+          price: double.parse(_priceController.text),
+          currency: widget.property.currency,
+          description: _descriptionController.text,
+          features: _featuresController.text,
+          available: _isAvailable,
+        ),
+      );
+      if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
         setState(() => _isSaving = false);

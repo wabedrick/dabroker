@@ -11,7 +11,8 @@ import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/data/models/lodging_room.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_management_provider.dart';
 import 'package:broker_app/core/utils/money_format.dart';
-import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
+import 'package:broker_app/core/providers/room_list_controller.dart';
+import 'package:broker_app/features/lodgings/providers/lodging_rooms_provider.dart';
 
 class HostLodgingRoomListScreen extends ConsumerStatefulWidget {
   final Lodging lodging;
@@ -25,34 +26,14 @@ class HostLodgingRoomListScreen extends ConsumerStatefulWidget {
 
 class _HostLodgingRoomListScreenState
     extends ConsumerState<HostLodgingRoomListScreen> {
-  bool _isLoading = true;
-  List<LodgingRoom> _rooms = [];
+  RoomListController<LodgingRoom> get _controller =>
+      ref.read(lodgingRoomsProvider(widget.lodging.id).notifier);
 
-  @override
-  void initState() {
-    super.initState();
-    _loadRooms();
-  }
-
-  Future<void> _loadRooms() async {
-    setState(() => _isLoading = true);
-    try {
-      final repository = ref.read(lodgingRepositoryProvider);
-      final rooms = await repository.fetchHostLodgingRooms(widget.lodging.id);
-      if (mounted) {
-        setState(() {
-          _rooms = rooms;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showAppSnackBar(
-          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
-        );
-      }
-    }
+  void _showError(Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showAppSnackBar(
+      AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(error))),
+    );
   }
 
   Future<void> _deleteRoom(LodgingRoom room) async {
@@ -76,32 +57,32 @@ class _HostLodgingRoomListScreenState
     );
 
     if (confirm != true) return;
-
-    setState(() => _isLoading = true);
     try {
-      final notifier = ref.read(lodgingManagementProvider.notifier);
-      await notifier.deleteLodgingRoom(widget.lodging.id, room.id);
-      await _loadRooms();
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showAppSnackBar(
-          AppSnackBar.error(content: Text(ApiErrorHandler.getErrorMessage(e))),
-        );
-      }
+      await _controller.remove(room);
+    } catch (error) {
+      _showError(error);
     }
   }
 
   void _showRoomDialog({LodgingRoom? room}) {
     showDialog(
       context: context,
-      builder: (context) =>
-          _RoomDialog(lodging: widget.lodging, room: room, onSaved: _loadRooms),
+      builder: (context) => _RoomDialog(
+        lodging: widget.lodging,
+        room: room,
+        onSaved: _controller.load,
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final provider = lodgingRoomsProvider(widget.lodging.id);
+    ref.listen(provider.select((state) => state.error), (_, error) {
+      if (error != null) _showError(error);
+    });
+    final roomState = ref.watch(provider);
+    final rooms = roomState.rooms;
     return Scaffold(
       appBar: AppBar(
         title: Text('Rooms - ${widget.lodging.title}'),
@@ -112,9 +93,9 @@ class _HostLodgingRoomListScreenState
           ),
         ],
       ),
-      body: _isLoading
+      body: roomState.loading
           ? const Center(child: CircularProgressIndicator())
-          : _rooms.isEmpty
+          : rooms.isEmpty
           ? Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -132,9 +113,9 @@ class _HostLodgingRoomListScreenState
             )
           : ListView.builder(
               padding: const EdgeInsets.all(16),
-              itemCount: _rooms.length,
+              itemCount: rooms.length,
               itemBuilder: (context, index) {
-                final room = _rooms[index];
+                final room = rooms[index];
                 return Card(
                   margin: const EdgeInsets.only(bottom: 16),
                   child: Column(
