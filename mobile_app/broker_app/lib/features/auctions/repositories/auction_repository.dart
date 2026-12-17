@@ -1,3 +1,4 @@
+import 'package:broker_app/core/errors/request_failure.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/app_providers.dart';
@@ -49,7 +50,7 @@ class AuctionRepository {
         lastPage: (meta?['last_page'] as num?)?.toInt() ?? page,
       );
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 
@@ -62,7 +63,7 @@ class AuctionRepository {
         ),
       );
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 
@@ -76,11 +77,11 @@ class AuctionRepository {
       } else if (raw is Map<String, dynamic>) {
         data = raw;
       } else {
-        throw 'Invalid auction response format';
+        throw const FormatException('Invalid auction response format');
       }
       return Auction.fromJson(data);
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 
@@ -97,7 +98,7 @@ class AuctionRepository {
       } else if (raw is Map<String, dynamic>) {
         data = raw;
       } else {
-        throw 'Invalid bid response format';
+        throw const FormatException('Invalid bid response format');
       }
       return Bid.fromJson(data);
     } on DioException catch (e) {
@@ -111,7 +112,7 @@ class AuctionRepository {
         uncertain: e.response == null || (e.response?.statusCode ?? 0) >= 500,
       );
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 }

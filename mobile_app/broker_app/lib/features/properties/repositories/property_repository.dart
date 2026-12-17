@@ -1,7 +1,7 @@
+import 'package:broker_app/core/errors/request_failure.dart';
 import 'dart:io';
 import 'package:dio/dio.dart';
 
-import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/data/models/property_list_response.dart';
 import 'package:broker_app/data/models/room.dart';
@@ -27,7 +27,7 @@ class PropertyRepository {
       };
       return await _apiClient.fetchProperties(queries);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -44,7 +44,7 @@ class PropertyRepository {
       };
       return await _apiClient.fetchOwnerProperties(queries);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -53,7 +53,7 @@ class PropertyRepository {
       final response = await _apiClient.fetchPropertyDetailRaw(id);
       return Property.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -64,7 +64,7 @@ class PropertyRepository {
     try {
       await _apiClient.contactOwner(propertyId, {'message': message});
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -80,7 +80,7 @@ class PropertyRepository {
       }
       return favorite;
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -89,7 +89,7 @@ class PropertyRepository {
       final response = await _apiClient.createPropertyRaw(data);
       return Property.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -108,7 +108,7 @@ class PropertyRepository {
       );
       return PropertyMedia.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -117,7 +117,7 @@ class PropertyRepository {
       await _apiClient.deletePropertyMedia(propertyId, mediaId);
     } catch (error) {
       if (error is DioException && error.response?.statusCode == 404) return;
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -125,7 +125,7 @@ class PropertyRepository {
     try {
       await _apiClient.orderPropertyMedia(id, {'ids': ids});
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -134,7 +134,7 @@ class PropertyRepository {
       final response = await _apiClient.updatePropertyRaw(id, data);
       return Property.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -142,7 +142,7 @@ class PropertyRepository {
     try {
       await _apiClient.deleteProperty(id);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -154,7 +154,7 @@ class PropertyRepository {
           .map((json) => Room.fromJson(json as Map<String, dynamic>))
           .toList();
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -163,7 +163,7 @@ class PropertyRepository {
       final response = await _apiClient.createRoomRaw(propertyId, data);
       return Room.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -176,7 +176,7 @@ class PropertyRepository {
       final response = await _apiClient.updateRoomRaw(propertyId, roomId, data);
       return Room.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -184,7 +184,7 @@ class PropertyRepository {
     try {
       await _apiClient.deleteRoom(propertyId, roomId);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 }

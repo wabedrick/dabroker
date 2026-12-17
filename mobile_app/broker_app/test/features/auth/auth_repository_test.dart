@@ -4,6 +4,7 @@ import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/auth/auth_repository.dart';
 import 'package:broker_app/core/storage/storage_service.dart';
 import 'package:dio/dio.dart';
+import 'package:broker_app/core/errors/request_failure.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -24,6 +25,9 @@ class _StubAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) => onFetch(options);
 }
+
+Matcher isFailure(String message) =>
+    isA<RequestFailure>().having((f) => f.message, 'message', message);
 
 void main() {
   late _Storage storage;
@@ -134,7 +138,9 @@ void main() {
           passwordConfirmation: 'SuperSecure#123',
         ),
         throwsA(
-          'This email is already registered. Sign in or reset your password.',
+          isFailure(
+            'This email is already registered. Sign in or reset your password.',
+          ),
         ),
       );
 
@@ -169,7 +175,7 @@ void main() {
           password: 'SuperSecure#123',
           passwordConfirmation: 'SuperSecure#123',
         ),
-        throwsA('The phone has already been taken.'),
+        throwsA(isFailure('The phone has already been taken.')),
       );
 
       final repo500 = AuthRepository(
@@ -187,7 +193,9 @@ void main() {
           passwordConfirmation: 'SuperSecure#123',
         ),
         throwsA(
-          'The server is temporarily unavailable. Please try again shortly.',
+          isFailure(
+            'The server is temporarily unavailable. Please try again shortly.',
+          ),
         ),
       );
     },

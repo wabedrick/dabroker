@@ -1,3 +1,4 @@
+import 'package:broker_app/core/errors/request_failure.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
@@ -106,8 +107,8 @@ Future<void> requestBookingDecision(
       ScaffoldMessenger.of(context).showAppSnackBar(
         AppSnackBar.error(
           content: Text(
-            error is String
-                ? error
+            error is RequestFailure
+                ? error.message
                 : 'Could not update the reservation. Refresh it before retrying.',
           ),
         ),

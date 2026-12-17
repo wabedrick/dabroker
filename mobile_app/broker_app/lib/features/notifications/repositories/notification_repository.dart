@@ -1,6 +1,6 @@
+import 'package:broker_app/core/errors/request_failure.dart';
 import 'package:broker_app/core/api/api_endpoints.dart';
 import 'package:broker_app/core/api/dio_client.dart';
-import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/features/notifications/models/notification_counters.dart';
 import 'package:broker_app/features/notifications/models/notification_item.dart';
 
@@ -31,7 +31,7 @@ class NotificationRepository {
       }
       throw const FormatException('Invalid counters payload');
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -60,7 +60,7 @@ class NotificationRepository {
           )
           .toList(growable: false);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -68,7 +68,7 @@ class NotificationRepository {
     try {
       await _client.dio.post(ApiEndpoints.hostBookingApprove(bookingId));
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -76,7 +76,7 @@ class NotificationRepository {
     try {
       await _client.dio.post(ApiEndpoints.hostBookingReject(bookingId));
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 

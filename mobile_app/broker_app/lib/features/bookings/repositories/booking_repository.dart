@@ -1,4 +1,4 @@
-import 'package:broker_app/core/utils/api_error_handler.dart';
+import 'package:broker_app/core/errors/request_failure.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/features/bookings/repositories/booking_api_client.dart';
 
@@ -12,7 +12,7 @@ class BookingRepository {
       final response = await _apiClient.getBookingRaw(id);
       return Booking.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -31,7 +31,7 @@ class BookingRepository {
         (meta?['last_page'] as num?)?.toInt() ?? page,
       );
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -40,7 +40,7 @@ class BookingRepository {
       final response = await _apiClient.createBookingRaw(data);
       return Booking.fromJson(response['data'] as Map<String, dynamic>);
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 
@@ -52,7 +52,7 @@ class BookingRepository {
           .map((json) => Booking.fromJson(json as Map<String, dynamic>))
           .toList();
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 
@@ -64,7 +64,7 @@ class BookingRepository {
           .map((json) => Booking.fromJson(json as Map<String, dynamic>))
           .toList();
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 
@@ -75,7 +75,7 @@ class BookingRepository {
       });
       return Booking.fromJson(response['data'] as Map<String, dynamic>);
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 }

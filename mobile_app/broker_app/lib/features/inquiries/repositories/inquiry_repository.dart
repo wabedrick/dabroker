@@ -1,5 +1,5 @@
+import 'package:broker_app/core/errors/request_failure.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
-import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/data/models/inquiry.dart';
 import 'package:broker_app/data/models/inquiry_message.dart';
 import 'package:broker_app/features/inquiries/models/inquiry_page.dart';
@@ -25,7 +25,7 @@ class InquiryRepository {
       final response = await _apiClient.getBookingInquiryRaw(bookingId);
       return Inquiry.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -34,7 +34,7 @@ class InquiryRepository {
       final response = await _apiClient.getInquiryRaw(inquiryId);
       return Inquiry.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -45,7 +45,7 @@ class InquiryRepository {
           .map((e) => Inquiry.fromJson(e as Map<String, dynamic>))
           .toList();
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -63,7 +63,7 @@ class InquiryRepository {
         (meta?['last_page'] as num?)?.toInt() ?? page,
       );
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -76,7 +76,7 @@ class InquiryRepository {
         (response['data'] ?? response) as Map<String, dynamic>,
       );
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 }

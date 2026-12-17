@@ -1,7 +1,7 @@
+import 'package:broker_app/core/errors/request_failure.dart';
 import 'package:broker_app/core/api/auth_api_client.dart';
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/storage/storage_service.dart';
-import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/data/models/user.dart';
 
 class AuthRepository {
@@ -37,7 +37,7 @@ class AuthRepository {
 
       return authResponse;
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 
@@ -63,7 +63,7 @@ class AuthRepository {
 
       return authResponse;
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 
@@ -79,7 +79,7 @@ class AuthRepository {
         'purpose': purpose,
       });
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 
@@ -93,7 +93,7 @@ class AuthRepository {
         'purpose': purpose,
       });
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 
@@ -118,7 +118,7 @@ class AuthRepository {
       await _storage.saveUser(user.toJson());
       return user;
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 
@@ -129,7 +129,7 @@ class AuthRepository {
         data: {'capability': capability},
       );
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
     return getProfile();
   }
@@ -141,7 +141,7 @@ class AuthRepository {
       await _storage.saveUser(user.toJson());
       return user;
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 
@@ -149,7 +149,7 @@ class AuthRepository {
     try {
       await _apiClient.forgotPassword({'identifier': identifier.trim()});
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 
@@ -167,7 +167,7 @@ class AuthRepository {
         'password_confirmation': passwordConfirmation,
       });
     } catch (e) {
-      throw ApiErrorHandler.getErrorMessage(e);
+      throw RequestFailure.from(e);
     }
   }
 }

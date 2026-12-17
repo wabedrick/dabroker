@@ -1,7 +1,7 @@
+import 'package:broker_app/core/errors/request_failure.dart';
 import 'package:broker_app/core/api/api_endpoints.dart';
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
-import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final consultationRepositoryProvider = Provider<ConsultationRepository>((ref) {
@@ -28,7 +28,7 @@ class ConsultationRepository {
         },
       );
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 }

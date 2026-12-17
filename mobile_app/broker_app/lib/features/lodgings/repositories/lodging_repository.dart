@@ -1,8 +1,8 @@
+import 'package:broker_app/core/errors/request_failure.dart';
 import 'dart:io';
 import '../models/lodging_inventory.dart';
 import 'package:dio/dio.dart';
 
-import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/data/models/lodging_list_response.dart';
 import 'package:broker_app/data/models/lodging_room.dart';
@@ -57,7 +57,7 @@ class LodgingRepository {
       };
       return await _apiClient.fetchLodgings(queries);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -71,7 +71,7 @@ class LodgingRepository {
         'per_page': perPage,
       });
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -87,7 +87,7 @@ class LodgingRepository {
           .map((e) => Rating.fromJson(e as Map<String, dynamic>))
           .toList();
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -100,7 +100,7 @@ class LodgingRepository {
         'review': review,
       });
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -109,7 +109,7 @@ class LodgingRepository {
       final response = await _apiClient.fetchLodgingDetailRaw(id);
       return Lodging.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -118,7 +118,7 @@ class LodgingRepository {
       final response = await _apiClient.updateLodgingRaw(id, data);
       return Lodging.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -127,7 +127,7 @@ class LodgingRepository {
       final response = await _apiClient.createLodgingRaw(data);
       return Lodging.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -146,7 +146,7 @@ class LodgingRepository {
       );
       return LodgingMedia.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -155,7 +155,7 @@ class LodgingRepository {
       await _apiClient.deleteLodgingMedia(lodgingId, mediaId);
     } catch (error) {
       if (error is DioException && error.response?.statusCode == 404) return;
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -163,7 +163,7 @@ class LodgingRepository {
     try {
       await _apiClient.orderLodgingMedia(id, {'ids': ids});
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -171,7 +171,7 @@ class LodgingRepository {
     try {
       await _apiClient.deleteLodging(id);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -209,7 +209,7 @@ class LodgingRepository {
       }
       return LodgingInventory.fromJson(Map<String, dynamic>.from(data));
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -221,7 +221,7 @@ class LodgingRepository {
           .map((e) => LodgingRoom.fromJson(e as Map<String, dynamic>))
           .toList();
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -233,7 +233,7 @@ class LodgingRepository {
       final response = await _apiClient.createLodgingRoomRaw(lodgingId, data);
       return response['data'];
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -250,7 +250,7 @@ class LodgingRepository {
       );
       return response['data'];
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -258,7 +258,7 @@ class LodgingRepository {
     try {
       await _apiClient.deleteLodgingRoom(lodgingId, roomId);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -270,7 +270,7 @@ class LodgingRepository {
     try {
       await _apiClient.uploadLodgingRoomMedia(lodgingId, roomId, file);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 
@@ -282,7 +282,7 @@ class LodgingRepository {
     try {
       await _apiClient.deleteLodgingRoomMedia(lodgingId, roomId, mediaId);
     } catch (error) {
-      throw ApiErrorHandler.getErrorMessage(error);
+      throw RequestFailure.from(error);
     }
   }
 }
