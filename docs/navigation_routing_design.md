@@ -1,0 +1,83 @@
+# Navigation and routing design (proposal)
+
+Status: **proposed — awaiting owner approval.** No code has been changed for this design.
+
+## Why change navigation
+
+Screens open other screens by constructing them directly (`Navigator.push(MaterialPageRoute(builder: (_) => SomeScreen(...)))`). The app has about 100 such push sites across 45 destination screens. This causes four concrete problems:
+
+1. **Import cycles.** Because screens import each other, 35 presentation files form two import cycles: a 2-file catalogue/subscriptions cycle and a 33-file cycle of 26 screens and 7 widgets. Data and logic layers have no cycles; navigation is the remaining source.
+2. **Session expiry does not navigate.** When the server rejects an expired session, the auth state is cleared, but the user stays on the current screen. Sign-out works only because each flow calls `pushAndRemoveUntil` by hand (welcome, login, registration, email verification, reset password and profile each do their own).
+3. **Links do nothing.** Android and iOS already register the `brokerapp://` scheme, but nothing in the app reads incoming links. Notification targets (`booking`, `inquiry`, `auction`, …) are mapped to screens in a hand-written switch (`activity_navigation.dart`). Push notifications, when added, would need the same mapping again.
+4. **Access rules are scattered.** Each admin screen checks staff access itself; the Profile tab pushes Login for guests; protected actions check sign-in inline. These checks should stay (defence in depth, and the server is authoritative), but there is no single place that keeps signed-out or non-staff users away from protected destinations.
+
+## Decision
+
+Use **`go_router` 14.8.1**, which is already a declared dependency (unused today) and is the Flutter team's recommended router, with a single route table as the composition root.
+
+- **Paths as the contract.** Every destination gets a path (`/properties/:id`, `/bookings/:id`, `/admin/review`, …). Screens navigate with small location helpers (`context.push(AppRoutes.property(id))`), never by constructing another screen.
+- **One router file imports screens.** `lib/app/router.dart` is the only file that imports screens to build routes. Screens import `lib/app/routes.dart` (paths and helpers only), so screen-to-screen imports, and therefore the cycles, disappear.
+- **Typed helpers, no code generation.** Hand-written helpers (`AppRoutes.booking(id)`) are enough for ~45 routes and avoid adding `go_router_builder`. This can be revisited if routes grow substantially.
+
+## Route table
+
+| Area | Paths | Access |
+|---|---|---|
+| Start | `/splash`, `/welcome`, `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password` | Signed-out flows; signed-in users are redirected to `/` |
+| Main tabs (shell) | `/` (properties), `/lodgings`, `/auctions`, `/profile` | Browse tabs open to guests; `/profile` needs sign-in |
+| Browse details | `/properties/:id`, `/compare?left=&right=`, `/lodgings/:id`, `/lodgings/:id/rooms/:roomId`, `/lodgings/map`, `/auctions/:id` | Guests allowed; search remains a bottom sheet and the property map remains a toggle on the home tab |
+| Account | `/notifications`, `/saved`, `/bookings`, `/bookings/:id`, `/chats/:id`, `/profile/edit` | Signed in |
+| Owner / host | `/owner`, `/owner/properties`, `/owner/properties/new`, `/owner/properties/:id/edit`, `/owner/properties/:id/rooms`, `/owner/properties/:id/boost`, `/owner/properties/:id/promotions`, `/owner/properties/:id/auction/new`, `/owner/inquiries`, `/host/lodgings`, `/host/lodgings/new`, `/host/lodgings/:id/edit`, `/host/lodgings/:id/rooms`, `/host/reservations` | Signed in; server enforces ownership |
+| Marketplace | `/marketplace/verification?kind=&subject=&employee=`, `/marketplace/catalog`, `/marketplace/subscriptions`, `/marketplace/billing`, `/marketplace/statistics`, `/marketplace/organizations`, `/marketplace/organizations/:id/members`, `/marketplace/listing-selection` | Signed in |
+| Admin | `/admin`, `/admin/review?property=&lodging=`, `/admin/deletions`, `/admin/properties`, `/admin/lodgings`, `/admin/users`, `/admin/moderation-logs` | Active admin or super admin (existing `canAccessAdministration`) |
+
+## Key behaviours
+
+**Tabs keep their state.** The bottom navigation becomes a `StatefulShellRoute.indexedStack` with four branches. This matches today's `IndexedStack`: each tab keeps its scroll position and back stack, and a tab is built only when first opened.
+
+**One sign-in policy.** The router's `redirect` reads the auth state (refreshing when it changes):
+
+- While the saved session is being restored, stay on `/splash` (today's startup flow, unchanged in timing).
+- A signed-out user opening a protected path goes to `/welcome?from=<path>`, and returns to that path after signing in.
+- A signed-in user opening `/welcome` or `/login` goes to `/`.
+- **Session expiry and sign-out are handled automatically**: when the account is cleared, protected screens redirect to the welcome screen. The manual `pushAndRemoveUntil` calls are removed.
+- Non-staff accounts opening `/admin/...` are redirected to `/` (the admin screens keep their own access check, and the server remains authoritative).
+
+**Routes take IDs, not objects.** Several screens currently require a whole object: `BookingDetailScreen(booking)`, `RoomDetailScreen(room)`, `ComparePropertiesScreen(left, right)`, `CreateAuctionScreen(property)`, `ManageRoomsScreen(property)`, `HostLodgingRoomListScreen(lodging)`, `EditProfileScreen(user)` and the edit wizards. Each route takes an ID and loads the record through its repository, as `PropertyDetailScreen` already does. An object passed as `extra` is used only as initial data so the screen appears instantly. Links and restored routes still work without it.
+
+**Pickers and results stay imperative.** Flows that return a value (location picker, organization picker, dialogs, the owner-selection field) use `context.push<T>()` and `context.pop(value)`. These are modal choices, not destinations, so they get no public link.
+
+**Unsaved-work prompts keep working.** The listing wizards' `PopScope` discard prompts are kept and tested with system back, the app bar back button and Android predictive back.
+
+**Links.** `brokerapp://property/<id>`, `brokerapp://lodging/<id>`, `brokerapp://auction/<id>`, `brokerapp://booking/<id>`, `brokerapp://chat/<id>` and the admin queues map onto the route table. Notification targets resolve through the same table, replacing the hand-written switch, and push notifications can reuse it later. HTTPS app links (opening `https://<domain>/...` in the app) need a verified domain and hosted `assetlinks.json` / `apple-app-site-association`; they are a later step.
+
+## Guard rule (after migration)
+
+Extend `tool/check_architecture.dart`: a screen or widget must not import another screen; only `lib/app/router.dart` may import screens. An import-graph check in CI should report zero presentation cycles.
+
+## Migration plan
+
+Each step is a separate, tested commit that leaves the app fully working. Pushes not yet migrated keep working, because `Navigator.push` still operates on top of the router's navigator.
+
+| Step | Change | Checks |
+|---|---|---|
+| 0 | Characterization tests for today's behaviour: startup routing (signed in, signed out, guest), sign-in/out, registration and verification, tab state and back stack, admin and guest gating, notification targets, wizard discard prompts | Tests pass on current code |
+| 1 | `MaterialApp.router`, splash/auth routes, the tab shell and the redirect policy; remove manual `pushAndRemoveUntil` | Step 0 tests; startup timing on the Galaxy A10s within the current ~1.1 s release median |
+| 2 | Browse and account details (property, lodging, room, auction, booking, chat, notifications, saved); ID-based loading; notification targets and `brokerapp://` links through the table | Link tests via `adb shell am start -d brokerapp://...` |
+| 3 | Owner, host and marketplace routes, including pickers that return values | Wizard, picker and organization tests |
+| 4 | Admin routes with the staff redirect | Admin workflow tests (83 today) |
+| 5 | Remove remaining screen-to-screen imports; enable the guard rule; confirm zero presentation cycles | Full suite, device profile of main flows |
+
+## Risks and how they are handled
+
+- **Back-button behaviour changes.** Covered by step 0 tests for system back, app bar back and tab switching before anything moves.
+- **Startup regression.** The router waits for session restoration exactly as the splash screen does now; startup is re-measured with `tool/measure_startup.ps1` after step 1.
+- **Redirect loops or double navigation.** The redirect is a pure function of (location, auth state, staff access) and gets unit tests of its own.
+- **Lost initial data.** ID-based routes load through repositories, with `extra` used only to avoid a loading flash; deep links get the same screen.
+- **Scope creep.** No visual redesign and no backend changes are part of this work.
+
+## Decisions needed from the owner
+
+1. **Approve the approach**: `go_router` with a single route table, migrated in the five steps above.
+2. **Links now or later**: enable `brokerapp://` links in step 2 (recommended, since the scheme is already registered), and treat HTTPS app links as a later step that needs a domain and hosted verification files.
+3. **Return after sign-in**: after signing in from a protected link, should the app open that page (recommended) or always go to the home tab?
