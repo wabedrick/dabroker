@@ -1,6 +1,7 @@
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/auction.dart';
+import '../models/auction_schedule.dart';
 import '../repositories/auction_repository.dart';
 
 typedef AuctionQuery = ({String status, String? propertyId});
@@ -33,7 +34,8 @@ class AuctionListNotifier extends StateNotifier<AuctionListState> {
     bool loadMore = false,
   }) async {
     if (!mounted ||
-        (loadMore && (state.isLoading || state.isRefreshing || !state.hasMore))) {
+        (loadMore &&
+            (state.isLoading || state.isRefreshing || !state.hasMore))) {
       return;
     }
     final generation = loadMore ? _generation : ++_generation;
@@ -263,3 +265,44 @@ final bidSubmissionProvider =
         },
       );
     });
+
+/// Scheduling an auction: busy while the request runs, with the failure
+/// message to show. One request at a time.
+class AuctionSchedulingNotifier
+    extends StateNotifier<({bool busy, String? error})> {
+  AuctionSchedulingNotifier(this._repository, {this.onScheduled})
+    : super((busy: false, error: null));
+
+  final AuctionRepository _repository;
+  final void Function()? onScheduled;
+
+  /// The new auction, or null when it was not created (see `state.error`).
+  Future<Auction?> schedule(AuctionSchedule schedule) async {
+    if (state.busy) return null;
+    state = (busy: true, error: null);
+    try {
+      final auction = await _repository.createAuction(schedule.toRequest());
+      // Stays busy: the page is replaced by the new auction.
+      onScheduled?.call();
+      return auction;
+    } catch (error) {
+      if (mounted) state = (busy: false, error: error.toString());
+      return null;
+    }
+  }
+
+  void clearError() {
+    if (state.error != null) state = (busy: state.busy, error: null);
+  }
+}
+
+final auctionSchedulingProvider =
+    StateNotifierProvider.autoDispose<
+      AuctionSchedulingNotifier,
+      ({bool busy, String? error})
+    >(
+      (ref) => AuctionSchedulingNotifier(
+        ref.watch(auctionRepositoryProvider),
+        onScheduled: () => ref.invalidate(auctionFeedProvider),
+      ),
+    );
