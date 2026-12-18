@@ -108,3 +108,74 @@ Keeping this threat model updated ensures security stays central throughout deve
   separate release gates. For every target country, obtain review of privacy
   and evidence retention, consumer refund terms, provider onboarding and
   settlement, local invoicing and tax, and applicable professional fee sharing.
+
+## AI-era review (December 2026)
+
+Attackers now use AI tools to find and exploit weaknesses quickly and at scale:
+they read the shipped app, enumerate every API route, try every ID, write
+convincing fake reviews and listings, and spread requests over many addresses.
+The review below checked the controls that matter most against that, using the
+`flutter-security` skill for the app and the same checks for the Laravel API.
+
+### Fixed
+
+- **AI search prompt injection.** Listing text is written by owners and is sent
+  to the model. The system prompt now marks every listing field as untrusted
+  data, tells the model to ignore instructions inside it, and forbids claiming a
+  listing is verified or endorsed. The model can still only reorder listings
+  that matched the database query; reasons and summaries are length-capped.
+- **AI search cost abuse.** The endpoint is public. Rankings are cached for 10
+  minutes per query and listing version (paging no longer repeats the model
+  call), and paid calls are capped per day across all callers
+  (`OPENAI_DAILY_SEARCH_LIMIT`, default 500). Over the cap, standard search is
+  used.
+- **Distributed password guessing.** Login was limited per address only. It is
+  now also limited per account: 10 failures lock that account's sign-in for 15
+  minutes from any address. Unknown accounts take the same hashing time, so
+  response time no longer reveals which accounts exist. Trade-off: someone can
+  deliberately lock a known account for 15 minutes.
+- **Fake ratings.** Hosts can no longer rate their own lodging, and users can no
+  longer rate themselves. Rating, booking, auction, message, profile,
+  device-token and staff-invite writes now have per-user rate limits.
+- **Vulnerable dependencies.** Composer packages were patched within their
+  existing version ranges (Symfony 7.4.27, Media Library 11.25.1 with its
+  upload-bypass and file-read fixes, Guzzle 7.19.1, sodium_compat, and the
+  dev-only PHPUnit, Pint and PsySH). `composer audit` reports no advisories.
+  The web app's axios, follow-redirects and react-router were patched.
+
+### Checked and sound
+
+- No credentials in tracked files or git history; `.env` was never committed.
+- The app keeps its token in platform secure storage, refuses non-HTTPS API
+  URLs for staging and production, and logs no headers.
+- Payment webhooks verify an HMAC signature with a 5-minute window and reject
+  replays; MarzPay callbacks are also confirmed with MarzPay before use.
+- One-time codes are hashed, expire, and allow 5 attempts; a password reset
+  revokes every token. Sanctum tokens expire; CORS uses an explicit allowlist.
+- Bookings, inquiries, messages, notifications and organization staff routes
+  check the caller owns or manages the record. Uploads accept only
+  JPEG/PNG/WebP up to 10 MB and are re-encoded. Verification evidence is
+  encrypted at rest, served only to an independent reviewer and audited.
+- Debug routes (`/debug-env`, `/v1/diag`, `/debug-upload`, `/fix-images`) are
+  registered only when `APP_ENV` is `local` or `testing`.
+
+### Open items
+
+- Ratings do not yet require a completed stay; any signed-in account can rate
+  a lodging once. Requiring a past confirmed booking would stop most fake
+  reviews but changes who can review (product decision).
+- Public browse endpoints (`properties`, `lodgings`, `auctions`) have no request
+  limit, so listings can be scraped quickly. A generous per-user/per-address
+  limit is advisable, sized for mobile carriers that share one address across
+  many customers.
+- Organization representatives can add any account as staff by numeric ID
+  without that person accepting. Consider an invitation the person accepts.
+- The web app's `zod` advisory needs a major (3 → 4) upgrade; impact is limited
+  to the user's own browser.
+- Staging and production must run with `APP_ENV` other than `local`/`testing`
+  and `APP_DEBUG=false`; this could not be verified from the repository.
+- Loose debug scripts at the API root (`do_test*.php`, `test_*.php`,
+  `debug_bookings.php`) are outside the web root and hold only test data, but
+  should be removed from the repository.
+- Locally, 21 photo-processing tests need the PHP GD extension, and the browser
+  sign-out test fails independently of these changes.

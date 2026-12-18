@@ -50,6 +50,10 @@ class RatingController extends Controller
         if (!$user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
+        $ownRecord = $model instanceof User
+            ? (int) $model->id === (int) $user->id
+            : (int) $model->host_id === (int) $user->id;
+        abort_if($ownRecord, 403, 'You cannot rate yourself or your own listing.');
 
         $rating = $model->ratings()->updateOrCreate(
             ['user_id' => $user->id],

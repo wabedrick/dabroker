@@ -18,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 
@@ -117,19 +118,37 @@ class AuthController extends Controller
         ]);
     }
 
+    /** Failed sign-ins allowed per account in LOGIN_LOCK_SECONDS, from any address. */
+    private const LOGIN_MAX_FAILURES = 10;
+
+    private const LOGIN_LOCK_SECONDS = 900;
+
     public function login(LoginRequest $request): JsonResponse
     {
         try {
+            // The route limit is per address; this one is per account, so a
+            // password-guessing botnet spread over many addresses is still capped.
+            $limiterKey = 'login:'.hash('sha256', mb_strtolower(trim((string) $request->identifier)));
+            if (RateLimiter::tooManyAttempts($limiterKey, self::LOGIN_MAX_FAILURES)) {
+                throw ValidationException::withMessages([
+                    'identifier' => [__('auth.throttle', ['seconds' => RateLimiter::availableIn($limiterKey)])],
+                ])->status(429);
+            }
+
             $user = User::query()
                 ->where('email', $request->identifier)
                 ->orWhere('phone', $request->identifier)
                 ->first();
 
-            if (! $user || ! Hash::check($request->password, $user->password)) {
+            // Hash even when the account doesn't exist, so response time doesn't reveal which accounts exist.
+            $passwordMatches = Hash::check($request->password, $user?->password ?? self::dummyHash());
+            if (! $user || ! $passwordMatches) {
+                RateLimiter::hit($limiterKey, self::LOGIN_LOCK_SECONDS);
                 throw ValidationException::withMessages([
                     'identifier' => [__('auth.failed')],
                 ]);
             }
+            RateLimiter::clear($limiterKey);
 
             if ($user->status === 'pending' || ($user->status === 'active' && ! $user->email_verified_at)) {
                 // Login must not wait for SMTP or replace a code the user already has.
@@ -295,5 +314,12 @@ class AuthController extends Controller
         }
 
         return $user;
+    }
+
+    private static function dummyHash(): string
+    {
+        static $hash = null;
+
+        return $hash ??= Hash::make('dabroker-timing-placeholder');
     }
 }

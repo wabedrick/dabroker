@@ -228,7 +228,7 @@ Route::prefix('v1')->group(function (): void {
             Route::post('owner-capabilities', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'enableOwnerCapabilities']);
             Route::get('organizations', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'index']);
             Route::post('organizations', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'store'])->middleware('throttle:6,1');
-            Route::post('organizations/{id}/members', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'addMember']);
+            Route::post('organizations/{id}/members', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'addMember'])->middleware('throttle:20,1');
             Route::get('organizations/{id}/members', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'members']);
             Route::delete('organizations/{id}/members/{userId}', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'revokeMember'])->whereNumber('userId');
         });
@@ -268,7 +268,7 @@ Route::prefix('v1')->group(function (): void {
 
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::get('profile', [AuthController::class, 'me']);
-        Route::put('profile', [AuthController::class, 'updateProfile']);
+        Route::put('profile', [AuthController::class, 'updateProfile'])->middleware('throttle:20,1');
 
         Route::prefix('notifications')->group(function (): void {
             Route::get('preferences', [NotificationPreferenceController::class, 'show']);
@@ -278,7 +278,7 @@ Route::prefix('v1')->group(function (): void {
             Route::post('{id}/read', [App\Http\Controllers\API\NotificationInboxController::class, 'read'])->whereUuid('id');
             Route::get('counters', NotificationCounterController::class);
             Route::post('favorites/acknowledge', [FavoriteNotificationController::class, 'acknowledge']);
-            Route::post('device-token', [App\Http\Controllers\API\DeviceTokenController::class, 'update']);
+            Route::post('device-token', [App\Http\Controllers\API\DeviceTokenController::class, 'update'])->middleware('throttle:20,1');
         });
 
         Route::post('properties/{property:public_id}/reports', [\App\Http\Controllers\API\PropertyReportController::class, 'store'])
@@ -287,11 +287,11 @@ Route::prefix('v1')->group(function (): void {
         Route::post('properties/{property:public_id}/contact', [PropertyInquiryController::class, 'store'])
             ->middleware('throttle:5,1');
 
-        Route::post('ratings', [App\Http\Controllers\API\RatingController::class, 'store']);
+        Route::post('ratings', [App\Http\Controllers\API\RatingController::class, 'store'])->middleware('throttle:10,1');
 
         Route::get('inquiries', [PropertyInquiryController::class, 'index']);
         Route::get('inquiries/{inquiry:public_id}', [PropertyInquiryController::class, 'show']);
-        Route::post('inquiries/{inquiry:public_id}/messages', [PropertyInquiryMessageController::class, 'store']);
+        Route::post('inquiries/{inquiry:public_id}/messages', [PropertyInquiryMessageController::class, 'store'])->middleware('throttle:30,1');
         Route::post('inquiries/{inquiry:public_id}/read', [PropertyInquiryMessageController::class, 'markRead']);
 
         Route::prefix('host')->middleware(\App\Http\Middleware\RequireOrganizationListingAuthorization::class)->group(function (): void {
@@ -400,10 +400,12 @@ Route::prefix('v1')->group(function (): void {
 
         // Booking routes
         Route::get('bookings/{booking:public_id}/inquiry', [App\Http\Controllers\API\BookingInquiryController::class, 'show']);
-        Route::apiResource('bookings', App\Http\Controllers\API\BookingController::class)->except(['destroy']);
+        Route::apiResource('bookings', App\Http\Controllers\API\BookingController::class)->only(['index', 'show']);
+        Route::post('bookings', [App\Http\Controllers\API\BookingController::class, 'store'])->middleware('throttle:10,1')->name('bookings.store');
+        Route::match(['put', 'patch'], 'bookings/{booking}', [App\Http\Controllers\API\BookingController::class, 'update'])->middleware('throttle:20,1')->name('bookings.update');
 
         // Auction routes
-        Route::post('auctions', [App\Http\Controllers\AuctionController::class, 'store']);
+        Route::post('auctions', [App\Http\Controllers\AuctionController::class, 'store'])->middleware('throttle:10,1');
         Route::post('auctions/{auction:public_id}/bid', [App\Http\Controllers\AuctionController::class, 'placeBid'])
             ->middleware('throttle:30,1');
     });
