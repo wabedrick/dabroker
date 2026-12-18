@@ -12,7 +12,8 @@ import { propertiesApi } from '@/api/properties';
 import { extractApiError } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
-type FormValues = z.infer<typeof schema>;
+type FormValues = z.output<typeof schema>;
+type FormInput = z.input<typeof schema>;
 
 const CURRENCIES = ['USD', 'UGX', 'KES', 'EUR', 'GBP'];
 
@@ -30,7 +31,7 @@ export default function AddPropertyPage() {
     enabled: isEdit,
   });
 
-  const { register, handleSubmit, formState: { errors }, reset, watch, setValue } = useForm<FormValues>({
+  const { register, handleSubmit, formState: { errors }, reset, watch, setValue } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { currency: 'UGX', category: 'rent', type: 'house', size_unit: 'sqm', metadata: {} },
   });
