@@ -7,6 +7,10 @@ class _Client implements PushMessagingClient {
   final foreground = StreamController<bool>.broadcast(sync: true);
   final opened = StreamController<bool>.broadcast(sync: true);
   final tokens = StreamController<String>.broadcast(sync: true);
+  final openedTargetsController = StreamController<PushTarget>.broadcast(
+    sync: true,
+  );
+  PushTarget? launchTarget;
   Future<bool> ready = Future.value(true);
   Future<String?> currentToken = Future.value('initial-test-token');
   bool initialRefresh = false;
@@ -27,13 +31,22 @@ class _Client implements PushMessagingClient {
   @override
   Future<bool> shouldRefreshInitially() async => initialRefresh;
   @override
+  Stream<PushTarget> get openedTargets => openedTargetsController.stream;
+  @override
+  Future<PushTarget?> initialTarget() async => launchTarget;
+  @override
   Future<String?> token() {
     tokenReads++;
     return currentToken;
   }
 
   Future<void> close() async {
-    await Future.wait([foreground.close(), opened.close(), tokens.close()]);
+    await Future.wait([
+      foreground.close(),
+      opened.close(),
+      tokens.close(),
+      openedTargetsController.close(),
+    ]);
   }
 }
 
@@ -41,10 +54,12 @@ void main() {
   late _Client client;
   late NotificationService service;
   late List<String> tokens;
+  late List<PushTarget> opens;
   int refreshes = 0, unavailable = 0;
   setUp(() {
     client = _Client();
     tokens = [];
+    opens = [];
     refreshes = 0;
     unavailable = 0;
     service = NotificationService(
@@ -55,6 +70,7 @@ void main() {
       onToken: (token) async {
         tokens.add(token);
       },
+      onOpen: opens.add,
       onUnavailable: () {
         unavailable++;
       },
@@ -148,5 +164,31 @@ void main() {
     await service.init();
     expect(client.initializes, 2);
     expect(client.foreground.hasListener, isTrue);
+  });
+
+  test('a push that launched the app opens its target once', () async {
+    client.launchTarget = (kind: 'booking', id: 'b-1');
+    await service.init();
+    await service.init();
+    expect(opens, [(kind: 'booking', id: 'b-1')]);
+  });
+
+  test('pushes tapped while running open their targets', () async {
+    await service.init();
+    client.openedTargetsController.add((kind: 'property_review', id: 'p-1'));
+    expect(opens, [(kind: 'property_review', id: 'p-1')]);
+    await service.dispose();
+    client.openedTargetsController.add((kind: 'booking', id: 'b-2'));
+    expect(opens, hasLength(1));
+  });
+
+  test('push data without a full target opens nothing', () {
+    expect(pushTargetFrom({'kind': 'booking', 'id': 'b-1'}), (
+      kind: 'booking',
+      id: 'b-1',
+    ));
+    expect(pushTargetFrom({'kind': 'booking'}), isNull);
+    expect(pushTargetFrom({'kind': ' ', 'id': 'x'}), isNull);
+    expect(pushTargetFrom({'kind': 1, 'id': 'x'}), isNull);
   });
 }

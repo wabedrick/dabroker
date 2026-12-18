@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -40,11 +42,35 @@ void main() async {
   );
 }
 
-class BrokerApp extends ConsumerWidget {
+class BrokerApp extends ConsumerStatefulWidget {
   const BrokerApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BrokerApp> createState() => _BrokerAppState();
+}
+
+class _BrokerAppState extends ConsumerState<BrokerApp> {
+  StreamSubscription<String>? _pushOpens;
+
+  @override
+  void initState() {
+    super.initState();
+    // A tapped push opens its screen; sign-in and staff checks still apply
+    // through the router's redirects and the server.
+    _pushOpens = ref
+        .read(pushOpenRequestsProvider)
+        .stream
+        .listen((location) => ref.read(appRouterProvider).push(location));
+  }
+
+  @override
+  void dispose() {
+    _pushOpens?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp.router(

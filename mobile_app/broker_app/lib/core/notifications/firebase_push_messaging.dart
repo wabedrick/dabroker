@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
+import 'firebase_options.dart';
 import 'notification_service.dart';
 
 class FirebaseBootstrapper {
@@ -10,8 +11,14 @@ class FirebaseBootstrapper {
 
   static Future<void> ensureInitialized() async {
     if (!_available) return;
+    // Push stays off (and the app works as before) until Firebase is set up.
+    final options = androidFirebaseOptions;
+    if (options == null || defaultTargetPlatform != TargetPlatform.android) {
+      _available = false;
+      return;
+    }
     try {
-      if (Firebase.apps.isEmpty) await Firebase.initializeApp();
+      if (Firebase.apps.isEmpty) await Firebase.initializeApp(options: options);
     } catch (_) {
       _available = false;
       debugPrint('Firebase initialization is unavailable.');
@@ -55,4 +62,16 @@ class FirebasePushMessagingClient implements PushMessagingClient {
 
   @override
   Future<String?> token() => FirebaseMessaging.instance.getToken();
+
+  @override
+  Stream<PushTarget> get openedTargets => FirebaseMessaging.onMessageOpenedApp
+      .map((message) => pushTargetFrom(message.data))
+      .where((target) => target != null)
+      .cast<PushTarget>();
+
+  @override
+  Future<PushTarget?> initialTarget() async {
+    final message = await FirebaseMessaging.instance.getInitialMessage();
+    return message == null ? null : pushTargetFrom(message.data);
+  }
 }

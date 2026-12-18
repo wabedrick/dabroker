@@ -6,8 +6,17 @@ import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/activity_route.dart';
 import '../services/notification_background_handler.dart';
 import 'notification_counters_provider.dart';
+
+/// Routes that tapped push notifications ask to open. The app widget, which
+/// owns the router, listens and navigates.
+final pushOpenRequestsProvider = Provider<StreamController<String>>((ref) {
+  final requests = StreamController<String>.broadcast();
+  ref.onDispose(requests.close);
+  return requests;
+});
 
 final notificationServiceProvider = Provider<NotificationService>((ref) {
   final repository = ref.watch(notificationRepositoryProvider);
@@ -20,6 +29,11 @@ final notificationServiceProvider = Provider<NotificationService>((ref) {
       if (ref.read(authStateProvider).isAuthenticated) {
         await repository.registerDeviceToken(token);
       }
+    },
+    onOpen: (target) {
+      final location = activityTargetLocation(target);
+      final requests = ref.read(pushOpenRequestsProvider);
+      if (location != null && !requests.isClosed) requests.add(location);
     },
     onUnavailable: () => debugPrint('Push notifications are unavailable.'),
   );

@@ -18,10 +18,10 @@ for ($run = 1; $run -le $Runs; $run++) {
         ($window -match 'mDreamingLockscreen=true|mShowingLockscreen=true')) {
         throw 'Unlock the phone and keep it awake; locked launches are invalid.'
     }
-    & $Adb -s $Device shell am force-stop com.example.broker_app
+    & $Adb -s $Device shell am force-stop com.dabroker.app
     if ($LASTEXITCODE -ne 0) { throw 'Unable to stop the previous app process.' }
     # The timestamp and launch use the same device clock as logcat.
-    $launch = & $Adb -s $Device shell 'date +%s%N; am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.example.broker_app/.MainActivity'
+    $launch = & $Adb -s $Device shell 'date +%s%N; am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.dabroker.app/com.example.broker_app.MainActivity'
     if ($LASTEXITCODE -ne 0) { throw 'Android launch failed.' }
     $startNs = $launch | Where-Object { $_ -match '^\d{19}\s*$' } | Select-Object -First 1
     if (-not $startNs) { throw 'Device did not provide a nanosecond epoch timestamp.' }
@@ -44,7 +44,7 @@ for ($run = 1; $run -le $Runs; $run++) {
     }
     if ($null -eq $readySeconds) { throw 'No usable-screen marker; discard this launch.' }
     $window = & $Adb -s $Device shell dumpsys window
-    if (-not ($window -match 'mCurrentFocus=.*com.example.broker_app') -or
+    if (-not ($window -match 'mCurrentFocus=.*com.dabroker.app') -or
         ($window -match 'mDreamingLockscreen=true|mShowingLockscreen=true')) {
         throw 'App was obscured or locked; discard this launch.'
     }

@@ -1,5 +1,16 @@
 import 'dart:async';
 
+/// What a tapped push opens, as sent by the server (`kind` and `id`).
+typedef PushTarget = ({String kind, String id});
+
+/// Reads the target from a push's data, or null if it has none.
+PushTarget? pushTargetFrom(Map<String, Object?> data) {
+  final kind = data['kind'], id = data['id'];
+  if (kind is! String || id is! String) return null;
+  if (kind.trim().isEmpty || id.trim().isEmpty) return null;
+  return (kind: kind, id: id);
+}
+
 /// Platform-independent push capability; SDK details stay in its adapter.
 abstract interface class PushMessagingClient {
   Future<bool> initialize();
@@ -8,6 +19,12 @@ abstract interface class PushMessagingClient {
   Stream<String> get tokenChanges;
   Future<bool> shouldRefreshInitially();
   Future<String?> token();
+
+  /// Targets of pushes tapped while the app was running in the background.
+  Stream<PushTarget> get openedTargets;
+
+  /// The target of the push that launched the app, if any.
+  Future<PushTarget?> initialTarget();
 }
 
 class NotificationService {
@@ -15,11 +32,15 @@ class NotificationService {
     required this.client,
     required this.onRefresh,
     required this.onToken,
+    this.onOpen,
     this.onUnavailable,
   });
   final PushMessagingClient client;
   final Future<void> Function() onRefresh;
   final Future<void> Function(String) onToken;
+
+  /// Opens the screen a tapped push refers to.
+  final void Function(PushTarget target)? onOpen;
   final void Function()? onUnavailable;
   final _subscriptions = <StreamSubscription<dynamic>>[];
   Future<void>? _initializing;
@@ -49,10 +70,14 @@ class NotificationService {
           (token) => unawaited(_sendToken(token)),
           onError: streamError,
         ),
+        client.openedTargets.listen(_open, onError: streamError),
       ]);
       final refreshInitially = await client.shouldRefreshInitially();
       if (_disposed) return;
       if (refreshInitially) unawaited(_refresh());
+      final launchedBy = await client.initialTarget();
+      if (_disposed) return;
+      if (launchedBy != null) _open(launchedBy);
       _initialized = true;
       await registerDeviceToken();
     } catch (_) {
@@ -79,6 +104,15 @@ class NotificationService {
       await onToken(token);
     } catch (_) {
       if (!_disposed) onUnavailable?.call();
+    }
+  }
+
+  void _open(PushTarget target) {
+    if (_disposed) return;
+    try {
+      onOpen?.call(target);
+    } catch (_) {
+      onUnavailable?.call();
     }
   }
 
