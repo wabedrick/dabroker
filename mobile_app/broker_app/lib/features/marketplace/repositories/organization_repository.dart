@@ -9,4 +9,7 @@ abstract interface class OrganizationRepository {
   });
   Future<void> addMember(String organizationId, int userId);
   Future<void> revokeMember(String organizationId, int userId);
+  Future<OrganizationPage<OrganizationInvitation>> invitations({int page = 1});
+  Future<void> acceptInvitation(String organizationId);
+  Future<void> declineInvitation(String organizationId);
 }

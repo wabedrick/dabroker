@@ -27,7 +27,7 @@ class MarketplaceReportReviewTest extends TestCase
             $user->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
         }
         $organization = PropertyOrganization::create(['legal_name' => 'Example Owners', 'representative_id' => $representative->id]);
-        $organization->members()->create(['user_id' => $employee->id]);
+        $organization->members()->create(['user_id' => $employee->id, 'accepted_at' => now()]);
         $property = Property::factory()->create(['owner_id' => $owner->id, 'property_organization_id' => $organization->id]);
         $this->actingAs($reporter)->postJson("/api/v1/properties/{$property->public_id}/reports",
             ['reason' => 'ownership', 'details' => 'Please investigate.'])->assertCreated();

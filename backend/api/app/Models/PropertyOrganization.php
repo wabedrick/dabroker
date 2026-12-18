@@ -34,7 +34,7 @@ class PropertyOrganization extends Model
             ->where('reviewed_at', '>', now()->subDays((int) config('marketplace.valid_days', 365)));
         return $query->whereHas('latestReview', $current)->where(function ($managers) use ($userId, $current) {
             $managers->where('representative_id', $userId)->orWhereHas('members', fn ($members) =>
-                $members->where('user_id', $userId)->whereNull('revoked_at')->whereHas('latestAuthorization', $current));
+                $members->where('user_id', $userId)->active()->whereHas('latestAuthorization', $current));
         });
     }
 }

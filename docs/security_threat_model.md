@@ -141,7 +141,16 @@ The review below checked the controls that matter most against that, using the
   existing version ranges (Symfony 7.4.27, Media Library 11.25.1 with its
   upload-bypass and file-read fixes, Guzzle 7.19.1, sodium_compat, and the
   dev-only PHPUnit, Pint and PsySH). `composer audit` reports no advisories.
-  The web app's axios, follow-redirects and react-router were patched.
+  The web app's axios, follow-redirects and react-router were patched, and
+  it moved to zod 4; `npm audit` reports no vulnerabilities.
+- **Staff added without consent.** Adding someone to an organization now sends
+  an invitation. They get staff access only after accepting it; they can
+  decline, and the representative can withdraw it. Open invitations count
+  toward the plan's staff limit. Staff who existed before the change were
+  marked accepted, so nobody lost access. Independence checks (a reviewer must
+  not belong to the organization) still treat pending invitees as affiliated.
+- **Leftover debug files.** One-off scripts and API response dumps at the API
+  root were removed.
 
 ### Checked and sound
 
@@ -161,21 +170,13 @@ The review below checked the controls that matter most against that, using the
 
 ### Open items
 
-- Ratings do not yet require a completed stay; any signed-in account can rate
-  a lodging once. Requiring a past confirmed booking would stop most fake
-  reviews but changes who can review (product decision).
+- Ratings do not require a completed stay; any signed-in account can rate a
+  lodging once. Kept as is by owner decision (December 2026).
 - Public browse endpoints (`properties`, `lodgings`, `auctions`) have no request
   limit, so listings can be scraped quickly. A generous per-user/per-address
   limit is advisable, sized for mobile carriers that share one address across
-  many customers.
-- Organization representatives can add any account as staff by numeric ID
-  without that person accepting. Consider an invitation the person accepts.
-- The web app's `zod` advisory needs a major (3 → 4) upgrade; impact is limited
-  to the user's own browser.
+  many customers. Deferred by owner decision (December 2026).
 - Staging and production must run with `APP_ENV` other than `local`/`testing`
   and `APP_DEBUG=false`; this could not be verified from the repository.
-- Loose debug scripts at the API root (`do_test*.php`, `test_*.php`,
-  `debug_bookings.php`) are outside the web root and hold only test data, but
-  should be removed from the repository.
 - Locally, 21 photo-processing tests need the PHP GD extension, and the browser
   sign-out test fails independently of these changes.

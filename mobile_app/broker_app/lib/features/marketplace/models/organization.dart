@@ -24,8 +24,24 @@ class OrganizationSummary {
 }
 
 class OrganizationMember {
-  const OrganizationMember({required this.userId, required this.name});
+  const OrganizationMember({
+    required this.userId,
+    required this.name,
+    this.pending = false,
+  });
   final int userId;
+  final String name;
+
+  /// Invited but not yet accepted: no staff access until they accept.
+  final bool pending;
+}
+
+/// A staff invitation waiting for this account to accept or decline.
+class OrganizationInvitation {
+  const OrganizationInvitation({required this.id, required this.name});
+
+  /// The organization's public ID.
+  final String id;
   final String name;
 }
 

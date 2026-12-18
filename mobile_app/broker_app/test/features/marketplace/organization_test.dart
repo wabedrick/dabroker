@@ -12,6 +12,8 @@ class _Fake implements OrganizationRepository {
   final memberPages = <Completer<OrganizationPage<OrganizationMember>>>[];
   final commands = <String>[];
   Object? commandError;
+  Object? invitationError;
+  List<OrganizationInvitation> pendingInvitations = const [];
 
   @override
   Future<OrganizationPage<OrganizationSummary>> organizations({int page = 1}) =>
@@ -34,7 +36,23 @@ class _Fake implements OrganizationRepository {
   @override
   Future<void> revokeMember(String organizationId, int userId) =>
       _command('revoke $organizationId $userId');
+  @override
+  Future<OrganizationPage<OrganizationInvitation>> invitations({
+    int page = 1,
+  }) async {
+    if (invitationError != null) throw invitationError!;
+    return OrganizationPage(items: pendingInvitations, page: 1, hasNext: false);
+  }
+
+  @override
+  Future<void> acceptInvitation(String organizationId) =>
+      _command('accept $organizationId');
+  @override
+  Future<void> declineInvitation(String organizationId) =>
+      _command('decline $organizationId');
 }
+
+const _invite = OrganizationInvitation(id: 'org-2', name: 'Lake Estates');
 
 OrganizationSummary org({bool rep = true, bool canList = true}) =>
     OrganizationSummary(
@@ -115,6 +133,57 @@ void main() {
       expect(requests[1].data, {'user_id': 7});
     });
 
+    test('member status and invitations are typed', () async {
+      reply = (request) => request.path.endsWith('/members')
+          ? {
+              'current_page': 1,
+              'next_page_url': null,
+              'data': [
+                {'user_id': 7, 'name': 'Amina', 'status': 'pending'},
+                {'user_id': 8, 'name': 'Brian', 'status': 'accepted'},
+                {'user_id': 9, 'name': 'Carol'},
+              ],
+            }
+          : {
+              'current_page': 1,
+              'next_page_url': null,
+              'data': [
+                {'id': 'org-2', 'legal_name': 'Lake Estates'},
+              ],
+            };
+      final repository = DioOrganizationRepository(dio);
+      final members = await repository.members('org');
+      expect(members.items.map((m) => m.pending), [true, false, false]);
+      final invitations = await repository.invitations();
+      expect(invitations.items.single.id, 'org-2');
+      expect(invitations.items.single.name, 'Lake Estates');
+      expect(requests.last.path, '/marketplace/organization-invitations');
+    });
+
+    test('unknown member status is rejected', () async {
+      reply = (_) => {
+        'current_page': 1,
+        'data': [
+          {'user_id': 7, 'name': 'Amina', 'status': 'owner'},
+        ],
+      };
+      await expectLater(
+        DioOrganizationRepository(dio).members('org'),
+        throwsA(isA<OrganizationFailure>()),
+      );
+    });
+
+    test('invitation answers post to the organization', () async {
+      reply = (_) => null;
+      final repository = DioOrganizationRepository(dio);
+      await repository.acceptInvitation('org 2');
+      await repository.declineInvitation('org-3');
+      expect(requests.map((r) => '${r.method} ${r.path}'), [
+        'POST /marketplace/organization-invitations/org%202/accept',
+        'POST /marketplace/organization-invitations/org-3/decline',
+      ]);
+    });
+
     test('malformed records fail with a readable message', () async {
       reply = (_) => {
         'data': [
@@ -179,6 +248,56 @@ void main() {
       expect(controller.state.commandError, 'Name taken');
       expect(controller.state.busy, isFalse);
       expect(repository.orgPages, isEmpty);
+    });
+
+    test('invitations load with the organization list', () async {
+      repository.pendingInvitations = const [_invite];
+      final controller = OrganizationsController(repository);
+      unawaited(controller.load());
+      repository.orgPages.single.complete(
+        OrganizationPage(items: [org()], page: 1, hasNext: false),
+      );
+      await pumpEventQueue();
+      expect(controller.state.invitations.single.name, 'Lake Estates');
+    });
+
+    test('an invitation failure does not hide the organizations', () async {
+      repository.invitationError = const OrganizationFailure('offline');
+      final controller = OrganizationsController(repository);
+      unawaited(controller.load());
+      repository.orgPages.single.complete(
+        OrganizationPage(items: [org()], page: 1, hasNext: false),
+      );
+      await pumpEventQueue();
+      expect(controller.state.organizations.value!.items, hasLength(1));
+      expect(controller.state.invitations, isEmpty);
+    });
+
+    test('accepting or declining answers then reloads the list', () async {
+      final controller = OrganizationsController(repository);
+      final accepted = controller.accept(_invite);
+      await pumpEventQueue();
+      expect(repository.commands, ['accept org-2']);
+      repository.orgPages.last.complete(
+        OrganizationPage(items: [org()], page: 1, hasNext: false),
+      );
+      expect(await accepted, AddOutcome.added);
+      final declined = controller.decline(_invite);
+      await pumpEventQueue();
+      repository.orgPages.last.complete(
+        OrganizationPage(items: const [], page: 1, hasNext: false),
+      );
+      expect(await declined, AddOutcome.added);
+      expect(repository.commands, ['accept org-2', 'decline org-2']);
+    });
+
+    test('the employee view cannot answer invitations', () async {
+      final controller = OrganizationsController(
+        repository,
+        organizationId: 'org',
+      );
+      expect(await controller.accept(_invite), AddOutcome.failed);
+      expect(repository.commands, isEmpty);
     });
 
     test('a disposed controller ignores late pages', () async {

@@ -62,7 +62,7 @@ class MarketplaceOrganizationTest extends TestCase
         $representative = User::factory()->create();
         $employee = User::factory()->create();
         $org = PropertyOrganization::create(['legal_name' => 'Test Company', 'representative_id' => $representative->id]);
-        $org->members()->create(['user_id' => $employee->id]);
+        $org->members()->create(['user_id' => $employee->id, 'accepted_at' => now()]);
         foreach (['broker', 'traditional_broker', 'agent'] as $name) {
             $role = \Spatie\Permission\Models\Role::findOrCreate($name, 'web');
             $representative->syncRoles($role);
@@ -89,7 +89,10 @@ class MarketplaceOrganizationTest extends TestCase
         $base = '/api/v1/marketplace';
         $members = "$base/organizations/{$org->public_id}/members";
         $this->actingAs($representative)->postJson($members, ['user_id' => $employee->id])->assertNoContent();
-        $this->getJson($members)->assertJsonPath('data.0.name', $employee->name)->assertJsonMissingPath('data.0.email');
+        $this->getJson($members)->assertJsonPath('data.0.name', $employee->name)->assertJsonPath('data.0.status', 'pending')
+            ->assertJsonMissingPath('data.0.email');
+        $this->actingAs($employee)->postJson("$base/organization-invitations/{$org->public_id}/accept")->assertNoContent();
+        $this->actingAs($representative)->getJson($members)->assertJsonPath('data.0.status', 'accepted');
         foreach (['organization', 'authorization'] as $kind) {
             $case = $this->actingAs($representative)->post("$base/verifications", [
                 'kind' => $kind, 'subject' => $org->public_id, 'employee_id' => $employee->id, 'consent' => 1,
@@ -151,7 +154,9 @@ class MarketplaceOrganizationTest extends TestCase
             'documents' => [UploadedFile::fake()->createWithContent('records.pdf', "%PDF-1.4\nexample")],
         ])->assertForbidden();
         $this->actingAs($representative)->postJson($members, ['user_id' => $employee->id])->assertNoContent();
-        $this->actingAs($employee)->getJson("$base/organizations")->assertJsonPath('data.0.can_list', false);
+        $this->actingAs($employee)->getJson("$base/organizations")->assertJsonCount(0, 'data');
+        $this->postJson("$base/organization-invitations/{$org->public_id}/accept")->assertNoContent();
+        $this->getJson("$base/organizations")->assertJsonPath('data.0.can_list', false);
     }
 
     public function test_seeker_can_add_both_owner_capabilities_without_self_granting_admin_or_broker(): void

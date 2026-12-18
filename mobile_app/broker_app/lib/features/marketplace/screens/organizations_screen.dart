@@ -67,7 +67,7 @@ class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
     final value = await showDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(_members ? 'Add employee' : 'Register organization'),
+        title: Text(_members ? 'Invite employee' : 'Register organization'),
         content: TextField(
           autofocus: true,
           keyboardType: _members ? TextInputType.number : TextInputType.text,
@@ -84,21 +84,84 @@ class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, input),
-            child: const Text('Add'),
+            child: Text(_members ? 'Invite' : 'Add'),
           ),
         ],
       ),
     );
     if (!mounted || value == null || value.isEmpty) return;
     final outcome = await controller.add(value);
-    if (outcome == AddOutcome.invalid && _members && mounted) {
+    if (!mounted || !_members) return;
+    if (outcome == AddOutcome.invalid) {
       ScaffoldMessenger.of(context).showAppSnackBar(
         AppSnackBar.warning(
           content: const Text('Enter a valid employee account ID.'),
         ),
       );
+    } else if (outcome == AddOutcome.added) {
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.success(
+          content: const Text(
+            'Invitation sent. They get access once they accept it.',
+          ),
+        ),
+      );
     }
   }
+
+  Future<void> _answer(
+    OrganizationsController controller,
+    OrganizationInvitation invitation, {
+    required bool accept,
+  }) async {
+    final outcome = accept
+        ? await controller.accept(invitation)
+        : await controller.decline(invitation);
+    if (!mounted || outcome != AddOutcome.added) return;
+    ScaffoldMessenger.of(context).showAppSnackBar(
+      AppSnackBar.success(
+        content: Text(
+          accept
+              ? 'You joined ${invitation.name}.'
+              : 'Invitation from ${invitation.name} declined.',
+        ),
+      ),
+    );
+  }
+
+  Widget _invitation(
+    OrganizationInvitation invitation,
+    OrganizationsController controller,
+    bool busy,
+  ) => Card(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(invitation.name, style: Theme.of(context).textTheme.titleMedium),
+          const Text('Invited you to join as staff.'),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : () => _answer(controller, invitation, accept: false),
+                child: const Text('Decline'),
+              ),
+              FilledButton(
+                onPressed: busy
+                    ? null
+                    : () => _answer(controller, invitation, accept: true),
+                child: const Text('Accept'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 
   Future<void> _revoke(
     OrganizationsController controller,
@@ -107,9 +170,15 @@ class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
     final remove = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text('Revoke access for ${member.name}?'),
-        content: const Text(
-          'This employee will lose access to the organization’s listings.',
+        title: Text(
+          member.pending
+              ? 'Withdraw the invitation for ${member.name}?'
+              : 'Revoke access for ${member.name}?',
+        ),
+        content: Text(
+          member.pending
+              ? 'They will no longer be able to accept it.'
+              : 'This employee will lose access to the organization’s listings.',
         ),
         actions: [
           TextButton(
@@ -118,7 +187,9 @@ class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Revoke access'),
+            child: Text(
+              member.pending ? 'Withdraw invitation' : 'Revoke access',
+            ),
           ),
         ],
       ),
@@ -141,12 +212,19 @@ class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
     bool busy,
   ) => ListTile(
     title: Text(member.name),
-    subtitle: Text('Account ${member.userId}'),
-    onTap: () =>
-        _verify('authorization', widget.organization!.id, member.userId),
+    subtitle: Text(
+      member.pending
+          ? 'Account ${member.userId} · Invitation pending'
+          : 'Account ${member.userId}',
+    ),
+    // Authorization evidence can only be filed once the invitation is accepted.
+    onTap: member.pending
+        ? null
+        : () =>
+              _verify('authorization', widget.organization!.id, member.userId),
     trailing: IconButton(
       icon: const Icon(Icons.person_remove_outlined),
-      tooltip: 'Revoke access',
+      tooltip: member.pending ? 'Withdraw invitation' : 'Revoke access',
       onPressed: busy ? null : () => _revoke(controller, member),
     ),
   );
@@ -201,17 +279,23 @@ class _OrganizationsState extends ConsumerState<OrganizationsScreen> {
   }) => ListView(
     padding: const EdgeInsets.all(16),
     children: [
+      if (!_members && !widget.selectOwner && state.invitations.isNotEmpty) ...[
+        Text('Invitations', style: Theme.of(context).textTheme.titleSmall),
+        for (final invitation in state.invitations)
+          _invitation(invitation, controller, state.busy),
+        const SizedBox(height: 16),
+      ],
       if (!widget.selectOwner)
         OutlinedButton(
           onPressed: state.busy ? null : () => _add(controller),
-          child: Text(_members ? 'Add employee' : 'Register organization'),
+          child: Text(_members ? 'Invite employee' : 'Register organization'),
         ),
       if (_members && rows.isNotEmpty)
         const Text('Select an employee to submit authorization evidence.'),
       if (rows.isEmpty)
         Text(
           _members
-              ? 'No active employees.'
+              ? 'No employees or open invitations.'
               : 'No organizations on this account.',
         ),
       ...rows,

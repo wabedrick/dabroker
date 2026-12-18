@@ -9,12 +9,16 @@ class OrganizationsState {
     this.page = 1,
     this.organizations = const AsyncLoading(),
     this.members = const AsyncLoading(),
+    this.invitations = const [],
     this.busy = false,
     this.commandError,
   });
   final int page;
   final AsyncValue<OrganizationPage<OrganizationSummary>> organizations;
   final AsyncValue<OrganizationPage<OrganizationMember>> members;
+
+  /// Staff invitations waiting for this account (organizations view only).
+  final List<OrganizationInvitation> invitations;
   final bool busy;
   final String? commandError;
 
@@ -22,12 +26,14 @@ class OrganizationsState {
     int? page,
     AsyncValue<OrganizationPage<OrganizationSummary>>? organizations,
     AsyncValue<OrganizationPage<OrganizationMember>>? members,
+    List<OrganizationInvitation>? invitations,
     bool? busy,
     String? Function()? commandError,
   }) => OrganizationsState(
     page: page ?? this.page,
     organizations: organizations ?? this.organizations,
     members: members ?? this.members,
+    invitations: invitations ?? this.invitations,
     busy: busy ?? this.busy,
     commandError: commandError == null ? this.commandError : commandError(),
   );
@@ -60,11 +66,16 @@ class OrganizationsController extends StateNotifier<OrganizationsState> {
         if (!mounted || generation != _generation) return;
         state = state.copyWith(page: result.page, members: AsyncData(result));
       } else {
-        final result = await _repository.organizations(page: next);
+        final results = await Future.wait([
+          _repository.organizations(page: next),
+          _pendingInvitations(),
+        ]);
         if (!mounted || generation != _generation) return;
+        final result = results[0] as OrganizationPage<OrganizationSummary>;
         state = state.copyWith(
           page: result.page,
           organizations: AsyncData(result),
+          invitations: results[1] as List<OrganizationInvitation>,
         );
       }
     } catch (error, stack) {
@@ -90,6 +101,27 @@ class OrganizationsController extends StateNotifier<OrganizationsState> {
           ? _repository.addMember(organizationId!, employee!)
           : _repository.register(value),
     );
+  }
+
+  /// Invitations never block the organization list: if they can't be
+  /// loaded, the list still shows and the invitations appear on a reload.
+  Future<List<OrganizationInvitation>> _pendingInvitations() async {
+    try {
+      return (await _repository.invitations()).items;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<AddOutcome> accept(OrganizationInvitation invitation) =>
+      _answer(() => _repository.acceptInvitation(invitation.id));
+
+  Future<AddOutcome> decline(OrganizationInvitation invitation) =>
+      _answer(() => _repository.declineInvitation(invitation.id));
+
+  Future<AddOutcome> _answer(Future<void> Function() action) async {
+    if (!mounted || state.busy || managesMembers) return AddOutcome.failed;
+    return _command(action);
   }
 
   Future<AddOutcome> revoke(OrganizationMember member) async {

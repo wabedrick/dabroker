@@ -231,6 +231,11 @@ Route::prefix('v1')->group(function (): void {
             Route::post('organizations/{id}/members', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'addMember'])->middleware('throttle:20,1');
             Route::get('organizations/{id}/members', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'members']);
             Route::delete('organizations/{id}/members/{userId}', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'revokeMember'])->whereNumber('userId');
+            Route::get('organization-invitations', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'invitations']);
+            Route::post('organization-invitations/{id}/accept', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'acceptInvitation'])
+                ->whereUuid('id')->middleware('throttle:20,1');
+            Route::post('organization-invitations/{id}/decline', [\App\Http\Controllers\API\PropertyOrganizationController::class, 'declineInvitation'])
+                ->whereUuid('id')->middleware('throttle:20,1');
         });
 
         Route::middleware(\App\Http\Middleware\RequireAdministrator::class)->group(function (): void {

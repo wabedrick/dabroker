@@ -202,7 +202,7 @@ class AccountNotificationTest extends TestCase
         $this->assertSame(['moderation.deletion_approved'], $this->types($admin));
     }
 
-    public function test_organization_staff_hear_when_they_are_added_or_removed(): void
+    public function test_organization_staff_hear_when_they_are_invited_or_removed(): void
     {
         $representative = User::factory()->create();
         $employee = User::factory()->create();
@@ -211,11 +211,14 @@ class AccountNotificationTest extends TestCase
 
         $this->actingAs($representative, 'sanctum')->postJson($members, ['user_id' => $employee->id])->assertNoContent();
         $this->postJson($members, ['user_id' => $employee->id])->assertNoContent();
-        $this->deleteJson("$members/{$employee->id}")->assertNoContent();
+        $this->actingAs($employee, 'sanctum')
+            ->postJson("/api/v1/marketplace/organization-invitations/{$org->public_id}/accept")->assertNoContent();
+        $this->actingAs($representative, 'sanctum')->deleteJson("$members/{$employee->id}")->assertNoContent();
         $this->deleteJson("$members/{$employee->id}")->assertNoContent();
 
-        $this->assertSame(['organization.member_added', 'organization.member_removed'],
+        $this->assertSame(['organization.member_invited', 'organization.member_removed'],
             collect($this->types($employee))->sort()->values()->all(), 'repeats do not notify twice');
+        $this->assertSame(['organization.invitation_accepted'], $this->types($representative));
     }
 
     public function test_reports_reach_staff_but_not_the_reporter(): void

@@ -214,7 +214,7 @@ class MarketplaceVerificationController extends Controller
                 ->where('representative_id', $actor->id)->firstOrFail();
             $attrs['organization_id'] = $organization->id;
             if ($data['kind'] === 'authorization') {
-                $member = $organization->members()->where('user_id', $data['employee_id'])->whereNull('revoked_at')->firstOrFail();
+                $member = $organization->members()->where('user_id', $data['employee_id'])->active()->firstOrFail();
                 $attrs['member_id'] = $member->id;
             }
         }

@@ -10,6 +10,9 @@ class DioOrganizationRepository implements OrganizationRepository {
   static const _base = '/marketplace/organizations';
   static String _members(String id) =>
       '$_base/${Uri.encodeComponent(id)}/members';
+  static const _invitations = '/marketplace/organization-invitations';
+  static String _answer(String id, String action) =>
+      '$_invitations/${Uri.encodeComponent(id)}/$action';
 
   Future<T> _request<T>(Future<T> Function() action) async {
     try {
@@ -64,7 +67,37 @@ class DioOrganizationRepository implements OrganizationRepository {
   }) => _page(_members(organizationId), page, (item) {
     final id = item['user_id'];
     if (id is! int || id < 1) throw const FormatException();
-    return OrganizationMember(userId: id, name: _text(item['name']));
+    final status = item['status'];
+    if (status != null && status != 'accepted' && status != 'pending') {
+      throw const FormatException();
+    }
+    return OrganizationMember(
+      userId: id,
+      name: _text(item['name']),
+      pending: status == 'pending',
+    );
+  });
+
+  @override
+  Future<OrganizationPage<OrganizationInvitation>> invitations({
+    int page = 1,
+  }) => _page(
+    _invitations,
+    page,
+    (item) => OrganizationInvitation(
+      id: _text(item['id']),
+      name: _text(item['legal_name']),
+    ),
+  );
+
+  @override
+  Future<void> acceptInvitation(String organizationId) => _request(() async {
+    await _dio.post<Object?>(_answer(organizationId, 'accept'));
+  });
+
+  @override
+  Future<void> declineInvitation(String organizationId) => _request(() async {
+    await _dio.post<Object?>(_answer(organizationId, 'decline'));
   });
 
   @override
