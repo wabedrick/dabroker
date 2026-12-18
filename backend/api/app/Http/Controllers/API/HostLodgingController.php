@@ -120,6 +120,12 @@ class HostLodgingController extends Controller
             if ($current->status === 'approved' && $current->isDirty(['country', 'city', 'address', 'latitude', 'longitude'])
                 && $verification->requiresVerification($current)) {
                 $current->forceFill(['status' => 'pending', 'approved_at' => null, 'approved_by' => null]);
+                // A published listing that moved needs a fresh review, so staff hear about it.
+                AccountNotification::staff(new AccountNotification(
+                    'listing.resubmitted', 'Lodging needs re-approval',
+                    Auth::user()->name." changed the location of \"{$current->title}\". It is hidden until it is approved again.",
+                    AccountNotification::target('lodging_review', $current->public_id),
+                ), exceptUserId: (int) Auth::id());
             }
             if ($current->status === 'approved' && $current->is_available && $current->isDirty('is_available')) {
                 $verification->assertCanPublish($current);

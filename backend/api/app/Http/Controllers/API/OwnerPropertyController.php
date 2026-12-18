@@ -102,6 +102,12 @@ class OwnerPropertyController extends Controller
                     'approved_at' => null,
                     'approved_by' => null,
                 ]);
+                // A published listing that moved needs a fresh review, so staff hear about it.
+                AccountNotification::staff(new AccountNotification(
+                    'listing.resubmitted', 'Property needs re-approval',
+                    "The location of \"{$current->title}\" changed. It is hidden until it is approved again.",
+                    AccountNotification::target('property_review', $current->public_id),
+                ), exceptUserId: (int) auth()->id());
             }
             if ($current->status === PropertyStatus::Approved) {
                 $listingLimit->assertCanPublish($current, $wasActive && ! $current->isDirty('country'));

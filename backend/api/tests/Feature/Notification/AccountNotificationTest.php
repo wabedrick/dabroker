@@ -257,4 +257,37 @@ class AccountNotificationTest extends TestCase
 
         $this->assertSame(['listing.approved', 'listing.rejected'], collect($this->types($host))->sort()->values()->all());
     }
+
+    public function test_a_moved_lodging_goes_back_to_staff_for_approval(): void
+    {
+        config(['marketplace.enforce_verification' => true]);
+        $admin = $this->staff();
+        $host = User::factory()->create();
+        $lodging = Lodging::factory()->create(['host_id' => $host->id, 'status' => 'approved', 'city' => 'Kampala']);
+        $url = "/api/v1/host/lodgings/{$lodging->public_id}";
+
+        $this->actingAs($host, 'sanctum')->patchJson($url, ['title' => 'Renamed villa'])->assertOk();
+        $this->assertSame([], $this->types($admin), 'edits that keep it published need no review');
+
+        $this->patchJson($url, ['city' => 'Entebbe'])->assertOk();
+        $this->assertSame('pending', $lodging->fresh()->status);
+        $this->assertSame(['listing.resubmitted'], $this->types($admin));
+        $entry = $admin->fresh()->notifications()->first()->data;
+        $this->assertSame(['kind' => 'lodging_review', 'id' => $lodging->public_id], $entry['target']);
+        $this->assertSame([], $this->types($host));
+    }
+
+    public function test_a_property_moved_by_a_moderator_reaches_the_other_staff(): void
+    {
+        $editor = $this->staff();
+        $colleague = $this->staff();
+        $property = Property::factory()->create(['status' => PropertyStatus::Approved, 'city' => 'Kampala']);
+
+        $this->actingAs($editor, 'sanctum')
+            ->patchJson("/api/v1/owner/properties/{$property->public_id}", ['city' => 'Jinja'])->assertOk();
+
+        $this->assertSame(PropertyStatus::Pending, $property->fresh()->status);
+        $this->assertSame(['listing.resubmitted'], $this->types($colleague));
+        $this->assertSame([], $this->types($editor));
+    }
 }
