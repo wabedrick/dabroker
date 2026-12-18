@@ -38,6 +38,8 @@ return [
     'openai' => [
         'api_key' => env('OPENAI_API_KEY'),
         'model' => env('OPENAI_MODEL', 'gpt-5.5'),
+        // Paid AI-search calls allowed per day across all users (0 turns AI ranking off).
+        'daily_search_limit' => (int) env('OPENAI_DAILY_SEARCH_LIMIT', 500),
     ],
 
 ];
