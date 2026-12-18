@@ -1,0 +1,3 @@
+# Firebase service account keys are server secrets; never commit them.
+*firebase-adminsdk*.json
+*service-account*.json

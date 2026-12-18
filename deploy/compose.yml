@@ -5,6 +5,11 @@ x-api: &api
   env_file: ${BROKER_API_ENV_FILE:?Set BROKER_API_ENV_FILE to the runtime environment file}
   restart: unless-stopped
   init: true
+  volumes:
+    # Optional Firebase service account key for push notifications, kept on
+    # the server (never in the image or repository). Unset, an empty file is
+    # mounted and push stays off.
+    - ${BROKER_FIREBASE_KEY_FILE:-/dev/null}:/run/secrets/firebase-service-account.json:ro
 
 services:
   api:

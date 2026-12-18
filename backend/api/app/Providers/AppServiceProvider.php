@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -21,6 +22,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(
+            \Illuminate\Notifications\Events\NotificationSent::class,
+            \App\Notifications\SendPushForStoredNotification::class,
+        );
+
         // Dynamically set APP_URL and storage URL based on request in local environment
         // This ensures images work regardless of the IP address used to access the API
         if ($this->app->environment('local') && request()->server->has('HTTP_HOST')) {

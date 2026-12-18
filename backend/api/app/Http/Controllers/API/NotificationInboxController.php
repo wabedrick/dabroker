@@ -3,11 +3,7 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
-use App\Notifications\BookingStatusChangedNotification;
-use App\Notifications\NewBookingNotification;
-use App\Notifications\NewPropertyInquiryNotification;
-use App\Notifications\PropertyInquiryReplyNotification;
-use App\Notifications\SubscriptionRenewalReminder;
+use App\Notifications\NotificationPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
@@ -44,47 +40,11 @@ class NotificationInboxController extends Controller
         return response()->json(['message' => 'All notifications marked as read.']);
     }
 
-    /**
-     * One shape for every entry. Notifications stored before titles and
-     * targets were recorded are mapped from their original fields.
-     */
     private function present(DatabaseNotification $item): array
     {
-        $data = $item->data;
-        [$type, $title, $body, $target] = match ($item->type) {
-            NewBookingNotification::class => [
-                'booking.requested', 'New booking request', $data['message'] ?? '',
-                isset($data['booking_id']) ? ['kind' => 'booking', 'id' => $data['booking_id']] : null,
-            ],
-            BookingStatusChangedNotification::class => [
-                'booking.status', 'Booking update', $data['message'] ?? '',
-                isset($data['booking_id']) ? ['kind' => 'booking', 'id' => $data['booking_id']] : null,
-            ],
-            NewPropertyInquiryNotification::class => [
-                'inquiry.received',
-                'New enquiry'.(isset($data['property_title']) ? ' about '.$data['property_title'] : ''),
-                $data['message_preview'] ?? '',
-                isset($data['inquiry_id']) ? ['kind' => 'inquiry', 'id' => $data['inquiry_id']] : null,
-            ],
-            PropertyInquiryReplyNotification::class => [
-                'inquiry.reply',
-                'New message'.(isset($data['sender_name']) ? ' from '.$data['sender_name'] : ''),
-                $data['message_preview'] ?? '',
-                isset($data['inquiry_id']) ? ['kind' => 'inquiry', 'id' => $data['inquiry_id']] : null,
-            ],
-            SubscriptionRenewalReminder::class => [
-                'subscription.renewal', $data['title'] ?? 'Subscription update', $data['message'] ?? '',
-                isset($data['subscription']) ? ['kind' => 'subscription', 'id' => $data['subscription']] : null,
-            ],
-            default => [$data['type'] ?? 'general', $data['title'] ?? 'Update', $data['body'] ?? '', $data['target'] ?? null],
-        };
-
         return [
             'id' => $item->id,
-            'type' => $data['type'] ?? $type,
-            'title' => $data['title'] ?? $title,
-            'body' => $data['body'] ?? $body,
-            'target' => $data['target'] ?? $target,
+            ...NotificationPresenter::summary($item->type, $item->data),
             'read_at' => $item->read_at?->toIso8601String(),
             'created_at' => $item->created_at?->toIso8601String(),
         ];

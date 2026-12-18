@@ -149,6 +149,14 @@ The review below checked the controls that matter most against that, using the
   toward the plan's staff limit. Staff who existed before the change were
   marked accepted, so nobody lost access. Independence checks (a reviewer must
   not belong to the organization) still treat pending invitees as affiliated.
+- **Push notifications.** Pushes go through Firebase Cloud Messaging from a
+  queued job. The service account key lives only on the server (mounted
+  read-only; `.gitignore` blocks key files). A phone receives only the pushes
+  of the account signed in on it: signing out clears its token, and a new
+  sign-in on the same phone removes it from the previous account. The token is
+  read when sending, so pushes queued before a sign-out are dropped. Push text
+  is the same title and short body as the in-app entry; tapping opens the
+  screen through the normal router and server checks.
 - **Leftover debug files.** One-off scripts and API response dumps at the API
   root were removed.
 

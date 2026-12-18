@@ -9,6 +9,12 @@ nonstandard. Use host-only session cookies, `SESSION_SECURE_COOKIE=true`,
 cache for scheduler locks and rate limits. Configure object storage for uploads
 and a real queue connection. Set the queue retry interval above 90 seconds.
 
+Push notifications use Firebase Cloud Messaging. Keep the Firebase service
+account key on the server only, readable by the deploy user (for example
+`chmod 600`). Point `BROKER_FIREBASE_KEY_FILE` at it and set
+`FIREBASE_CREDENTIALS=/run/secrets/firebase-service-account.json` in the API
+environment file. Without them, push stays off and the in-app inbox still works.
+
 Build the API image from `backend/api` and the web image from `web_app`.
 Supply their immutable tags through `BROKER_API_IMAGE` and `BROKER_WEB_IMAGE`.
 Point `BROKER_API_ENV_FILE` at the server-side API environment file. Terminate

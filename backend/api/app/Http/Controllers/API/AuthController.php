@@ -239,6 +239,8 @@ class AuthController extends Controller
         $token = $request->user()?->currentAccessToken();
         if ($token instanceof \Laravel\Sanctum\PersonalAccessToken) {
             $token->delete();
+            // A signed-out phone must not keep receiving this account's pushes.
+            $request->user()->forceFill(['device_token' => null])->save();
         }
         if ($request->hasSession()) {
             \Illuminate\Support\Facades\Auth::guard('web')->logout();

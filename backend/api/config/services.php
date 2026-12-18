@@ -35,6 +35,13 @@ return [
         ],
     ],
 
+    // Push notifications. FIREBASE_CREDENTIALS is the absolute path of the
+    // service account key file on the server; never commit that file.
+    'firebase' => [
+        'credentials' => env('FIREBASE_CREDENTIALS'),
+        'project_id' => env('FIREBASE_PROJECT_ID'),
+    ],
+
     'openai' => [
         'api_key' => env('OPENAI_API_KEY'),
         'model' => env('OPENAI_MODEL', 'gpt-5.5'),
