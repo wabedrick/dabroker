@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/photo_placeholder.dart';
 import 'dart:math' as math;
 import 'package:broker_app/core/models/listing_photo_draft.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
@@ -186,7 +187,8 @@ class _PhotoPreview extends StatelessWidget {
       imageUrl: ImageHelper.fixUrl(photo.thumbnail ?? photo.url ?? ''),
       fit: BoxFit.cover,
       memCacheWidth: width,
-      placeholder: (_, __) => fallback,
+      fadeInDuration: photoFadeIn(context),
+      placeholder: (_, __) => const PhotoLoadingPlaceholder(),
       errorWidget: (_, __, ___) => fallback,
     );
   }

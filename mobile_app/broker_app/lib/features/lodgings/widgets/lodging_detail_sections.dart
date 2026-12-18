@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/photo_placeholder.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import '../models/lodging_detail_facts.dart';
 import '../models/stay_price_estimate.dart';
@@ -55,8 +56,11 @@ class LodgingRoomCard extends StatelessWidget {
                                     .ceil() *
                                 128)
                             .clamp(128, 1000),
+                    fadeInDuration: photoFadeIn(context),
+                    fadeInCurve: Curves.easeOut,
+                    placeholder: (_, __) => const PhotoLoadingPlaceholder(),
                     errorWidget: (_, __, ___) =>
-                        const Center(child: Icon(Icons.bed_outlined)),
+                        const PhotoUnavailable(label: 'Photo unavailable'),
                   ),
                 ),
               ),

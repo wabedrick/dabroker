@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/photo_placeholder.dart';
 import 'package:broker_app/core/validation/field_scope.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
@@ -242,12 +243,10 @@ class _RoomThumbnail extends StatelessWidget {
           height: 150,
           fit: BoxFit.cover,
           cacheWidth: decodeWidth,
-          errorBuilder: (context, error, stack) => ColoredBox(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: const SizedBox(
-              height: 150,
-              child: Center(child: Icon(Icons.hotel_outlined)),
-            ),
+          frameBuilder: photoFrameBuilder,
+          errorBuilder: (context, error, stack) => const SizedBox(
+            height: 150,
+            child: PhotoUnavailable(label: 'Photo unavailable'),
           ),
         ),
       );

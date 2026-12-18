@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/photo_placeholder.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/features/marketplace/providers/owner_listing_feed.dart';
 import 'package:flutter/material.dart';
@@ -155,8 +156,9 @@ class OwnerListingCard extends StatelessWidget {
                               ImageHelper.fixUrl(imageUrl!),
                               fit: BoxFit.cover,
                               cacheWidth: decodeWidth,
+                              frameBuilder: photoFrameBuilder,
                               errorBuilder: (_, _, _) =>
-                                  const Icon(Icons.home_work_outlined),
+                                  const PhotoUnavailable(iconSize: 24),
                             )
                           : const Icon(Icons.home_work_outlined),
                     ),

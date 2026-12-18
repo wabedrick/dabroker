@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/photo_placeholder.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
@@ -182,24 +183,13 @@ class _BrowseImageCarouselState extends State<BrowseImageCarousel> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    Widget placeholder() => ColoredBox(
-      color: colors.surfaceContainerHighest,
-      child: Center(
-        child: Icon(
-          Icons.landscape_outlined,
-          size: 42,
-          color: colors.onSurfaceVariant,
-        ),
-      ),
-    );
     return AspectRatio(
       aspectRatio: 4 / 3,
       child: Stack(
         fit: StackFit.expand,
         children: [
           if (widget.images.isEmpty)
-            placeholder()
+            const PhotoUnavailable(iconSize: 36)
           else
             LayoutBuilder(
               builder: (context, constraints) {
@@ -218,11 +208,11 @@ class _BrowseImageCarouselState extends State<BrowseImageCarousel> {
                     imageUrl: widget.images[index],
                     fit: BoxFit.cover,
                     memCacheWidth: decodeWidth,
-                    fadeInDuration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 120),
-                    placeholder: (_, __) => placeholder(),
-                    errorWidget: (_, __, ___) => placeholder(),
+                    fadeInDuration: photoFadeIn(context),
+                    fadeInCurve: Curves.easeOut,
+                    placeholder: (_, __) => const PhotoLoadingPlaceholder(),
+                    errorWidget: (_, __, ___) =>
+                        const PhotoUnavailable(iconSize: 36),
                   ),
                 );
               },

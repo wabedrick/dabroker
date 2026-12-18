@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/photo_placeholder.dart';
 import 'package:go_router/go_router.dart';
 import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
@@ -273,8 +274,9 @@ class _LodgingCard extends ConsumerWidget {
                                       MediaQuery.devicePixelRatioOf(context))
                                   .ceil()
                                   .clamp(128, 1200),
+                          fadeInDuration: photoFadeIn(context),
                           placeholder: (_, __) =>
-                              ColoredBox(color: colors.surfaceContainerHighest),
+                              const PhotoLoadingPlaceholder(),
                           errorWidget: (_, __, ___) => ColoredBox(
                             color: colors.surfaceContainerHighest,
                             child: const Icon(Icons.hotel_outlined),

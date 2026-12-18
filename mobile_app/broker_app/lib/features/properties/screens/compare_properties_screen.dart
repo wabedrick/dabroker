@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/photo_placeholder.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/data/models/property.dart';
@@ -155,7 +156,9 @@ class _PropertyHeaderCard extends StatelessWidget {
                                 MediaQuery.devicePixelRatioOf(context))
                             .ceil()
                             .clamp(128, 2048),
-                    placeholder: (_, __) => Container(color: surfaceContainer),
+                    fadeInDuration: photoFadeIn(context),
+                    fadeInCurve: Curves.easeOut,
+                    placeholder: (_, __) => const PhotoLoadingPlaceholder(),
                     errorWidget: (_, __, ___) => Container(
                       color: surfaceContainer,
                       child: const Center(

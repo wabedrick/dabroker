@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/photo_placeholder.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -419,6 +420,9 @@ class _ListingMapState extends State<ListingMap> {
                                               ))
                                           .ceil()
                                           .clamp(64, 512),
+                                  fadeInDuration: photoFadeIn(context),
+                                  placeholder: (_, __) =>
+                                      const PhotoLoadingPlaceholder(),
                                   errorWidget: (_, __, ___) =>
                                       const SizedBox.square(
                                         dimension: 64,

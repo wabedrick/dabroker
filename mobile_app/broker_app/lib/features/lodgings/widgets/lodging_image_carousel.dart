@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/photo_placeholder.dart';
 import 'package:flutter/material.dart';
 
 class LodgingImageCarousel extends StatefulWidget {
@@ -53,16 +54,9 @@ class _LodgingImageCarouselState extends State<LodgingImageCarousel> {
                     widget.images[index],
                     fit: BoxFit.cover,
                     cacheWidth: 800, // Optimize memory usage
-                    errorBuilder: (_, __, ___) => Container(
-                      color: colorScheme.surfaceContainerHighest,
-                      child: Center(
-                        child: Icon(
-                          Icons.broken_image_outlined,
-                          size: 48,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
+                    frameBuilder: photoFrameBuilder,
+                    errorBuilder: (_, __, ___) =>
+                        const PhotoUnavailable(label: 'Photo unavailable'),
                   ),
                   // Subtle shadow for the pagination dots
                   Positioned(

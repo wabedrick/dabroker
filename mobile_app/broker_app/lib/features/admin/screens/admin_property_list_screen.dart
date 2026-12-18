@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/photo_placeholder.dart';
 import 'package:go_router/go_router.dart';
 import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
@@ -202,6 +203,7 @@ class _AdminPropertyTile extends ConsumerWidget {
                     // photos up to 2:1 in either orientation.
                     cacheWidth: (100 * MediaQuery.devicePixelRatioOf(context))
                         .ceil(),
+                    frameBuilder: photoFrameBuilder,
                     errorBuilder: (context, error, stackTrace) {
                       return Container(
                         width: 50,

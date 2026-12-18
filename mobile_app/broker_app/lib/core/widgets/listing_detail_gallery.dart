@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/photo_placeholder.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -202,29 +203,7 @@ class _DetailImage extends StatelessWidget {
   final bool fullScreen;
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    Widget fallback(String label) => ColoredBox(
-      color: colors.surfaceContainerHighest,
-      child: Center(
-        child: SingleChildScrollView(
-          primary: false,
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.landscape_outlined,
-                size: 44,
-                color: colors.onSurfaceVariant,
-              ),
-              const SizedBox(height: 8),
-              Text(label, style: Theme.of(context).textTheme.bodyMedium),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (url.isEmpty) return fallback('No photos yet');
+    if (url.isEmpty) return const PhotoUnavailable(label: 'No photos yet');
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.hasBoundedWidth
@@ -240,11 +219,11 @@ class _DetailImage extends StatelessWidget {
           imageUrl: url,
           fit: fit,
           memCacheWidth: decodeWidth,
-          fadeInDuration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 120),
-          placeholder: (_, __) => fallback('Loading photo'),
-          errorWidget: (_, __, ___) => fallback('Photo unavailable'),
+          fadeInDuration: photoFadeIn(context),
+          fadeInCurve: Curves.easeOut,
+          placeholder: (_, __) => const PhotoLoadingPlaceholder(),
+          errorWidget: (_, __, ___) =>
+              const PhotoUnavailable(label: 'Photo unavailable'),
         );
       },
     );
