@@ -92,6 +92,12 @@ class User extends Authenticatable implements HasMedia
 
     public const LEGACY_BROKER_ROLES = ['broker', 'traditional_broker', 'agent'];
 
+    /** Accounts signed in to with this email address or phone number. */
+    public function scopeIdentifiedBy(Builder $query, string $identifier): Builder
+    {
+        return $query->where(fn ($accounts) => $accounts->where('email', $identifier)->orWhere('phone', $identifier));
+    }
+
     public function scopeLegacyBrokers(Builder $query): Builder
     {
         return $query->where(fn ($accounts) => $accounts->whereIn('preferred_role', self::LEGACY_BROKER_ROLES)
