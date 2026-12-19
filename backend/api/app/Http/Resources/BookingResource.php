@@ -41,7 +41,18 @@ class BookingResource extends JsonResource
             'notes' => $this->notes,
             'lodging' => new LodgingResource($this->whenLoaded('lodging')),
             'lodging_room' => new LodgingRoomResource($this->whenLoaded('lodgingRoom')),
-            'user' => new UserResource($this->whenLoaded('user')),
+            // The guest as the host needs them: who booked and how to email them.
+            // The remaining keys are the ones the released phone app requires.
+            'user' => $this->whenLoaded('user', fn () => [
+                'id' => $this->user->id,
+                'name' => $this->user->name,
+                'email' => $this->user->email,
+                'avatar' => $this->user->getFirstMediaUrl('avatar'),
+                'preferred_role' => $this->user->preferred_role,
+                'status' => $this->user->status,
+                'created_at' => $this->user->created_at,
+                'updated_at' => $this->user->updated_at,
+            ]),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

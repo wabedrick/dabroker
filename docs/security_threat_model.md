@@ -232,13 +232,22 @@ before fixing. Live checks were read-only and touched no user data.
   `javascript:`, `data:` and `vbscript:` links, and the web app renders no raw
   HTML.
 
-### Hardening (no reachable impact today)
+### Hardening
 
-- Forgot-password returns 404 for an unknown account. Registration already
-  reveals the same through its unique email and phone rules, so this adds
-  nothing an attacker lacks; both would have to change together.
-- A host sees the full account of a guest who booked with them, including
-  client-supplied registration metadata. A narrower guest summary would do.
-- `video_url` and `virtual_tour_url` could be limited to `http`/`https`.
-- nginx announces its version in the `Server` header (`server_tokens off;`).
+Applied (December 2026):
 
+- Video and virtual-tour links accept only `http` and `https` addresses
+  (`ftp://` and `ssh://` were accepted before). Test:
+  `tests/Feature/Security/ListingLinkSchemeTest.php`.
+- A host's view of a booking shows the guest's name and email, which the host
+  screen uses, but no longer the phone number, permissions, registration
+  metadata, bio or sign-in times. Test:
+  `tests/Feature/Security/BookingGuestPrivacyTest.php`.
+- nginx should send `server_tokens off;` so it stops announcing its version.
+  This is a server setting, applied on the host.
+
+Left as is:
+
+- Forgot-password returns 404 for an unknown account. Registration must reject
+  duplicate emails and phone numbers, which reveals the same thing, so changing
+  only this endpoint would hide nothing.
