@@ -2,12 +2,11 @@
 
 namespace App\Http\Controllers\API;
 
-use App\Contracts\VerifiedMarketplacePayment;
+use App\Actions\Payment\CancelMockCheckoutAction;
+use App\Actions\Payment\HandleMockPaymentEventAction;
 use App\Http\Controllers\Controller;
 use App\Models\MarketplacePaymentIntent;
 use App\Models\User;
-use App\Services\MarketplacePaymentService;
-use App\Services\MockMarketplaceGateway;
 use App\Services\SubscriptionBillingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,20 +34,9 @@ class SubscriptionBillingController extends Controller
         return response()->json(['data' => $this->summary($payment)], $payment->wasRecentlyCreated ? 201 : 200);
     }
 
-    public function cancel(Request $request, MarketplacePaymentIntent $payment, SubscriptionBillingService $billing)
+    public function cancel(Request $request, MarketplacePaymentIntent $payment, CancelMockCheckoutAction $cancel)
     {
-        $billing->assertSandbox();
-        abort_unless((int) $payment->user_id === (int) $request->user()->id && $payment->provider === 'mock', 403);
-        DB::transaction(function () use ($payment): void {
-            User::whereKey($payment->user_id)->lockForUpdate()->firstOrFail();
-            $current = MarketplacePaymentIntent::whereKey($payment->id)->lockForUpdate()->firstOrFail();
-            if ($current->status === 'cancelled') {
-                return;
-            }
-            abort_unless($current->status === 'pending', 409, 'Only pending checkouts can be cancelled.');
-            $current->update(['status' => 'cancelled']);
-            app(SubscriptionBillingService::class)->applyVerifiedPayment($current);
-        }, 3);
+        $cancel($request->user(), $payment);
 
         return response()->noContent();
     }
@@ -71,7 +59,7 @@ class SubscriptionBillingController extends Controller
         return response()->json(['data' => $this->summary($payment)])->header('Cache-Control', 'private, no-store');
     }
 
-    public function webhook(Request $request, SubscriptionBillingService $billing, MarketplacePaymentService $payments)
+    public function webhook(Request $request, SubscriptionBillingService $billing, HandleMockPaymentEventAction $handle)
     {
         $billing->assertSandbox();
         $secret = (string) config('marketplace.mock_webhook_secret');
@@ -85,23 +73,7 @@ class SubscriptionBillingController extends Controller
             'reference' => 'required|string|max:180', 'currency' => 'required|string|size:3',
             'amount_minor' => 'required|integer|min:1', 'status' => 'required|in:pending,paid,failed,cancelled',
         ]);
-        $intent = MarketplacePaymentIntent::where('public_id', $data['payment'])->where('provider', 'mock')->firstOrFail();
-        $digest = hash('sha256', $request->getContent());
-        DB::transaction(function () use ($data, $intent, $digest, $payments): void {
-            User::whereKey($intent->user_id)->lockForUpdate()->firstOrFail();
-            $existing = DB::table('marketplace_payment_events')->where('provider', 'mock')->where('event_id', $data['event_id'])->first();
-            if ($existing) {
-                abort_unless($existing->payload_hash === $digest && (int) $existing->payment_id === (int) $intent->id, 409, 'Conflicting webhook replay.');
-
-                return;
-            }
-            $outcome = new VerifiedMarketplacePayment($intent->public_id, $data['reference'], $data['currency'], (int) $data['amount_minor'], $data['status']);
-            $payments->reconcile($intent, new MockMarketplaceGateway($outcome), $data['reference']);
-            DB::table('marketplace_payment_events')->insert([
-                'payment_id' => $intent->id, 'provider' => 'mock', 'event_id' => $data['event_id'],
-                'payload_hash' => $digest, 'created_at' => now(), 'updated_at' => now(),
-            ]);
-        }, 3);
+        $handle($data, hash('sha256', $request->getContent()));
 
         return response()->noContent();
     }

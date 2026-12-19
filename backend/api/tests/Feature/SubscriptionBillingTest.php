@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\MarketplaceFeatureFlag;
 use App\Models\MarketplaceOffer;
 use App\Models\MarketplaceSubscription;
+use App\Models\Property;
 use App\Models\User;
 use App\Services\MarketplaceEntitlements;
 use Database\Seeders\UgandaMarketplaceSeeder;
@@ -15,6 +16,7 @@ use Tests\TestCase;
 class SubscriptionBillingTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Concerns\VerifiesPropertyOwners;
     use \Tests\Concerns\VerifiesPropertyOwners;
 
     private function setupBilling(): User
@@ -183,6 +185,32 @@ class SubscriptionBillingTest extends TestCase
         $this->assertSame(150, $entitlements->listingLimit('UG', $org->id, $owner->id));
         $this->assertSame(3, $entitlements->listingLimit('UG', null, $owner->id));
         $this->assertFalse($entitlements->hasFeature('UG', $owner->id, 'portfolio'));
+    }
+
+    public function test_organization_listing_selection_covers_only_that_organizations_listings(): void
+    {
+        $owner = $this->setupBilling();
+        $org = \App\Models\PropertyOrganization::create(['representative_id' => $owner->id, 'legal_name' => 'Example Owners']);
+        \App\Models\MarketplaceVerification::create(['kind' => 'organization', 'organization_id' => $org->id, 'submitted_by' => $owner->id,
+            'consent_version' => 'v1', 'status' => 'approved', 'reviewed_at' => now()]);
+        $id = $this->checkout(['plan' => 'enterprise', 'organization' => $org->public_id])->assertCreated()->json('data.public_id');
+        $this->event($id, ['amount_minor' => 75000])->assertNoContent();
+        $this->verifyPropertyOwner($owner);
+        $listing = ['country' => 'Uganda', 'status' => 'approved', 'is_available' => true];
+        $orgListings = Property::factory()->count(2)->create([...$listing, 'owner_id' => $owner->id, 'property_organization_id' => $org->id]);
+        $personal = Property::factory()->create([...$listing, 'owner_id' => $owner->id]);
+        $path = '/api/v1/marketplace/subscriptions/listing-selection';
+
+        $this->putJson($path, ['country' => 'UG', 'organization' => $org->public_id, 'properties' => [$personal->public_id]])->assertForbidden();
+        $this->putJson($path, ['country' => 'UG', 'organization' => $org->public_id, 'properties' => [$orgListings[0]->public_id]])->assertNoContent();
+        $this->assertTrue($orgListings[0]->fresh()->is_available);
+        $this->assertFalse($orgListings[1]->fresh()->is_available);
+        $this->assertTrue($personal->fresh()->is_available);
+        $this->assertDatabaseHas('moderation_logs', ['action' => 'subscription_listings_selected', 'performed_by' => $owner->id]);
+
+        $this->actingAs(User::factory()->create())
+            ->putJson($path, ['country' => 'UG', 'organization' => $org->public_id, 'properties' => []])->assertForbidden();
+        $this->assertFalse($orgListings[1]->fresh()->is_available);
     }
 
     public function test_organization_staff_limit_preserves_existing_members_after_expiry(): void

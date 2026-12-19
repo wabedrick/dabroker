@@ -220,6 +220,20 @@ class Property extends Model implements HasMedia
         return $query->where('status', PropertyStatus::Approved);
     }
 
+    /**
+     * Approved listings a subscriber may publish in one market: the organization's
+     * listings, or the user's personal ones when no organization is given.
+     */
+    public function scopeSubscribableInMarket(Builder $query, object $market, ?PropertyOrganization $organization, int $userId): Builder
+    {
+        return $query
+            ->when($organization,
+                fn ($q) => $q->where('property_organization_id', $organization->id),
+                fn ($q) => $q->where('owner_id', $userId)->whereNull('property_organization_id'))
+            ->approved()
+            ->where(fn ($q) => $q->where('country', $market->code)->orWhere('country', $market->name));
+    }
+
     private function resolveStatusEnum(): ?PropertyStatus
     {
         if ($this->status instanceof PropertyStatus) {
