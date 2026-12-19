@@ -3,6 +3,7 @@
 namespace App\Actions\User;
 
 use App\Models\User;
+use App\Services\SecurityMonitor;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -19,7 +20,10 @@ class AuthenticateUserAction
 
     private const LOCK_SECONDS = 900;
 
-    public function __construct(private readonly GetVerificationEmailAction $getVerificationEmailAction) {}
+    public function __construct(
+        private readonly GetVerificationEmailAction $getVerificationEmailAction,
+        private readonly SecurityMonitor $securityMonitor,
+    ) {}
 
     public function __invoke(string $identifier, string $password): User
     {
@@ -34,7 +38,8 @@ class AuthenticateUserAction
         // Hash even when the account doesn't exist, so response time doesn't reveal which accounts exist.
         $passwordMatches = Hash::check($password, $user?->password ?? self::dummyHash());
         if (! $user || ! $passwordMatches) {
-            RateLimiter::hit($limiterKey, self::LOCK_SECONDS);
+            $failures = RateLimiter::hit($limiterKey, self::LOCK_SECONDS);
+            $this->recordFailure($identifier, $user, $failures);
             throw ValidationException::withMessages(['identifier' => [__('auth.failed')]]);
         }
         RateLimiter::clear($limiterKey);
@@ -54,6 +59,25 @@ class AuthenticateUserAction
         }
         if ($user->status !== 'active') {
             throw ValidationException::withMessages(['identifier' => [__('auth.failed')]]);
+        }
+    }
+
+    /**
+     * The sign-in name is not logged (people sometimes type their password
+     * there); a keyed fingerprint still shows one account being targeted from
+     * many addresses.
+     */
+    private function recordFailure(string $identifier, ?User $user, int $failures): void
+    {
+        $context = [
+            'account_id' => $user?->id,
+            'known_account' => $user !== null,
+            'identifier_fingerprint' => substr(hash_hmac('sha256', mb_strtolower(trim($identifier)), (string) config('app.key')), 0, 16),
+            'failures' => $failures,
+        ];
+        $this->securityMonitor->record('auth.login_failed', $context);
+        if ($failures === self::MAX_FAILURES) {
+            $this->securityMonitor->record('auth.account_locked', $context + ['locked_seconds' => self::LOCK_SECONDS]);
         }
     }
 

@@ -247,6 +247,21 @@ Applied (December 2026):
   `tests/Feature/Security/BookingGuestPrivacyTest.php`.
 - nginx should send `server_tokens off;` so it stops announcing its version.
   This is a server setting, applied on the host.
+- Security logging and alerts (A09). `App\Services\SecurityMonitor` writes
+  security events to `storage/logs/security-YYYY-MM-DD.log` (kept 90 days,
+  `SECURITY_LOG_DAYS`) with the account id, address, route and request id, and
+  never passwords, tokens, codes or the typed sign-in name (a keyed fingerprint
+  links attempts on one account). Events: failed sign-ins, account locks,
+  password resets, 403 and 429 responses, badly signed payment webhooks, admin
+  roles granted or removed, and account status changes by admins.
+  - Super admins get an in-app and push alert when an event spikes within 10
+    minutes (thresholds in `config/security.php`), at most once an hour per
+    event, and every time an admin role is granted.
+  - `security:digest` sends super admins a summary of the last 24 hours at
+    07:00 Kampala time, only when something happened.
+  - Counts live in the cache, so clearing the cache empties that day's summary;
+    the log file is unaffected. Tests:
+    `tests/Feature/Security/SecurityMonitoringTest.php`.
 
 Left as is:
 

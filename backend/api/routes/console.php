@@ -14,6 +14,9 @@ Schedule::command('auction:close')->everyMinute()->withoutOverlapping(5)->onOneS
 
 Schedule::command('marketplace:maintain-evidence')->daily()->withoutOverlapping()->onOneServer();
 
+Schedule::command('security:digest')->dailyAt(config('security.digest_time'))
+    ->timezone(config('security.digest_timezone'))->withoutOverlapping()->onOneServer();
+
 Artisan::command('marketplace:expire-subscriptions', function (): void {
     $count = App\Models\MarketplaceSubscription::whereIn('status', ['trialing', 'active'])
         ->where('grace_ends_at', '<=', now())->update(['status' => 'expired']);

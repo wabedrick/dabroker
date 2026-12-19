@@ -7,15 +7,21 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class MarzPayWebhookRequest extends FormRequest
 {
+    use RefusesBadWebhookSignatures;
+
     /** Rejects callbacks older than five minutes or not signed with the webhook secret, before the body is examined. */
     public function authorize(): bool
     {
         resolve(MarzPaySandboxGateway::class)->assertConfigured();
         $timestamp = $this->header('X-MarzPay-Timestamp', '');
         $signature = $this->header('X-MarzPay-Signature', '');
-        abort_unless(ctype_digit($timestamp) && abs(now()->timestamp - (int) $timestamp) <= 300
-            && preg_match('/\Av1=([a-f0-9]{64})\z/', $signature, $matches), 401);
-        abort_unless(hash_equals(hash_hmac('sha256', $timestamp.'.'.$this->getContent(), config('marzpay.webhook_secret')), $matches[1]), 401);
+        if (! ctype_digit($timestamp) || abs(now()->timestamp - (int) $timestamp) > 300
+            || ! preg_match('/\Av1=([a-f0-9]{64})\z/', $signature, $matches)) {
+            $this->refuse('missing_stale_or_malformed');
+        }
+        if (! hash_equals(hash_hmac('sha256', $timestamp.'.'.$this->getContent(), config('marzpay.webhook_secret')), $matches[1])) {
+            $this->refuse('signature_mismatch');
+        }
 
         return true;
     }
@@ -32,5 +38,10 @@ class MarzPayWebhookRequest extends FormRequest
             'transaction.amount.raw' => 'required|integer|min:500|max:10000000',
             'transaction.amount.currency' => 'required|in:UGX', 'collection.mode' => 'required|in:sandbox',
         ];
+    }
+
+    protected function webhookProvider(): string
+    {
+        return 'marzpay';
     }
 }

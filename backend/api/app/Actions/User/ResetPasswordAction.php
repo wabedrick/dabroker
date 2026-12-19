@@ -3,6 +3,7 @@
 namespace App\Actions\User;
 
 use App\Models\User;
+use App\Services\SecurityMonitor;
 
 /**
  * Sets a new password after a valid reset code, activates a pending account
@@ -10,7 +11,10 @@ use App\Models\User;
  */
 class ResetPasswordAction
 {
-    public function __construct(private readonly CheckAccountCodeAction $checkAccountCodeAction) {}
+    public function __construct(
+        private readonly CheckAccountCodeAction $checkAccountCodeAction,
+        private readonly SecurityMonitor $securityMonitor,
+    ) {}
 
     public function __invoke(User $user, string $code, string $password): void
     {
@@ -22,5 +26,6 @@ class ResetPasswordAction
             'email_verified_at' => $user->email_verified_at ?? now(),
         ])->save();
         $user->tokens()->delete();
+        $this->securityMonitor->record('auth.password_reset', ['account_id' => $user->id]);
     }
 }
