@@ -19,7 +19,7 @@ class AdminPropertyController extends Controller
 
         $query = Property::query()
             ->with([
-                'ownershipReview', 'propertyOrganization',
+                'ownershipReview', 'propertyOrganization', 'media',
                 'owner:id,name,email,preferred_role',
                 'approver:id,name,email,preferred_role',
             ])

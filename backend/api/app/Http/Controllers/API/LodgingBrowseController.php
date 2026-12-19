@@ -21,7 +21,7 @@ class LodgingBrowseController extends Controller
             ->approved()
             ->whereNotIn('type', Lodging::PROPERTY_ONLY_TYPES)
             ->where('is_available', true)
-            ->with(['propertyOrganization', 'ownershipReview', 'host.roles', 'media'])
+            ->with(['propertyOrganization', 'ownershipReview', 'host.roles', 'host.media', 'media'])
             ->withAvg('ratings as average_rating', 'rating')
             ->withCount('ratings');
 
@@ -214,7 +214,7 @@ class LodgingBrowseController extends Controller
         if ($user) {
             $lodging->loadExists(['favoritedBy as is_favorited' => fn ($q) => $q->where('users.id', $user->id)]);
         }
-        $lodging->load(['propertyOrganization', 'ownershipReview', 'host.roles', 'media', 'rooms', 'rooms.media']);
+        $lodging->load(['propertyOrganization', 'ownershipReview', 'host.roles', 'host.media', 'media', 'rooms', 'rooms.media']);
 
         $lodging->setAttribute('identity_checks', app(\App\Services\MarketplaceVerificationService::class)->publicIdentityChecks($lodging));
 

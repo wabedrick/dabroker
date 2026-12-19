@@ -31,7 +31,9 @@ class HostLodgingController extends Controller
             ->lodgings()
             ->where(fn ($query) => $query->whereNull('property_organization_id')
                 ->orWhereHas('propertyOrganization', fn ($organization) => $organization->authorizedFor($user->id)))
-            ->with(['media', 'rooms', 'host.roles', 'host.permissions', 'ownershipReview', 'propertyOrganization'])
+            ->with(['media', 'rooms', 'host.roles', 'host.permissions', 'host.media', 'ownershipReview', 'propertyOrganization'])
+            ->withAvg('ratings as average_rating', 'rating')
+            ->withCount('ratings')
             ->latest()
             ->paginate(20);
 

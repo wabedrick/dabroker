@@ -81,7 +81,8 @@ class MarketplaceVerificationService
     public function publicIdentityChecks(Property|Lodging $listing): array
     {
         $manager = $listing instanceof Property ? $listing->owner : $listing->host;
-        $identity = $manager ? $this->approvedCase(MarketplaceVerification::where('kind', 'identity')
+        // Only lodgings read this case; properties use the owner approval below.
+        $identity = $listing instanceof Lodging && $manager ? $this->approvedCase(MarketplaceVerification::where('kind', 'identity')
             ->where('submitted_by', $manager->id)) : null;
 
         return [

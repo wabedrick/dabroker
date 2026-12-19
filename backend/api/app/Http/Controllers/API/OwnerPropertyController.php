@@ -23,7 +23,7 @@ class OwnerPropertyController extends Controller
     public function index(Request $request, MarketplaceVerificationService $verification): AnonymousResourceCollection
     {
         $query = $request->user()
-            ->properties()->with(['owner', 'ownershipReview', 'propertyOrganization'])
+            ->properties()->with(['owner.roles', 'owner.latestOwnerIdentity', 'ownershipReview', 'propertyOrganization', 'media'])
             ->where(fn ($query) => $query->whereNull('property_organization_id')
                 ->orWhereHas('propertyOrganization', fn ($organization) => $organization->authorizedFor($request->user()->id)))
             ->latest();

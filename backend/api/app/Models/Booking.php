@@ -11,6 +11,21 @@ class Booking extends Model
 {
     use HasFactory;
 
+    /**
+     * Relations a booking list needs to show each lodging without one extra
+     * query per booking (rating summary, ownership review, organization).
+     *
+     * @return array<int|string, mixed>
+     */
+    public static function lodgingSummaryRelations(): array
+    {
+        return [
+            'lodging' => fn ($lodging) => $lodging->withAvg('ratings as average_rating', 'rating')->withCount('ratings'),
+            'lodging.ownershipReview',
+            'lodging.propertyOrganization',
+        ];
+    }
+
     protected $fillable = [
         'public_id',
         'user_id',

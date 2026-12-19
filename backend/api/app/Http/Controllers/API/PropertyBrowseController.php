@@ -126,7 +126,7 @@ class PropertyBrowseController extends Controller
         $similarProperties = Property::query()
             ->approved()
             ->where('is_available', true)
-            ->with(['propertyOrganization', 'ownershipReview'])
+            ->with(['propertyOrganization', 'ownershipReview', 'media'])
             ->where('id', '!=', $property->id)
             ->where(function ($query) use ($property) {
                 $query->where('city', $property->city)

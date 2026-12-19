@@ -21,9 +21,12 @@ class AdminLodgingController extends Controller
                 'ownershipReview', 'propertyOrganization', 'media',
                 'host.roles',
                 'host.permissions',
+                'host.media',
                 'approver.roles',
                 'approver.permissions',
             ])
+            ->withAvg('ratings as average_rating', 'rating')
+            ->withCount('ratings')
             ->when($request->boolean('with_trashed'), fn (Builder $builder): Builder => $builder->withTrashed());
 
         if ($statuses = $this->parseArrayInput($request->input('status'))) {

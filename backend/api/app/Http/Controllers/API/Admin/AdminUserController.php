@@ -18,7 +18,9 @@ class AdminUserController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $users = User::query()
-            ->with(['roles', 'permissions'])
+            ->with(['roles', 'permissions', 'media'])
+            ->withAvg('ratings as average_rating', 'rating')
+            ->withCount('ratings')
             ->when($request->search, function ($query, $search) {
                 $query->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%");

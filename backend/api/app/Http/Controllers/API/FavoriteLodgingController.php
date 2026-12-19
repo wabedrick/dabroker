@@ -13,7 +13,7 @@ class FavoriteLodgingController extends Controller
     {
         $items = Lodging::approved()->where('is_available', true)->whereNotIn('type', Lodging::PROPERTY_ONLY_TYPES)
             ->whereHas('favoritedBy', fn ($q) => $q->where('users.id', $request->user()->id))
-            ->with(['host.roles', 'media', 'ownershipReview', 'propertyOrganization'])
+            ->with(['host.roles', 'host.media', 'media', 'ownershipReview', 'propertyOrganization'])
             ->withAvg('ratings as average_rating', 'rating')->withCount('ratings')
             ->withExists(['favoritedBy as is_favorited' => fn ($q) => $q->where('users.id', $request->user()->id)])
             ->latest()->paginate(20);
