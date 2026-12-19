@@ -154,9 +154,7 @@ class LodgingBrowseController extends Controller
         $isAdmin = $user && ($user->hasRole('admin') || $user->hasRole('super_admin'));
 
         if (! $isHost && ! $isAdmin) {
-            if ($lodging->status !== 'approved' || ! $lodging->is_available || in_array($lodging->type, Lodging::PROPERTY_ONLY_TYPES, true)) {
-                abort(404);
-            }
+            abort_unless($lodging->acceptsGuests(), 404);
         }
 
         if ($user) {

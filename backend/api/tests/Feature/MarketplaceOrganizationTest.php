@@ -40,7 +40,8 @@ class MarketplaceOrganizationTest extends TestCase
         $employee = User::factory()->create();
         $guest = User::factory()->create();
         $organization = PropertyOrganization::create(['legal_name' => 'Example Lodges', 'representative_id' => User::factory()->create()->id]);
-        $lodging = Lodging::factory()->create(['host_id' => $employee->id, 'property_organization_id' => $organization->id]);
+        $lodging = Lodging::factory()->create(['host_id' => $employee->id, 'property_organization_id' => $organization->id,
+            'status' => 'approved', 'is_available' => true]);
         $booking = Booking::factory()->create(['user_id' => $guest->id, 'lodging_id' => $lodging->id]);
         $path = "/api/v1/bookings/{$booking->public_id}/inquiry";
         $thread = $this->actingAs($guest)->getJson($path)->assertOk()

@@ -23,8 +23,7 @@ class FavoriteLodgingController extends Controller
 
     public function store(Request $request, Lodging $lodging)
     {
-        abort_unless($lodging->status === 'approved' && $lodging->is_available
-            && ! in_array($lodging->type, Lodging::PROPERTY_ONLY_TYPES, true), 422, 'Only available, approved lodgings can be saved.');
+        abort_unless($lodging->acceptsGuests(), 422, 'Only available, approved lodgings can be saved.');
         // The unique pair makes repeated taps and retries harmless.
         \Illuminate\Support\Facades\DB::table('lodging_favorites')->insertOrIgnore([
             'user_id' => $request->user()->id, 'lodging_id' => $lodging->id, 'created_at' => now(), 'updated_at' => now(),

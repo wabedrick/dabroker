@@ -124,6 +124,13 @@ class Lodging extends Model implements HasMedia
         return $query->where('status', 'approved');
     }
 
+    /** Approved, switched on by the host, and booked as a lodging rather than listed as a property. */
+    public function acceptsGuests(): bool
+    {
+        return $this->status === 'approved' && $this->is_available
+            && ! in_array($this->type, self::PROPERTY_ONLY_TYPES, true);
+    }
+
     public function shouldBeSearchable(): bool
     {
         return $this->status === 'approved' && ! in_array($this->type, self::PROPERTY_ONLY_TYPES, true);

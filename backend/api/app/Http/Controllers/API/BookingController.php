@@ -43,6 +43,7 @@ class BookingController extends Controller
 
         $lodging = Lodging::with('host')->where('public_id', $validated['lodging_id'])->firstOrFail();
         abort_if(in_array($lodging->type, Lodging::PROPERTY_ONLY_TYPES, true), 422, 'Apartments and hostels are listed under Properties.');
+        abort_unless($lodging->acceptsGuests(), 422, 'This accommodation is not accepting bookings.');
         if ($lodging->property_organization_id) {
             abort_unless(\App\Models\PropertyOrganization::whereKey($lodging->property_organization_id)
                 ->authorizedFor($lodging->host_id)->exists(), 409, 'The accommodation currently has no authorized booking contact.');

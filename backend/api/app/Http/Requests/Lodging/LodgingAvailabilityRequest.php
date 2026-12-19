@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Lodging;
 
-use App\Models\Lodging;
 use Illuminate\Foundation\Http\FormRequest;
 
 class LodgingAvailabilityRequest extends FormRequest
@@ -13,8 +12,7 @@ class LodgingAvailabilityRequest extends FormRequest
         $lodging = $this->route('lodging');
         $user = $this->user('sanctum');
         $staff = $user && ($user->hasRole('admin') || $user->hasRole('super_admin'));
-        abort_unless(($user && (int) $user->id === (int) $lodging->host_id) || $staff
-            || ($lodging->status === 'approved' && $lodging->is_available && ! in_array($lodging->type, Lodging::PROPERTY_ONLY_TYPES, true)), 404);
+        abort_unless(($user && (int) $user->id === (int) $lodging->host_id) || $staff || $lodging->acceptsGuests(), 404);
 
         return true;
     }
