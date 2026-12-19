@@ -158,14 +158,14 @@ use Illuminate\Support\Facades\Artisan;
 
 Route::prefix('v1')->group(function (): void {
     Route::get('photo-capabilities', fn () => response()->json(['ordering' => true, 'resumable_uploads' => true]));
-    Route::get('marketplace/countries', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'countries']);
+    Route::get('marketplace/countries', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'countries'])->middleware('throttle:browse');
     Route::post('marketplace/webhooks/mock', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'webhook'])->middleware('throttle:60,1');
     Route::post('marketplace/webhooks/marzpay-sandbox', [\App\Http\Controllers\API\MarzPaySandboxController::class, 'webhook'])->middleware('throttle:60,1');
-    Route::get('marketplace/catalog/{country}', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'show']);
-    Route::get('properties', [PropertyBrowseController::class, 'index']);
+    Route::get('marketplace/catalog/{country}', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'show'])->middleware('throttle:browse');
+    Route::get('properties', [PropertyBrowseController::class, 'index'])->middleware('throttle:browse');
     Route::get('properties/promoted', [PropertyBrowseController::class, 'promoted'])->middleware('throttle:60,1');
     Route::post('properties/ai-search', AiPropertySearchController::class)->middleware('throttle:10,1');
-    Route::get('properties/{property:public_id}', [PropertyBrowseController::class, 'show']);
+    Route::get('properties/{property:public_id}', [PropertyBrowseController::class, 'show'])->middleware('throttle:browse');
 
     Route::post('auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
     Route::post('auth/email/resend', [AuthController::class, 'resendVerificationEmail'])->middleware('throttle:3,1');
@@ -175,9 +175,9 @@ Route::prefix('v1')->group(function (): void {
     Route::post('auth/password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:3,1');
 
     // Public lodging routes
-    Route::get('lodgings', [LodgingBrowseController::class, 'index']);
-    Route::get('lodgings/{lodging:public_id}', [LodgingBrowseController::class, 'show']);
-    Route::get('lodgings/{lodging:public_id}/availability', [App\Http\Controllers\API\LodgingAvailabilityController::class, 'index']);
+    Route::get('lodgings', [LodgingBrowseController::class, 'index'])->middleware('throttle:browse');
+    Route::get('lodgings/{lodging:public_id}', [LodgingBrowseController::class, 'show'])->middleware('throttle:browse');
+    Route::get('lodgings/{lodging:public_id}/availability', [App\Http\Controllers\API\LodgingAvailabilityController::class, 'index'])->middleware('throttle:browse');
 
     if (app()->environment('local', 'testing')) {
         Route::get('/fix-images', function () {
@@ -194,11 +194,11 @@ Route::prefix('v1')->group(function (): void {
         });
     }
 
-    Route::get('ratings', [App\Http\Controllers\API\RatingController::class, 'index']);
+    Route::get('ratings', [App\Http\Controllers\API\RatingController::class, 'index'])->middleware('throttle:browse');
 
     // Public auction routes
-    Route::get('auctions', [App\Http\Controllers\API\AuctionController::class, 'index']);
-    Route::get('auctions/{auction:public_id}', [App\Http\Controllers\API\AuctionController::class, 'show']);
+    Route::get('auctions', [App\Http\Controllers\API\AuctionController::class, 'index'])->middleware('throttle:browse');
+    Route::get('auctions/{auction:public_id}', [App\Http\Controllers\API\AuctionController::class, 'show'])->middleware('throttle:browse');
 
     Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureActiveAccount::class])->group(function (): void {
 

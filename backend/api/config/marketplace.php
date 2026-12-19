@@ -10,4 +10,10 @@ return [
     'booking_commission_enabled' => env('MARKETPLACE_BOOKING_COMMISSION_ENABLED', false),
     'owner_limits_enabled' => env('MARKETPLACE_OWNER_LIMITS_ENABLED', false),
     'evidence_disk' => env('MARKETPLACE_EVIDENCE_DISK', 'private'),
+
+    // Requests per minute on the public browse endpoints. Signed-in people are
+    // counted per account. Guests are counted per IP address, with more room,
+    // because mobile carriers put many customers behind one address.
+    'browse_per_minute_user' => (int) env('BROWSE_PER_MINUTE_USER', 240),
+    'browse_per_minute_guest' => (int) env('BROWSE_PER_MINUTE_GUEST', 600),
 ];

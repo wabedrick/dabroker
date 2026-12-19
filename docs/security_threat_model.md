@@ -180,10 +180,12 @@ The review below checked the controls that matter most against that, using the
 
 - Ratings do not require a completed stay; any signed-in account can rate a
   lodging once. Kept as is by owner decision (December 2026).
-- Public browse endpoints (`properties`, `lodgings`, `auctions`) have no request
-  limit, so listings can be scraped quickly. A generous per-user/per-address
-  limit is advisable, sized for mobile carriers that share one address across
-  many customers. Deferred by owner decision (December 2026).
+- Public browse endpoints (markets, catalog, properties, lodgings, availability,
+  ratings, auctions) now share the `browse` rate limit: 240 requests a minute
+  per signed-in account, 600 a minute per IP address for guests, because mobile
+  carriers put many customers behind one address. Tune with
+  `BROWSE_PER_MINUTE_USER` and `BROWSE_PER_MINUTE_GUEST`. The promoted list
+  and AI search keep their own stricter limits. Applied December 2026.
 - Locally, photo-processing tests need the PHP GD extension
   (`php -d extension=gd vendor/bin/phpunit`).
 
