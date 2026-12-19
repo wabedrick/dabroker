@@ -184,7 +184,61 @@ The review below checked the controls that matter most against that, using the
   limit, so listings can be scraped quickly. A generous per-user/per-address
   limit is advisable, sized for mobile carriers that share one address across
   many customers. Deferred by owner decision (December 2026).
-- Staging and production must run with `APP_ENV` other than `local`/`testing`
-  and `APP_DEBUG=false`; this could not be verified from the repository.
-- Locally, 21 photo-processing tests need the PHP GD extension, and the browser
-  sign-out test fails independently of these changes.
+- Locally, photo-processing tests need the PHP GD extension
+  (`php -d extension=gd vendor/bin/phpunit`).
+
+## OWASP Top 10:2025 audit (December 2026)
+
+Method: the `laravel-owasp-security` skill. Every route was mapped with its
+middleware; each lead was traced to an actor, an input, the control that should
+stop them, the boundary crossed and the result, then proved with a feature test
+before fixing. Live checks were read-only and touched no user data.
+
+### Confirmed and fixed
+
+- **HIGH: public reviews leaked reviewers' contact details.** `GET /ratings` is
+  open to guests and returned each reviewer's full account: email, phone, roles,
+  status, private metadata, bio and last sign-in. Any lodging's or user's reviews
+  could be paged to harvest contact details. Reviews now show only the
+  reviewer's name, avatar, role and account dates, the fields the released phone
+  app needs. Proof: `tests/Feature/Security/RatingPrivacyTest.php`.
+- **MEDIUM: hidden lodgings still took bookings.** Booking creation never
+  checked that the lodging was approved and switched on, so anyone who kept a
+  lodging's ID could book it while it awaited approval or after it was rejected,
+  and each request notified the host. `Lodging::acceptsGuests()` is now the one
+  rule for booking, saving, viewing and availability. Proof:
+  `tests/Feature/Security/HiddenLodgingBookingTest.php`.
+- **Browser sessions signed out after one request.** Sanctum 4.2 compared the
+  session password hash with a value Laravel now stores as an HMAC, so every
+  browser session ended on the next request. Sanctum was updated to 4.5.
+
+### Checked and sound
+
+- `composer audit` and `npm audit` report no known vulnerabilities.
+- Live staging: debug routes and Boost's route return 404, errors show no stack
+  traces, HSTS and the other security headers are set, CORS refuses foreign
+  origins, and session cookies are `secure`, `httponly` and `samesite=lax`.
+- Every route that takes an ID either checks ownership in the controller, its
+  form request, a policy or the service it calls. Admin routes need both an
+  administrator role and a permission.
+- Webhook signatures, ownership checks and super-admin checks run in the form
+  request's `authorize()`, before input is validated.
+- Raw SQL uses bindings; no query column or sort comes from input. No server
+  request uses a user-supplied URL. No log line writes request data or secrets.
+  No model write takes raw request input.
+- Private broadcasts (chat messages) go to per-user channels that check the
+  user; auction broadcasts carry no bidder identity.
+- Registration can only choose public roles. The `url` rule rejects
+  `javascript:`, `data:` and `vbscript:` links, and the web app renders no raw
+  HTML.
+
+### Hardening (no reachable impact today)
+
+- Forgot-password returns 404 for an unknown account. Registration already
+  reveals the same through its unique email and phone rules, so this adds
+  nothing an attacker lacks; both would have to change together.
+- A host sees the full account of a guest who booked with them, including
+  client-supplied registration metadata. A narrower guest summary would do.
+- `video_url` and `virtual_tour_url` could be limited to `http`/`https`.
+- nginx announces its version in the `Server` header (`server_tokens off;`).
+
