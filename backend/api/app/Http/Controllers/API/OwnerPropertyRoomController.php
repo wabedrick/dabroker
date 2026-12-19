@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Property\StorePropertyRoomRequest;
+use App\Http\Requests\Property\UpdatePropertyRoomRequest;
 use App\Http\Resources\RoomResource;
 use App\Models\Property;
 use App\Models\Room;
@@ -18,22 +20,9 @@ class OwnerPropertyRoomController extends Controller
         return RoomResource::collection($property->rooms()->latest()->get());
     }
 
-    public function store(Request $request, Property $property): RoomResource
+    public function store(StorePropertyRoomRequest $request, Property $property): RoomResource
     {
-        $this->authorize('update', $property);
-
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'price' => 'required|numeric|min:0',
-            'currency' => 'nullable|string|size:3',
-            'features' => 'nullable|array',
-            'is_available' => 'boolean',
-            'description' => 'nullable|string',
-            'capacity' => 'nullable|integer|min:1',
-            'quantity' => 'nullable|integer|min:1',
-            'room_type' => 'nullable|string|max:255',
-            'bed_type' => 'nullable|string|max:255',
-        ]);
+        $validated = $request->validated();
 
         $room = $property->rooms()->create([
             ...$validated,
@@ -44,26 +33,9 @@ class OwnerPropertyRoomController extends Controller
         return new RoomResource($room);
     }
 
-    public function update(Request $request, Property $property, Room $room): RoomResource
+    public function update(UpdatePropertyRoomRequest $request, Property $property, Room $room): RoomResource
     {
-        $this->authorize('update', $property);
-
-        if ($room->property_id !== $property->id) {
-            abort(404);
-        }
-
-        $validated = $request->validate([
-            'name' => 'sometimes|required|string|max:255',
-            'price' => 'sometimes|required|numeric|min:0',
-            'currency' => 'nullable|string|size:3',
-            'features' => 'nullable|array',
-            'is_available' => 'boolean',
-            'description' => 'nullable|string',
-            'capacity' => 'nullable|integer|min:1',
-            'quantity' => 'nullable|integer|min:1',
-            'room_type' => 'nullable|string|max:255',
-            'bed_type' => 'nullable|string|max:255',
-        ]);
+        $validated = $request->validated();
 
         $room->update($validated);
 

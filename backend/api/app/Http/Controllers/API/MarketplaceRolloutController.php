@@ -7,6 +7,8 @@ use App\Actions\Marketplace\RevokeListingAllowanceAction;
 use App\Actions\Marketplace\SetMarketplaceFeatureFlagAction;
 use App\Enums\MarketplaceFeature;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Marketplace\GrantListingAllowanceRequest;
+use App\Http\Requests\Marketplace\SetFeatureFlagRequest;
 use App\Models\MarketplaceFeatureFlag;
 use App\Models\MarketplaceListingAllowance;
 use Illuminate\Http\Request;
@@ -25,9 +27,9 @@ class MarketplaceRolloutController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
-    public function setFlag(Request $request, string $scope, MarketplaceFeature $feature, SetMarketplaceFeatureFlagAction $setFlag)
+    public function setFlag(SetFeatureFlagRequest $request, string $scope, MarketplaceFeature $feature, SetMarketplaceFeatureFlagAction $setFlag)
     {
-        $enabled = $request->validate(['enabled' => 'present|nullable|boolean'])['enabled'];
+        $enabled = $request->validated()['enabled'];
         $setFlag($request->user(), $scope, $feature, $enabled === null ? null : (bool) $enabled);
 
         return response()->noContent();
@@ -39,16 +41,9 @@ class MarketplaceRolloutController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
-    public function grant(Request $request, GrantListingAllowanceAction $grant)
+    public function grant(GrantListingAllowanceRequest $request, GrantListingAllowanceAction $grant)
     {
-        $data = $request->validate([
-            'country_code' => 'required|size:2|exists:marketplace_countries,code',
-            'user_id' => 'nullable|required_without:organization_id|prohibits:organization_id|integer|exists:users,id',
-            'organization_id' => 'nullable|required_without:user_id|prohibits:user_id|integer|exists:property_organizations,id',
-            'listing_limit' => 'required|integer|min:1|max:100000',
-            'starts_at' => 'required|date',
-            'ends_at' => 'required|date|after:starts_at|after:now',
-        ]);
+        $data = $request->validated();
 
         return response()->json(['data' => $grant($request->user(), $data)], 201);
     }

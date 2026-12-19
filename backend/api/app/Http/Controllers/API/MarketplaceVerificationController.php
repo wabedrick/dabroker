@@ -11,6 +11,11 @@ use App\Actions\Verification\SubmitVerificationAction;
 use App\Data\VerificationDecision;
 use App\Data\VerificationSubmission;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Verification\ConfirmContactRequest;
+use App\Http\Requests\Verification\DecideVerificationRequest;
+use App\Http\Requests\Verification\SendContactCodeRequest;
+use App\Http\Requests\Verification\SubmitVerificationRequest;
+use App\Http\Requests\Verification\VerificationQueueRequest;
 use App\Models\Lodging;
 use App\Models\MarketplaceVerification;
 use App\Models\Property;
@@ -18,7 +23,6 @@ use App\Models\User;
 use App\Services\MarketplaceVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class MarketplaceVerificationController extends Controller
@@ -44,11 +48,8 @@ class MarketplaceVerificationController extends Controller
         return response()->json($cases)->header('Cache-Control', 'private, no-store');
     }
 
-    public function reviewQueue(Request $request, MarketplaceVerificationService $verification)
+    public function reviewQueue(VerificationQueueRequest $request, MarketplaceVerificationService $verification)
     {
-        $request->validate(['status' => 'nullable|in:pending,under_review,approved,rejected,expired,suspended',
-            'kind' => 'nullable|in:identity,ownership,organization,authorization',
-            'property' => 'nullable|uuid|prohibits:lodging', 'lodging' => 'nullable|uuid|prohibits:property']);
         $property = $request->filled('property')
             ? Property::where('public_id', $request->string('property')->toString())->firstOrFail() : null;
         $lodging = $request->filled('lodging')
@@ -167,32 +168,17 @@ class MarketplaceVerificationController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
-    public function submit(Request $request, SubmitVerificationAction $submitVerificationAction)
+    public function submit(SubmitVerificationRequest $request, SubmitVerificationAction $submitVerificationAction)
     {
-        $data = $request->validate([
-            'kind' => 'required|in:identity,property,lodging,organization,authorization',
-            'subject' => 'required_unless:kind,identity|nullable|uuid',
-            'employee_id' => 'required_if:kind,authorization|integer',
-            'consent' => 'accepted',
-            'consent_version' => [Rule::requiredIf(config('marketplace.consent_version', 'v1') !== 'v1'), 'string', Rule::in([config('marketplace.consent_version', 'v1')])],
-            'notes' => 'nullable|string|max:1500',
-            'documents' => 'required|array|min:1|max:4',
-            'documents.*' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
-        ]);
+        $data = $request->validated();
         $case = $submitVerificationAction($request->user(), VerificationSubmission::fromValidated($data));
 
         return response()->json(['data' => $this->summary($case)], 201)->header('Cache-Control', 'private, no-store');
     }
 
-    public function decide(Request $request, string $id, DecideVerificationAction $decideVerificationAction)
+    public function decide(DecideVerificationRequest $request, string $id, DecideVerificationAction $decideVerificationAction)
     {
-        $data = $request->validate([
-            'status' => 'required|in:under_review,approved,rejected,suspended',
-            'reason' => 'required_if:status,rejected,suspended|nullable|string|max:1000',
-            'location_confirmed' => 'sometimes|boolean',
-            'inspected_on' => 'required_with:inspection_document|nullable|date_format:Y-m-d|before_or_equal:today',
-            'inspection_document' => 'required_with:inspected_on|nullable|uuid',
-        ]);
+        $data = $request->validated();
         $case = $decideVerificationAction($id, $request->user(), VerificationDecision::fromValidated($data));
 
         return response()->json(['data' => $this->summary($case)]);
@@ -217,17 +203,17 @@ class MarketplaceVerificationController extends Controller
         ]);
     }
 
-    public function sendContactCode(Request $request, SendContactCodeAction $sendContactCodeAction)
+    public function sendContactCode(SendContactCodeRequest $request, SendContactCodeAction $sendContactCodeAction)
     {
-        $channel = $request->validate(['channel' => 'required|in:email'])['channel'];
+        $channel = $request->validated()['channel'];
         $sendContactCodeAction($request->user(), $channel);
 
         return response()->noContent();
     }
 
-    public function verifyContact(Request $request, ConfirmContactAction $confirmContactAction)
+    public function verifyContact(ConfirmContactRequest $request, ConfirmContactAction $confirmContactAction)
     {
-        $data = $request->validate(['channel' => 'required|in:email', 'code' => 'required|digits:6']);
+        $data = $request->validated();
         $confirmContactAction($request->user(), $data['channel'], $data['code']);
 
         return response()->noContent();

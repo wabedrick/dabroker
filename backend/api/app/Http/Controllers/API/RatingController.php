@@ -3,20 +3,17 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Rating\ListRatingsRequest;
+use App\Http\Requests\Rating\StoreRatingRequest;
 use App\Http\Resources\RatingResource;
 use App\Models\Lodging;
 use App\Models\User;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class RatingController extends Controller
 {
-    public function index(Request $request)
+    public function index(ListRatingsRequest $request)
     {
-        $request->validate([
-            'rateable_type' => 'required|string|in:user,lodging',
-            'rateable_id' => 'required',
-        ]);
 
         if ($request->rateable_type === 'user') {
             $model = User::findOrFail($request->rateable_id);
@@ -32,14 +29,8 @@ class RatingController extends Controller
         return RatingResource::collection($reviews);
     }
 
-    public function store(Request $request)
+    public function store(StoreRatingRequest $request)
     {
-        $request->validate([
-            'rateable_type' => 'required|string|in:user,lodging',
-            'rateable_id' => 'required',
-            'rating' => 'required|integer|min:1|max:5',
-            'review' => 'nullable|string|max:1000',
-        ]);
 
         if ($request->rateable_type === 'user') {
             $model = User::findOrFail($request->rateable_id);

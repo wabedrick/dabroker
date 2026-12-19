@@ -3,17 +3,15 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Notification\UpdateDeviceTokenRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class DeviceTokenController extends Controller
 {
-    public function update(Request $request): JsonResponse
+    public function update(UpdateDeviceTokenRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'device_token' => ['required', 'string', 'max:500'],
-        ]);
+        $validated = $request->validated();
 
         $user = $request->user();
         // One phone, one account: when someone else signs in on this phone,

@@ -138,6 +138,7 @@ class MarzPaySandboxTest extends TestCase
         $this->postJson(self::CREATE, $this->payload())->assertCreated();
         $this->event(signed: false)->assertUnauthorized();
         $this->event(timestamp: (string) now()->subMinutes(6)->timestamp)->assertUnauthorized();
+        $this->event(['event_type' => 'not-an-event'], signed: false)->assertUnauthorized();
         Http::assertSentCount(1);
         $this->event()->assertOk();
         $this->event()->assertOk();

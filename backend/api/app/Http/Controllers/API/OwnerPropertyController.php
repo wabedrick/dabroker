@@ -46,11 +46,8 @@ class OwnerPropertyController extends Controller
         $this->authorize('create', Property::class);
         abort_if($request->user()->hasLegacyListingRole(), 403, 'Complete the legacy account review before adding a listing.');
 
-        $data = $request->validated();
-        $creationKey = $data['client_request_id'] ?? null;
-        unset($data['client_request_id']);
-        $organizationId = $request->validate(['organization' => 'nullable|uuid'])['organization'] ?? null;
-        $property = $createPropertyAction($request->user(), $data, $organizationId, $creationKey);
+        $property = $createPropertyAction($request->user(), $request->listingFields(),
+            $request->validated('organization'), $request->validated('client_request_id'));
         $property->setAttribute('identity_checks', $verification->publicIdentityChecks($property));
 
         return (new PropertyResource($property))->response()->setStatusCode(201);

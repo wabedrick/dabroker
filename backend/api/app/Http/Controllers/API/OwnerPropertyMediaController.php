@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Property\ReorderPropertyPhotosRequest;
 use App\Http\Requests\Property\UploadPropertyMediaRequest;
 use App\Models\Property;
 use App\Services\ListingPhotoStorage;
@@ -58,10 +59,9 @@ class OwnerPropertyMediaController extends Controller
         ];
     }
 
-    public function order(\Illuminate\Http\Request $request, Property $property, \App\Services\ListingPhotoOrder $order): JsonResponse
+    public function order(ReorderPropertyPhotosRequest $request, Property $property, \App\Services\ListingPhotoOrder $order): JsonResponse
     {
-        $this->authorize('update', $property);
-        $data = $request->validate(['ids' => ['present', 'array', 'list'], 'ids.*' => ['required', 'uuid', 'distinct']]);
+        $data = $request->validated();
         $order->save($property, $data['ids']);
 
         return response()->json(['message' => 'Photo order saved.']);

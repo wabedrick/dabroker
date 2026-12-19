@@ -4,23 +4,27 @@ namespace App\Http\Controllers\API;
 
 use App\Actions\Subscription\SelectSubscriptionListingsAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Subscription\ListSubscriptionsRequest;
+use App\Http\Requests\Subscription\SelectSubscriptionListingsRequest;
+use App\Http\Requests\Subscription\StartTrialRequest;
+use App\Http\Requests\Subscription\SubscriptionMarketRequest;
 use App\Models\MarketplaceSubscription;
 use App\Services\MarketplaceSubscriptionService;
 use Illuminate\Http\Request;
 
 class MarketplaceSubscriptionController extends Controller
 {
-    public function overview(Request $request, \App\Services\OwnerSubscriptionOverview $overview)
+    public function overview(SubscriptionMarketRequest $request, \App\Services\OwnerSubscriptionOverview $overview)
     {
-        $data = $request->validate(['country' => 'required|string|size:2', 'organization' => 'nullable|uuid']);
+        $data = $request->validated();
 
         return response()->json(['data' => $overview->forOwner($request->user(), strtoupper($data['country']), $this->organization($request))])
             ->header('Cache-Control', 'private, no-store');
     }
 
-    public function listingOptions(Request $request, \App\Services\MarketplaceEntitlements $entitlements)
+    public function listingOptions(SubscriptionMarketRequest $request, \App\Services\MarketplaceEntitlements $entitlements)
     {
-        $data = $request->validate(['country' => 'required|string|size:2', 'organization' => 'nullable|uuid']);
+        $data = $request->validated();
         $organization = $this->organization($request);
         $market = \Illuminate\Support\Facades\DB::table('marketplace_countries')->where('code', strtoupper($data['country']))->where('active', true)->first();
         abort_unless($market, 404);
@@ -32,17 +36,16 @@ class MarketplaceSubscriptionController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
-    public function selectListings(Request $request, SelectSubscriptionListingsAction $select)
+    public function selectListings(SelectSubscriptionListingsRequest $request, SelectSubscriptionListingsAction $select)
     {
-        $data = $request->validate(['country' => 'required|string|size:2', 'organization' => 'nullable|uuid', 'properties' => 'present|array|max:1000', 'properties.*' => 'required|uuid|distinct']);
+        $data = $request->validated();
         $select($request->user(), $this->organization($request), $data['country'], $data['properties']);
 
         return response()->noContent();
     }
 
-    public function index(Request $request)
+    public function index(ListSubscriptionsRequest $request)
     {
-        $request->validate(['country' => 'sometimes|string|size:2', 'organization' => 'nullable|uuid']);
         $organization = $this->organization($request);
 
         return response()->json(MarketplaceSubscription::where('user_id', $request->user()->id)
@@ -57,9 +60,9 @@ class MarketplaceSubscriptionController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
-    public function trial(Request $request, MarketplaceSubscriptionService $service)
+    public function trial(StartTrialRequest $request, MarketplaceSubscriptionService $service)
     {
-        $data = $request->validate(['country' => 'required|string|size:2', 'plan' => 'required|string|max:50']);
+        $data = $request->validated();
 
         return response()->json(['data' => $service->startTrial($request->user(), strtoupper($data['country']), $data['plan'])], 201);
     }

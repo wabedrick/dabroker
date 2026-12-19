@@ -4,6 +4,7 @@ namespace App\Http\Controllers\API;
 
 use App\Actions\Lodging\SetLodgingAvailabilityAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Lodging\SetLodgingAvailabilityRequest;
 use App\Models\Lodging;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -45,18 +46,9 @@ class HostLodgingAvailabilityController extends Controller
         return response()->json(['data' => $result]);
     }
 
-    public function update(Request $request, Lodging $lodging, SetLodgingAvailabilityAction $setAvailability)
+    public function update(SetLodgingAvailabilityRequest $request, Lodging $lodging, SetLodgingAvailabilityAction $setAvailability)
     {
-        if ($lodging->host_id !== Auth::id()) {
-            abort(403, 'Unauthorized');
-        }
-
-        $validated = $request->validate([
-            'start_date' => 'required|date',
-            'end_date' => 'required|date|after_or_equal:start_date',
-            'is_available' => 'required|boolean',
-            'price_override' => 'nullable|numeric|min:0',
-        ]);
+        $validated = $request->validated();
 
         $setAvailability($lodging, $validated['start_date'], $validated['end_date'],
             (bool) $validated['is_available'], $validated['price_override'] ?? null);

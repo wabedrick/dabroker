@@ -4,21 +4,17 @@ namespace App\Http\Controllers\API;
 
 use App\Actions\Moderation\ReportPropertyAction;
 use App\Actions\Moderation\ReviewPropertyReportAction;
-use App\Enums\PropertyStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Property\ReportPropertyRequest;
+use App\Http\Requests\Property\ReviewPropertyReportRequest;
 use App\Models\Property;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class PropertyReportController extends Controller
 {
-    public function store(Request $request, Property $property, ReportPropertyAction $report)
+    public function store(ReportPropertyRequest $request, Property $property, ReportPropertyAction $report)
     {
-        abort_unless($property->status === PropertyStatus::Approved, 404);
-        $data = $request->validate([
-            'reason' => 'required|in:duplicate,ownership,misleading,other',
-            'details' => 'nullable|string|max:1500',
-        ]);
+        $data = $request->validated();
         $saved = $report($request->user(), $property, $data);
 
         return response()->json(['message' => $saved ? 'Report submitted for review.' : 'A report already exists.'], $saved ? 201 : 200);
@@ -33,12 +29,9 @@ class PropertyReportController extends Controller
             ]);
     }
 
-    public function review(Request $request, string $id, ReviewPropertyReportAction $review)
+    public function review(ReviewPropertyReportRequest $request, string $id, ReviewPropertyReportAction $review)
     {
-        $data = $request->validate([
-            'status' => 'required|in:under_review,resolved,dismissed',
-            'resolution' => 'required_if:status,resolved,dismissed|nullable|string|max:1000',
-        ]);
+        $data = $request->validated();
 
         $review($request->user(), $id, $data);
 

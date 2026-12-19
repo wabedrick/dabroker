@@ -7,6 +7,7 @@ use App\Actions\User\BanUserAction;
 use App\Actions\User\PromoteToAdministratorAction;
 use App\Actions\User\UpdateAccountByAdministratorAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\DeleteUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
@@ -69,9 +70,9 @@ class AdminUserController extends Controller
         return new UserResource($user->fresh(['roles', 'permissions']));
     }
 
-    public function destroy(Request $request, User $user, ModerationDeletionService $service): JsonResponse
+    public function destroy(DeleteUserRequest $request, User $user, ModerationDeletionService $service): JsonResponse
     {
-        $data = $request->validate(['reason' => 'required|string|min:5|max:1000']);
+        $data = $request->validated();
         $case = $service->request($request->user(), 'user', (string) $user->id, $data['reason']);
 
         return response()->json(['message' => 'Deletion requested. A super admin must approve it.', 'data' => $case], 202);

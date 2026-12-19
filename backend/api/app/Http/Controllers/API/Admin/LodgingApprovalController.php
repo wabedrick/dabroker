@@ -5,6 +5,7 @@ namespace App\Http\Controllers\API\Admin;
 use App\Actions\Lodging\ApproveLodgingAction;
 use App\Actions\Lodging\RejectLodgingAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Lodging\RejectLodgingRequest;
 use App\Http\Resources\LodgingResource;
 use App\Models\Lodging;
 use Illuminate\Http\Request;
@@ -18,9 +19,9 @@ class LodgingApprovalController extends Controller
         return new LodgingResource($lodging->fresh(['host', 'approver']));
     }
 
-    public function reject(Request $request, Lodging $lodging, RejectLodgingAction $rejectLodgingAction)
+    public function reject(RejectLodgingRequest $request, Lodging $lodging, RejectLodgingAction $rejectLodgingAction)
     {
-        $validated = $request->validate(['reason' => 'required|string']);
+        $validated = $request->validated();
         $lodging = $rejectLodgingAction($request->user(), $lodging, $validated['reason']);
 
         return new LodgingResource($lodging->fresh(['host', 'approver']));

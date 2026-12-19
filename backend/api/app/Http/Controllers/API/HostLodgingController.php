@@ -5,11 +5,12 @@ namespace App\Http\Controllers\API;
 use App\Actions\Lodging\CreateLodgingAction;
 use App\Actions\Lodging\UpdateLodgingAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Lodging\StoreLodgingRequest;
+use App\Http\Requests\Lodging\UpdateLodgingRequest;
 use App\Http\Resources\LodgingResource;
 use App\Models\Lodging;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule;
 
 class HostLodgingController extends Controller
 {
@@ -38,63 +39,17 @@ class HostLodgingController extends Controller
         return LodgingResource::collection($lodgings);
     }
 
-    public function store(Request $request, CreateLodgingAction $createLodgingAction)
+    public function store(StoreLodgingRequest $request, CreateLodgingAction $createLodgingAction)
     {
-        // Checked before validation, so a legacy account gets the review message.
-        abort_if($request->user()->hasLegacyListingRole(), 403, 'Complete the legacy account review before adding a lodging.');
-        $validated = $request->validate([
-            'client_request_id' => ['nullable', 'uuid'],
-            'title' => 'required|string|max:255',
-            'type' => ['required', 'string', Rule::in(Lodging::TYPES)],
-            'price_per_night' => 'required|numeric|min:0',
-            'currency' => 'required|string|size:3',
-            'max_guests' => 'required|integer|min:1',
-            'total_rooms' => 'required|integer|min:1',
-            'description' => 'required|string',
-            'address' => 'nullable|string',
-            'city' => 'required|string',
-            'state' => 'nullable|string',
-            'country' => 'required|string',
-            'postal_code' => 'nullable|string',
-            'latitude' => 'nullable|numeric',
-            'longitude' => 'nullable|numeric',
-            'amenities' => 'nullable|array',
-            'rules' => 'nullable|array',
-        ]);
-
-        $organizationId = $request->validate(['organization' => 'nullable|uuid'])['organization'] ?? null;
-        $creationKey = $validated['client_request_id'] ?? null;
-        unset($validated['client_request_id']);
-        $lodging = $createLodgingAction($request->user(), $validated, $organizationId, $creationKey);
+        $lodging = $createLodgingAction($request->user(), $request->lodgingFields(),
+            $request->validated('organization'), $request->validated('client_request_id'));
 
         return (new LodgingResource($lodging))->response()->setStatusCode(201);
     }
 
-    public function update(Request $request, Lodging $lodging, UpdateLodgingAction $updateLodgingAction)
+    public function update(UpdateLodgingRequest $request, Lodging $lodging, UpdateLodgingAction $updateLodgingAction)
     {
-        if ($lodging->host_id !== Auth::id()) {
-            abort(403, 'Unauthorized');
-        }
-
-        $validated = $request->validate([
-            'title' => 'sometimes|string|max:255',
-            'type' => ['sometimes', 'string', Rule::in(Lodging::TYPES)],
-            'price_per_night' => 'sometimes|numeric|min:0',
-            'currency' => 'sometimes|string|size:3',
-            'max_guests' => 'sometimes|integer|min:1',
-            'total_rooms' => 'sometimes|integer|min:1',
-            'description' => 'sometimes|string',
-            'address' => 'nullable|string',
-            'city' => 'sometimes|string',
-            'state' => 'nullable|string',
-            'country' => 'sometimes|string',
-            'postal_code' => 'nullable|string',
-            'latitude' => 'nullable|numeric',
-            'longitude' => 'nullable|numeric',
-            'amenities' => 'nullable|array',
-            'rules' => 'nullable|array',
-            'is_available' => 'sometimes|boolean',
-        ]);
+        $validated = $request->validated();
 
         $updateLodgingAction($request->user(), $lodging, $validated);
 

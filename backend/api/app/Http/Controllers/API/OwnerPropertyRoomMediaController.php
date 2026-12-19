@@ -3,27 +3,17 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Property\UploadPropertyRoomPhotoRequest;
 use App\Models\Property;
 use App\Models\Room;
 use App\Services\ListingPhotoStorage;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class OwnerPropertyRoomMediaController extends Controller
 {
-    public function store(Request $request, Property $property, Room $room, ListingPhotoStorage $photos)
+    public function store(UploadPropertyRoomPhotoRequest $request, Property $property, Room $room, ListingPhotoStorage $photos)
     {
-        $this->authorize('update', $property);
-
-        if ($room->property_id !== $property->id) {
-            abort(404);
-        }
-
-        $request->validate([
-            'file' => 'required|file|mimes:jpg,jpeg,png,webp|max:10240',
-            'caption' => 'nullable|string|max:255',
-        ]);
 
         try {
             $media = $photos->store($room, $request->file('file'), $request->input('caption'));

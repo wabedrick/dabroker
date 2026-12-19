@@ -23,6 +23,7 @@ class StorePropertyRequest extends FormRequest
     {
         return [
             'client_request_id' => ['nullable', 'uuid'],
+            'organization' => ['nullable', 'uuid'],
             'title' => ['required', 'string', 'max:150'],
             'type' => ['required', Rule::in(PropertyListingForm::TYPES)],
             'category' => ['required', 'in:sale,rent'],
@@ -50,5 +51,15 @@ class StorePropertyRequest extends FormRequest
             'nearby_places.*.type' => ['required', 'string', 'max:50'],
             ...$this->listingDetailRules(),
         ];
+    }
+
+    /**
+     * The listing's own fields, without the retry key or the organization.
+     *
+     * @return array<string, mixed>
+     */
+    public function listingFields(): array
+    {
+        return $this->safe()->except(['client_request_id', 'organization']);
     }
 }

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Promotion\ListPromotionsRequest;
+use App\Http\Requests\Promotion\StorePromotionRequest;
 use App\Models\ListingPromotion;
 use App\Models\Property;
 use App\Services\ListingPromotionService;
@@ -37,9 +39,8 @@ class ListingPromotionController extends Controller
         ]])->header('Cache-Control', 'private, no-store');
     }
 
-    public function index(Request $request)
+    public function index(ListPromotionsRequest $request)
     {
-        $request->validate(['property' => 'nullable|uuid']);
         $items = ListingPromotion::where('user_id', $request->user()->id)->with(['property', 'payment:id,status', 'subscription:id,status'])
             ->when($request->filled('property'), fn ($q) => $q->whereHas('property', fn ($p) => $p->where('public_id', $request->input('property'))))
             ->latest('id')->paginate(20)->through(fn ($promotion) => [
@@ -53,9 +54,9 @@ class ListingPromotionController extends Controller
         return response()->json($items)->header('Cache-Control', 'private, no-store');
     }
 
-    public function store(Request $request, Property $property, ListingPromotionService $service)
+    public function store(StorePromotionRequest $request, Property $property, ListingPromotionService $service)
     {
-        $data = $request->validate(['idempotency_key' => 'required|uuid', 'starts_at' => 'nullable|date']);
+        $data = $request->validated();
         $promotion = $service->includedBoost($request->user(), $property, $data['idempotency_key'], $data['starts_at'] ?? null);
         return response()->json(['data' => $promotion], $promotion->wasRecentlyCreated ? 201 : 200);
     }

@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Booking\StoreBookingRequest;
+use App\Http\Requests\Booking\UpdateBookingStatusRequest;
 use App\Models\Booking;
 use App\Models\Lodging;
-use App\Services\BookingStatusService;
 use App\Services\BookingInventory;
 use App\Services\BookingQuoteService;
+use App\Services\BookingStatusService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,17 +37,9 @@ class BookingController extends Controller
         return \App\Http\Resources\BookingResource::collection($bookings);
     }
 
-    public function store(Request $request, BookingInventory $inventory, BookingQuoteService $quotes)
+    public function store(StoreBookingRequest $request, BookingInventory $inventory, BookingQuoteService $quotes)
     {
-        $validated = $request->validate([
-            'lodging_id' => 'required|exists:lodgings,public_id',
-            'lodging_room_id' => 'nullable|exists:lodging_rooms,public_id',
-            'check_in' => 'required|date|after_or_equal:today',
-            'check_out' => 'required|date|after:check_in',
-            'guests_count' => 'required|integer|min:1',
-            'rooms_count' => 'required|integer|min:1',
-            'notes' => 'nullable|string',
-        ]);
+        $validated = $request->validated();
 
         $lodging = Lodging::with('host')->where('public_id', $validated['lodging_id'])->firstOrFail();
         abort_if(in_array($lodging->type, Lodging::PROPERTY_ONLY_TYPES, true), 422, 'Apartments and hostels are listed under Properties.');
@@ -123,11 +117,9 @@ class BookingController extends Controller
         return response()->json(['data' => new \App\Http\Resources\BookingResource($booking)]);
     }
 
-    public function update(Request $request, Booking $booking, BookingStatusService $statuses)
+    public function update(UpdateBookingStatusRequest $request, Booking $booking, BookingStatusService $statuses)
     {
-        $validated = $request->validate([
-            'status' => 'required|in:confirmed,cancelled,completed',
-        ]);
+        $validated = $request->validated();
 
         $booking = $statuses->change($booking, $validated['status'], (int) Auth::id());
 

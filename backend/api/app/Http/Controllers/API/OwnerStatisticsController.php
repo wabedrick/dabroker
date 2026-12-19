@@ -3,16 +3,16 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Marketplace\OwnerStatisticsRequest;
 use App\Models\Property;
 use App\Services\MarketplaceEntitlements;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class OwnerStatisticsController extends Controller
 {
-    public function __invoke(Request $request, MarketplaceEntitlements $entitlements)
+    public function __invoke(OwnerStatisticsRequest $request, MarketplaceEntitlements $entitlements)
     {
-        $data = $request->validate(['country' => 'required|string|size:2', 'days' => 'sometimes|integer|min:1|max:365', 'organization' => 'nullable|uuid']);
+        $data = $request->validated();
         $country = strtoupper($data['country']);
         $market = DB::table('marketplace_countries')->where('code', $country)->where('active', true)->first();
         abort_unless($market, 404);

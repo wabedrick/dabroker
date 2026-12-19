@@ -3,26 +3,18 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Lodging\ReorderLodgingPhotosRequest;
+use App\Http\Requests\Lodging\UploadLodgingPhotoRequest;
 use App\Models\Lodging;
 use App\Services\ListingPhotoStorage;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class HostLodgingMediaController extends Controller
 {
-    public function store(Request $request, Lodging $lodging, ListingPhotoStorage $photos): JsonResponse
+    public function store(UploadLodgingPhotoRequest $request, Lodging $lodging, ListingPhotoStorage $photos): JsonResponse
     {
-        if ($lodging->host_id !== Auth::id()) {
-            abort(403, 'Unauthorized');
-        }
-
-        $request->validate([
-            'file' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
-            'caption' => ['nullable', 'string', 'max:120'],
-            'upload_id' => ['nullable', 'uuid'],
-        ]);
 
         try {
             $media = $photos->store($lodging, $request->file('file'), $request->input('caption'), $request->input('upload_id'));
@@ -70,10 +62,9 @@ class HostLodgingMediaController extends Controller
         ];
     }
 
-    public function order(Request $request, Lodging $lodging, \App\Services\ListingPhotoOrder $order): JsonResponse
+    public function order(ReorderLodgingPhotosRequest $request, Lodging $lodging, \App\Services\ListingPhotoOrder $order): JsonResponse
     {
-        abort_unless($lodging->host_id === Auth::id(), 403);
-        $data = $request->validate(['ids' => ['present', 'array', 'list'], 'ids.*' => ['required', 'uuid', 'distinct']]);
+        $data = $request->validated();
         $order->save($lodging, $data['ids']);
 
         return response()->json(['message' => 'Photo order saved.']);

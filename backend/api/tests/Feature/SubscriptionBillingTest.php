@@ -63,6 +63,7 @@ class SubscriptionBillingTest extends TestCase
         $this->checkout(['idempotency_key' => $key])->assertOk()->assertJsonPath('data.public_id', $id);
         $this->checkout(['idempotency_key' => $key, 'plan' => 'enterprise'])->assertConflict();
         $this->event($id, signed: false)->assertUnauthorized();
+        $this->event($id, ['status' => 'not-a-status'], signed: false)->assertUnauthorized();
         $this->event($id, ['amount_minor' => 1])->assertConflict();
         $this->assertDatabaseCount('marketplace_payment_events', 0);
         MarketplaceOffer::where('code', 'owner-plus')->update(['price_minor' => 900000, 'terms' => ['active_listings' => 1]]);

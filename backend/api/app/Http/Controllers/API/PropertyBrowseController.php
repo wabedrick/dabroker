@@ -4,6 +4,7 @@ namespace App\Http\Controllers\API;
 
 use App\Enums\PropertyStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Property\PromotedPropertiesRequest;
 use App\Http\Resources\PropertyResource;
 use App\Models\Property;
 use App\Services\ListingPromotionService;
@@ -22,9 +23,9 @@ class PropertyBrowseController extends Controller
         private PropertySearchRanking $ranking,
     ) {}
 
-    public function promoted(Request $request): JsonResponse
+    public function promoted(PromotedPropertiesRequest $request): JsonResponse
     {
-        $data = $request->validate(['placement' => 'sometimes|in:featured,homepage']);
+        $data = $request->validated();
         $placement = $data['placement'] ?? 'featured';
         $query = Property::query()->whereHas('promotions', fn ($q) => $q->current()->where('placement', $placement)
             ->whereColumn('listing_promotions.user_id', 'properties.owner_id'));

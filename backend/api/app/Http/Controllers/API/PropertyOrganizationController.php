@@ -6,6 +6,9 @@ use App\Actions\Organization\AnswerOrganizationInvitationAction;
 use App\Actions\Organization\InviteOrganizationMemberAction;
 use App\Actions\Organization\RemoveOrganizationMemberAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Organization\EnableOwnerCapabilityRequest;
+use App\Http\Requests\Organization\InviteOrganizationMemberRequest;
+use App\Http\Requests\Organization\StoreOrganizationRequest;
 use App\Models\PropertyOrganization;
 use App\Models\PropertyOrganizationMember;
 use App\Services\MarketplaceVerificationService;
@@ -13,9 +16,9 @@ use Illuminate\Http\Request;
 
 class PropertyOrganizationController extends Controller
 {
-    public function enableOwnerCapabilities(Request $request)
+    public function enableOwnerCapabilities(EnableOwnerCapabilityRequest $request)
     {
-        $capability = $request->validate(['capability' => 'required|in:seller,host,professional'])['capability'];
+        $capability = $request->validated()['capability'];
         $request->user()->assignRole('buyer', $capability);
 
         return response()->noContent();
@@ -36,19 +39,17 @@ class PropertyOrganizationController extends Controller
             ]);
     }
 
-    public function store(Request $request)
+    public function store(StoreOrganizationRequest $request)
     {
-        $data = $request->validate(['legal_name' => 'required|string|max:180']);
+        $data = $request->validated();
         $organization = PropertyOrganization::create([...$data, 'representative_id' => $request->user()->id]);
 
         return response()->json(['data' => ['id' => $organization->public_id, 'legal_name' => $organization->legal_name]], 201);
     }
 
-    public function addMember(Request $request, string $id, InviteOrganizationMemberAction $inviteOrganizationMemberAction)
+    public function addMember(InviteOrganizationMemberRequest $request, string $id, InviteOrganizationMemberAction $inviteOrganizationMemberAction)
     {
-        $organization = $this->ownedOrganization($request, $id);
-        $data = $request->validate(['user_id' => 'required|integer|exists:users,id']);
-        $inviteOrganizationMemberAction($request->user(), $organization, (int) $data['user_id']);
+        $inviteOrganizationMemberAction($request->user(), $request->organization(), (int) $request->validated('user_id'));
 
         return response()->noContent();
     }

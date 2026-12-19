@@ -3,20 +3,16 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Property\AiPropertySearchRequest;
 use App\Http\Resources\PropertyResource;
 use App\Services\AiPropertySearchService;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class AiPropertySearchController extends Controller
 {
-    public function __invoke(Request $request, AiPropertySearchService $service): AnonymousResourceCollection
+    public function __invoke(AiPropertySearchRequest $request, AiPropertySearchService $service): AnonymousResourceCollection
     {
-        $validated = $request->validate([
-            'query' => ['required', 'string', 'min:2', 'max:500'],
-            'page' => ['sometimes', 'integer', 'min:1'],
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
-        ]);
+        $validated = $request->validated();
 
         $page = (int) ($validated['page'] ?? 1);
         $perPage = (int) ($validated['per_page'] ?? 15);

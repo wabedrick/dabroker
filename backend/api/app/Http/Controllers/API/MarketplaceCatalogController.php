@@ -5,9 +5,10 @@ namespace App\Http\Controllers\API;
 use App\Actions\Marketplace\SaveMarketplaceCountryAction;
 use App\Actions\Marketplace\SaveMarketplaceOfferAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Marketplace\SaveCountryRequest;
+use App\Http\Requests\Marketplace\SaveOfferRequest;
 use App\Models\MarketplaceOffer;
 use App\Services\MarketplaceRollout;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class MarketplaceCatalogController extends Controller
@@ -42,41 +43,16 @@ class MarketplaceCatalogController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
-    public function updateOffer(Request $request, string $country, string $code, SaveMarketplaceOfferAction $save)
+    public function updateOffer(SaveOfferRequest $request, string $country, string $code, SaveMarketplaceOfferAction $save)
     {
-        $data = $request->validate([
-            'kind' => 'required|in:owner_plan,property_promotion,booking_commission,professional_plan',
-            'name' => 'required|string|max:120',
-            'description' => 'nullable|string|max:1500',
-            'price_minor' => 'required|integer|min:0|max:1000000000000',
-            'annual_price_minor' => 'nullable|integer|min:0|max:1000000000000',
-            'terms' => 'required|array',
-            'terms.active_listings' => 'required_if:kind,owner_plan|integer|min:0|max:100000',
-            'terms.monthly_boosts' => 'sometimes|integer|min:0|max:100000',
-            'terms.staff_accounts' => 'sometimes|integer|min:0|max:100000',
-            'terms.features' => 'sometimes|array|max:30',
-            'terms.features.*' => 'string|max:80',
-            'terms.trial_days' => 'sometimes|integer|min:0|max:365',
-            'terms.grace_days' => 'sometimes|integer|min:0|max:365',
-            'terms.discount_basis_points' => 'sometimes|integer|min:0|max:9900',
-            'terms.discount_starts_at' => 'nullable|required_with:terms.discount_ends_at|date',
-            'terms.discount_ends_at' => 'nullable|required_with:terms.discount_starts_at|date|after:terms.discount_starts_at',
-            'terms.duration_days' => 'required_if:kind,property_promotion|integer|min:1|max:365',
-            'terms.placement' => 'required_if:kind,property_promotion|in:search,featured,homepage',
-            'terms.rate_basis_points' => 'required_if:kind,booking_commission|integer|min:0|max:10000',
-            'active' => 'required|boolean',
-        ]);
+        $data = $request->validated();
 
         return response()->json(['data' => $save($request->user(), $country, $code, $data)]);
     }
 
-    public function updateCountry(Request $request, string $country, SaveMarketplaceCountryAction $save)
+    public function updateCountry(SaveCountryRequest $request, string $country, SaveMarketplaceCountryAction $save)
     {
-        $data = $request->validate([
-            'name' => 'required|string|max:120', 'currency' => 'required|regex:/^[A-Z]{3}$/',
-            'currency_symbol' => 'required|string|max:12', 'currency_decimals' => 'required|integer|min:0|max:4',
-            'active' => 'required|boolean',
-        ]);
+        $data = $request->validated();
         $save($country, $data);
 
         return response()->noContent();
