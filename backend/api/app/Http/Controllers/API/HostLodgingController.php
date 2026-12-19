@@ -2,15 +2,13 @@
 
 namespace App\Http\Controllers\API;
 
-use App\Notifications\AccountNotification;
+use App\Actions\Lodging\CreateLodgingAction;
+use App\Actions\Lodging\UpdateLodgingAction;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\LodgingResource;
 use App\Models\Lodging;
-use App\Models\PropertyOrganization;
-use App\Services\MarketplaceVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class HostLodgingController extends Controller
@@ -40,8 +38,9 @@ class HostLodgingController extends Controller
         return LodgingResource::collection($lodgings);
     }
 
-    public function store(Request $request, MarketplaceVerificationService $verification)
+    public function store(Request $request, CreateLodgingAction $createLodgingAction)
     {
+        // Checked before validation, so a legacy account gets the review message.
         abort_if($request->user()->hasLegacyListingRole(), 403, 'Complete the legacy account review before adding a lodging.');
         $validated = $request->validate([
             'client_request_id' => ['nullable', 'uuid'],
@@ -64,33 +63,14 @@ class HostLodgingController extends Controller
         ]);
 
         $organizationId = $request->validate(['organization' => 'nullable|uuid'])['organization'] ?? null;
-        if ($organizationId) {
-            $organization = PropertyOrganization::where('public_id', $organizationId)->firstOrFail();
-            abort_unless($verification->organizationCanList($organization, $request->user()), 403);
-            $validated['property_organization_id'] = $organization->id;
-        }
-        $validated['host_id'] = Auth::id();
-        $validated['status'] = 'pending';
-
         $creationKey = $validated['client_request_id'] ?? null;
         unset($validated['client_request_id']);
-        $lodging = app(\App\Services\ListingCreation::class)->once($request->user(), Lodging::class, 'host_id', $creationKey,
-            function (?string $key) use ($validated, $request): Lodging {
-                $lodging = Lodging::create([...$validated, 'public_id' => $key]);
-                // Runs only for a newly created listing, never for a retried request.
-                AccountNotification::staff(new AccountNotification(
-                    'listing.submitted', 'Lodging awaiting approval',
-                    "{$request->user()->name} listed \"{$lodging->title}\" for review.",
-                    AccountNotification::target('lodging_review', $lodging->public_id),
-                ), exceptUserId: $request->user()->id);
-
-                return $lodging;
-            }, $validated['property_organization_id'] ?? null);
+        $lodging = $createLodgingAction($request->user(), $validated, $organizationId, $creationKey);
 
         return (new LodgingResource($lodging))->response()->setStatusCode(201);
     }
 
-    public function update(Request $request, Lodging $lodging, MarketplaceVerificationService $verification)
+    public function update(Request $request, Lodging $lodging, UpdateLodgingAction $updateLodgingAction)
     {
         if ($lodging->host_id !== Auth::id()) {
             abort(403, 'Unauthorized');
@@ -116,24 +96,7 @@ class HostLodgingController extends Controller
             'is_available' => 'sometimes|boolean',
         ]);
 
-        DB::transaction(function () use ($lodging, $validated, $verification): void {
-            $current = Lodging::query()->lockForUpdate()->findOrFail($lodging->id);
-            $current->fill($validated);
-            if ($current->status === 'approved' && $current->isDirty(['country', 'city', 'address', 'latitude', 'longitude'])
-                && $verification->requiresVerification($current)) {
-                $current->forceFill(['status' => 'pending', 'approved_at' => null, 'approved_by' => null]);
-                // A published listing that moved needs a fresh review, so staff hear about it.
-                AccountNotification::staff(new AccountNotification(
-                    'listing.resubmitted', 'Lodging needs re-approval',
-                    Auth::user()->name." changed the location of \"{$current->title}\". It is hidden until it is approved again.",
-                    AccountNotification::target('lodging_review', $current->public_id),
-                ), exceptUserId: (int) Auth::id());
-            }
-            if ($current->status === 'approved' && $current->is_available && $current->isDirty('is_available')) {
-                $verification->assertCanPublish($current);
-            }
-            $current->save();
-        }, 3);
+        $updateLodgingAction($request->user(), $lodging, $validated);
 
         return new LodgingResource($lodging->fresh());
     }

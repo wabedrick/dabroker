@@ -2,21 +2,18 @@
 
 namespace App\Http\Controllers\API;
 
-use App\Notifications\AccountNotification;
+use App\Actions\Property\CreatePropertyAction;
+use App\Actions\Property\UpdatePropertyAction;
 use App\Enums\PropertyStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Property\StorePropertyRequest;
 use App\Http\Requests\Property\UpdatePropertyRequest;
 use App\Http\Resources\PropertyResource;
 use App\Models\Property;
-use App\Models\PropertyOrganization;
 use App\Services\MarketplaceVerificationService;
-use App\Services\OwnerListingLimit;
-use App\Services\PropertyPublication;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Facades\DB;
 
 class OwnerPropertyController extends Controller
 {
@@ -44,7 +41,7 @@ class OwnerPropertyController extends Controller
         return PropertyResource::collection($properties);
     }
 
-    public function store(StorePropertyRequest $request, MarketplaceVerificationService $verification, PropertyPublication $publication): JsonResponse
+    public function store(StorePropertyRequest $request, CreatePropertyAction $createPropertyAction, MarketplaceVerificationService $verification): JsonResponse
     {
         $this->authorize('create', Property::class);
         abort_if($request->user()->hasLegacyListingRole(), 403, 'Complete the legacy account review before adding a listing.');
@@ -53,74 +50,15 @@ class OwnerPropertyController extends Controller
         $creationKey = $data['client_request_id'] ?? null;
         unset($data['client_request_id']);
         $organizationId = $request->validate(['organization' => 'nullable|uuid'])['organization'] ?? null;
-        if ($organizationId) {
-            $organization = PropertyOrganization::where('public_id', $organizationId)->firstOrFail();
-            abort_unless($verification->organizationCanList($organization, $request->user()), 403);
-            $data['property_organization_id'] = $organization->id;
-        }
-
-        $property = app(\App\Services\ListingCreation::class)->once($request->user(), Property::class, 'owner_id', $creationKey,
-            fn (?string $key) => DB::transaction(function () use ($request, $data, $publication, $key): Property {
-                $property = $request->user()->properties()->create([
-                    'public_id' => $key,
-                    ...$data, 'status' => PropertyStatus::Pending, 'approved_by' => null,
-                    'approved_at' => null, 'rejection_reason' => null,
-                ]);
-                $publication->approvePending($property);
-                $property = $property->fresh('owner');
-                // Runs only for a newly created listing, never for a retried request.
-                if ($property->status === PropertyStatus::Pending) {
-                    AccountNotification::staff(new AccountNotification(
-                        'listing.submitted', 'Property awaiting approval',
-                        "{$property->owner?->name} listed \"{$property->title}\" for review.",
-                        AccountNotification::target('property_review', $property->public_id),
-                    ), exceptUserId: $property->owner_id);
-                }
-
-                return $property;
-            }, 3), $data['property_organization_id'] ?? null);
+        $property = $createPropertyAction($request->user(), $data, $organizationId, $creationKey);
         $property->setAttribute('identity_checks', $verification->publicIdentityChecks($property));
 
         return (new PropertyResource($property))->response()->setStatusCode(201);
     }
 
-    public function update(UpdatePropertyRequest $request, Property $property, OwnerListingLimit $listingLimit, MarketplaceVerificationService $verification): PropertyResource
+    public function update(UpdatePropertyRequest $request, Property $property, UpdatePropertyAction $updatePropertyAction, MarketplaceVerificationService $verification): PropertyResource
     {
-        $data = $request->validated();
-        $ability = array_keys($data) === ['is_available'] ? 'updateAvailability' : 'update';
-
-        $property = DB::transaction(function () use ($data, $ability, $property, $listingLimit, $verification): Property {
-            $current = Property::whereKey($property->id)->lockForUpdate()->firstOrFail();
-            $this->authorize($ability, $current);
-            $wasActive = $current->status === PropertyStatus::Approved && $current->is_available;
-            $current->fill($data);
-            if ($current->status === PropertyStatus::Approved && $current->isDirty(['country', 'city', 'address', 'latitude', 'longitude'])
-                && $verification->requiresVerification($current) && ! $verification->propertyOwnerApproval($current->owner)) {
-                $current->forceFill([
-                    'status' => PropertyStatus::Pending,
-                    'verified_at' => null,
-                    'approved_at' => null,
-                    'approved_by' => null,
-                ]);
-                // A published listing that moved needs a fresh review, so staff hear about it.
-                AccountNotification::staff(new AccountNotification(
-                    'listing.resubmitted', 'Property needs re-approval',
-                    "The location of \"{$current->title}\" changed. It is hidden until it is approved again.",
-                    AccountNotification::target('property_review', $current->public_id),
-                ), exceptUserId: (int) auth()->id());
-            }
-            if ($current->status === PropertyStatus::Approved) {
-                $listingLimit->assertCanPublish($current, $wasActive && ! $current->isDirty('country'));
-                if (! $wasActive && $current->is_available) {
-                    $verification->assertCanPublish($current);
-                }
-            }
-            $current->save();
-
-            return $current;
-        }, 3);
-
-        $property = $property->fresh('owner');
+        $property = $updatePropertyAction($request->user(), $property, $request->validated())->fresh('owner');
         $property->setAttribute('identity_checks', $verification->publicIdentityChecks($property));
 
         return new PropertyResource($property);
