@@ -184,6 +184,31 @@ class PropertyInquiryTest extends TestCase
         $this->assertDatabaseCount('property_inquiry_messages', 3);
     }
 
+    public function test_opening_or_marking_a_conversation_records_who_has_read_it(): void
+    {
+        $owner = User::factory()->create(['preferred_role' => 'seller']);
+        $owner->assignRole('seller');
+        $property = Property::factory()->for($owner, 'owner')->create(['status' => PropertyStatus::Approved]);
+        $buyer = User::factory()->create(['preferred_role' => 'buyer']);
+        $buyer->assignRole('buyer');
+        $this->actingAs($buyer, 'sanctum')
+            ->postJson("/api/v1/properties/{$property->public_id}/contact", ['message' => 'Is it available?'])->assertCreated();
+        $inquiry = PropertyInquiry::firstOrFail();
+        $this->assertNull($inquiry->read_at);
+
+        $this->actingAs($owner, 'sanctum')->getJson("/api/v1/inquiries/{$inquiry->public_id}")->assertOk();
+        $this->assertNotNull($inquiry->fresh()->read_at);
+
+        $this->postJson("/api/v1/inquiries/{$inquiry->public_id}/messages", ['message' => 'Yes it is.'])->assertCreated();
+        $this->assertNull($inquiry->fresh()->buyer_read_at);
+        $this->actingAs($buyer, 'sanctum')->postJson("/api/v1/inquiries/{$inquiry->public_id}/read")
+            ->assertOk()->assertJsonPath('message', 'Conversation marked as read.');
+        $this->assertNotNull($inquiry->fresh()->buyer_read_at);
+
+        $this->actingAs(User::factory()->create(), 'sanctum')->postJson("/api/v1/inquiries/{$inquiry->public_id}/read")->assertForbidden();
+        $this->getJson("/api/v1/inquiries/{$inquiry->public_id}")->assertForbidden();
+    }
+
     public function test_other_users_cannot_reply_to_inquiry(): void
     {
         $owner = User::factory()->create(['preferred_role' => 'seller']);

@@ -68,6 +68,22 @@ class MarketplaceRolloutTest extends TestCase
         $this->assertSame('UG', $log->meta['country_code']);
     }
 
+    public function test_markets_can_be_added_and_renamed_but_keep_their_currency(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $this->actingAs($admin);
+        $market = ['name' => 'Kenya', 'currency' => 'KES', 'currency_symbol' => 'KSh', 'currency_decimals' => 2, 'active' => false];
+        $this->putJson('/api/v1/admin/marketplace/countries/ke', $market)->assertNoContent();
+        $this->assertDatabaseHas('marketplace_countries', ['code' => 'KE', 'name' => 'Kenya', 'active' => false]);
+        $this->putJson('/api/v1/admin/marketplace/countries/KE', [...$market, 'name' => 'Republic of Kenya'])->assertNoContent();
+        $this->assertDatabaseHas('marketplace_countries', ['code' => 'KE', 'name' => 'Republic of Kenya']);
+        $this->putJson('/api/v1/admin/marketplace/countries/KE', [...$market, 'currency' => 'USD'])->assertConflict();
+        $this->putJson('/api/v1/admin/marketplace/countries/KE', [...$market, 'currency_decimals' => 0])->assertConflict();
+        $this->putJson('/api/v1/admin/marketplace/countries/K1', $market)->assertUnprocessable();
+        $this->assertDatabaseHas('marketplace_countries', ['code' => 'KE', 'currency' => 'KES', 'currency_decimals' => 2]);
+    }
+
     public function test_temporary_allowances_only_raise_the_limit_and_expire_without_unpublishing(): void
     {
         $admin = User::factory()->create();
