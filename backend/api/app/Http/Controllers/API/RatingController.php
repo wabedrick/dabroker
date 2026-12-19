@@ -22,7 +22,7 @@ class RatingController extends Controller
         }
 
         $reviews = $model->ratings()
-            ->with(['user.roles.permissions', 'user.permissions'])
+            ->with('user.media')
             ->latest()
             ->paginate(10);
 
