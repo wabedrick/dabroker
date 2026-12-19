@@ -10,19 +10,21 @@ use App\Models\PropertyOrganization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
+use Tests\Concerns\VerifiesPropertyOwners;
 use Tests\TestCase;
 
 class AuctionTest extends TestCase
 {
     use RefreshDatabase;
-    use \Tests\Concerns\VerifiesPropertyOwners;
+    use VerifiesPropertyOwners;
 
     public function test_pausing_a_property_hides_its_auction_and_prevents_new_bids_and_auctions(): void
     {
         $seller = User::factory()->create();
         $property = Property::factory()->create(['owner_id' => $seller->id, 'is_available' => false]);
         $auction = Auction::create([
-            'public_id' => \Illuminate\Support\Str::uuid(),
+            'public_id' => Str::uuid(),
             'property_id' => $property->id, 'seller_id' => $seller->id,
             'start_time' => now()->subHour(), 'end_time' => now()->addHour(),
             'starting_price' => 100000, 'status' => 'active',
@@ -88,7 +90,7 @@ class AuctionTest extends TestCase
         $property = Property::factory()->create(['owner_id' => $seller->id, 'status' => 'approved']);
 
         $auction = Auction::create([
-            'public_id' => \Illuminate\Support\Str::uuid(),
+            'public_id' => Str::uuid(),
             'property_id' => $property->id,
             'seller_id' => $seller->id,
             'start_time' => now()->subHour(),
@@ -120,7 +122,7 @@ class AuctionTest extends TestCase
         $property = Property::factory()->create(['owner_id' => $seller->id, 'status' => 'approved']);
 
         $auction = Auction::create([
-            'public_id' => \Illuminate\Support\Str::uuid(),
+            'public_id' => Str::uuid(),
             'property_id' => $property->id,
             'seller_id' => $seller->id,
             'start_time' => now()->subDays(2),
@@ -131,7 +133,7 @@ class AuctionTest extends TestCase
 
         // Place a winning bid
         $auction->bids()->create([
-            'public_id' => \Illuminate\Support\Str::uuid(),
+            'public_id' => Str::uuid(),
             'user_id' => $buyer->id,
             'amount' => 120000,
         ]);
@@ -174,5 +176,29 @@ class AuctionTest extends TestCase
 
         $this->assertArrayNotHasKey('ip_address', (new BidPlaced($bid))->broadcastWith()['bid']);
         $this->assertArrayNotHasKey('reserve_price', (new AuctionUpdated($auction))->broadcastWith()['auction']);
+    }
+
+    public function test_bids_need_a_live_auction_and_a_property_has_one_auction_at_a_time(): void
+    {
+        $seller = User::factory()->create();
+        $this->verifyPropertyOwner($seller);
+        $property = Property::factory()->create(['owner_id' => $seller->id, 'status' => 'approved', 'is_available' => true]);
+        $auction = Auction::create([
+            'public_id' => Str::uuid(),
+            'property_id' => $property->id, 'seller_id' => $seller->id,
+            'start_time' => now()->addDay(), 'end_time' => now()->addDays(2),
+            'starting_price' => 100000, 'status' => 'scheduled',
+        ]);
+
+        $this->actingAs(User::factory()->create())->postJson("/api/v1/auctions/{$auction->public_id}/bid", ['amount' => 110000])
+            ->assertStatus(400)->assertExactJson(['message' => 'Auction is not active']);
+        $this->actingAs($seller)->postJson("/api/v1/auctions/{$auction->public_id}/bid", ['amount' => 'not a number'])
+            ->assertStatus(422)->assertExactJson(['message' => 'Sellers cannot bid on their own auctions.']);
+        $this->actingAs($seller)->postJson('/api/v1/auctions', [
+            'property_id' => $property->public_id, 'start_time' => now()->addDays(3),
+            'end_time' => now()->addDays(4), 'starting_price' => 100000,
+        ])->assertConflict()->assertJsonPath('message', 'This property already has an upcoming or live auction.');
+        $this->assertDatabaseCount('bids', 0);
+        $this->assertDatabaseCount('auctions', 1);
     }
 }

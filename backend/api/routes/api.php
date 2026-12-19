@@ -197,8 +197,8 @@ Route::prefix('v1')->group(function (): void {
     Route::get('ratings', [App\Http\Controllers\API\RatingController::class, 'index']);
 
     // Public auction routes
-    Route::get('auctions', [App\Http\Controllers\AuctionController::class, 'index']);
-    Route::get('auctions/{auction:public_id}', [App\Http\Controllers\AuctionController::class, 'show']);
+    Route::get('auctions', [App\Http\Controllers\API\AuctionController::class, 'index']);
+    Route::get('auctions/{auction:public_id}', [App\Http\Controllers\API\AuctionController::class, 'show']);
 
     Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureActiveAccount::class])->group(function (): void {
 
@@ -410,8 +410,8 @@ Route::prefix('v1')->group(function (): void {
         Route::match(['put', 'patch'], 'bookings/{booking}', [App\Http\Controllers\API\BookingController::class, 'update'])->middleware('throttle:20,1')->name('bookings.update');
 
         // Auction routes
-        Route::post('auctions', [App\Http\Controllers\AuctionController::class, 'store'])->middleware('throttle:10,1');
-        Route::post('auctions/{auction:public_id}/bid', [App\Http\Controllers\AuctionController::class, 'placeBid'])
+        Route::post('auctions', [App\Http\Controllers\API\AuctionController::class, 'store'])->middleware('throttle:10,1');
+        Route::post('auctions/{auction:public_id}/bid', [App\Http\Controllers\API\AuctionController::class, 'placeBid'])
             ->middleware('throttle:30,1');
     });
 });
