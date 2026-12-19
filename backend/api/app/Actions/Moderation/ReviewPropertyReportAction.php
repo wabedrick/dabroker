@@ -25,9 +25,7 @@ final class ReviewPropertyReportAction
             abort_if((int) $report->reported_by === (int) $reviewer->id || (int) $property->owner_id === (int) $reviewer->id,
                 403, 'An independent reviewer is required.');
             if ($property->property_organization_id) {
-                $affiliated = PropertyOrganization::whereKey($property->property_organization_id)
-                    ->where(fn ($organization) => $organization->where('representative_id', $reviewer->id)
-                        ->orWhereHas('members', fn ($members) => $members->where('user_id', $reviewer->id)->whereNull('revoked_at')))->exists();
+                $affiliated = PropertyOrganization::whereKey($property->property_organization_id)->affiliatedWith($reviewer->id)->exists();
                 abort_if($affiliated, 403, 'A reviewer outside the organization is required.');
             }
             abort_if(in_array($report->status, ['resolved', 'dismissed'], true), 409);

@@ -28,6 +28,16 @@ class PropertyOrganization extends Model
             ->ofMany(['id' => 'max'], fn ($q) => $q->where('kind', 'organization'));
     }
 
+    /**
+     * Organizations the user represents or belongs to. Members whose invitation
+     * is still open count, so they cannot act as independent reviewers either.
+     */
+    public function scopeAffiliatedWith(Builder $query, int $userId): Builder
+    {
+        return $query->where(fn ($organizations) => $organizations->where('representative_id', $userId)
+            ->orWhereHas('members', fn ($members) => $members->where('user_id', $userId)->whereNull('revoked_at')));
+    }
+
     public function scopeAuthorizedFor(Builder $query, int $userId): Builder
     {
         $current = fn ($review) => $review->where('status', 'approved')

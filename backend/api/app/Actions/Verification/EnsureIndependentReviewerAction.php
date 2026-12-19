@@ -20,10 +20,7 @@ class EnsureIndependentReviewerAction
         $organizationId = $case->organization_id ?? $case->property?->property_organization_id
             ?? $case->lodging?->property_organization_id;
         if ($organizationId) {
-            $affiliated = PropertyOrganization::whereKey($organizationId)->where(function ($query) use ($reviewer) {
-                $query->where('representative_id', $reviewer->id)
-                    ->orWhereHas('members', fn ($members) => $members->where('user_id', $reviewer->id)->whereNull('revoked_at'));
-            })->exists();
+            $affiliated = PropertyOrganization::whereKey($organizationId)->affiliatedWith($reviewer->id)->exists();
             abort_if($affiliated, 403, 'An independent reviewer outside the organization is required.');
         }
     }

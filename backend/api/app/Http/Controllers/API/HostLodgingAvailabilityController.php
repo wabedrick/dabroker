@@ -2,13 +2,12 @@
 
 namespace App\Http\Controllers\API;
 
+use App\Actions\Lodging\SetLodgingAvailabilityAction;
 use App\Http\Controllers\Controller;
 use App\Models\Lodging;
-use App\Models\LodgingAvailability;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 class HostLodgingAvailabilityController extends Controller
 {
@@ -46,7 +45,7 @@ class HostLodgingAvailabilityController extends Controller
         return response()->json(['data' => $result]);
     }
 
-    public function update(Request $request, Lodging $lodging)
+    public function update(Request $request, Lodging $lodging, SetLodgingAvailabilityAction $setAvailability)
     {
         if ($lodging->host_id !== Auth::id()) {
             abort(403, 'Unauthorized');
@@ -59,23 +58,8 @@ class HostLodgingAvailabilityController extends Controller
             'price_override' => 'nullable|numeric|min:0',
         ]);
 
-        $period = CarbonPeriod::create($validated['start_date'], $validated['end_date']);
-
-        DB::transaction(function () use ($lodging, $period, $validated): void {
-            Lodging::query()->lockForUpdate()->findOrFail($lodging->id);
-            foreach ($period as $date) {
-                LodgingAvailability::updateOrCreate(
-                    [
-                        'lodging_id' => $lodging->id,
-                        'date' => $date->format('Y-m-d'),
-                    ],
-                    [
-                        'is_available' => $validated['is_available'],
-                        'price_override' => $validated['price_override'] ?? null,
-                    ]
-                );
-            }
-        }, 3);
+        $setAvailability($lodging, $validated['start_date'], $validated['end_date'],
+            (bool) $validated['is_available'], $validated['price_override'] ?? null);
 
         return response()->json(['message' => 'Availability updated successfully']);
     }
