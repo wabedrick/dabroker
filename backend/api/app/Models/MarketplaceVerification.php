@@ -26,6 +26,12 @@ class MarketplaceVerification extends Model
         return $this->created_at->greaterThan(self::evidenceRetentionCutoff());
     }
 
+    /** The kind of evidence, as written in messages to people. */
+    public function kindLabel(): string
+    {
+        return $this->kind === 'authorization' ? 'staff authorization' : $this->kind;
+    }
+
     public function uniqueIds(): array
     {
         return ['public_id'];
