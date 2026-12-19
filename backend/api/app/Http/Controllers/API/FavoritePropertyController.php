@@ -7,13 +7,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\PropertyResource;
 use App\Models\Property;
 use App\Models\PropertyFavorite;
+use App\Services\MarketplaceVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 class FavoritePropertyController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, MarketplaceVerificationService $verification): JsonResponse
     {
         $favorites = $request->user()
             ->favoriteProperties()->approved()->where('is_available', true)
@@ -22,7 +23,7 @@ class FavoritePropertyController extends Controller
             ->paginate((int) $request->integer('per_page', 15));
 
         foreach ($favorites as $property) {
-            $property->setAttribute('owner_identity_verified', $property->owner && app(\App\Services\MarketplaceVerificationService::class)->propertyOwnerApproval($property->owner) !== null);
+            $property->setAttribute('owner_identity_verified', $property->owner && $verification->propertyOwnerApproval($property->owner) !== null);
         }
 
         return PropertyResource::collection($favorites)->response()->header('Cache-Control', 'private, no-store');

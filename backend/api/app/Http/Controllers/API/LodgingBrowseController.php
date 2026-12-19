@@ -4,6 +4,7 @@ namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
 use App\Models\Lodging;
+use App\Services\MarketplaceVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -43,54 +44,7 @@ class LodgingBrowseController extends Controller
         if ($request->has('min_price') || $request->has('max_price')) {
             $minPrice = $request->has('min_price') ? (float) $request->min_price : null;
             $maxPrice = $request->has('max_price') ? (float) $request->max_price : null;
-            $requestCurrency = $request->input('currency', 'UGX');
-            $exchangeRate = config('app.exchange_rate_usd_ugx', 3800); // Default approx rate
-
-            $query->where(function ($q) use ($requestCurrency, $minPrice, $maxPrice, $exchangeRate) {
-                if ($requestCurrency === 'UGX') {
-                    $usdMin = $minPrice !== null ? $minPrice / $exchangeRate : null;
-                    $usdMax = $maxPrice !== null ? $maxPrice / $exchangeRate : null;
-
-                    $q->where(function ($subQ) use ($minPrice, $maxPrice) {
-                        $subQ->where('currency', 'UGX');
-                        if ($minPrice !== null) {
-                            $subQ->where('price_per_night', '>=', $minPrice);
-                        }
-                        if ($maxPrice !== null) {
-                            $subQ->where('price_per_night', '<=', $maxPrice);
-                        }
-                    })->orWhere(function ($subQ) use ($usdMin, $usdMax) {
-                        $subQ->where('currency', 'USD');
-                        if ($usdMin !== null) {
-                            $subQ->where('price_per_night', '>=', $usdMin);
-                        }
-                        if ($usdMax !== null) {
-                            $subQ->where('price_per_night', '<=', $usdMax);
-                        }
-                    });
-                } else {
-                    $ugxMin = $minPrice !== null ? $minPrice * $exchangeRate : null;
-                    $ugxMax = $maxPrice !== null ? $maxPrice * $exchangeRate : null;
-
-                    $q->where(function ($subQ) use ($minPrice, $maxPrice) {
-                        $subQ->where('currency', 'USD');
-                        if ($minPrice !== null) {
-                            $subQ->where('price_per_night', '>=', $minPrice);
-                        }
-                        if ($maxPrice !== null) {
-                            $subQ->where('price_per_night', '<=', $maxPrice);
-                        }
-                    })->orWhere(function ($subQ) use ($ugxMin, $ugxMax) {
-                        $subQ->where('currency', 'UGX');
-                        if ($ugxMin !== null) {
-                            $subQ->where('price_per_night', '>=', $ugxMin);
-                        }
-                        if ($ugxMax !== null) {
-                            $subQ->where('price_per_night', '<=', $ugxMax);
-                        }
-                    });
-                }
-            });
+            \App\Support\PriceRangeFilter::apply($query, 'price_per_night', $minPrice, $maxPrice, $request->input('currency', 'UGX'));
         }
 
         // Filter by max guests
@@ -198,7 +152,7 @@ class LodgingBrowseController extends Controller
         return \App\Http\Resources\LodgingResource::collection($lodgings)->response()->header('Cache-Control', 'private, no-store');
     }
 
-    public function show(Lodging $lodging)
+    public function show(Lodging $lodging, MarketplaceVerificationService $verification)
     {
         /** @var \App\Models\User|null $user */
         $user = auth('sanctum')->user();
@@ -216,7 +170,7 @@ class LodgingBrowseController extends Controller
         }
         $lodging->load(['propertyOrganization', 'ownershipReview', 'host.roles', 'host.media', 'media', 'rooms', 'rooms.media']);
 
-        $lodging->setAttribute('identity_checks', app(\App\Services\MarketplaceVerificationService::class)->publicIdentityChecks($lodging));
+        $lodging->setAttribute('identity_checks', $verification->publicIdentityChecks($lodging));
 
         return (new \App\Http\Resources\LodgingResource($lodging))->response()->header('Cache-Control', 'private, no-store');
     }

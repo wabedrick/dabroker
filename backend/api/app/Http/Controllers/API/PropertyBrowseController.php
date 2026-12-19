@@ -6,12 +6,22 @@ use App\Enums\PropertyStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PropertyResource;
 use App\Models\Property;
+use App\Services\ListingPromotionService;
+use App\Services\MarketplaceVerificationService;
+use App\Services\PropertySearchRanking;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Laravel\Scout\Engines\DatabaseEngine;
 
 class PropertyBrowseController extends Controller
 {
+    public function __construct(
+        private ListingPromotionService $promotions,
+        private MarketplaceVerificationService $verification,
+        private PropertySearchRanking $ranking,
+    ) {}
+
     public function promoted(Request $request): JsonResponse
     {
         $data = $request->validate(['placement' => 'sometimes|in:featured,homepage']);
@@ -28,7 +38,7 @@ class PropertyBrowseController extends Controller
         $query->with(['media', 'owner.roles', 'owner.latestOwnerIdentity', 'ownershipReview', 'propertyOrganization'])
             ->chunk(50, function ($properties) use ($items): bool {
                 foreach ($properties as $property) {
-                    if (app(\App\Services\ListingPromotionService::class)->eligible($property)) {
+                    if ($this->promotions->eligible($property)) {
                         $items->push($property);
                         if ($items->count() === 3) {
                             return false;
@@ -39,7 +49,7 @@ class PropertyBrowseController extends Controller
                 return true;
             });
         foreach ($items as $property) {
-            $property->setAttribute('owner_identity_verified', $property->owner && app(\App\Services\MarketplaceVerificationService::class)->propertyOwnerApproval($property->owner) !== null);
+            $property->setAttribute('owner_identity_verified', $property->owner && $this->verification->propertyOwnerApproval($property->owner) !== null);
             $property->setAttribute('promotion_label', 'Featured');
             if ($request->user('sanctum')?->id !== $property->owner_id) {
                 \App\Models\ListingPromotion::current()->where('property_id', $property->id)->where('placement', $placement)->increment('impressions');
@@ -64,7 +74,7 @@ class PropertyBrowseController extends Controller
                     $this->applyFavoriteFlag($builder, $userId);
                 });
                 // Matching, visibility priority and pagination share one authoritative DB query.
-                $paginator = app(\Laravel\Scout\Engines\DatabaseEngine::class)->paginateUsingDatabase(
+                $paginator = resolve(DatabaseEngine::class)->paginateUsingDatabase(
                     $scoutBuilder, $perPage, 'page', \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage()
                 );
             } catch (\Exception $e) {
@@ -98,9 +108,9 @@ class PropertyBrowseController extends Controller
 
         $paginator->getCollection()->loadMissing(['propertyOrganization', 'ownershipReview', 'owner.roles', 'owner.latestOwnerIdentity', 'media']);
         foreach ($paginator->getCollection() as $property) {
-            $property->setAttribute('owner_identity_verified', $property->owner && app(\App\Services\MarketplaceVerificationService::class)->propertyOwnerApproval($property->owner) !== null);
+            $property->setAttribute('owner_identity_verified', $property->owner && $this->verification->propertyOwnerApproval($property->owner) !== null);
         }
-        $paginator->setCollection(app(\App\Services\ListingPromotionService::class)->arrange($paginator->getCollection(), $userId));
+        $paginator->setCollection($this->promotions->arrange($paginator->getCollection(), $userId));
 
         return PropertyResource::collection($paginator)->response()->header('Cache-Control', 'private, no-store');
     }
@@ -137,8 +147,8 @@ class PropertyBrowseController extends Controller
             ->get();
 
         $property->loadMissing(['propertyOrganization', 'ownershipReview', 'owner.roles', 'owner.latestOwnerIdentity', 'media']);
-        $property->setAttribute('identity_checks', app(\App\Services\MarketplaceVerificationService::class)->publicIdentityChecks($property));
-        app(\App\Services\ListingPromotionService::class)->record($property, 'views', $user?->id);
+        $property->setAttribute('identity_checks', $this->verification->publicIdentityChecks($property));
+        $this->promotions->record($property, 'views', $user?->id);
 
         return (new PropertyResource($property))->additional([
             'similar_properties' => PropertyResource::collection($similarProperties),
@@ -158,54 +168,7 @@ class PropertyBrowseController extends Controller
         if ($request->filled('price_min') || $request->filled('price_max')) {
             $minPrice = $request->filled('price_min') ? (float) $request->query('price_min') : null;
             $maxPrice = $request->filled('price_max') ? (float) $request->query('price_max') : null;
-            $requestCurrency = $request->query('currency', 'UGX');
-            $exchangeRate = config('app.exchange_rate_usd_ugx', 3800); // Default approx rate
-
-            $builder->where(function ($query) use ($requestCurrency, $minPrice, $maxPrice, $exchangeRate) {
-                if ($requestCurrency === 'UGX') {
-                    $usdMin = $minPrice !== null ? $minPrice / $exchangeRate : null;
-                    $usdMax = $maxPrice !== null ? $maxPrice / $exchangeRate : null;
-
-                    $query->where(function ($q) use ($minPrice, $maxPrice) {
-                        $q->where('currency', 'UGX');
-                        if ($minPrice !== null) {
-                            $q->where('price', '>=', $minPrice);
-                        }
-                        if ($maxPrice !== null) {
-                            $q->where('price', '<=', $maxPrice);
-                        }
-                    })->orWhere(function ($q) use ($usdMin, $usdMax) {
-                        $q->where('currency', 'USD');
-                        if ($usdMin !== null) {
-                            $q->where('price', '>=', $usdMin);
-                        }
-                        if ($usdMax !== null) {
-                            $q->where('price', '<=', $usdMax);
-                        }
-                    });
-                } else {
-                    $ugxMin = $minPrice !== null ? $minPrice * $exchangeRate : null;
-                    $ugxMax = $maxPrice !== null ? $maxPrice * $exchangeRate : null;
-
-                    $query->where(function ($q) use ($minPrice, $maxPrice) {
-                        $q->where('currency', 'USD');
-                        if ($minPrice !== null) {
-                            $q->where('price', '>=', $minPrice);
-                        }
-                        if ($maxPrice !== null) {
-                            $q->where('price', '<=', $maxPrice);
-                        }
-                    })->orWhere(function ($q) use ($ugxMin, $ugxMax) {
-                        $q->where('currency', 'UGX');
-                        if ($ugxMin !== null) {
-                            $q->where('price', '>=', $ugxMin);
-                        }
-                        if ($ugxMax !== null) {
-                            $q->where('price', '<=', $ugxMax);
-                        }
-                    });
-                }
-            });
+            \App\Support\PriceRangeFilter::apply($builder, 'price', $minPrice, $maxPrice, $request->query('currency', 'UGX'));
         }
 
         if ($request->filled('available_from')) {
@@ -232,7 +195,7 @@ class PropertyBrowseController extends Controller
         }
 
         $sort = $request->query('sort', 'recent');
-        app(\App\Services\PropertySearchRanking::class)->apply($builder, $sort === 'recent');
+        $this->ranking->apply($builder, $sort === 'recent');
 
         match ($sort) {
             'price_asc' => $builder->orderBy('price', 'asc'),
