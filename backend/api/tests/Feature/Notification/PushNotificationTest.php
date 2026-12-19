@@ -77,6 +77,18 @@ class PushNotificationTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_an_account_loaded_without_its_device_column_is_still_pushed(): void
+    {
+        Queue::fake();
+        $stored = User::factory()->create(['device_token' => 'phone-token']);
+        // Strict mode refuses to read a column the model was loaded without.
+        $partial = User::query()->select(['id', 'name', 'email'])->findOrFail($stored->id);
+
+        $this->notify($partial);
+
+        Queue::assertPushed(SendPushNotification::class, 1);
+    }
+
     public function test_muted_enquiry_pushes_are_not_sent_but_other_kinds_are(): void
     {
         Queue::fake();

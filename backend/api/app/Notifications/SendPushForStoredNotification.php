@@ -25,7 +25,15 @@ class SendPushForStoredNotification
             return;
         }
         $user = $event->notifiable;
-        if (! $user instanceof User || ! $user->device_token || ! FirebasePushSender::configured()) {
+        if (! $user instanceof User || ! FirebasePushSender::configured()) {
+            return;
+        }
+        // A model built in memory (for example just created) may not carry
+        // every column; strict mode refuses to read those, so reload it.
+        if (! array_key_exists('device_token', $user->getAttributes())) {
+            $user = User::query()->find($user->getKey());
+        }
+        if (! $user?->device_token) {
             return;
         }
 
