@@ -14,6 +14,26 @@ DioException response(int status, Object data) => DioException(
 );
 
 void main() {
+  test('login failures show the same message for email and password', () {
+    const message = 'These credentials do not match our records.';
+    final error = response(422, {
+      'message': message,
+      'errors': {
+        'identifier': [message],
+      },
+    });
+    for (final failure in [
+      error,
+      'Invalid credentials',
+      'Invalid credentials.',
+    ]) {
+      expect(
+        ApiErrorHandler.getErrorMessage(failure),
+        'Incorrect email or password',
+      );
+    }
+  });
+
   test(
     'validation and business requirements stay actionable and deduplicate',
     () {

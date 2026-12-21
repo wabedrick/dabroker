@@ -24,7 +24,7 @@ class ApiErrorHandler {
       'Invalid credentials' ||
       'Invalid credentials.' ||
       'These credentials do not match our records.' =>
-        'The sign-in details are incorrect. Check them and try again.',
+        'Incorrect email or password',
       'The email has already been taken.' =>
         'This email is already registered. Sign in or reset your password.',
       _ => message,
