@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Http\Resources\BookingResource;
 use App\Services\BookingStatusService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class HostBookingController extends Controller
@@ -25,8 +26,10 @@ class HostBookingController extends Controller
         return new BookingResource($statuses->change($booking, 'confirmed', (int) Auth::id(), hostDecision: true));
     }
 
-    public function reject(Booking $booking, BookingStatusService $statuses): BookingResource
+    public function reject(Request $request, Booking $booking, BookingStatusService $statuses): BookingResource
     {
-        return new BookingResource($statuses->change($booking, 'cancelled', (int) Auth::id(), hostDecision: true));
+        $data = $request->validate(['reason' => 'nullable|string|max:500']);
+
+        return new BookingResource($statuses->change($booking, 'cancelled', (int) Auth::id(), hostDecision: true, reason: $data['reason'] ?? null));
     }
 }

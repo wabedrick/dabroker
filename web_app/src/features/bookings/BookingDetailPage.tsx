@@ -1,3 +1,4 @@
+import { requestReason } from '@/features/bookings/bookingReason';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle, Clock, XCircle, Star, MessageCircle, MapPin } from 'lucide-react';
@@ -46,12 +47,12 @@ export default function BookingDetailPage() {
 
   const { data: booking, isLoading } = useQuery({
     queryKey: ['booking', id],
-    queryFn: () => bookingsApi.show(id!).then(r => r.data),
+    queryFn: () => bookingsApi.show(id!).then(r => r.data.data),
     enabled: !!id,
   });
 
   const { mutate: cancel, isPending: isCancelling } = useMutation({
-    mutationFn: () => bookingsApi.cancel(id!).then(r => r.data),
+    mutationFn: (reason?: string) => bookingsApi.cancel(id!, reason).then(r => r.data),
     onSuccess: () => navigate('/bookings'),
   });
 
@@ -95,6 +96,7 @@ export default function BookingDetailPage() {
             <div className="booking-status-banner-text">
               <strong>{statusCfg.label}</strong>
               <span>{statusCfg.sub}</span>
+              {booking.cancellation_reason && <p>Reason: {booking.cancellation_reason}</p>}
             </div>
           </div>
 
@@ -192,11 +194,16 @@ export default function BookingDetailPage() {
 
             {/* Actions */}
             <div className="booking-actions">
-              {status === 'pending' && (
+              {(status === 'pending' || status === 'confirmed') && (
                 <button
                   className="btn btn-danger btn-sm"
                   disabled={isCancelling}
-                  onClick={() => { if (confirm('Cancel this booking? This cannot be undone.')) cancel(); }}
+                  onClick={() => {
+                    if (status === 'confirmed') {
+                      const reason = requestReason('cancel');
+                      if (reason) cancel(reason);
+                    } else if (confirm('Cancel this booking? This cannot be undone.')) cancel(undefined);
+                  }}
                   id="cancel-booking"
                 >
                   {isCancelling ? 'Cancelling…' : <><XCircle size={14} /> Cancel booking</>}

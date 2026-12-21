@@ -43,23 +43,24 @@ class PropertyInquiryReplyNotification extends Notification implements ShouldQue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $url = rtrim(config('app.frontend_url', config('app.url')), '/') . '/inquiries/' . $this->inquiry->public_id;
+        $title = $this->inquiry->conversationTitle();
+        $mail = (new MailMessage())
+            ->markdown('mail.inquiry-reply')
+            ->subject('New message about '.$title)
+            ->greeting('Hello '.$notifiable->name.',')
+            ->line('You have a new message about "'.$title.'".')
+            ->line('"'.Str::limit($this->message->message, 160).'"');
 
-        $subject = $this->inquiry->property
-            ? 'New reply on your inquiry about ' . $this->inquiry->property->title
-            : 'New reply on your professional inquiry';
+        $base = rtrim(trim((string) config('app.frontend_url')), '/');
+        $host = strtolower((string) parse_url($base, PHP_URL_HOST));
+        if (filter_var($base, FILTER_VALIDATE_URL)
+            && in_array(parse_url($base, PHP_URL_SCHEME), ['https', 'http'], true)
+            && ! in_array($host, ['localhost', '[::1]', '0.0.0.0'], true)
+            && ! str_starts_with($host, '127.')) {
+            return $mail->action('View conversation', $base.'/inquiries/'.$this->inquiry->public_id);
+        }
 
-        $line = $this->inquiry->property
-            ? 'You have a new message about "' . $this->inquiry->property->title . '".'
-            : 'You have a new message in your professional inquiry.';
-
-        return (new MailMessage())
-            ->subject($subject)
-            ->greeting('Hello ' . $notifiable->name . ',')
-            ->line($line)
-            ->line('"' . Str::limit($this->message->message, 160) . '"')
-            ->action('View conversation', $url)
-            ->line('Reply to keep the conversation going.');
+        return $mail->line('Open Notifications in DaBroker to read and reply to this message.');
     }
 
     public function toArray(object $notifiable): array
@@ -68,7 +69,7 @@ class PropertyInquiryReplyNotification extends Notification implements ShouldQue
             'inquiry_id' => $this->inquiry->public_id,
             'message_id' => $this->message->public_id,
             'property_id' => $this->inquiry->property?->public_id,
-            'property_title' => $this->inquiry->property?->title,
+            'property_title' => $this->inquiry->conversationTitle(),
             'sender_id' => $this->message->sender_id,
             'sender_name' => $this->message->sender?->name,
             'message_preview' => Str::limit($this->message->message, 160),

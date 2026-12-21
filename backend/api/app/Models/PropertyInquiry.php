@@ -65,6 +65,11 @@ class PropertyInquiry extends Model
         });
     }
 
+    public function conversationTitle(): string
+    {
+        return $this->property?->title ?: ($this->booking?->lodging?->title ?: ($this->booking_id ? 'Booking' : 'Enquiry'));
+    }
+
     public function property()
     {
         return $this->belongsTo(Property::class);

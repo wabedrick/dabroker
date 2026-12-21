@@ -7,7 +7,7 @@ export const bookingsApi = {
     api.get<PaginatedResponse<Booking>>('/bookings', { params }),
 
   show: (publicId: string) =>
-    api.get<Booking>(`/bookings/${publicId}`),
+    api.get<{ data: Booking }>(`/bookings/${publicId}`),
 
   create: (data: {
     lodging_id: number;
@@ -18,8 +18,8 @@ export const bookingsApi = {
     notes?: string;
   }) => api.post<Booking>('/bookings', data),
 
-  cancel: (publicId: string) =>
-    api.put<Booking>(`/bookings/${publicId}`, { status: 'cancelled' }),
+  cancel: (publicId: string, reason?: string) =>
+    api.put<Booking>(`/bookings/${publicId}`, { status: 'cancelled', reason }),
 
   getInquiry: (publicId: string) =>
     api.get(`/bookings/${publicId}/inquiry`),
@@ -31,6 +31,6 @@ export const bookingsApi = {
   approve: (publicId: string) =>
     api.post<Booking>(`/host/bookings/${publicId}/approve`),
 
-  reject: (publicId: string) =>
-    api.post<Booking>(`/host/bookings/${publicId}/reject`),
+  reject: ({ publicId, reason }: { publicId: string; reason: string }) =>
+    api.post<Booking>(`/host/bookings/${publicId}/reject`, { reason }),
 };

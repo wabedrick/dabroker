@@ -12,9 +12,9 @@ class BookingStatusService
 {
     public function __construct(private readonly BookingInventory $inventory, private readonly MarketplaceVerificationService $verification) {}
 
-    public function change(Booking $booking, string $status, int $actorId, bool $hostDecision = false): Booking
+    public function change(Booking $booking, string $status, int $actorId, bool $hostDecision = false, ?string $reason = null): Booking
     {
-        return DB::transaction(function () use ($booking, $status, $actorId, $hostDecision): Booking {
+        return DB::transaction(function () use ($booking, $status, $actorId, $hostDecision, $reason): Booking {
             $lodging = Lodging::query()->lockForUpdate()->findOrFail($booking->lodging_id);
             $booking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
             $isHost = (int) $lodging->host_id === $actorId;
@@ -40,6 +40,12 @@ class BookingStatusService
                 $booking->confirmed_at = now();
             }
             if ($status === 'cancelled') {
+                if ($isHost || $booking->status === 'confirmed') {
+                    $booking->cancellation_reason = validator(
+                        ['reason' => trim((string) $reason)],
+                        ['reason' => 'required|string|max:500'],
+                    )->validate()['reason'];
+                }
                 $booking->cancelled_at = now();
             }
             $previous = $booking->status;
@@ -55,6 +61,7 @@ class BookingStatusService
     private function notifyOtherParty(Booking $booking, Lodging $lodging, string $previous, int $actorId): void
     {
         $dates = $booking->check_in->toFormattedDateString().' – '.$booking->check_out->toFormattedDateString();
+        $reason = $booking->cancellation_reason !== null ? " Reason: {$booking->cancellation_reason}" : '';
         $target = AccountNotification::target('booking', $booking->public_id);
         if ((int) $booking->user_id === $actorId) {
             if ($booking->status !== 'cancelled' || (int) $lodging->host_id === $actorId) {
@@ -63,7 +70,7 @@ class BookingStatusService
             $guest = User::find($booking->user_id)?->name ?? 'A guest';
             AccountNotification::send(User::find($lodging->host_id), new AccountNotification(
                 'booking.cancelled_by_guest', 'Booking cancelled',
-                "{$guest} cancelled their booking at {$lodging->title} ({$dates}).", $target,
+                "{$guest} cancelled their booking at {$lodging->title} ({$dates}).{$reason}", $target,
             ));
 
             return;
@@ -71,8 +78,8 @@ class BookingStatusService
         [$type, $title, $body] = match ($booking->status) {
             'confirmed' => ['booking.confirmed', 'Booking confirmed', "Your booking at {$lodging->title} ({$dates}) is confirmed."],
             'cancelled' => $previous === 'pending'
-                ? ['booking.declined', 'Booking request declined', "The host declined your booking request at {$lodging->title} ({$dates})."]
-                : ['booking.cancelled_by_host', 'Booking cancelled', "The host cancelled your booking at {$lodging->title} ({$dates})."],
+                ? ['booking.declined', 'Booking request declined', "The host declined your booking request at {$lodging->title} ({$dates}).{$reason}"]
+                : ['booking.cancelled_by_host', 'Booking cancelled', "The host cancelled your booking at {$lodging->title} ({$dates}).{$reason}"],
             'completed' => ['booking.completed', 'Stay completed', "Your stay at {$lodging->title} is complete. You can now leave a rating."],
             default => [null, null, null],
         };

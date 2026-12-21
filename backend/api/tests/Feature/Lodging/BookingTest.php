@@ -98,6 +98,51 @@ class BookingTest extends TestCase
         $this->assertNotNull($booking->fresh()->confirmed_at);
     }
 
+    public function test_rejection_and_confirmed_cancellation_require_reasons(): void
+    {
+        $host = User::factory()->create();
+        $guest = User::factory()->create();
+        $lodging = Lodging::factory()->create(['host_id' => $host->id]);
+        foreach (['pending', 'confirmed'] as $status) {
+            $booking = Booking::factory()->create([
+                'user_id' => $guest->id, 'lodging_id' => $lodging->id, 'status' => $status,
+            ]);
+            \Laravel\Sanctum\Sanctum::actingAs($status === 'pending' ? $host : $guest);
+            $url = "/api/v1/bookings/{$booking->public_id}";
+            $this->patchJson($url, ['status' => 'cancelled', 'reason' => '   '])->assertJsonValidationErrors('reason');
+            $this->assertSame($status, $booking->fresh()->status);
+            if ($status === 'pending') {
+                $reject = "/api/v1/host/bookings/{$booking->public_id}/reject";
+                $this->postJson($reject)->assertJsonValidationErrors('reason');
+                $response = $this->postJson($reject, ['reason' => ' Repairs ']);
+            } else {
+                $response = $this->patchJson($url, ['status' => 'cancelled', 'reason' => ' Repairs ']);
+            }
+            $response->assertOk()->assertJsonPath('data.cancellation_reason', 'Repairs');
+            $this->assertSame('Repairs', $booking->fresh()->cancellation_reason);
+        }
+    }
+
+    public function test_booking_chat_uses_lodging_title_and_configured_web_link(): void
+    {
+        $booking = Booking::factory()->create();
+        $guest = $booking->user;
+        \Laravel\Sanctum\Sanctum::actingAs($guest);
+        $this->getJson("/api/v1/bookings/{$booking->public_id}/inquiry")->assertOk();
+        $inquiry = \App\Models\PropertyInquiry::whereBookingId($booking->id)->firstOrFail();
+        $this->getJson('/api/v1/inquiries')->assertOk()
+            ->assertJsonPath('data.0.conversation_title', $booking->lodging->title);
+        $notification = new \App\Notifications\PropertyInquiryReplyNotification(
+            $inquiry, new \App\Models\PropertyInquiryMessage(['message' => 'Hello']),
+        );
+        config(['app.frontend_url' => 'https://example.com/']);
+        $this->assertSame('https://example.com/inquiries/'.$inquiry->public_id, $notification->toMail($guest)->actionUrl);
+        $this->assertStringContainsString('https://example.com/inquiries/'.$inquiry->public_id, (string) $notification->toMail($guest)->render());
+        config(['app.frontend_url' => 'http://localhost:5173']);
+        $this->assertNull($notification->toMail($guest)->actionUrl);
+        $this->assertStringNotContainsString('localhost', (string) $notification->toMail($guest)->render());
+    }
+
     public function test_user_can_cancel_booking()
     {
         $user = User::factory()->create();

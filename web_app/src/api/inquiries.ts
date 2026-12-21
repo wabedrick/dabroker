@@ -7,7 +7,7 @@ export const inquiriesApi = {
     api.get<PaginatedResponse<Inquiry>>('/inquiries', { params }),
 
   show: (publicId: string) =>
-    api.get<Inquiry>(`/inquiries/${publicId}`),
+    api.get<{ data: Inquiry }>(`/inquiries/${publicId}`),
 
   sendMessage: (publicId: string, message: string) =>
     api.post(`/inquiries/${publicId}/messages`, { message }),

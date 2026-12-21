@@ -16,7 +16,7 @@ export default function ChatPage() {
 
   const { data: inquiry, isLoading } = useQuery({
     queryKey: ['inquiry', id],
-    queryFn: () => inquiriesApi.show(id!).then((r) => r.data),
+    queryFn: () => inquiriesApi.show(id!).then((r) => r.data.data),
     enabled: !!id,
     refetchInterval: 10_000,
   });
@@ -52,7 +52,7 @@ export default function ChatPage() {
         <button className="icon-btn" onClick={() => navigate(-1)}><ArrowLeft size={18} /></button>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {inquiry?.property?.title ?? 'Inquiry'}
+            {inquiry?.conversation_title ?? inquiry?.property?.title ?? 'Inquiry'}
           </div>
           {inquiry?.buyer && (
             <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>

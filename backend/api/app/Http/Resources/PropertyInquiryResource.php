@@ -18,6 +18,7 @@ class PropertyInquiryResource extends JsonResource
             'id' => $this->public_id,
             'public_id' => $this->public_id,
             'status' => $this->status,
+            'conversation_title' => $this->resource->conversationTitle(),
             'message' => $this->message,
             'contact_method' => $this->contact_method,
             'contact_value' => $this->contact_method === 'app' ? null : $this->contact_value,
@@ -29,7 +30,7 @@ class PropertyInquiryResource extends JsonResource
             'property' => $this->whenLoaded('property', function (): array {
                 return [
                     'id' => $this->property?->public_id,
-                    'title' => $this->property?->title ?? 'Unknown Property',
+                    'title' => $this->property?->title,
                     'status' => $this->property?->status?->value,
                 ];
             }),

@@ -211,7 +211,7 @@ export interface LodgingQueryParams {
 
 
 // ─── Bookings ─────────────────────────────────────────────────────
-export type BookingStatus = 'pending' | 'approved' | 'rejected' | 'cancelled' | 'completed';
+export type BookingStatus = 'confirmed' | 'pending' | 'approved' | 'rejected' | 'cancelled' | 'completed';
 
 export interface Booking {
   id: number;
@@ -226,6 +226,7 @@ export interface Booking {
   total_price?: number;
   currency?: string;
   status: BookingStatus;
+  cancellation_reason?: string | null;
   notes?: string;
   created_at?: string;
 }
@@ -241,6 +242,7 @@ export interface InquiryMessage {
 }
 
 export interface Inquiry {
+  conversation_title?: string;
   id: number;
   public_id: string;
   property?: Property;

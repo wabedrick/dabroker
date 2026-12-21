@@ -68,10 +68,15 @@ class BookingRepository {
     }
   }
 
-  Future<Booking> updateBookingStatus(String id, String status) async {
+  Future<Booking> updateBookingStatus(
+    String id,
+    String status, {
+    String? reason,
+  }) async {
     try {
       final response = await _apiClient.updateBookingStatusRaw(id, {
         'status': status,
+        if (reason != null) 'reason': reason,
       });
       return Booking.fromJson(response['data'] as Map<String, dynamic>);
     } catch (e) {

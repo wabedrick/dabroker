@@ -308,6 +308,8 @@ class BookingDetailScreen extends ConsumerWidget {
                 'Booking Reference: ${current.publicId}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+              if (current.cancellationReason case final reason?)
+                Text('Reason: $reason'),
               if (current.createdAt != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),

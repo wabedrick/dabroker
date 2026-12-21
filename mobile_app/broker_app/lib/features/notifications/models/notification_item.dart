@@ -79,15 +79,21 @@ class NotificationItem {
         category == NotificationCategory.receivedInquiries) {
       final property = json['property'] as Map<String, dynamic>? ?? {};
       final sender = json['sender'] as Map<String, dynamic>? ?? {};
+      final title = (json['conversation_title'] ?? property['title'] ?? '')
+          .toString()
+          .trim();
+      final subject = title.isEmpty || title.toLowerCase() == 'unknown property'
+          ? 'Enquiry'
+          : title;
       final received = category == NotificationCategory.receivedInquiries;
       return NotificationItem(
         id: json['public_id'] as String? ?? json['id'].toString(),
         title: received
-            ? 'Enquiry from ${sender['name'] ?? 'a buyer'}: ${property['title'] ?? 'your listing'}'
-            : 'Chat: ${property['title'] ?? 'Unknown Property'}',
+            ? 'Enquiry from ${sender['name'] ?? 'a buyer'}: $subject'
+            : 'Chat: $subject',
         body: json['message'] as String? ?? 'No message',
         createdAt:
-            DateTime.tryParse(json['created_at'] as String? ?? '') ??
+            DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal() ??
             DateTime.now(),
         // Each side of a conversation has its own read marker.
         isRead: json[received ? 'read_at' : 'buyer_read_at'] != null,
@@ -145,7 +151,9 @@ class NotificationItem {
           body:
               '${owner['name'] ?? 'Listed by'} • ${location.isNotEmpty ? location : 'Location unavailable'}',
           createdAt:
-              DateTime.tryParse(json['created_at'] as String? ?? '') ??
+              DateTime.tryParse(
+                json['created_at'] as String? ?? '',
+              )?.toLocal() ??
               DateTime.now(),
           isRead: true,
           category: category,
@@ -162,7 +170,9 @@ class NotificationItem {
           body:
               '${buyer['name'] ?? 'Someone'} liked ${property['title'] ?? 'your property'}',
           createdAt:
-              DateTime.tryParse(json['created_at'] as String? ?? '') ??
+              DateTime.tryParse(
+                json['created_at'] as String? ?? '',
+              )?.toLocal() ??
               DateTime.now(),
           isRead: json['owner_read_at'] != null,
           category: category,
@@ -190,7 +200,7 @@ class NotificationItem {
         title: title,
         body: body,
         createdAt:
-            DateTime.tryParse(json['created_at'] as String? ?? '') ??
+            DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal() ??
             DateTime.now(),
         isRead: true, // Bookings don't have a read state in this context yet
         category: category,
@@ -204,7 +214,7 @@ class NotificationItem {
       title: json['title'] as String? ?? 'Notification',
       body: json['body'] as String? ?? '',
       createdAt:
-          DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal() ??
           DateTime.now(),
       isRead: json['is_read'] as bool? ?? false,
       category: category,

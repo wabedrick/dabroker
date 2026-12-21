@@ -14,6 +14,7 @@ Future<void> requestBookingDecision(
   String status, {
   bool host = false,
 }) async {
+  String? reason;
   final requestedUser = ref.read(authStateProvider).user?.id;
   final provider = bookingDecisionProvider(booking.publicId);
   final updated = await ref.read(provider.notifier).decide(status, (
@@ -29,6 +30,12 @@ Future<void> requestBookingDecision(
             ? 'Decline reservation?'
             : 'Cancel Booking?',
     };
+    if (status == 'cancelled' && (host || fresh.status == 'confirmed')) {
+      reason = await askBookingReason(context, title, details: dates);
+      return reason != null &&
+          context.mounted &&
+          ref.read(authStateProvider).user?.id == requestedUser;
+    }
     return await showDialog<bool>(
           context: context,
           builder: (dialogContext) => Consumer(
@@ -92,7 +99,7 @@ Future<void> requestBookingDecision(
           ),
         ) ??
         false;
-  });
+  }, reason: () => reason);
   if (!context.mounted ||
       ref.read(authStateProvider).user?.id != requestedUser) {
     return;
@@ -115,4 +122,51 @@ Future<void> requestBookingDecision(
       );
     }
   }
+}
+
+Future<String?> askBookingReason(
+  BuildContext context,
+  String title, {
+  String? details,
+}) {
+  final key = GlobalKey<FormFieldState<String>>();
+  return showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (details != null) Text(details),
+            TextFormField(
+              key: key,
+              decoration: const InputDecoration(
+                labelText: 'Reason',
+                helperText: 'Shared with the other party',
+              ),
+              maxLength: 500,
+              maxLines: 3,
+              validator: (value) =>
+                  (value ?? '').trim().isEmpty ? 'Enter a reason' : null,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Keep Booking'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (key.currentState!.validate()) {
+              Navigator.pop(context, key.currentState!.value!.trim());
+            }
+          },
+          child: Text(title.startsWith('Decline') ? 'Decline' : 'Yes, Cancel'),
+        ),
+      ],
+    ),
+  );
 }

@@ -46,7 +46,11 @@ class Repository extends Fake implements BookingRepository {
   }
 
   @override
-  Future<Booking> updateBookingStatus(String id, String status) {
+  Future<Booking> updateBookingStatus(
+    String id,
+    String status, {
+    String? reason,
+  }) {
     final c = Completer<Booking>();
     updates.add((status: status, result: c));
     return c.future;

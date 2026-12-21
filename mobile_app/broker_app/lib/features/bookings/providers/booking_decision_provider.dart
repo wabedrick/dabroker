@@ -42,8 +42,9 @@ class BookingDecisionNotifier extends StateNotifier<AsyncValue<void>> {
   final void Function(Booking)? onUpdated;
   Future<Booking?> decide(
     String status,
-    Future<bool> Function(Booking) confirm,
-  ) async {
+    Future<bool> Function(Booking) confirm, {
+    String? Function()? reason,
+  }) async {
     if (!mounted || state.isLoading || actorId == null) return null;
     state = const AsyncLoading();
     try {
@@ -77,7 +78,11 @@ class BookingDecisionNotifier extends StateNotifier<AsyncValue<void>> {
         return null;
       }
       if (!mounted) return null;
-      final updated = await repository.updateBookingStatus(id, status);
+      final updated = await repository.updateBookingStatus(
+        id,
+        status,
+        reason: reason?.call(),
+      );
       if (!mounted) return null;
       if (updated.publicId != id) {
         throw const FormatException('Unexpected booking response');

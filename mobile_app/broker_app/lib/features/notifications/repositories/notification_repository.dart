@@ -72,9 +72,12 @@ class NotificationRepository {
     }
   }
 
-  Future<void> rejectBooking(String bookingId) async {
+  Future<void> rejectBooking(String bookingId, String reason) async {
     try {
-      await _client.dio.post(ApiEndpoints.hostBookingReject(bookingId));
+      await _client.dio.post(
+        ApiEndpoints.hostBookingReject(bookingId),
+        data: {'reason': reason},
+      );
     } catch (error) {
       throw RequestFailure.from(error);
     }

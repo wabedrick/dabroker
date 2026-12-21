@@ -16,7 +16,7 @@ class OwnerPropertyInquiryController extends Controller
         $user = $request->user();
 
         $query = PropertyInquiry::query()
-            ->with(['property:id,public_id,title,status', 'sender:id,name,preferred_role'])
+            ->with(['property:id,public_id,title,status', 'booking:id,lodging_id', 'booking.lodging:id,title', 'sender:id,name,preferred_role'])
             ->managedBy($user->id)
             ->latest();
 
@@ -47,7 +47,7 @@ class OwnerPropertyInquiryController extends Controller
 
         return PropertyInquiryResource::make(
             $inquiry->loadMissing([
-                'property:id,public_id,title,status',
+                'property:id,public_id,title,status', 'booking:id,lodging_id', 'booking.lodging:id,title',
                 'sender:id,name,preferred_role',
                 'messages',
             ])

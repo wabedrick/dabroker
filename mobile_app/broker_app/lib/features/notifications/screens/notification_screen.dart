@@ -1,3 +1,4 @@
+import 'package:broker_app/features/bookings/widgets/booking_decision_dialog.dart';
 import 'package:go_router/go_router.dart';
 import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
@@ -384,9 +385,14 @@ class _NotificationTile extends ConsumerWidget {
                             final bookingId =
                                 item.metadata?['public_id']?.toString() ??
                                 item.id;
+                            final reason = await askBookingReason(
+                              context,
+                              'Decline reservation?',
+                            );
+                            if (!context.mounted || reason == null) return;
                             await ref
                                 .read(notificationListProvider.notifier)
-                                .rejectBooking(bookingId);
+                                .rejectBooking(bookingId, reason);
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showAppSnackBar(
                                 AppSnackBar.success(

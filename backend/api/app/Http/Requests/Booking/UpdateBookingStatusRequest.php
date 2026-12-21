@@ -17,6 +17,7 @@ class UpdateBookingStatusRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'reason' => 'nullable|string|max:500',
             'status' => 'required|in:confirmed,cancelled,completed',
         ];
     }

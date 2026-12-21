@@ -20,6 +20,7 @@ _Booking _$BookingFromJson(Map<String, dynamic> json) => _Booking(
   availableRooms: _nullableIntFromJson(json['available_rooms']),
   status: json['status'] as String,
   notes: json['notes'] as String?,
+  cancellationReason: json['cancellation_reason'] as String?,
   lodging: json['lodging'] == null
       ? null
       : Lodging.fromJson(json['lodging'] as Map<String, dynamic>),
@@ -51,6 +52,7 @@ Map<String, dynamic> _$BookingToJson(_Booking instance) => <String, dynamic>{
   'available_rooms': instance.availableRooms,
   'status': instance.status,
   'notes': instance.notes,
+  'cancellation_reason': instance.cancellationReason,
   'lodging': instance.lodging?.toJson(),
   'lodging_room': instance.lodgingRoom?.toJson(),
   'user': instance.user?.toJson(),

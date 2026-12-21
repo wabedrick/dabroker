@@ -56,7 +56,7 @@ class PublicRoomInventoryTest extends TestCase
         $this->assertSame(5, $lodging->fresh()->total_rooms);
         $this->assertSame(3, $double->fresh()->quantity);
         $this->getJson($this->url($lodging).'&lodging_room_id='.$double->public_id)->assertOk()->assertJsonPath('available_rooms', 1);
-        $service->change($booking->fresh(), 'cancelled', $booking->user_id);
+        $service->change($booking->fresh(), 'cancelled', $booking->user_id, reason: 'Change of plans');
         $this->getJson($this->url($lodging))->assertOk()->assertJsonPath('available_rooms', 5)->assertJsonPath('rooms.0.available_rooms', 3);
     }
 

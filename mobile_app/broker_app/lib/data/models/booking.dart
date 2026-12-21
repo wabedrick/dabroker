@@ -54,6 +54,7 @@ abstract class Booking with _$Booking {
     @JsonKey(fromJson: _nullableIntFromJson) int? availableRooms,
     required String status,
     String? notes,
+    String? cancellationReason,
     Lodging? lodging,
     LodgingRoom? lodgingRoom,
     User? user,

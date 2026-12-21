@@ -1,3 +1,4 @@
+import { requestReason } from '@/features/bookings/bookingReason';
 import React from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -25,7 +26,7 @@ export default function HostBookingPage() {
   });
 
   const { mutate: reject } = useMutation({
-    mutationFn: (id: string) => bookingsApi.reject(id).then((r) => r.data),
+    mutationFn: bookingsApi.reject,
     onSuccess: () => { toast.success('Booking rejected.'); qc.invalidateQueries({ queryKey: ['host-bookings'] }); },
     onError: () => toast.error('Failed to reject'),
   });
@@ -92,7 +93,10 @@ export default function HostBookingPage() {
                     <button className="btn btn-sm" style={{ background: 'var(--color-success)', color: '#fff', flex: 1 }} onClick={() => approve(booking.public_id)} id={`approve-${booking.public_id}`}>
                       <CheckCircle size={14} /> Approve
                     </button>
-                    <button className="btn btn-danger btn-sm" style={{ flex: 1 }} onClick={() => { if (confirm('Reject this booking?')) reject(booking.public_id); }} id={`reject-${booking.public_id}`}>
+                    <button className="btn btn-danger btn-sm" style={{ flex: 1 }} onClick={() => {
+                      const reason = requestReason('decline');
+                      if (reason) reject({ publicId: booking.public_id, reason });
+                    }} id={`reject-${booking.public_id}`}>
                       <XCircle size={14} /> Reject
                     </button>
                   </div>

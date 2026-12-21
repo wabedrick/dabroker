@@ -122,7 +122,7 @@ class BookingController extends Controller
     {
         $validated = $request->validated();
 
-        $booking = $statuses->change($booking, $validated['status'], (int) Auth::id());
+        $booking = $statuses->change($booking, $validated['status'], (int) Auth::id(), reason: $validated['reason'] ?? null);
 
         // BookingStatusService notifies the other party about the change.
         return response()->json([

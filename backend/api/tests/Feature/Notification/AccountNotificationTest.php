@@ -89,7 +89,10 @@ class AccountNotificationTest extends TestCase
         ]);
 
         $this->actingAs($host, 'sanctum')->postJson('/api/v1/host/bookings/'.$book()->public_id.'/approve')->assertOk();
-        $this->postJson('/api/v1/host/bookings/'.$book()->public_id.'/reject')->assertOk();
+        $this->postJson('/api/v1/host/bookings/'.$book()->public_id.'/reject', ['reason' => 'Repairs'])->assertOk();
+        $this->assertTrue($guest->notifications()->get()->contains(
+            fn ($item) => str_contains($item->data['body'], 'Repairs')
+        ));
         $this->assertSame(['booking.confirmed', 'booking.declined'], collect($this->types($guest))->sort()->values()->all());
 
         $this->actingAs($guest, 'sanctum')->patchJson('/api/v1/bookings/'.$book()->public_id, ['status' => 'cancelled'])->assertOk();

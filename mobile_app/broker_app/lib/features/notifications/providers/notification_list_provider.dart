@@ -63,9 +63,9 @@ class NotificationListNotifier
     }
   }
 
-  Future<void> rejectBooking(String bookingId) async {
+  Future<void> rejectBooking(String bookingId, String reason) async {
     try {
-      await _repository.rejectBooking(bookingId);
+      await _repository.rejectBooking(bookingId, reason);
       try {
         await load(NotificationCategory.reservations, force: true);
       } catch (_) {

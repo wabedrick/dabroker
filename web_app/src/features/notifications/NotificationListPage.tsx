@@ -1,3 +1,4 @@
+import { requestReason } from '@/features/bookings/bookingReason';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
@@ -74,7 +75,7 @@ function ChatsList({ isOwner }: { isOwner: boolean }) {
         <NotificationCard
           key={inq.public_id}
           icon={<MessageCircle size={20} />}
-          title={`Chat: ${inq.property?.title ?? 'Property'}`}
+          title={`Chat: ${inq.conversation_title ?? inq.property?.title ?? 'Enquiry'}`}
           body={inq.last_message?.message ?? inq.subject ?? 'No message'}
           date={inq.created_at ?? new Date().toISOString()}
           link={`/inquiries/${inq.public_id}`}
@@ -204,7 +205,10 @@ function ReservationsList() {
               <button
                 className="btn btn-sm btn-outline"
                 style={{ flex: 1, borderColor: 'var(--color-danger)', color: 'var(--color-danger)' }}
-                onClick={(e) => { e.preventDefault(); reject(booking.public_id); }}
+                onClick={(e) => { e.preventDefault();
+                      const reason = requestReason('decline');
+                      if (reason) reject({ publicId: booking.public_id, reason });
+                    }}
               >
                 <X size={16} /> Reject
               </button>
@@ -249,7 +253,7 @@ function NotificationCard({
         <div style={{ flex: 1 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 }}>
             <h4 style={{ fontWeight: 600, fontSize: '1rem', margin: 0 }}>{title}</h4>
-            <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>{formatDate(date)}</span>
+            <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>{new Date(date).toLocaleString()}</span>
           </div>
           <p style={{ margin: 0, color: 'var(--color-text-secondary)', fontSize: '0.9rem' }}>{body}</p>
           {children}
