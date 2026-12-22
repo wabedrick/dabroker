@@ -20,7 +20,13 @@ class BookingController extends Controller
     {
         $bookings = $request->user()
             ->bookings()
-            ->with([...Booking::lodgingSummaryRelations(), 'lodgingRoom', 'lodging.host.roles', 'lodging.host.permissions', 'lodging.host.media'])
+            ->with([
+                ...Booking::lodgingSummaryRelations(),
+                'lodgingRoom.media',
+                'lodging.host.roles',
+                'lodging.host.permissions',
+                'lodging.host.media',
+            ])
             ->latest()
             ->paginate(20);
 

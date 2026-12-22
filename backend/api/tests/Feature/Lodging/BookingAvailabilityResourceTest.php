@@ -5,6 +5,7 @@ namespace Tests\Feature\Lodging;
 use App\Models\Booking;
 use App\Models\Lodging;
 use App\Models\LodgingRoom;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -25,6 +26,25 @@ class BookingAvailabilityResourceTest extends TestCase
     {
         $this->actingAs($booking->user)->getJson('/api/v1/bookings/'.$booking->public_id)
             ->assertOk()->assertJsonPath('data.available_rooms', $expected);
+    }
+
+    public function test_guest_booking_list_includes_multiple_room_galleries_without_lazy_loading(): void
+    {
+        config(['media-library.force_lazy_loading' => false]);
+        $guest = User::factory()->create();
+        $this->actingAs($guest)->getJson('/api/v1/bookings')->assertOk()->assertJsonCount(0, 'data');
+
+        foreach (['Twin', 'Double'] as $name) {
+            $lodging = Lodging::factory()->create();
+            $room = $lodging->rooms()->create([
+                'name' => $name, 'price' => 100, 'currency' => 'UGX',
+                'capacity' => 2, 'quantity' => 3, 'is_available' => true,
+            ]);
+            $this->requestBooking($lodging, ['user_id' => $guest->id, 'lodging_room_id' => $room->id]);
+        }
+
+        $this->getJson('/api/v1/bookings')->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonStructure(['data' => [['lodging_room' => ['name', 'media']]]]);
     }
 
     public function test_checkout_boundaries_pending_and_cancelled_requests_do_not_consume_rooms(): void
