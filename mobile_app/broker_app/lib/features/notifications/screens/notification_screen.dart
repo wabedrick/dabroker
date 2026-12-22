@@ -1,6 +1,7 @@
 import 'package:broker_app/features/bookings/widgets/booking_decision_dialog.dart';
 import 'package:go_router/go_router.dart';
 import 'package:broker_app/app/routes.dart';
+import 'package:broker_app/core/errors/request_failure.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/widgets/marketplace_status_view.dart';
@@ -189,7 +190,7 @@ class _NotificationListView extends ConsumerWidget {
                 itemCount: items.length,
               );
             },
-            error: (error, _) => _ErrorState(category: category),
+            error: (error, _) => _ErrorState(category: category, error: error),
             loading: () => const _NotificationSkeletonList(),
           );
         },
@@ -275,8 +276,10 @@ class _NotificationTile extends ConsumerWidget {
             ).colorScheme.primary.withAlpha((0.05 * 255).round()),
       child: InkWell(
         onTap: () {
-          if ((item.category == NotificationCategory.bookings ||
-                  item.category == NotificationCategory.reservations) &&
+          if (item.category == NotificationCategory.reservations) {
+            final id = item.metadata?['public_id']?.toString() ?? item.id;
+            context.push(AppRoutes.booking(id));
+          } else if (item.category == NotificationCategory.bookings &&
               item.metadata != null) {
             try {
               final booking = Booking.fromJson(item.metadata!);
@@ -501,14 +504,29 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _ErrorState extends ConsumerWidget {
-  const _ErrorState({required this.category});
+  const _ErrorState({required this.category, required this.error});
   final NotificationCategory category;
+  final Object error;
+
+  String get message {
+    final failure = RequestFailure.from(error);
+    return switch (failure.statusCode ?? 0) {
+      401 => 'Your session has expired. Please sign in again.',
+      403 => 'This account does not have access to these updates.',
+      404 =>
+        'This list is unavailable on the server. Please check for updates.',
+      >= 500 =>
+        'The server could not load this list (HTTP ${failure.statusCode}). Please try again shortly.',
+      _ => failure.message,
+    };
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) => MarketplaceStatusView(
     tone: FeedbackTone.error,
     icon: Icons.cloud_off_outlined,
     title: 'Could not load ${category.label.toLowerCase()}',
-    message: 'Check your connection and try again.',
+    message: message,
     onRetry: () =>
         ref.read(notificationListProvider.notifier).load(category, force: true),
   );

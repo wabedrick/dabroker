@@ -49,7 +49,12 @@ class NotificationRepository {
         NotificationCategory.reservations => ApiEndpoints.hostBookings,
       };
 
-      final response = await _client.dio.get(endpoint);
+      final response = await _client.dio.get(
+        endpoint,
+        queryParameters: category == NotificationCategory.reservations
+            ? const {'view': 'notifications'}
+            : null,
+      );
       final payload = _extractList(response.data);
       return payload
           .map(
@@ -89,6 +94,8 @@ class NotificationRepository {
       final list = data['data'] ?? data['items'];
       if (list is List) return list;
     }
-    throw const FormatException('Invalid notification payload');
+    throw const FormatException(
+      'Could not read the notification list. Please refresh and try again.',
+    );
   }
 }

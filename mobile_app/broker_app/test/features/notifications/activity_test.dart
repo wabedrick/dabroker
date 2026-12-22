@@ -373,6 +373,7 @@ void main() {
       List<String> roles, {
       bool unreadOnNextPage = false,
       bool failRefresh = false,
+      bool failReservationsOnce = false,
     }) async {
       paths = [];
       final client = _Client();
@@ -382,6 +383,24 @@ void main() {
         InterceptorsWrapper(
           onRequest: (request, handler) {
             paths.add(request.path);
+            if (request.path == '/host/bookings') {
+              expect(request.queryParameters['view'], 'notifications');
+              if (failReservationsOnce &&
+                  paths.where((p) => p == request.path).length == 1) {
+                handler.reject(
+                  DioException.badResponse(
+                    statusCode: 500,
+                    requestOptions: request,
+                    response: Response(
+                      requestOptions: request,
+                      statusCode: 500,
+                      data: {'message': 'private server diagnostics'},
+                    ),
+                  ),
+                );
+                return;
+              }
+            }
             if (failRefresh &&
                 request.path == '/notifications' &&
                 paths.where((path) => path == '/notifications').length == 2) {
@@ -391,6 +410,20 @@ void main() {
               return;
             }
             final data = switch (request.path) {
+              '/host/bookings' => {
+                'data': [
+                  {
+                    'id': 42,
+                    'public_id': 'stay-42',
+                    'user': {'name': 'Amina'},
+                    'lodging': {'title': 'Garden Lodge'},
+                    'check_in': '2026-12-29',
+                    'check_out': '2026-12-30',
+                    'created_at': '2026-12-23T12:00:00Z',
+                    'status': 'pending',
+                  },
+                ],
+              },
               '/notifications' => {
                 'data': [
                   entry(
@@ -459,6 +492,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(paths, contains('/owner/inquiries'));
     });
+
+    testWidgets(
+      'host retries a server failure and opens a reservation by public ID',
+      (tester) async {
+        await open(tester, ['host'], failReservationsOnce: true);
+        await tester.tap(find.text('Reservations'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('HTTP 500'), findsOneWidget);
+        expect(find.textContaining('private server diagnostics'), findsNothing);
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Amina requested'), findsOneWidget);
+        expect(find.text('Approve'), findsOneWidget);
+        expect(find.text('Reject'), findsOneWidget);
+        await tester.tap(find.textContaining('Garden Lodge'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(paths, contains('/bookings/stay-42'));
+      },
+    );
 
     testWidgets('push refresh updates both the open inbox and badge', (
       tester,

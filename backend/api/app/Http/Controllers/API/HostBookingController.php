@@ -11,14 +11,32 @@ use Illuminate\Support\Facades\Auth;
 
 class HostBookingController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $bookings = Booking::managedBy(Auth::id())
+        $query = Booking::managedBy(Auth::id())->latest()->orderByDesc('id');
+
+        // The inbox needs no inventory, room photos or guest contact details.
+        if ($request->query('view') === 'notifications') {
+            return $query->with(['lodging:id,title', 'user:id,name'])
+                ->paginate(20, ['id', 'public_id', 'lodging_id', 'user_id', 'status', 'check_in', 'check_out', 'created_at'])
+                ->appends(['view' => 'notifications'])
+                ->through(fn (Booking $booking) => [
+                    'id' => $booking->id,
+                    'public_id' => $booking->public_id,
+                    'status' => $booking->status,
+                    'check_in' => $booking->check_in?->toDateString(),
+                    'check_out' => $booking->check_out?->toDateString(),
+                    'created_at' => $booking->created_at?->toIso8601String(),
+                    'lodging' => ['title' => $booking->lodging?->title],
+                    'user' => ['name' => $booking->user?->name],
+                ]);
+        }
+
+        $bookings = $query
             ->with([...Booking::lodgingSummaryRelations(), 'user.media'])
-            ->latest()
             ->paginate(20);
 
-        return \App\Http\Resources\BookingResource::collection($bookings);
+        return BookingResource::collection($bookings);
     }
 
     public function approve(Booking $booking, BookingStatusService $statuses): BookingResource

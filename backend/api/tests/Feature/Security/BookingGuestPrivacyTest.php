@@ -5,6 +5,7 @@ namespace Tests\Feature\Security;
 use App\Models\Booking;
 use App\Models\Lodging;
 use App\Models\User;
+use App\Services\BookingInventory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -12,6 +13,27 @@ use Tests\TestCase;
 class BookingGuestPrivacyTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_reservation_notifications_only_load_the_hosts_summary_without_inventory(): void
+    {
+        $host = User::factory()->create();
+        $lodging = Lodging::factory()->create(['host_id' => $host->id]);
+        $booking = Booking::factory()->create(['lodging_id' => $lodging->id]);
+        Booking::factory()->create();
+        $this->mock(BookingInventory::class)->shouldNotReceive('availableRooms');
+
+        $this->actingAs($host)->getJson('/api/v1/host/bookings?view=notifications')
+            ->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.public_id', $booking->public_id)
+            ->assertJsonPath('data.0.lodging.title', $lodging->title)
+            ->assertJsonPath('data.0.user.name', $booking->user->name)
+            ->assertJsonPath('data.0.status', 'pending')
+            ->assertJsonPath('data.0.check_in', $booking->check_in->toDateString())
+            ->assertJsonPath('data.0.check_out', $booking->check_out->toDateString())
+            ->assertJsonMissingPath('data.0.user.email')
+            ->assertJsonMissingPath('data.0.lodging_room')
+            ->assertJsonMissingPath('data.0.notes');
+    }
 
     public function test_hosts_see_the_guests_name_and_email_but_not_their_private_account_details(): void
     {
