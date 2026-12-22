@@ -14,7 +14,7 @@ class HostBookingController extends Controller
     public function index()
     {
         $bookings = Booking::managedBy(Auth::id())
-            ->with([...Booking::lodgingSummaryRelations(), 'lodgingRoom', 'user.media'])
+            ->with([...Booking::lodgingSummaryRelations(), 'user.media'])
             ->latest()
             ->paginate(20);
 

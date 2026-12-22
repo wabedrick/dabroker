@@ -28,14 +28,15 @@ class BookingAvailabilityResourceTest extends TestCase
             ->assertOk()->assertJsonPath('data.available_rooms', $expected);
     }
 
-    public function test_guest_booking_list_includes_multiple_room_galleries_without_lazy_loading(): void
+    public function test_guest_bookings_and_host_reservations_include_room_galleries_without_lazy_loading(): void
     {
         config(['media-library.force_lazy_loading' => false]);
         $guest = User::factory()->create();
+        $host = User::factory()->create();
         $this->actingAs($guest)->getJson('/api/v1/bookings')->assertOk()->assertJsonCount(0, 'data');
 
         foreach (['Twin', 'Double'] as $name) {
-            $lodging = Lodging::factory()->create();
+            $lodging = Lodging::factory()->create(['host_id' => $host->id]);
             $room = $lodging->rooms()->create([
                 'name' => $name, 'price' => 100, 'currency' => 'UGX',
                 'capacity' => 2, 'quantity' => 3, 'is_available' => true,
@@ -44,6 +45,11 @@ class BookingAvailabilityResourceTest extends TestCase
         }
 
         $this->getJson('/api/v1/bookings')->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonStructure(['data' => [['lodging_room' => ['name', 'media']]]]);
+
+        $this->requestBooking(Lodging::factory()->create());
+        $this->actingAs($host)->getJson('/api/v1/host/bookings')->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.user.id', $guest->id)
             ->assertJsonStructure(['data' => [['lodging_room' => ['name', 'media']]]]);
     }
 

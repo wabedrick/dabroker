@@ -13,7 +13,7 @@ class Booking extends Model
 
     /**
      * Relations a booking list needs to show each lodging without one extra
-     * query per booking (rating summary, ownership review, organization).
+     * query per booking (rating summary, ownership review, organization, room gallery).
      *
      * @return array<int|string, mixed>
      */
@@ -23,6 +23,7 @@ class Booking extends Model
             'lodging' => fn ($lodging) => $lodging->withAvg('ratings as average_rating', 'rating')->withCount('ratings'),
             'lodging.ownershipReview',
             'lodging.propertyOrganization',
+            'lodgingRoom.media',
         ];
     }
 

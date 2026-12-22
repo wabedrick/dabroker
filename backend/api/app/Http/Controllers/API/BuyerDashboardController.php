@@ -30,7 +30,7 @@ class BuyerDashboardController extends Controller
 
         // Get all bookings (both pending and confirmed)
         $bookings = $user->bookings()
-            ->with([...\App\Models\Booking::lodgingSummaryRelations(), 'lodgingRoom', 'lodging.host:id,name,preferred_role'])
+            ->with([...\App\Models\Booking::lodgingSummaryRelations(), 'lodging.host:id,name,preferred_role'])
             ->latest()
             ->get();
 
