@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\InterestedBuyerResource;
 use App\Http\Resources\PropertyInquiryResource;
 use App\Models\PropertyFavorite;
+use App\Models\PropertyInquiry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,8 +22,9 @@ class OwnerDashboardController extends Controller
         $notificationCounters = $this->buildNotificationCounters($user->id);
 
         $recentInquiries = $user->receivedPropertyInquiries()
+            ->visibleInInbox()
             ->managedBy($user->id)
-            ->with(['property:id,public_id,title,status', 'sender:id,name,preferred_role'])
+            ->with(['property:id,public_id,title,status', 'booking:id,lodging_id', 'booking.lodging:id,title', 'sender:id,name,preferred_role'])
             ->latest()
             ->limit(3)
             ->get();
@@ -65,11 +67,12 @@ class OwnerDashboardController extends Controller
 
     private function buildNotificationCounters(int $ownerId): array
     {
-        $unreadInquiries = \App\Models\PropertyInquiry::managedBy($ownerId)
+        $unreadInquiries = PropertyInquiry::managedBy($ownerId)
+            ->visibleInInbox()
             ->whereNull('read_at')
             ->count();
 
-        $buyerUnreadInquiries = DB::table('property_inquiries')
+        $buyerUnreadInquiries = PropertyInquiry::visibleInInbox()
             ->where('sender_id', $ownerId)
             ->whereNull('buyer_read_at')
             ->count();

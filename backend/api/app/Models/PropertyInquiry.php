@@ -43,6 +43,14 @@ class PropertyInquiry extends Model
         return 'public_id';
     }
 
+    public function scopeVisibleInInbox(Builder $query): Builder
+    {
+        // Email and phone enquiries can store their only message on the enquiry itself.
+        return $query->where(fn (Builder $threads) => $threads
+            ->whereIn('contact_method', ['email', 'phone'])
+            ->orWhereHas('messages'));
+    }
+
     public function scopeManagedBy(Builder $query, int $userId): Builder
     {
         $listingAccess = fn ($listing) => $listing->withTrashed()->where(function ($listing) use ($userId) {

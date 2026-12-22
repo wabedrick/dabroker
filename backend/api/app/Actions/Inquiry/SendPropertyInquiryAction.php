@@ -17,7 +17,10 @@ use Illuminate\Support\Facades\Log;
  */
 final class SendPropertyInquiryAction
 {
-    public function __construct(private ListingPromotionService $promotions) {}
+    public function __construct(
+        private ListingPromotionService $promotions,
+        private ReplyToInquiryAction $reply,
+    ) {}
 
     /** @param  array{message: string, metadata?: ?array, contact_method?: ?string, contact_value?: ?string}  $data */
     public function __invoke(User $sender, Property $property, array $data): PropertyInquiry
@@ -29,6 +32,23 @@ final class SendPropertyInquiryAction
         $contactValue = $contactMethod === 'app' ? null : ($data['contact_value'] ?? $sender->{$contactMethod});
 
         $inquiry = DB::transaction(function () use ($property, $sender, $data, $contactMethod, $contactValue) {
+            if ($contactMethod === 'app') {
+                // Serialize first contacts even when there is no inquiry row to lock yet.
+                Property::whereKey($property->id)->lockForUpdate()->firstOrFail(['id']);
+                $existing = PropertyInquiry::visibleInInbox()
+                    ->where('property_id', $property->id)
+                    ->where('owner_id', $property->owner_id)
+                    ->where('sender_id', $sender->id)
+                    ->where('contact_method', 'app')
+                    ->where('status', '!=', PropertyInquiry::STATUS_CLOSED)
+                    ->latest('id')->first();
+                if ($existing) {
+                    ($this->reply)($sender, $existing, $data);
+
+                    return $existing;
+                }
+            }
+
             $message = [
                 'sender_id' => $sender->id,
                 'message' => $data['message'],

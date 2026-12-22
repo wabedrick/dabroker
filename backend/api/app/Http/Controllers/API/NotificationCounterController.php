@@ -14,11 +14,13 @@ class NotificationCounterController extends Controller
         $user = $request->user();
 
         $unreadInquiries = $user->receivedPropertyInquiries()
+            ->visibleInInbox()
             ->managedBy($user->id)
             ->whereNull('read_at')
             ->count();
 
         $buyerUnreadInquiries = $user->sentPropertyInquiries()
+            ->visibleInInbox()
             ->whereNull('buyer_read_at')
             ->count();
 

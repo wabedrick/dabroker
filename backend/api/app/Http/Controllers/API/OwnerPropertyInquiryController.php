@@ -16,6 +16,7 @@ class OwnerPropertyInquiryController extends Controller
         $user = $request->user();
 
         $query = PropertyInquiry::query()
+            ->visibleInInbox()
             ->with(['property:id,public_id,title,status', 'booking:id,lodging_id', 'booking.lodging:id,title', 'sender:id,name,preferred_role'])
             ->managedBy($user->id)
             ->latest();

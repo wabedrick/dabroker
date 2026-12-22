@@ -20,6 +20,7 @@ class PropertyInquiryController extends Controller
         $userId = $request->user()->id;
 
         $inquiries = PropertyInquiry::query()
+            ->visibleInInbox()
             ->with(['property:id,public_id,title,status', 'booking:id,lodging_id', 'booking.lodging:id,title', 'owner:id,name,preferred_role', 'sender:id,name,preferred_role'])
             ->where(function ($query) use ($userId) {
                 $query->where('sender_id', $userId)

@@ -81,6 +81,26 @@ class PropertyInquiryTest extends TestCase
             ->assertOk()->assertJsonPath('data.contact_value', null)->assertDontSee($buyer->email);
     }
 
+    public function test_repeated_app_contact_uses_the_same_chat_and_ignores_empty_duplicates(): void
+    {
+        $property = Property::factory()->create(['status' => PropertyStatus::Approved]);
+        $buyer = User::factory()->create();
+        $this->actingAs($buyer, 'sanctum');
+        $url = "/api/v1/properties/{$property->public_id}/contact";
+        $id = $this->postJson($url, ['message' => 'First'])->assertCreated()->json('data.inquiry_id');
+        $empty = PropertyInquiry::sole()->replicate(['public_id']);
+        $empty->save();
+        $this->postJson($url, ['message' => 'Second'])->assertCreated()->assertJsonPath('data.inquiry_id', $id);
+        $this->getJson('/api/v1/inquiries')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.public_id', $id);
+        $this->getJson("/api/v1/inquiries/$id")->assertOk()->assertJsonCount(2, 'data.messages');
+
+        $this->actingAs(User::factory()->create(), 'sanctum')
+            ->postJson($url, ['message' => 'Other buyer'])->assertCreated();
+        $this->actingAs($property->owner, 'sanctum')
+            ->getJson('/api/v1/owner/inquiries')->assertOk()->assertJsonCount(2, 'data');
+    }
+
     public function test_initial_message_failure_rolls_back_the_conversation(): void
     {
         $property = Property::factory()->create(['status' => PropertyStatus::Approved]);

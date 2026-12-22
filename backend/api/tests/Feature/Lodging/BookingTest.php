@@ -123,15 +123,38 @@ class BookingTest extends TestCase
         }
     }
 
-    public function test_booking_chat_uses_lodging_title_and_configured_web_link(): void
+    public function test_booking_chat_reuses_the_populated_thread_and_hides_empty_drafts(): void
+    {
+        $booking = Booking::factory()->create();
+        $guest = $booking->user;
+        \Laravel\Sanctum\Sanctum::actingAs($guest);
+        $url = "/api/v1/bookings/{$booking->public_id}/inquiry";
+        $this->getJson($url)->assertOk();
+        $inquiry = \App\Models\PropertyInquiry::whereBookingId($booking->id)->firstOrFail();
+        $this->getJson('/api/v1/inquiries')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($url)->assertOk()->assertJsonPath('data.public_id', $inquiry->public_id);
+        $this->assertDatabaseCount('property_inquiries', 1);
+
+        // A previously duplicated booking may have its history on the second thread.
+        $active = $inquiry->replicate(['public_id']);
+        $active->save();
+        $active->messages()->create(['sender_id' => $guest->id, 'message' => 'Hello']);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.public_id', $active->public_id);
+        $this->getJson('/api/v1/inquiries')->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.public_id', $active->public_id)
+            ->assertJsonPath('data.0.conversation_title', $booking->lodging->title);
+        \Laravel\Sanctum\Sanctum::actingAs($booking->lodging->host);
+        $this->getJson('/api/v1/owner/inquiries')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/notifications/counters')->assertOk()->assertJsonPath('data.unread_inquiries', 1);
+    }
+
+    public function test_booking_chat_uses_configured_web_link(): void
     {
         $booking = Booking::factory()->create();
         $guest = $booking->user;
         \Laravel\Sanctum\Sanctum::actingAs($guest);
         $this->getJson("/api/v1/bookings/{$booking->public_id}/inquiry")->assertOk();
         $inquiry = \App\Models\PropertyInquiry::whereBookingId($booking->id)->firstOrFail();
-        $this->getJson('/api/v1/inquiries')->assertOk()
-            ->assertJsonPath('data.0.conversation_title', $booking->lodging->title);
         $notification = new \App\Notifications\PropertyInquiryReplyNotification(
             $inquiry, new \App\Models\PropertyInquiryMessage(['message' => 'Hello']),
         );

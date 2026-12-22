@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\BookingResource;
 use App\Http\Resources\PropertyInquiryResource;
 use App\Http\Resources\PropertyResource;
+use App\Models\PropertyInquiry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,8 @@ class BuyerDashboardController extends Controller
 
         // Get recent chats with property owners
         $recentChats = $user->sentPropertyInquiries()
-            ->with(['property:id,public_id,title,status', 'owner:id,name,preferred_role'])
+            ->visibleInInbox()
+            ->with(['property:id,public_id,title,status', 'booking:id,lodging_id', 'booking.lodging:id,title', 'owner:id,name,preferred_role'])
             ->latest()
             ->limit(5)
             ->get();
@@ -52,7 +54,7 @@ class BuyerDashboardController extends Controller
     private function buildNotificationCounters(int $userId): array
     {
         // Unread chats from property owners (where user is the sender)
-        $unreadChatsFromOwners = DB::table('property_inquiries')
+        $unreadChatsFromOwners = PropertyInquiry::visibleInInbox()
             ->where('sender_id', $userId)
             ->whereNull('buyer_read_at')
             ->count();
