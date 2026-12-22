@@ -18,7 +18,7 @@ final activityProvider =
         ref.watch(activityRepositoryProvider),
         onReadChanged: () {
           if (ref.exists(notificationCountersProvider)) {
-            ref.read(notificationCountersProvider.notifier).refresh();
+            ref.read(notificationCountersProvider.notifier).refreshAfterRead();
           }
         },
       );

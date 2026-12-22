@@ -9,6 +9,7 @@ import 'package:broker_app/features/notifications/models/account_activity.dart';
 import 'package:broker_app/features/notifications/models/notification_counters.dart';
 import 'package:broker_app/features/notifications/models/notification_item.dart';
 import 'package:broker_app/features/notifications/providers/activity_controller.dart';
+import 'package:broker_app/features/notifications/providers/push_notifications_provider.dart';
 import 'package:broker_app/features/notifications/repositories/activity_repository.dart';
 import 'package:broker_app/features/notifications/repositories/dio_activity_repository.dart';
 import 'package:broker_app/features/notifications/screens/notification_screen.dart';
@@ -70,6 +71,7 @@ class _FakeRepository implements ActivityRepository {
   final pages = <int, Completer<AccountActivityPage>>{};
   final reads = <String>[];
   Object? readError;
+  Completer<void>? pendingAll;
   bool allRead = false;
   @override
   Future<AccountActivityPage> fetch({int page = 1}) =>
@@ -82,6 +84,7 @@ class _FakeRepository implements ActivityRepository {
 
   @override
   Future<void> markAllRead() async {
+    if (pendingAll != null) await pendingAll!.future;
     if (readError != null) throw readError!;
     allRead = true;
   }
@@ -196,7 +199,7 @@ void main() {
       unawaited(controller.loadMore());
       repository.pages[2]!.complete(
         AccountActivityPage(
-          items: [activity('b'), activity('c')],
+          items: [activity('b'), activity('c'), activity('c')],
           page: 2,
           lastPage: 2,
         ),
@@ -242,6 +245,64 @@ void main() {
       expect(repository.allRead, isTrue);
       expect(await controller.markAllRead(), isFalse, reason: 'nothing unread');
     });
+
+    test('an older refresh cannot undo a successful read', () async {
+      await loaded([activity('a')]);
+      final refresh = controller.load();
+      await controller.markRead('a');
+      repository.pages[1]!.complete(
+        AccountActivityPage(
+          items: [activity('b'), activity('a')],
+          page: 1,
+          lastPage: 1,
+        ),
+      );
+      await refresh;
+      expect(controller.state.items.first.isRead, isFalse);
+      expect(controller.state.items.last.isRead, isTrue);
+    });
+
+    test(
+      'a failed bulk read preserves pages loaded during the request',
+      () async {
+        await loaded([activity('a')], lastPage: 2);
+        repository.pendingAll = Completer();
+        final read = controller.markAllRead();
+        final more = controller.loadMore();
+        repository.pages[2]!.complete(
+          AccountActivityPage(items: [activity('b')], page: 2, lastPage: 2),
+        );
+        await more;
+        repository.pendingAll!.completeError(const ActivityFailure('Offline'));
+        expect(await read, isFalse);
+        expect(controller.state.items.map((item) => item.id), ['a', 'b']);
+        expect(controller.state.markingAll, isFalse);
+      },
+    );
+
+    test(
+      'a page fetched before a bulk read is fetched again on completion',
+      () async {
+        await loaded([activity('a')], lastPage: 2);
+        final more = controller.loadMore();
+        final stale = repository.pages[2]!;
+        await controller.markAllRead();
+        stale.complete(
+          AccountActivityPage(items: [activity('b')], page: 2, lastPage: 2),
+        );
+        await pumpEventQueue();
+        expect(repository.pages[2], isNot(same(stale)));
+        repository.pages[2]!.complete(
+          AccountActivityPage(
+            items: [activity('b', read: true)],
+            page: 2,
+            lastPage: 2,
+          ),
+        );
+        await more;
+        expect(controller.state.hasUnread, isFalse);
+      },
+    );
 
     test('a disposed controller ignores late pages', () async {
       unawaited(controller.load());
@@ -307,7 +368,12 @@ void main() {
 
   group('screen', () {
     late List<String> paths;
-    Future<void> open(WidgetTester tester, List<String> roles) async {
+    Future<void> open(
+      WidgetTester tester,
+      List<String> roles, {
+      bool unreadOnNextPage = false,
+      bool failRefresh = false,
+    }) async {
       paths = [];
       final client = _Client();
       final dio = Dio();
@@ -316,19 +382,34 @@ void main() {
         InterceptorsWrapper(
           onRequest: (request, handler) {
             paths.add(request.path);
+            if (failRefresh &&
+                request.path == '/notifications' &&
+                paths.where((path) => path == '/notifications').length == 2) {
+              handler.resolve(
+                Response(requestOptions: request, data: {'data': 'invalid'}),
+              );
+              return;
+            }
             final data = switch (request.path) {
               '/notifications' => {
                 'data': [
                   entry(
                     'n1',
+                    readAt: unreadOnNextPage ? '2026-12-16T10:00:00Z' : null,
                     type: 'inquiry.reply',
                     target: {'kind': 'inquiry', 'id': 'chat-1'},
                   ),
                 ],
-                'meta': {'current_page': 1, 'last_page': 1},
+                'meta': {
+                  'current_page': 1,
+                  'last_page': unreadOnNextPage ? 2 : 1,
+                },
               },
               '/notifications/counters' => {
-                'data': {'unread_notifications': 1},
+                'data': {
+                  'unread_notifications':
+                      paths.contains('/notifications/read-all') ? 0 : 1,
+                },
               },
               _ => {'data': []},
             };
@@ -377,6 +458,47 @@ void main() {
       await tester.tap(find.text('Enquiries'));
       await tester.pumpAndSettle();
       expect(paths, contains('/owner/inquiries'));
+    });
+
+    testWidgets('push refresh updates both the open inbox and badge', (
+      tester,
+    ) async {
+      await open(tester, ['buyer']);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(NotificationScreen)),
+        listen: false,
+      );
+      paths.clear();
+      final refresh = container.read(notificationServiceProvider).onRefresh();
+      await tester.pumpAndSettle();
+      await refresh;
+      expect(
+        paths,
+        unorderedEquals(['/notifications', '/notifications/counters']),
+      );
+    });
+
+    testWidgets('mark all reaches unread activity on later pages', (
+      tester,
+    ) async {
+      await open(tester, ['buyer'], unreadOnNextPage: true);
+      await tester.tap(find.byTooltip('Mark all as read'));
+      await tester.pumpAndSettle();
+      expect(paths, contains('/notifications/read-all'));
+      expect(find.byTooltip('Mark all as read'), findsNothing);
+    });
+
+    testWidgets('refresh failure keeps activity visible and allows retry', (
+      tester,
+    ) async {
+      await open(tester, ['buyer'], failRefresh: true);
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pumpAndSettle();
+      expect(find.text('Title n1'), findsOneWidget);
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('Retry'), findsNothing);
+      expect(paths.where((path) => path == '/notifications'), hasLength(3));
     });
 
     testWidgets('tapping an entry marks it read and opens its target', (

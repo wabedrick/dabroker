@@ -13,7 +13,8 @@ class NotificationInboxController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $page = $request->user()->notifications()->latest()->paginate(20);
+        // Notifications created in the same second need a stable order across pages.
+        $page = $request->user()->notifications()->reorder('created_at', 'desc')->orderByDesc('id')->paginate(20);
 
         return response()->json([
             'data' => $page->getCollection()->map(fn (DatabaseNotification $item) => $this->present($item))->values(),

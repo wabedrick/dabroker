@@ -8,7 +8,8 @@ import '../providers/activity_providers.dart';
 import 'activity_navigation.dart';
 
 class ActivityListView extends ConsumerWidget {
-  const ActivityListView({super.key});
+  const ActivityListView({super.key, this.onRefresh});
+  final Future<void> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,7 +30,7 @@ class ActivityListView extends ConsumerWidget {
     if (state.items.isEmpty) {
       // The status view scrolls itself, so pull-to-refresh still works.
       return RefreshIndicator(
-        onRefresh: controller.load,
+        onRefresh: onRefresh ?? controller.load,
         child: const MarketplaceStatusView(
           icon: Icons.notifications_none_outlined,
           title: 'No activity yet',
@@ -40,18 +41,34 @@ class ActivityListView extends ConsumerWidget {
     }
     final footer = state.hasMore || state.moreError != null;
     return RefreshIndicator(
-      onRefresh: controller.load,
+      onRefresh: onRefresh ?? controller.load,
       child: NotificationListener<ScrollNotification>(
         onNotification: (notification) {
-          if (notification.metrics.extentAfter < 400) controller.loadMore();
+          if (notification.metrics.extentAfter < 400 &&
+              state.moreError == null) {
+            controller.loadMore();
+          }
           return false;
         },
         child: ListView.separated(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           physics: const AlwaysScrollableScrollPhysics(),
-          itemCount: state.items.length + (footer ? 1 : 0),
+          itemCount:
+              state.items.length +
+              (footer ? 1 : 0) +
+              (state.error != null ? 1 : 0),
           separatorBuilder: (_, __) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
+            if (state.error != null) {
+              if (index == 0) {
+                return AppNotice.error(
+                  message: state.error!,
+                  actionLabel: 'Retry',
+                  onAction: controller.load,
+                );
+              }
+              index--;
+            }
             if (index == state.items.length) {
               return state.moreError != null
                   ? AppNotice.error(
@@ -59,9 +76,14 @@ class ActivityListView extends ConsumerWidget {
                       actionLabel: 'Retry',
                       onAction: controller.loadMore,
                     )
-                  : const Padding(
+                  : state.loadingMore
+                  ? const Padding(
                       padding: EdgeInsets.all(12),
                       child: Center(child: CircularProgressIndicator()),
+                    )
+                  : TextButton(
+                      onPressed: controller.loadMore,
+                      child: const Text('Load more'),
                     );
             }
             return _ActivityTile(activity: state.items[index]);

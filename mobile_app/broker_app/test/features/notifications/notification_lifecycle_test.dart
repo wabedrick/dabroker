@@ -54,6 +54,23 @@ void main() {
     repository = _Repository();
   });
 
+  test(
+    'a saved read refreshes counters after an older request finishes',
+    () async {
+      final response = Completer<NotificationCounters>();
+      when(repository.fetchCounters).thenAnswer((_) => response.future);
+      final notifier = NotificationCountersNotifier(repository);
+      addTearDown(notifier.dispose);
+      final first = notifier.fetchCounters();
+      final afterRead = notifier.refreshAfterRead();
+      when(repository.fetchCounters).thenAnswer((_) async => counters(0));
+      response.complete(counters(1));
+      await Future.wait([first, afterRead]);
+      expect(notifier.state.counters?.unreadInquiries, 0);
+      verify(repository.fetchCounters).called(2);
+    },
+  );
+
   test('overlapping counter refreshes wait for the same request', () async {
     final response = Completer<NotificationCounters>();
     when(repository.fetchCounters).thenAnswer((_) => response.future);

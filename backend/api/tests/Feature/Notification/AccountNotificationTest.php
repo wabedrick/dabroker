@@ -78,6 +78,24 @@ class AccountNotificationTest extends TestCase
         $this->assertNull($other->notifications()->firstOrFail()->read_at);
     }
 
+    public function test_simultaneous_activity_entries_have_stable_pages_and_read_all_covers_both(): void
+    {
+        $this->freezeTime();
+        $user = User::factory()->create();
+        foreach (range(1, 21) as $number) {
+            $user->notify(new AccountNotification('general', "Update $number", ''));
+        }
+        $this->actingAs($user, 'sanctum');
+        $first = $this->getJson('/api/v1/notifications')->assertOk()->assertJsonCount(20, 'data')
+            ->assertJsonPath('meta.last_page', 2)->json('data');
+        $last = $this->getJson('/api/v1/notifications?page=2')->assertOk()->assertJsonCount(1, 'data')->json('data');
+        $ids = array_column([...$first, ...$last], 'id');
+        $this->assertCount(21, array_unique($ids));
+        $this->assertSame($user->notifications()->reorder('id', 'desc')->pluck('id')->all(), $ids);
+        $this->postJson('/api/v1/notifications/read-all')->assertOk();
+        $this->assertNotNull($this->getJson('/api/v1/notifications?page=2')->assertOk()->json('data.0.read_at'));
+    }
+
     public function test_booking_changes_reach_the_other_party_only(): void
     {
         $host = User::factory()->create();

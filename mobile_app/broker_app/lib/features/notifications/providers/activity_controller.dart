@@ -11,6 +11,7 @@ class ActivityState {
     this.error,
     this.loadingMore = false,
     this.moreError,
+    this.markingAll = false,
   }) : items = List.unmodifiable(items);
   final List<AccountActivity> items;
   final int page;
@@ -20,6 +21,7 @@ class ActivityState {
   /// Set when the first page could not be loaded.
   final String? error;
   final bool loadingMore;
+  final bool markingAll;
 
   /// Set when a later page failed; loaded entries stay visible.
   final String? moreError;
@@ -34,6 +36,7 @@ class ActivityState {
     bool? loading,
     String? Function()? error,
     bool? loadingMore,
+    bool? markingAll,
     String? Function()? moreError,
   }) => ActivityState(
     items: items ?? this.items,
@@ -42,6 +45,7 @@ class ActivityState {
     loading: loading ?? this.loading,
     error: error == null ? this.error : error(),
     loadingMore: loadingMore ?? this.loadingMore,
+    markingAll: markingAll ?? this.markingAll,
     moreError: moreError == null ? this.moreError : moreError(),
   );
 }
@@ -59,6 +63,18 @@ class ActivityController extends StateNotifier<ActivityState> {
   final void Function()? onReadChanged;
   final DateTime Function() _now;
   int _generation = 0;
+  int _readAllVersion = 0;
+
+  // A response started before a successful bulk update may contain stale flags.
+  Future<AccountActivityPage> _fetch(int page, int generation) async {
+    while (true) {
+      final version = _readAllVersion;
+      final result = await _repository.fetch(page: page);
+      if (!mounted || generation != _generation || version == _readAllVersion) {
+        return result;
+      }
+    }
+  }
 
   static String _message(Object error) => error is ActivityFailure
       ? error.message
@@ -74,10 +90,18 @@ class ActivityController extends StateNotifier<ActivityState> {
       loadingMore: false,
     );
     try {
-      final page = await _repository.fetch(page: 1);
+      final page = await _fetch(1, generation);
       if (!mounted || generation != _generation) return;
+      final read = {
+        for (final item in state.items)
+          if (item.isRead) item.id: item,
+      };
       state = ActivityState(
-        items: page.items,
+        items: [
+          for (final item in page.items)
+            item.isRead ? item : read[item.id] ?? item,
+        ],
+        markingAll: state.markingAll,
         page: page.page,
         lastPage: page.lastPage,
         loading: false,
@@ -95,13 +119,13 @@ class ActivityController extends StateNotifier<ActivityState> {
     final generation = _generation;
     state = state.copyWith(loadingMore: true, moreError: () => null);
     try {
-      final page = await _repository.fetch(page: state.page + 1);
+      final page = await _fetch(state.page + 1, generation);
       if (!mounted || generation != _generation) return;
       final known = state.items.map((item) => item.id).toSet();
       state = state.copyWith(
         items: [
           ...state.items,
-          ...page.items.where((item) => !known.contains(item.id)),
+          ...page.items.where((item) => known.add(item.id)),
         ],
         page: page.page,
         lastPage: page.lastPage,
@@ -119,42 +143,51 @@ class ActivityController extends StateNotifier<ActivityState> {
   /// Marks one entry read. The change shows immediately and is undone if the
   /// server does not accept it.
   Future<void> markRead(String id) async {
+    if (!mounted) return;
     final index = state.items.indexWhere((item) => item.id == id);
-    if (!mounted || index < 0 || state.items[index].isRead) return;
-    final before = state.items;
+    if (index < 0 || state.items[index].isRead) return;
+    final before = state.items[index];
+    final pending = before.markedRead(_now());
     state = state.copyWith(
-      items: [
-        for (final item in before)
-          item.id == id ? item.markedRead(_now()) : item,
-      ],
+      items: [for (final item in state.items) item.id == id ? pending : item],
     );
     try {
       await _repository.markRead(id);
-      onReadChanged?.call();
     } catch (_) {
       if (!mounted) return;
       state = state.copyWith(
         items: [
-          for (final item in state.items) item.id == id ? before[index] : item,
+          for (final item in state.items)
+            identical(item, pending) ? before : item,
         ],
       );
+      return;
     }
+    if (mounted) onReadChanged?.call();
   }
 
   Future<bool> markAllRead() async {
-    if (!mounted || !state.hasUnread) return false;
-    final before = state.items;
-    final at = _now();
-    state = state.copyWith(
-      items: [for (final item in before) item.markedRead(at)],
-    );
-    try {
-      await _repository.markAllRead();
-      onReadChanged?.call();
-      return true;
-    } catch (_) {
-      if (mounted) state = state.copyWith(items: before);
+    if (!mounted ||
+        state.markingAll ||
+        state.page == 0 ||
+        (!state.hasUnread && !state.hasMore)) {
       return false;
     }
+    state = state.copyWith(markingAll: true);
+    try {
+      await _repository.markAllRead();
+    } catch (_) {
+      if (mounted) state = state.copyWith(markingAll: false);
+      return false;
+    }
+    if (!mounted) return true;
+    _readAllVersion++;
+    final at = _now();
+    state = state.copyWith(
+      markingAll: false,
+      items: [for (final item in state.items) item.markedRead(at)],
+    );
+    onReadChanged?.call();
+    return true;
   }
 }

@@ -82,4 +82,10 @@ class NotificationCountersNotifier
   }
 
   Future<void> refresh() => fetchCounters(force: true);
+
+  // An earlier fetch may have captured the count before a read was saved.
+  Future<void> refreshAfterRead() async {
+    if (_inFlight != null) await _inFlight;
+    if (mounted) await refresh();
+  }
 }

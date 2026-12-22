@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/activity_route.dart';
 import '../services/notification_background_handler.dart';
+import 'activity_providers.dart';
 import 'notification_counters_provider.dart';
 
 /// Routes that tapped push notifications ask to open. The app widget, which
@@ -24,7 +25,13 @@ final notificationServiceProvider = Provider<NotificationService>((ref) {
     client: FirebasePushMessagingClient(
       backgroundHandler: firebaseMessagingBackgroundHandler,
     ),
-    onRefresh: () => ref.read(notificationCountersProvider.notifier).refresh(),
+    onRefresh: () async {
+      await Future.wait([
+        ref.read(notificationCountersProvider.notifier).refresh(),
+        if (ref.exists(activityProvider))
+          ref.read(activityProvider.notifier).load(),
+      ]);
+    },
     onToken: (token) async {
       if (ref.read(authStateProvider).isAuthenticated) {
         await repository.registerDeviceToken(token);

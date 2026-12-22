@@ -68,8 +68,18 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen>
   @override
   Widget build(BuildContext context) {
     final onActivity = _tabs[_tabController.index] == null;
+    final unreadCount = ref.watch(
+      notificationCountersProvider.select(
+        (state) => state.counters?.unreadNotifications ?? 0,
+      ),
+    );
     final hasUnread = ref.watch(
-      activityProvider.select((state) => state.hasUnread),
+      activityProvider.select(
+        (state) =>
+            !state.markingAll &&
+            (state.hasUnread ||
+                (state.page > 0 && state.hasMore && unreadCount > 0)),
+      ),
     );
     return Scaffold(
       appBar: AppBar(
@@ -112,7 +122,7 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen>
         children: [
           for (final tab in _tabs)
             tab == null
-                ? const ActivityListView()
+                ? ActivityListView(onRefresh: _refreshCurrentTab)
                 : _NotificationListView(category: tab),
         ],
       ),
