@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:broker_app/app/routes.dart';
+import 'package:broker_app/core/errors/request_failure.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/features/bookings/models/booking_presentation.dart';
 import 'package:broker_app/core/utils/status_badge.dart';
@@ -8,7 +9,6 @@ import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/bookings/providers/booking_decision_provider.dart';
-import 'package:broker_app/features/bookings/providers/booking_provider.dart';
 import 'package:broker_app/core/widgets/marketplace_status_view.dart';
 import 'package:broker_app/features/bookings/widgets/booking_decision_dialog.dart';
 import 'package:flutter/material.dart';
@@ -405,10 +405,22 @@ class BookingDetailLoader extends ConsumerWidget {
   final String bookingId;
   final Booking? initial;
 
+  String _failureMessage(Object? error) {
+    if (error is! RequestFailure) return 'Please try again.';
+    return switch (error.statusCode ?? 0) {
+      401 => 'Please sign in again to view this booking.',
+      403 => 'Sign in with the guest or host account for this booking.',
+      404 => 'This booking is no longer available.',
+      >= 500 =>
+        'The server could not load this booking (HTTP ${error.statusCode}). Please try again shortly.',
+      _ => error.message,
+    };
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final userId = ref.watch(authStateProvider.select((s) => s.user?.id));
-    final result = ref.watch(bookingByIdProvider(bookingId));
+    final result = ref.watch(bookingRecordProvider(bookingId));
     final booking = result.valueOrNull ?? initial;
     if (booking != null) {
       return BookingDetailScreen(
@@ -423,8 +435,8 @@ class BookingDetailLoader extends ConsumerWidget {
               tone: FeedbackTone.error,
               icon: Icons.cloud_off_outlined,
               title: 'Could not open this booking',
-              message: 'Check your connection and try again.',
-              onRetry: () => ref.invalidate(bookingByIdProvider(bookingId)),
+              message: _failureMessage(result.error),
+              onRetry: () => ref.invalidate(bookingRecordProvider(bookingId)),
             )
           : const Center(child: CircularProgressIndicator()),
     );

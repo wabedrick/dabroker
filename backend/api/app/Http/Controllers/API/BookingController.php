@@ -118,7 +118,12 @@ class BookingController extends Controller
             abort(403, 'Unauthorized');
         }
 
-        $booking->load(['lodging', 'user', 'lodging.host']);
+        $booking->load([
+            ...Booking::lodgingSummaryRelations(),
+            'user.media',
+            'lodging.host.roles',
+            'lodging.host.media',
+        ]);
 
         return response()->json(['data' => new \App\Http\Resources\BookingResource($booking)]);
     }

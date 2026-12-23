@@ -49,7 +49,7 @@ class BookingResource extends JsonResource
                 'name' => $this->user->name,
                 'email' => $this->user->email,
                 'avatar' => $this->user->getFirstMediaUrl('avatar'),
-                'preferred_role' => $this->user->preferred_role,
+                'preferred_role' => $this->user->preferred_role ?? 'user',
                 'status' => $this->user->status,
                 'created_at' => $this->user->created_at,
                 'updated_at' => $this->user->updated_at,

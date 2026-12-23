@@ -83,8 +83,3 @@ class BookingNotifier extends StateNotifier<AsyncValue<void>> {
     }
   }
 }
-
-/// One booking by public id, for routes and links that only carry the id.
-final bookingByIdProvider = FutureProvider.autoDispose.family<Booking, String>(
-  (ref, id) => ref.watch(bookingRepositoryProvider).getBooking(id),
-);

@@ -37,6 +37,19 @@ double _doubleFromJson(dynamic json) {
   throw FormatException('Cannot parse double from: $json');
 }
 
+// Older booking responses can include a guest without a preferred role.
+// This display field is independent of the authenticated account's roles.
+Map<String, dynamic> _bookingJson(Map<String, dynamic> json) {
+  final guest = json['user'];
+  if (guest is! Map<String, dynamic> || guest['preferred_role'] != null) {
+    return json;
+  }
+  return {
+    ...json,
+    'user': {...guest, 'preferred_role': 'user'},
+  };
+}
+
 @freezed
 abstract class Booking with _$Booking {
   @JsonSerializable(fieldRename: FieldRename.snake, explicitToJson: true)
@@ -63,5 +76,5 @@ abstract class Booking with _$Booking {
   }) = _Booking;
 
   factory Booking.fromJson(Map<String, dynamic> json) =>
-      _$BookingFromJson(json);
+      _$BookingFromJson(_bookingJson(json));
 }

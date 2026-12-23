@@ -374,6 +374,7 @@ void main() {
       bool unreadOnNextPage = false,
       bool failRefresh = false,
       bool failReservationsOnce = false,
+      bool bookingActivity = false,
     }) async {
       paths = [];
       final client = _Client();
@@ -410,6 +411,34 @@ void main() {
               return;
             }
             final data = switch (request.path) {
+              '/bookings/stay-42' => {
+                'data': {
+                  'id': 42,
+                  'public_id': 'stay-42',
+                  'user_id': 2,
+                  'lodging_id': 15,
+                  'guests_count': 2,
+                  'rooms_count': 1,
+                  'total_price': '95000.00',
+                  'price_currency': 'UGX',
+                  'check_in': '2026-12-29',
+                  'check_out': '2026-12-30',
+                  'status': 'pending',
+                  'lodging': {
+                    'id': 'lodge-15',
+                    'host_id': 1,
+                    'title': 'Garden Lodge',
+                  },
+                  'user': {
+                    'id': 2,
+                    'name': 'Amina',
+                    'preferred_role': null,
+                    'status': 'active',
+                    'created_at': '2026-12-16T09:00:00Z',
+                    'updated_at': '2026-12-16T09:00:00Z',
+                  },
+                },
+              },
               '/host/bookings' => {
                 'data': [
                   {
@@ -429,8 +458,12 @@ void main() {
                   entry(
                     'n1',
                     readAt: unreadOnNextPage ? '2026-12-16T10:00:00Z' : null,
-                    type: 'inquiry.reply',
-                    target: {'kind': 'inquiry', 'id': 'chat-1'},
+                    type: bookingActivity
+                        ? 'booking.requested'
+                        : 'inquiry.reply',
+                    target: bookingActivity
+                        ? {'kind': 'booking', 'id': 'stay-42'}
+                        : {'kind': 'inquiry', 'id': 'chat-1'},
                   ),
                 ],
                 'meta': {
@@ -507,9 +540,28 @@ void main() {
         expect(find.text('Approve'), findsOneWidget);
         expect(find.text('Reject'), findsOneWidget);
         await tester.tap(find.textContaining('Garden Lodge'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-        expect(paths, contains('/bookings/stay-42'));
+        await tester.pumpAndSettle();
+        expect(find.text('Booking Details'), findsOneWidget);
+        expect(find.text('Garden Lodge'), findsOneWidget);
+        expect(
+          paths.where((path) => path == '/bookings/stay-42'),
+          hasLength(1),
+        );
+      },
+    );
+
+    testWidgets(
+      'a booking activity opens details for a guest with no preferred role',
+      (tester) async {
+        await open(tester, ['host'], bookingActivity: true);
+        await tester.tap(find.text('Title n1'));
+        await tester.pumpAndSettle();
+        expect(find.text('Booking Details'), findsOneWidget);
+        expect(find.text('Garden Lodge'), findsOneWidget);
+        expect(
+          paths.where((path) => path == '/bookings/stay-42'),
+          hasLength(1),
+        );
       },
     );
 

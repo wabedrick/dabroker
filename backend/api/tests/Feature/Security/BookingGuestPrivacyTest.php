@@ -14,6 +14,20 @@ class BookingGuestPrivacyTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_booking_details_work_for_a_guest_with_no_preferred_role(): void
+    {
+        $guest = User::factory()->create(['preferred_role' => null]);
+        $booking = Booking::factory()->create(['user_id' => $guest->id]);
+        $url = '/api/v1/bookings/'.$booking->public_id;
+        foreach ([$booking->lodging->host, $guest] as $viewer) {
+            $this->actingAs($viewer)->getJson($url)->assertOk()
+                ->assertJsonPath('data.public_id', $booking->public_id)
+                ->assertJsonPath('data.user.name', $guest->name)
+                ->assertJsonPath('data.user.preferred_role', 'user');
+        }
+        $this->actingAs(User::factory()->create())->getJson($url)->assertForbidden();
+    }
+
     public function test_reservation_notifications_only_load_the_hosts_summary_without_inventory(): void
     {
         $host = User::factory()->create();
