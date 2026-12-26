@@ -144,7 +144,6 @@ class BookingDetailScreen extends ConsumerWidget {
       'confirmed' =>
         'Your reservation is confirmed. Use the conversation to coordinate arrival.',
       'completed' => 'This reservation has been marked completed.',
-      'cancelled' => 'This reservation is cancelled.',
       _ => 'Review the latest reservation details below.',
     };
     return Scaffold(
@@ -196,30 +195,34 @@ class BookingDetailScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: badge.background,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: badge.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      current.status.toUpperCase(),
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: badge.foreground,
-                        fontWeight: FontWeight.w700,
+              if (current.status == 'cancelled')
+                _CancelledStay(reason: current.cancellationReason)
+              else ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: badge.background,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: badge.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        current.status.toUpperCase(),
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: badge.foreground,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(guidance),
-                  ],
+                      const SizedBox(height: 10),
+                      Text(guidance),
+                    ],
+                  ),
                 ),
-              ),
-              BookingTimeline(status: current.status),
+                BookingTimeline(status: current.status),
+              ],
               ListingDetailSection(
                 title: 'Your stay',
                 child: Column(
@@ -308,8 +311,6 @@ class BookingDetailScreen extends ConsumerWidget {
                 'Booking Reference: ${current.publicId}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              if (current.cancellationReason case final reason?)
-                Text('Reason: $reason'),
               if (current.createdAt != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -392,6 +393,67 @@ class BookingDetailScreen extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CancelledStay extends StatelessWidget {
+  const _CancelledStay({this.reason});
+  final String? reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final explanation = reason?.trim() ?? '';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(
+          colors.error.withValues(alpha: .055),
+          colors.surface,
+        ),
+        border: Border.all(color: colors.error.withValues(alpha: .20)),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: colors.errorContainer,
+                foregroundColor: colors.onErrorContainer,
+                child: const Icon(Icons.event_busy_rounded),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'CANCELLED',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
+                    color: colors.error,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (explanation.isNotEmpty) ...[
+            Divider(height: 28, color: colors.error.withValues(alpha: .18)),
+            Text(
+              'Reason',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(explanation, style: theme.textTheme.bodyLarge),
+          ],
+        ],
       ),
     );
   }

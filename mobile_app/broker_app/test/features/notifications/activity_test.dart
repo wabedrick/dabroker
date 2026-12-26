@@ -192,6 +192,49 @@ void main() {
       await pumpEventQueue();
     }
 
+    test(
+      'booking events group across pages without merging different stays',
+      () async {
+        AccountActivity event(String id, String booking, String type) =>
+            AccountActivity(
+              id: id,
+              type: type,
+              title: 'Garden Lodge',
+              body: '',
+              createdAt: DateTime.utc(2026),
+              target: (kind: 'booking', id: booking),
+            );
+        await loaded([
+          event('request', 'one', 'booking.requested'),
+          event('cancel', 'one', 'booking.cancelled_by_guest'),
+          event('other', 'two', 'booking.cancelled_by_guest'),
+        ], lastPage: 2);
+        final more = controller.loadMore();
+        repository.pages[2]!.complete(
+          AccountActivityPage(
+            items: [event('copy', 'one', 'booking.cancelled_by_guest')],
+            page: 2,
+            lastPage: 2,
+          ),
+        );
+        await more;
+        expect(controller.state.cards.map((c) => c.latest.id), [
+          'cancel',
+          'other',
+        ]);
+        await controller.markEntriesRead(
+          controller.state.cards.first.unreadIds,
+        );
+        expect(
+          repository.reads,
+          unorderedEquals(['request', 'cancel', 'copy']),
+        );
+        expect(controller.state.cards.first.unreadIds, isEmpty);
+        expect(controller.state.cards.last.unreadIds, ['other']);
+        expect(readChanges, 1);
+      },
+    );
+
     test('later pages append without duplicates', () async {
       await loaded([activity('a'), activity('b')], lastPage: 2);
       expect(controller.state.hasMore, isTrue);
@@ -375,6 +418,7 @@ void main() {
       bool failRefresh = false,
       bool failReservationsOnce = false,
       bool bookingActivity = false,
+      bool repeatedCancellation = false,
     }) async {
       paths = [];
       final client = _Client();
@@ -455,16 +499,29 @@ void main() {
               },
               '/notifications' => {
                 'data': [
-                  entry(
-                    'n1',
-                    readAt: unreadOnNextPage ? '2026-12-16T10:00:00Z' : null,
-                    type: bookingActivity
-                        ? 'booking.requested'
-                        : 'inquiry.reply',
-                    target: bookingActivity
-                        ? {'kind': 'booking', 'id': 'stay-42'}
-                        : {'kind': 'inquiry', 'id': 'chat-1'},
-                  ),
+                  if (repeatedCancellation)
+                    for (final id in ['cancel-1', 'cancel-2', 'cancel-3'])
+                      {
+                        ...entry(
+                          id,
+                          type: 'booking.cancelled_by_host',
+                          target: {'kind': 'booking', 'id': 'stay-42'},
+                        ),
+                        'title': 'Booking cancelled',
+                        'body':
+                            'The host cancelled your booking at Garden Lodge.',
+                      }
+                  else
+                    entry(
+                      'n1',
+                      readAt: unreadOnNextPage ? '2026-12-16T10:00:00Z' : null,
+                      type: bookingActivity
+                          ? 'booking.requested'
+                          : 'inquiry.reply',
+                      target: bookingActivity
+                          ? {'kind': 'booking', 'id': 'stay-42'}
+                          : {'kind': 'inquiry', 'id': 'chat-1'},
+                    ),
                 ],
                 'meta': {
                   'current_page': 1,
@@ -536,7 +593,8 @@ void main() {
         expect(find.textContaining('private server diagnostics'), findsNothing);
         await tester.tap(find.text('Retry'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('Amina requested'), findsOneWidget);
+        expect(find.textContaining('Amina ·'), findsOneWidget);
+        expect(find.text('Ref #STAY-42'), findsOneWidget);
         expect(find.text('Approve'), findsOneWidget);
         expect(find.text('Reject'), findsOneWidget);
         await tester.tap(find.textContaining('Garden Lodge'));
@@ -562,6 +620,24 @@ void main() {
           paths.where((path) => path == '/bookings/stay-42'),
           hasLength(1),
         );
+      },
+    );
+
+    testWidgets(
+      'three cancellation notices show once and open the right booking',
+      (tester) async {
+        await open(tester, ['host'], repeatedCancellation: true);
+        expect(
+          find.textContaining(RegExp('cancelled', caseSensitive: false)),
+          findsOneWidget,
+        );
+        expect(find.text('Ref #STAY-42'), findsOneWidget);
+        await tester.tap(find.text('Booking cancelled'));
+        await tester.pumpAndSettle();
+        expect(find.text('Booking Details'), findsOneWidget);
+        for (final id in ['cancel-1', 'cancel-2', 'cancel-3']) {
+          expect(paths, contains('/notifications/$id/read'));
+        }
       },
     );
 

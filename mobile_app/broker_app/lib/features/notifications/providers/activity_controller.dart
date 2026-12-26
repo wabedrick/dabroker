@@ -14,6 +14,7 @@ class ActivityState {
     this.markingAll = false,
   }) : items = List.unmodifiable(items);
   final List<AccountActivity> items;
+  late final cards = ActivityCardData.group(items);
   final int page;
   final int lastPage;
   final bool loading;
@@ -140,30 +141,44 @@ class ActivityController extends StateNotifier<ActivityState> {
     }
   }
 
-  /// Marks one entry read. The change shows immediately and is undone if the
-  /// server does not accept it.
-  Future<void> markRead(String id) async {
+  Future<void> markRead(String id) => markEntriesRead([id]);
+
+  /// Keep each successful receipt even if another event in the group fails.
+  Future<void> markEntriesRead(Iterable<String> ids) async {
     if (!mounted) return;
-    final index = state.items.indexWhere((item) => item.id == id);
-    if (index < 0 || state.items[index].isRead) return;
-    final before = state.items[index];
-    final pending = before.markedRead(_now());
+    final selected = ids.toSet();
+    final before = {
+      for (final item in state.items)
+        if (!item.isRead && selected.contains(item.id)) item.id: item,
+    };
+    if (before.isEmpty) return;
+    final at = _now();
+    final pending = before.map((id, item) => MapEntry(id, item.markedRead(at)));
     state = state.copyWith(
-      items: [for (final item in state.items) item.id == id ? pending : item],
+      items: [for (final item in state.items) pending[item.id] ?? item],
     );
-    try {
-      await _repository.markRead(id);
-    } catch (_) {
-      if (!mounted) return;
+    final failed = <String>{};
+    await Future.wait(
+      before.keys.map((id) async {
+        try {
+          await _repository.markRead(id);
+        } catch (_) {
+          failed.add(id);
+        }
+      }),
+    );
+    if (!mounted) return;
+    if (failed.isNotEmpty) {
       state = state.copyWith(
         items: [
           for (final item in state.items)
-            identical(item, pending) ? before : item,
+            failed.contains(item.id) && identical(item, pending[item.id])
+                ? before[item.id]!
+                : item,
         ],
       );
-      return;
     }
-    if (mounted) onReadChanged?.call();
+    if (failed.length < before.length) onReadChanged?.call();
   }
 
   Future<bool> markAllRead() async {

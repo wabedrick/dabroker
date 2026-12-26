@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../models/account_activity.dart';
 import '../providers/activity_providers.dart';
 import 'activity_navigation.dart';
+import '../widgets/booking_activity_card.dart';
 
 class ActivityListView extends ConsumerWidget {
   const ActivityListView({super.key, this.onRefresh});
@@ -54,7 +55,7 @@ class ActivityListView extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           physics: const AlwaysScrollableScrollPhysics(),
           itemCount:
-              state.items.length +
+              state.cards.length +
               (footer ? 1 : 0) +
               (state.error != null ? 1 : 0),
           separatorBuilder: (_, __) => const SizedBox(height: 12),
@@ -69,7 +70,7 @@ class ActivityListView extends ConsumerWidget {
               }
               index--;
             }
-            if (index == state.items.length) {
+            if (index == state.cards.length) {
               return state.moreError != null
                   ? AppNotice.error(
                       message: state.moreError!,
@@ -86,7 +87,19 @@ class ActivityListView extends ConsumerWidget {
                       child: const Text('Load more'),
                     );
             }
-            return _ActivityTile(activity: state.items[index]);
+            final card = state.cards[index];
+            final activity = card.latest;
+            if (activity.bookingId != null) {
+              return BookingActivityCard(
+                activity: activity,
+                unread: card.unreadIds.isNotEmpty,
+                onTap: () {
+                  controller.markEntriesRead(card.unreadIds);
+                  openActivityTarget(context, ref, activity);
+                },
+              );
+            }
+            return _ActivityTile(activity: activity);
           },
         ),
       ),

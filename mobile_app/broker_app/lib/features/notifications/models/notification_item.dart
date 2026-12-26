@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 enum NotificationCategory {
   /// Conversations the account started about other people's listings.
   inquiries,
@@ -187,13 +189,13 @@ class NotificationItem {
       final user = json['user'] as Map<String, dynamic>? ?? {};
       final isHostView = category == NotificationCategory.reservations;
 
-      final title = isHostView
-          ? 'New Reservation: ${lodging['title']}'
-          : 'Booking: ${lodging['title']}';
-
-      final body = isHostView
-          ? '${user['name'] ?? 'Guest'} requested ${json['check_in']} - ${json['check_out']}'
-          : 'Status: ${json['status']} (${json['check_in']} - ${json['check_out']})';
+      final title = lodging['title']?.toString() ?? 'Accommodation';
+      final start = DateTime.tryParse('${json['check_in']}');
+      final end = DateTime.tryParse('${json['check_out']}');
+      final dates = start == null || end == null
+          ? 'Dates unavailable'
+          : '${(start.year == end.year ? DateFormat.MMMd() : DateFormat.yMMMd()).format(start)} – ${DateFormat.yMMMd().format(end)}';
+      final body = isHostView ? '${user['name'] ?? 'Guest'} · $dates' : dates;
 
       return NotificationItem(
         id: json['id'].toString(),

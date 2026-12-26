@@ -52,6 +52,7 @@ Map<String, dynamic> row({
   'user_id': 2,
   'lodging_id': 7,
   'status': status,
+  if (status == 'cancelled') 'cancellation_reason': 'Plumbing repairs',
   'check_in': '2027-01-10',
   'check_out': '2027-01-12',
   'guests_count': 2,
@@ -251,6 +252,12 @@ void main() {
         actor: 1,
       );
       expect(find.text('CANCELLED'), findsOneWidget);
+      expect(
+        find.textContaining(RegExp('cancelled', caseSensitive: false)),
+        findsOneWidget,
+      );
+      expect(find.text('Plumbing repairs'), findsOneWidget);
+      expect(find.text('Confirmed'), findsNothing);
       expect(find.text('Confirm Booking'), findsNothing);
       expect(find.text('Reject Booking'), findsNothing);
     },

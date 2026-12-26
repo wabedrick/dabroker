@@ -14,6 +14,7 @@ import 'package:broker_app/features/notifications/providers/notification_counter
 import 'package:broker_app/features/notifications/providers/notification_list_provider.dart';
 import 'package:broker_app/features/notifications/providers/activity_providers.dart';
 import 'package:broker_app/features/notifications/screens/activity_list_view.dart';
+import 'package:broker_app/features/notifications/widgets/booking_activity_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -261,6 +262,10 @@ class _NotificationTile extends ConsumerWidget {
     final isPendingReservation =
         item.category == NotificationCategory.reservations &&
         item.metadata?['status'] == 'pending';
+    final isBooking =
+        item.category == NotificationCategory.reservations ||
+        item.category == NotificationCategory.bookings;
+    final status = item.metadata?['status']?.toString() ?? '';
 
     return Card(
       elevation: 0,
@@ -372,11 +377,37 @@ class _NotificationTile extends ConsumerWidget {
                               ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(height: 6),
-                        Text(
-                          formatter.format(item.createdAt),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: colorScheme.onSurfaceVariant),
-                        ),
+                        if (isBooking)
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 4,
+                            children: [
+                              if (status.isNotEmpty)
+                                Text(
+                                  '${status[0].toUpperCase()}${status.substring(1)}',
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: status == 'cancelled'
+                                            ? colorScheme.error
+                                            : colorScheme.primary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
+                              Text(
+                                'Ref #${shortBookingReference(item.metadata?['public_id']?.toString() ?? item.id)}',
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
+                            ],
+                          )
+                        else
+                          Text(
+                            formatter.format(item.createdAt),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
+                          ),
                         const SizedBox(height: 6),
                         Text(
                           item.body,
