@@ -173,6 +173,13 @@ void main() {
       final payload = valid.toPayload(amenities: ['Wifi']);
       expect(payload['price_per_night'], 0);
       expect(payload['total_rooms'], 6);
+      expect(payload['check_in_time'], '14:00');
+      expect(
+        LodgingListingDraft.from(
+          const Lodging(id: 'c', title: 'C', checkInTime: '18:30'),
+        ).toPayload()['check_in_time'],
+        '18:30',
+      );
       expect(payload['amenities'], ['Wifi']);
       expect(payload.containsKey('organization'), isFalse);
 

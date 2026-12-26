@@ -46,6 +46,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen>
 
   String _type = 'hotel';
   String _currency = 'UGX';
+  String _checkInTime = '14:00';
 
   List<TextEditingController> get _controllers => [
     _titleController,
@@ -64,6 +65,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen>
     ..._controllers.map((c) => c.text),
     _type,
     _currency,
+    _checkInTime,
     _organization?.id ?? '',
     ..._photos.signature,
   ];
@@ -81,6 +83,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen>
     longitude: _longitudeController.text,
     maxGuests: _maxGuestsController.text,
     totalRooms: _totalRoomsController.text,
+    checkInTime: _checkInTime,
   );
 
   @override
@@ -102,6 +105,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen>
     _longitudeController.text = start.longitude;
     _type = start.type;
     _currency = start.currency;
+    _checkInTime = start.checkInTime;
     _photos = ListingPhotoDraft(
       listingId: widget.lodging?.id,
       existing: [
@@ -342,6 +346,18 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen>
     );
   }
 
+  Future<void> _pickCheckInTime() async {
+    final [hour, minute] = _checkInTime.split(':').map(int.parse).toList();
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: hour, minute: minute),
+      helpText: 'Check-in from',
+    );
+    if (picked == null || !mounted) return;
+    String two(int value) => value.toString().padLeft(2, '0');
+    setState(() => _checkInTime = '${two(picked.hour)}:${two(picked.minute)}');
+  }
+
   Widget _buildStep3Details() {
     return ListView(
       padding: const EdgeInsets.all(24),
@@ -381,6 +397,17 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen>
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 16),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.schedule),
+          title: Text('Check-in from $_checkInTime'),
+          subtitle: const Text(
+            'Local time. Refund deadlines and your payout are counted from it. Changes apply to bookings you confirm later.',
+          ),
+          trailing: const Icon(Icons.edit_outlined),
+          onTap: _saving ? null : _pickCheckInTime,
         ),
         const SizedBox(height: 24),
         Text(

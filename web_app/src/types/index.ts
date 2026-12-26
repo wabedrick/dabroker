@@ -181,6 +181,8 @@ export interface Lodging {
   price_per_night?: number;
   currency?: string;
   star_rating?: number;
+  /** Local time as "HH:MM". */
+  check_in_time?: string;
   amenities?: string[];
   media?: PropertyMedia[];
   rooms?: LodgingRoom[];
@@ -222,6 +224,8 @@ export interface Booking {
   room?: LodgingRoom;
   guest?: User;
   check_in: string;
+  /** Local time as "HH:MM". */
+  check_in_time?: string;
   check_out: string;
   nights?: number;
   guests?: number;

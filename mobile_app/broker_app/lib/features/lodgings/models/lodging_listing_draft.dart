@@ -18,6 +18,7 @@ class LodgingListingDraft {
     this.longitude = '',
     this.maxGuests = '',
     this.totalRooms = '1',
+    this.checkInTime = '14:00',
   });
 
   /// The values to start editing [lodging] from, or an empty draft.
@@ -44,6 +45,7 @@ class LodgingListingDraft {
       longitude: lodging.longitude?.toString() ?? '',
       maxGuests: lodging.maxGuests?.toString() ?? '',
       totalRooms: lodging.totalRooms?.toString() ?? '1',
+      checkInTime: lodging.checkInTime ?? '14:00',
     );
   }
 
@@ -71,6 +73,9 @@ class LodgingListingDraft {
   final String title, price, description;
   final String address, city, country, latitude, longitude;
   final String maxGuests, totalRooms;
+
+  /// Local time as `HH:mm`.
+  final String checkInTime;
 
   static String? requiredError(String? value) =>
       value == null || value.trim().isEmpty ? 'Required' : null;
@@ -125,6 +130,7 @@ class LodgingListingDraft {
     'price_per_night': parseListingAmount(price),
     'max_guests': int.tryParse(maxGuests),
     'total_rooms': int.tryParse(totalRooms),
+    'check_in_time': checkInTime,
     'description': description.trim(),
     'address': address.trim(),
     'city': city.trim(),

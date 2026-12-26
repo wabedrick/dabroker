@@ -23,6 +23,7 @@ class BookingResource extends JsonResource
             'lodging_room_id' => isset($this->lodging_room_id) ? (int) $this->lodging_room_id : null,
             'check_in' => $this->check_in?->toDateString(),
             'check_out' => $this->check_out?->toDateString(),
+            'check_in_time' => \App\Services\BookingTerms::of($this->resource)->checkInTime(),
             'guests_count' => isset($this->guests_count) ? (int) $this->guests_count : null,
             'rooms_count' => isset($this->rooms_count) ? (int) $this->rooms_count : null,
             'price_currency' => $this->resource->getAttribute('price_currency'),

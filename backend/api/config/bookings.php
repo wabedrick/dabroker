@@ -5,6 +5,7 @@
 return [
     'timezone' => env('BOOKING_TIMEZONE', 'Africa/Kampala'),
     'terms' => [
+        // Local time, for lodgings whose host has not set one.
         'check_in_time' => '14:00',
         // The dates are released when a confirmed booking is not paid in time.
         'pay_within_hours' => 24,

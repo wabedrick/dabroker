@@ -67,6 +67,9 @@ abstract class Lodging with _$Lodging {
     String? currency,
     @JsonKey(fromJson: _intFromJson, toJson: _intToJson) int? maxGuests,
     @JsonKey(fromJson: _intFromJson, toJson: _intToJson) int? totalRooms,
+
+    /// Local time as `HH:mm`.
+    String? checkInTime,
     String? description,
     String? address,
     String? city,

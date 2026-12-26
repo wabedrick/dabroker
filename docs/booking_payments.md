@@ -30,7 +30,7 @@ The same check runs when Flutterwave calls the webhook, and every ten minutes (`
 | Guest cancels later, or never arrives | No refund. The host is paid. |
 | Host cancels | Full refund with no fee taken. The host is not paid. Staff hear about a host's second cancellation in 90 days. |
 | Guest arrives | They tap **I have arrived**. The host is paid 24 hours later. |
-| Guest does not tap it | The 24 hours start at 14:00 local time on the check-in date. |
+| Guest does not tap it | The 24 hours start at the lodging's check-in time on the check-in date. |
 | Guest reports a problem before the host is due to be paid | The payout is held until staff choose the refund. |
 
 Details worth knowing:
@@ -38,7 +38,7 @@ Details worth knowing:
 - The rules are in `config/bookings.php`. Each booking keeps a copy from when it is confirmed, so later changes do not affect it.
 - Bookings confirmed while online payment is off have no deadline and stay valid unpaid. If payment is switched off or Flutterwave cannot be reached, nothing is released.
 - Money that arrives after a booking was cancelled or released is refunded in full.
-- Check-in is 14:00 Kampala time for every lodging. Lodgings cannot set their own time yet.
+- Hosts set each lodging's check-in time when adding or editing it, in the app or on the website. It is Kampala time and 14:00 unless changed. A booking keeps the time it had when it was confirmed.
 - A host cannot complete a paid stay before the check-in date, because that would stop the guest cancelling.
 - `bookings:settle` runs every ten minutes. It releases unpaid bookings and tells staff which payouts became due.
 

@@ -10,7 +10,10 @@ final bookingPresentationProvider = Provider.autoDispose
 
 class BookingPresentation {
   BookingPresentation(Booking booking)
-    : checkIn = DateFormat('EEE, MMM d, y').format(booking.checkIn),
+    : checkIn = [
+        DateFormat('EEE, MMM d, y').format(booking.checkIn),
+        if (booking.checkInTime != null) 'from ${booking.checkInTime}',
+      ].join(' '),
       checkOut = DateFormat('EEE, MMM d, y').format(booking.checkOut),
       dates =
           '${DateFormat.yMMMd().format(booking.checkIn)} – ${DateFormat.yMMMd().format(booking.checkOut)}',

@@ -147,7 +147,7 @@ export default function BookingDetailPage() {
               <div className="booking-itinerary-cell">
                 <div className="booking-itinerary-label">Check-in</div>
                 <div className="booking-itinerary-val">{formatDate(booking.check_in)}</div>
-                <div className="booking-itinerary-sub">After 2:00 PM</div>
+                {booking.check_in_time && <div className="booking-itinerary-sub">From {booking.check_in_time}</div>}
               </div>
               <div className="booking-itinerary-cell">
                 <div className="booking-itinerary-label">Check-out</div>

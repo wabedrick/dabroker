@@ -116,7 +116,7 @@ class BookingPaymentService
         abort_unless($this->payable($booking), 409, 'This booking cannot be paid online right now.');
         if ($booking->payment_terms === null) {
             // Confirmed before these rules existed, so the ones shown now apply.
-            $booking->update(['payment_terms' => config('bookings.terms')]);
+            $booking->update(['payment_terms' => BookingTerms::current($booking->lodging)]);
         }
 
         // Two taps must not open two pages that could both be paid.

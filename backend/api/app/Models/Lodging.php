@@ -34,6 +34,7 @@ class Lodging extends Model implements HasMedia
         'price_per_night',
         'currency',
         'max_guests',
+        'check_in_time',
         'total_rooms',
         'description',
         'address',
@@ -122,6 +123,12 @@ class Lodging extends Model implements HasMedia
     public function scopeApproved($query)
     {
         return $query->where('status', 'approved');
+    }
+
+    /** When guests may arrive, as local "HH:MM". */
+    public function checkInTime(): string
+    {
+        return $this->check_in_time ?? config('bookings.terms.check_in_time');
     }
 
     /** Approved, switched on by the host, and booked as a lodging rather than listed as a property. */

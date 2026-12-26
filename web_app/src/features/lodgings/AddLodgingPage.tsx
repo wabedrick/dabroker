@@ -74,6 +74,7 @@ export default function AddLodgingPage() {
   const [currency, setCurrency] = React.useState('');
   const [maxGuests, setMaxGuests] = React.useState('1');
   const [totalRooms, setTotalRooms] = React.useState('1');
+  const [checkInTime, setCheckInTime] = React.useState('14:00');
   const progressRef = React.useRef<SaveProgress>({ id, uploaded: new Set(), roomIds: new Map(), removed: new Set() });
   const savingRef = React.useRef(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -115,6 +116,7 @@ export default function AddLodgingPage() {
       setCurrency(existing.currency ?? '');
       setMaxGuests(String(existing.max_guests));
       setTotalRooms(String(existing.total_rooms));
+      setCheckInTime(existing.check_in_time ?? '14:00');
       setRooms((existing.rooms ?? []).map(r => ({ id: String(r.id), name: r.name, capacity: String(r.capacity ?? 1), price: String(r.price ?? '') })));
     }
   }, [existing]);
@@ -131,7 +133,7 @@ export default function AddLodgingPage() {
           removeRoom: async (savedId, roomId) => { await lodgingsApi.deleteRoom(savedId, roomId); },
         }, progressRef.current, {
           title: name.trim(), type, description, address, city, state, country,
-          currency, price_per_night: pricePerNight, max_guests: Number(maxGuests), total_rooms: Number(totalRooms), amenities,
+          currency, price_per_night: pricePerNight, max_guests: Number(maxGuests), total_rooms: Number(totalRooms), check_in_time: checkInTime, amenities,
         }, files, rooms, removedRooms);
       } finally { savingRef.current = false; }
     },
@@ -159,7 +161,7 @@ export default function AddLodgingPage() {
     if (step === 3) return true; // amenities optional
     if (step === 4) return files.length > 0 || existingMedia.length > 0;
     if (step === 5) return Boolean(name.trim() && description.trim() && currency && pricePerNight) && Number(pricePerNight) >= 0 &&
-      Number.isInteger(Number(maxGuests)) && Number(maxGuests) > 0 && Number.isInteger(Number(totalRooms)) && Number(totalRooms) > 0 &&
+      Number.isInteger(Number(maxGuests)) && Number(maxGuests) > 0 && Number.isInteger(Number(totalRooms)) && Number(totalRooms) > 0 && Boolean(checkInTime) &&
       rooms.every(r => r.name.trim() && r.price !== '' && Number(r.price) >= 0 && Number.isInteger(Number(r.capacity)) && Number(r.capacity) > 0);
     return true;
   }
@@ -365,6 +367,11 @@ export default function AddLodgingPage() {
                 <div className="form-group">
                   <label className="form-label">Total rooms *</label>
                   <input type="number" min={1} step={1} className="form-control" value={totalRooms} onChange={e => setTotalRooms(e.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="check-in-time">Check-in from *</label>
+                  <input id="check-in-time" type="time" required className="form-control" value={checkInTime} onChange={e => setCheckInTime(e.target.value)} />
+                  <small>Local time. Refund deadlines and your payout are counted from it. Changes apply to bookings you confirm later.</small>
                 </div>
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>

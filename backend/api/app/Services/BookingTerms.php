@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Booking;
+use App\Models\Lodging;
 use Carbon\CarbonImmutable;
 
 /** The payment rules of one booking, as they were when it was confirmed. */
@@ -13,13 +14,31 @@ final readonly class BookingTerms
 
     public static function of(Booking $booking): self
     {
-        return new self($booking, [...config('bookings.terms'), ...($booking->payment_terms ?? [])]);
+        return new self($booking, [...self::current($booking->relationLoaded('lodging') ? $booking->lodging : null), ...($booking->payment_terms ?? [])]);
+    }
+
+    /**
+     * The rules a booking of this lodging would get if it were confirmed now.
+     *
+     * @return array<string, int|string>
+     */
+    public static function current(?Lodging $lodging): array
+    {
+        $terms = config('bookings.terms');
+
+        return $lodging ? [...$terms, 'check_in_time' => $lodging->checkInTime()] : $terms;
+    }
+
+    /** Local time as "HH:MM". */
+    public function checkInTime(): string
+    {
+        return (string) $this->values['check_in_time'];
     }
 
     /** Bookings store dates only, so the arrival time comes from the terms, in local time. */
     public function checkInAt(): CarbonImmutable
     {
-        return CarbonImmutable::parse($this->booking->check_in->toDateString().' '.$this->values['check_in_time'], config('bookings.timezone'))->utc();
+        return CarbonImmutable::parse($this->booking->check_in->toDateString().' '.$this->checkInTime(), config('bookings.timezone'))->utc();
     }
 
     public function arrivalOpensAt(): CarbonImmutable

@@ -359,6 +359,7 @@ export default function LodgingDetailPage() {
               <span className="badge badge-primary">{getLodgingTypeLabel(lodging.type)}</span>
               {lodging.star_rating && <span className="badge badge-warning"><Star size={12} fill="currentColor" /> {lodging.star_rating} Star</span>}
               {rooms.length > 0 && <span className="badge badge-muted"><Users size={12} /> {rooms.length} room{rooms.length !== 1 ? 's' : ''}</span>}
+              {lodging.check_in_time && <span className="badge badge-muted">Check-in from {lodging.check_in_time}</span>}
             </div>
 
             {/* Description */}

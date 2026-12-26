@@ -79,6 +79,7 @@ class LodgingResource extends JsonResource
             'currency' => $this->currency,
             'max_guests' => $this->max_guests,
             'total_rooms' => $this->total_rooms,
+            'check_in_time' => $this->resource->checkInTime(),
             'description' => $this->description,
             'address' => $this->address,
             'city' => $this->city,

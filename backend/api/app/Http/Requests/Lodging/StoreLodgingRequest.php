@@ -30,6 +30,7 @@ class StoreLodgingRequest extends FormRequest
             'currency' => 'required|string|size:3',
             'max_guests' => 'required|integer|min:1',
             'total_rooms' => 'required|integer|min:1',
+            'check_in_time' => 'sometimes|required|date_format:H:i',
             'description' => 'required|string',
             'address' => 'nullable|string',
             'city' => 'required|string',

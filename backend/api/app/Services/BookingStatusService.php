@@ -40,7 +40,7 @@ class BookingStatusService
             if ($status === 'confirmed') {
                 $this->checkInventory($booking, $lodging);
                 $booking->confirmed_at = now();
-                $booking->payment_terms = config('bookings.terms');
+                $booking->payment_terms = BookingTerms::current($lodging);
                 if (app(BookingPaymentService::class)->online($booking->setRelation('lodging', $lodging))) {
                     $booking->payment_due_at = BookingTerms::of($booking)->paymentDueAt(now()->toImmutable());
                 }

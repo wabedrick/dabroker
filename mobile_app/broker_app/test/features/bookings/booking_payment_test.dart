@@ -115,6 +115,7 @@ Map<String, dynamic> _row(Map<String, dynamic>? payment) => {
   'status': 'confirmed',
   'check_in': '2027-01-10',
   'check_out': '2027-01-12',
+  'check_in_time': '18:30',
   'guests_count': 2,
   'rooms_count': 1,
   'total_price': 150000,
@@ -249,6 +250,7 @@ void main() {
   ) async {
     await open(tester);
     expect(find.text('Pay UGX 150,000'), findsOneWidget);
+    expect(find.text('Sun, Jan 10, 2027 from 18:30'), findsOneWidget);
     expect(find.textContaining('No real money is taken'), findsOneWidget);
   });
 

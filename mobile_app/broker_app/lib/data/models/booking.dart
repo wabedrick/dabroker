@@ -61,6 +61,9 @@ abstract class Booking with _$Booking {
     @JsonKey(fromJson: _intFromJson) required int lodgingId,
     required DateTime checkIn,
     required DateTime checkOut,
+
+    /// Local time as `HH:mm`.
+    String? checkInTime,
     @JsonKey(fromJson: _intFromJson) required int guestsCount,
     @JsonKey(fromJson: _nullableIntFromJson) int? roomsCount,
     @JsonKey(fromJson: _doubleFromJson) required double totalPrice,

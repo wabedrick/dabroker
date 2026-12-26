@@ -69,6 +69,8 @@ class LodgingDetailFacts {
       (label: 'Capacity per room', value: 'Up to ${lodging.maxGuests} guests'),
     if (lodging.totalRooms != null)
       (label: 'Rooms at this property', value: '${lodging.totalRooms}'),
+    if (lodging.checkInTime != null)
+      (label: 'Check-in', value: 'From ${lodging.checkInTime}'),
     (
       label: 'Listing availability',
       value: lodging.isAvailable == false

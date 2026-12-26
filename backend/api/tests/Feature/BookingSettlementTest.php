@@ -223,6 +223,27 @@ class BookingSettlementTest extends TestCase
         $this->assertShares(97100, 2900, 0, 0);
     }
 
+    public function test_the_lodging_check_in_time_sets_the_deadlines_and_is_fixed_at_confirmation(): void
+    {
+        $lodging = "/api/v1/host/lodgings/{$this->lodging->public_id}";
+        $this->as($this->guest)->getJson($this->path())->assertJsonPath('data.check_in_time', '14:00');
+        foreach (['25:00', '9am', '', null] as $bad) {
+            $this->as($this->host)->putJson($lodging, ['check_in_time' => $bad])->assertUnprocessable();
+        }
+        $this->putJson($lodging, ['check_in_time' => '18:30'])->assertOk()->assertJsonPath('data.check_in_time', '18:30');
+        $this->as($this->guest)->getJson($this->path())->assertJsonPath('data.check_in_time', '18:30');
+        $this->confirm();
+        $this->putJson($lodging, ['check_in_time' => '09:00'])->assertOk();
+
+        $booking = $this->as($this->guest)->getJson($this->path())->assertJsonPath('data.check_in_time', '18:30');
+        $this->assertStringContainsString('15 Jan 2027, 18:30', $booking->json('data.payment.rules.0'));
+        // 18:30 in Kampala is 15:30 UTC, and the host is due a day later.
+        $this->assertSame('2027-01-21 15:30:00', $this->pay()->payout_due_at->toDateTimeString());
+        $this->travelTo(CarbonImmutable::parse('2027-01-15 15:30', 'UTC'));
+        $this->cancel($this->guest)->assertOk();
+        $this->assertShares(97100, 2900, 0, 0);
+    }
+
     public function test_an_unpaid_booking_is_released_only_after_its_deadline(): void
     {
         $this->confirm();

@@ -24,6 +24,7 @@ class LodgingTest extends TestCase
             'currency' => 'UGX',
             'max_guests' => 4,
             'total_rooms' => 2,
+            'check_in_time' => '12:00',
             'description' => 'A beautiful place',
             'address' => '123 Test St',
             'city' => 'Kampala',
@@ -37,6 +38,7 @@ class LodgingTest extends TestCase
             'host_id' => $host->id,
             'status' => 'pending',
             'type' => 'hotel',
+            'check_in_time' => '12:00',
         ]);
     }
 

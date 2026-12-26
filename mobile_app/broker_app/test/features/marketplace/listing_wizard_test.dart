@@ -214,6 +214,32 @@ void main() {
     expect(find.text('Add both coordinates'), findsNothing);
   });
 
+  testWidgets('a host changes the check-in time', (tester) async {
+    await open(
+      tester,
+      AddLodgingScreen(lodging: _stay.copyWith(checkInTime: '18:30')),
+    );
+    await next(tester);
+    await next(tester);
+    // The time dialog needs more room than 320 with the wide test font.
+    tester.view.physicalSize = const Size(480, 800);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check-in from 18:30'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.keyboard_outlined));
+    await tester.pumpAndSettle();
+    final inputs = find.descendant(
+      of: find.byType(TimePickerDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(inputs.first, '7');
+    await tester.enterText(inputs.last, '05');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    // The picker keeps the afternoon.
+    expect(find.text('Check-in from 19:05'), findsOneWidget);
+  });
+
   testWidgets('typing in a wizard field does not rebuild the other fields', (
     tester,
   ) async {

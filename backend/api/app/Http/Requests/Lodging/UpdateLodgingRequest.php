@@ -28,6 +28,7 @@ class UpdateLodgingRequest extends FormRequest
             'currency' => 'sometimes|string|size:3',
             'max_guests' => 'sometimes|integer|min:1',
             'total_rooms' => 'sometimes|integer|min:1',
+            'check_in_time' => 'sometimes|required|date_format:H:i',
             'description' => 'sometimes|string',
             'address' => 'nullable|string',
             'city' => 'sometimes|string',
