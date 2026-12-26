@@ -15,6 +15,7 @@ return [
     'alert_thresholds' => [
         'auth.login_failed' => (int) env('SECURITY_ALERT_LOGIN_FAILURES', 50),
         'auth.account_locked' => (int) env('SECURITY_ALERT_ACCOUNTS_LOCKED', 5),
+        'admin.sign_in_code_rejected' => (int) env('SECURITY_ALERT_ADMIN_CODES', 5),
         'webhook.signature_rejected' => (int) env('SECURITY_ALERT_BAD_WEBHOOKS', 5),
         'rate_limit.exceeded' => (int) env('SECURITY_ALERT_RATE_LIMITED', 200),
         'access.denied' => (int) env('SECURITY_ALERT_ACCESS_DENIED', 100),

@@ -16,6 +16,7 @@ class LoginRequest extends FormRequest
         return [
             'identifier' => ['required', 'string', 'max:255'], // email or phone
             'password' => ['required', 'string'],
+            'otp' => ['nullable', 'digits:6'], // administrators' second step
             'device_name' => ['nullable', 'string', 'max:120'],
         ];
     }

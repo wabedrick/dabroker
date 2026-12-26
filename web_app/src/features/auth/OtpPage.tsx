@@ -3,13 +3,23 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { authApi } from '@/api/auth';
+import { requestLoginCode } from '@/lib/loginCode';
 import { extractApiError } from '@/lib/utils';
+import { useAuthStore } from '@/store/authStore';
+import type { LoginRequest } from '@/types';
 import toast from 'react-hot-toast';
 
-export default function OtpPage() {
+interface OtpPageProps {
+  /** Set while an administrator signs in: the code then completes the sign-in. */
+  credentials?: LoginRequest;
+  onBack?: () => void;
+}
+
+export default function OtpPage({ credentials, onBack }: OtpPageProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { identifier = '', purpose = 'registration' } = location.state ?? {};
+  const setAuth = useAuthStore((s) => s.setAuth);
+  const { identifier = '', purpose = 'registration' } = credentials ?? location.state ?? {};
 
   const [otp, setOtp] = React.useState(['', '', '', '', '', '']);
   const inputsRef = React.useRef<(HTMLInputElement | null)[]>([]);
@@ -17,9 +27,18 @@ export default function OtpPage() {
   const code = otp.join('');
 
   const { mutate: verify, isPending } = useMutation({
-    mutationFn: () =>
-      authApi.verifyOtp({ identifier, otp: code, purpose }).then((r) => r.data),
-    onSuccess: () => {
+    mutationFn: async () => {
+      if (credentials) return (await authApi.login({ ...credentials, otp: code })).data.data.user;
+      await authApi.verifyOtp({ identifier, otp: code, purpose });
+      return null;
+    },
+    onSuccess: (user) => {
+      if (user) {
+        setAuth(user);
+        toast.success(`Welcome back, ${user.name.split(' ')[0]}!`);
+        navigate('/', { replace: true });
+        return;
+      }
       toast.success('Verified. You can now sign in.');
       navigate('/auth/login', { replace: true });
     },
@@ -27,7 +46,10 @@ export default function OtpPage() {
   });
 
   const { mutate: resend, isPending: isResending } = useMutation({
-    mutationFn: () => authApi.resendOtp(identifier, purpose).then((r) => r.data),
+    mutationFn: async () => {
+      if (credentials) await requestLoginCode(() => authApi.login(credentials), extractApiError);
+      else await authApi.resendOtp(identifier, purpose);
+    },
     onSuccess: () => {
       setOtp(['', '', '', '', '', '']);
       inputsRef.current[0]?.focus();
@@ -73,7 +95,7 @@ export default function OtpPage() {
           </Link>
 
           <div style={{ fontSize: '3rem', marginBottom: 16 }}>🔐</div>
-          <h1 style={{ fontSize: '1.8rem', marginBottom: 8 }}>Verify your email</h1>
+          <h1 style={{ fontSize: '1.8rem', marginBottom: 8 }}>{credentials ? 'Enter your sign-in code' : 'Verify your email'}</h1>
           <p style={{ marginBottom: 36 }}>
             Enter the 6-digit code emailed to {identifier.includes('@') ? <strong style={{ color: 'var(--color-text)' }}>{identifier}</strong> : 'the email address associated with your account'}. Check your inbox and spam folder, or use Resend below to request a new code.
           </p>
@@ -129,7 +151,7 @@ export default function OtpPage() {
           </button>
 
           <p style={{ marginTop: 24, fontSize: '0.85rem', color: 'var(--color-text-faint)' }}>
-            <Link to="/auth/login" style={{ color: 'var(--color-primary)' }}>← Back to sign in</Link>
+            <Link to="/auth/login" onClick={onBack} style={{ color: 'var(--color-primary)' }}>← Back to sign in</Link>
           </p>
         </div>
       </div>
@@ -139,7 +161,7 @@ export default function OtpPage() {
           <div style={{ fontSize: '4rem', marginBottom: 16 }}>🔒</div>
           <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>Secure Verification</h2>
           <p style={{ opacity: 0.8, maxWidth: 300, margin: '16px auto 0', lineHeight: 1.7, color: '#fff' }}>
-            Verify your email to activate your account.
+            {credentials ? 'Administrator accounts need an emailed code as well as a password.' : 'Verify your email to activate your account.'}
           </p>
         </div>
       </div>

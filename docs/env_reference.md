@@ -55,6 +55,7 @@ Use this guide to populate `.env` files (local, staging, production) securely. N
 | `OTP_PROVIDER_KEY` / `OTP_PROVIDER_SECRET` / `OTP_SENDER_ID`
 | `OTP_TTL`, `OTP_MAX_ATTEMPTS` | OTP expiry (seconds) and retry ceilings |
 | `OTP_MAX_SENDS_PER_HOUR`, `OTP_MAX_FAILURES_PER_DAY` | Codes sent (default 5) and wrong guesses (default 20) allowed per address and purpose, from any network |
+| `ADMIN_LOGIN_CODE` | Administrators enter an emailed code after their password (default `true`). Set to `false` only while email delivery is broken |
 | `MANAGE_READS_PER_MINUTE`, `MANAGE_WRITES_PER_MINUTE` | Host and owner route limits per account (defaults 240 and 120) |
 | `OTP_TWILIO_ACCOUNT_SID`, `OTP_TWILIO_AUTH_TOKEN`, `OTP_TWILIO_FROM` or `OTP_TWILIO_MESSAGING_SERVICE_SID` | Required when `OTP_PROVIDER=twilio` |
 | `FCM_SERVER_KEY`, `FCM_SENDER_ID` |

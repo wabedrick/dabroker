@@ -7,7 +7,9 @@ import { Mail, Phone, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { authApi } from '@/api/auth';
 import { useAuthStore } from '@/store/authStore';
+import { needsLoginCode } from '@/lib/loginCode';
 import { extractApiError } from '@/lib/utils';
+import OtpPage from './OtpPage';
 import toast from 'react-hot-toast';
 
 const schema = z.object({
@@ -21,6 +23,8 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const setAuth = useAuthStore((s) => s.setAuth);
   const [showPwd, setShowPwd] = React.useState(false);
+  // Kept in memory only: router state would write the password to browser history.
+  const [awaitingCode, setAwaitingCode] = React.useState<FormData | null>(null);
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -35,6 +39,10 @@ export default function LoginPage() {
     },
     onError: (err, submitted) => {
       const msg = extractApiError(err);
+      if (needsLoginCode(msg)) {
+        setAwaitingCode(submitted);
+        return;
+      }
       if (msg.includes('OTP_VERIFICATION_REQUIRED')) {
         navigate('/auth/otp', {
           state: { identifier: submitted.identifier, purpose: 'registration' },
@@ -44,6 +52,8 @@ export default function LoginPage() {
       toast.error(msg);
     },
   });
+
+  if (awaitingCode) return <OtpPage credentials={awaitingCode} onBack={() => setAwaitingCode(null)} />;
 
   return (
     <div className="auth-layout">

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Lodging;
 
+use App\Actions\Moderation\FlagReviewedListingEditAction;
 use App\Models\Lodging;
 use App\Models\User;
 use App\Notifications\AccountNotification;
@@ -10,13 +11,17 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * A host edits their lodging. Moving a published lodging hides it until staff
- * approve it again; reopening one checks it may still be published.
+ * approve it again; reopening one checks it may still be published. Staff hear
+ * about other notable edits to a lodging they approved.
  */
 class UpdateLodgingAction
 {
     private const LOCATION_FIELDS = ['country', 'city', 'address', 'latitude', 'longitude'];
 
-    public function __construct(private readonly MarketplaceVerificationService $verification) {}
+    public function __construct(
+        private readonly MarketplaceVerificationService $verification,
+        private readonly FlagReviewedListingEditAction $flagReviewedListingEdit,
+    ) {}
 
     /** @param  array<string, mixed>  $changes  validated lodging fields */
     public function __invoke(User $host, Lodging $lodging, array $changes): void
@@ -38,6 +43,7 @@ class UpdateLodgingAction
             if ($current->status === 'approved' && $current->is_available && $current->isDirty('is_available')) {
                 $this->verification->assertCanPublish($current);
             }
+            $this->flagReviewedListingEdit->forChanges($current, $host);
             $current->save();
         }, 3);
     }

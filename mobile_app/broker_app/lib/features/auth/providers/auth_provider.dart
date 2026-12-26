@@ -135,9 +135,14 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  /// The server's answer when an administrator's password is right and a code
+  /// was emailed to them.
+  static const loginCodeRequired = 'LOGIN_CODE_REQUIRED';
+
   Future<bool> login({
     required String identifier,
     required String password,
+    String? code,
   }) async {
     state = state.copyWith(isLoading: true, error: null);
 
@@ -145,6 +150,7 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
       final response = await _authRepository.login(
         identifier: identifier,
         password: password,
+        code: code,
       );
 
       state = state.copyWith(
@@ -238,6 +244,24 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
       return true;
     } catch (e) {
       state = state.copyWith(error: e.toString());
+      return false;
+    }
+  }
+
+  /// Emails an administrator a new sign-in code. The request succeeds by being
+  /// told, again, that a code is required.
+  Future<bool> resendLoginCode({
+    required String identifier,
+    required String password,
+  }) async {
+    state = state.copyWith(error: null);
+    try {
+      await _authRepository.login(identifier: identifier, password: password);
+      return true;
+    } catch (e) {
+      final message = e.toString();
+      if (message.contains(loginCodeRequired)) return true;
+      state = state.copyWith(error: message);
       return false;
     }
   }

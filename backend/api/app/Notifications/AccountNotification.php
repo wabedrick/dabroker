@@ -66,16 +66,29 @@ class AccountNotification extends Notification
      * caused the event (an administrator does not need to hear about their
      * own submission).
      *
+     * With [$skipUnread], an account that has not read an earlier notification of
+     * the same type about the same target is not told again.
+     *
      * @param  list<string>  $roles
      */
-    public static function staff(self $notification, array $roles = ['admin', 'super_admin'], ?int $exceptUserId = null): void
+    public static function staff(self $notification, array $roles = ['admin', 'super_admin'], ?int $exceptUserId = null, bool $skipUnread = false): void
     {
-        DB::afterCommit(function () use ($notification, $roles, $exceptUserId): void {
+        DB::afterCommit(function () use ($notification, $roles, $exceptUserId, $skipUnread): void {
             User::query()
                 ->where('status', 'active')
                 ->whereHas('roles', fn ($query) => $query->whereIn('name', $roles))
                 ->when($exceptUserId, fn ($query) => $query->whereKeyNot($exceptUserId))
-                ->chunkById(100, fn ($users) => $users->each->notify($notification));
+                ->chunkById(100, fn ($users) => $users
+                    ->reject(fn (User $user) => $skipUnread && $notification->isUnreadFor($user))
+                    ->each->notify($notification));
         });
+    }
+
+    private function isUnreadFor(User $user): bool
+    {
+        return $user->unreadNotifications()
+            ->where('data->type', $this->eventType)
+            ->where('data->target->id', $this->target['id'] ?? null)
+            ->exists();
     }
 }

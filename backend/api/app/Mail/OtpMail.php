@@ -23,6 +23,7 @@ class OtpMail extends Mailable
         $subject = match ($this->purpose) {
             'registration' => 'Verify Your DaBroker Account',
             'password_reset' => 'Reset Your DaBroker Password',
+            'admin_login' => 'Your DaBroker Sign-in Code',
             default => 'Your DaBroker Verification Code',
         };
 

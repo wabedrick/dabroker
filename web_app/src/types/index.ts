@@ -28,6 +28,8 @@ export type ProfileUpdate = Partial<Pick<User, 'name' | 'email' | 'phone'>>;
 export interface LoginRequest {
   identifier: string;
   password: string;
+  /** The emailed code administrators enter as their second step. */
+  otp?: string;
 }
 
 export interface RegisterRequest {

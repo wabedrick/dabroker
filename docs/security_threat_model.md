@@ -293,3 +293,24 @@ environment was touched. Proof for each fix:
   16 KB. Host and owner routes are rate limited per account.
 - **Owners could pin a listing first** with a future `published_at`. They can no
   longer set it, and a migration repairs dates already in the future.
+- **Administrators needed only a password.** Admins and super admins now also
+  enter a code emailed to them. Only someone with the password can request or use
+  up these codes, and wrong codes are logged and alert super admins. Trade-off:
+  it depends on email, so whoever controls an administrator's mailbox passes this
+  step. If email delivery breaks, set `ADMIN_LOGIN_CODE=false` until it works.
+- **Sign-in guesses were counted per spelling.** An account's email and phone now
+  share one limit of 10 wrong passwords in 15 minutes.
+- **Approved listings could be rewritten unnoticed.** Staff are told when a
+  listing they approved changes its title, description, type, place, links or
+  photos, or its price at least doubles or halves. The listing stays public, and
+  the moderation log keeps the old and new values. Automatically published
+  properties are not reported, because their owner was reviewed, not the listing.
+- **Booking chat sent commission and staff notes to guests.** It now sends only
+  named booking and lodging fields.
+- **A list as a rating id caused a server error.** It is now refused.
+- **Web pages could be framed by other sites.** `web_app/nginx.conf` now sends a
+  content security policy and related headers. A server that uses its own nginx
+  configuration needs the same `add_header` lines.
+- **Dependencies** with published vulnerabilities were updated.
+- A faked `X-Forwarded-For` header does not avoid the rate limits, because the
+  API trusts no proxy. A test keeps it that way.

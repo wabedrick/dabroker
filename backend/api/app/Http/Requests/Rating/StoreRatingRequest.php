@@ -18,7 +18,8 @@ class StoreRatingRequest extends FormRequest
     {
         return [
             'rateable_type' => 'required|string|in:user,lodging',
-            'rateable_id' => 'required',
+            // Users are named by number, lodgings by public id.
+            'rateable_id' => ['required', $this->input('rateable_type') === 'user' ? 'integer' : 'string'],
             'rating' => 'required|integer|min:1|max:5',
             'review' => 'nullable|string|max:1000',
         ];

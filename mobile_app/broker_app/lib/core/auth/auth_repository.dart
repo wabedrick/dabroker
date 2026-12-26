@@ -41,15 +41,18 @@ class AuthRepository {
     }
   }
 
+  /// [code] is the emailed code administrators enter as their second step.
   Future<AuthResponse> login({
     required String identifier,
     required String password,
+    String? code,
   }) async {
     try {
       final authResponse = await _apiClient.login({
         'identifier': identifier.trim(),
         'password': password,
         'device_name': 'mobile',
+        if (code != null) 'otp': code.trim(),
       });
 
       // Save token and user data

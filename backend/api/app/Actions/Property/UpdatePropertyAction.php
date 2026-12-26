@@ -2,6 +2,7 @@
 
 namespace App\Actions\Property;
 
+use App\Actions\Moderation\FlagReviewedListingEditAction;
 use App\Enums\PropertyStatus;
 use App\Models\Property;
 use App\Models\User;
@@ -14,7 +15,8 @@ use Illuminate\Support\Facades\Gate;
 /**
  * An owner edits a property. An unverified owner's published property that
  * moves is hidden until staff approve it again, and publishing respects the
- * owner's listing limit and verification.
+ * owner's listing limit and verification. Staff hear about other notable edits
+ * to a property they approved.
  */
 class UpdatePropertyAction
 {
@@ -23,6 +25,7 @@ class UpdatePropertyAction
     public function __construct(
         private readonly MarketplaceVerificationService $verification,
         private readonly OwnerListingLimit $listingLimit,
+        private readonly FlagReviewedListingEditAction $flagReviewedListingEdit,
     ) {}
 
     /** @param  array<string, mixed>  $changes  validated by UpdatePropertyRequest */
@@ -56,6 +59,7 @@ class UpdatePropertyAction
                     $this->verification->assertCanPublish($current);
                 }
             }
+            $this->flagReviewedListingEdit->forChanges($current, $editor);
             $current->save();
 
             return $current;

@@ -53,6 +53,7 @@ class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
   Future<bool> login({
     required String identifier,
     required String password,
+    String? code,
   }) async {
     state = AuthState(user: _user(), isAuthenticated: true);
     return true;

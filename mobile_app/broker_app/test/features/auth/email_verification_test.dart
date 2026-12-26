@@ -1,5 +1,6 @@
 import 'package:broker_app/core/auth/auth_repository.dart';
 import 'package:broker_app/core/storage/storage_service.dart';
+import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/auth/screens/email_verification_screen.dart';
 import 'package:broker_app/features/auth/screens/login_screen.dart';
@@ -174,5 +175,84 @@ void main() {
     );
     expect(reset.identifier, '+256700000001');
     expect(reset.otp, '123456');
+  });
+
+  testWidgets('an administrator finishes signing in with the emailed code', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 1300);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    repository = _Repository();
+    final storage = _Storage();
+    when(storage.getAuthToken).thenAnswer((_) async => null);
+    notifier = AuthStateNotifier(repository, storage);
+    await notifier.sessionReady;
+    Future<AuthResponse> signIn(String? code) => repository.login(
+      identifier: 'admin@example.com',
+      password: 'secret-pass',
+      code: code,
+    );
+    when(() => signIn(null)).thenThrow('LOGIN_CODE_REQUIRED');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith((ref) => notifier),
+          startRouterAt(const LoginScreen(from: '/test-start')),
+        ],
+        child: const RoutedTestApp(),
+      ),
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'admin@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'secret-pass');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign-in Code'), findsOneWidget);
+
+    // Being asked for the code again means a new one was sent.
+    final resend = find.widgetWithText(TextButton, 'Resend Email');
+    await tester.ensureVisible(resend);
+    await tester.tap(resend);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('A new code has been sent to your email.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    when(() => signIn('123456')).thenThrow('Invalid or expired OTP code.');
+    await enterCode(tester, '123456');
+    final verifyButton = find.widgetWithText(ElevatedButton, 'Verify Email');
+    await tester.ensureVisible(verifyButton);
+    await tester.tap(verifyButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Invalid or expired OTP code.'), findsOneWidget);
+    expect(notifier.state.isAuthenticated, isFalse);
+
+    when(() => signIn('123456')).thenAnswer(
+      (_) async => AuthResponse(
+        message: 'Login successful.',
+        token: 'token',
+        data: User(
+          id: 1,
+          name: 'Ada Admin',
+          email: 'admin@example.com',
+          preferredRole: 'admin',
+          status: 'active',
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        ),
+      ),
+    );
+    await tester.tap(verifyButton);
+    await tester.pumpAndSettle();
+    expect(notifier.state.isAuthenticated, isTrue);
+    expect(find.byType(EmailVerificationScreen), findsNothing);
   });
 }

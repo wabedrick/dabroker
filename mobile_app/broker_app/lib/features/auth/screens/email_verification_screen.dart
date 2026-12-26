@@ -17,7 +17,22 @@ class EmailVerificationScreen extends ConsumerStatefulWidget {
     super.key,
     required this.identifier,
     required this.purpose,
-  });
+  }) : password = null,
+       from = null;
+
+  /// The second sign-in step for administrators: the code completes the
+  /// sign-in, so the password from the first step is sent with it.
+  const EmailVerificationScreen.administratorSignIn({
+    super.key,
+    required this.identifier,
+    required String this.password,
+    this.from,
+  }) : purpose = 'admin_login';
+
+  final String? password;
+
+  /// Where to continue after signing in; home when null.
+  final String? from;
 
   @override
   ConsumerState<EmailVerificationScreen> createState() =>
@@ -72,6 +87,24 @@ class _EmailVerificationScreenState
       return;
     }
 
+    final password = widget.password;
+    if (password != null) {
+      final signedIn = await ref
+          .read(authStateProvider.notifier)
+          .login(
+            identifier: widget.identifier,
+            password: password,
+            code: _verificationCode,
+          );
+      if (!mounted) return;
+      if (signedIn) {
+        replaceStackWith(context, widget.from ?? AppRoutes.home);
+      } else {
+        _showVerifyError();
+      }
+      return;
+    }
+
     final success = await ref
         .read(authStateProvider.notifier)
         .verifyOtp(
@@ -91,15 +124,19 @@ class _EmailVerificationScreenState
         ),
       );
     } else {
-      final error = ref.read(authStateProvider).error;
-      ScaffoldMessenger.of(context).showAppSnackBar(
-        AppSnackBar.error(
-          content: Text(
-            error ?? "Could not verify the code. Check it and try again.",
-          ),
-        ),
-      );
+      _showVerifyError();
     }
+  }
+
+  void _showVerifyError() {
+    final error = ref.read(authStateProvider).error;
+    ScaffoldMessenger.of(context).showAppSnackBar(
+      AppSnackBar.error(
+        content: Text(
+          error ?? "Could not verify the code. Check it and try again.",
+        ),
+      ),
+    );
   }
 
   Future<void> _handleResend() async {
@@ -109,9 +146,17 @@ class _EmailVerificationScreenState
       _isResending = true;
     });
 
-    final success = await ref
-        .read(authStateProvider.notifier)
-        .resendOtp(identifier: widget.identifier, purpose: widget.purpose);
+    final auth = ref.read(authStateProvider.notifier);
+    final password = widget.password;
+    final success = password != null
+        ? await auth.resendLoginCode(
+            identifier: widget.identifier,
+            password: password,
+          )
+        : await auth.resendOtp(
+            identifier: widget.identifier,
+            purpose: widget.purpose,
+          );
 
     if (!mounted) return;
 
@@ -237,7 +282,9 @@ class _EmailVerificationScreenState
                             const SizedBox(height: 32),
                             // Title
                             Text(
-                              'Email Verification',
+                              widget.password != null
+                                  ? 'Sign-in Code'
+                                  : 'Email Verification',
                               style: Theme.of(context).textTheme.displayMedium,
                               textAlign: TextAlign.center,
                             ),

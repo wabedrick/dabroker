@@ -28,6 +28,7 @@ class SecurityMonitor
         'rate_limit.exceeded' => 'requests refused for going over a rate limit',
         'access.denied' => 'requests refused as not allowed',
         'webhook.signature_rejected' => 'payment webhooks refused for a bad signature',
+        'admin.sign_in_code_rejected' => 'wrong administrator sign-in codes',
         'admin.privilege_granted' => 'admin roles granted',
         'admin.privilege_removed' => 'admin roles removed',
         'admin.account_status_changed' => 'account status changes by admins',

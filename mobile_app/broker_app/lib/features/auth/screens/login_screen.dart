@@ -57,7 +57,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       return;
     }
     final message = ref.read(authStateProvider).error ?? 'Could not sign in.';
-    if (message.contains('OTP_VERIFICATION_REQUIRED')) {
+    if (message.contains(AuthStateNotifier.loginCodeRequired)) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => EmailVerificationScreen.administratorSignIn(
+            identifier: identifier,
+            password: _passwordController.text,
+            from: widget.from,
+          ),
+        ),
+      );
+    } else if (message.contains('OTP_VERIFICATION_REQUIRED')) {
       Navigator.push(
         context,
         MaterialPageRoute(

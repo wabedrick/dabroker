@@ -70,7 +70,7 @@ class AuthController extends Controller
     public function login(LoginRequest $request, AuthenticateUserAction $authenticateUserAction): JsonResponse
     {
         try {
-            $user = $authenticateUserAction((string) $request->identifier, (string) $request->password);
+            $user = $authenticateUserAction((string) $request->identifier, (string) $request->password, $request->validated('otp'));
 
             $data = ['user' => new UserResource($user)];
             if ($request->hasSession()) {

@@ -52,6 +52,18 @@ Use the actual PHP-FPM account if it differs from `www-data`. The recovery comma
 
 Flutter now keeps the saved upload IDs and URLs in the returned property gallery, refreshes the owner's property lists, and uploads replacement images before deleting selected old photos. Failed replacements retain the old photos. Rebuild/restart the app after pulling the client changes. Confirm the recovered image URL responds successfully and refresh the gallery; no owner re-upload is needed when the original is present.
 
+## Clean photos uploaded before December 2026
+
+Some older photos were stored exactly as uploaded and can hold hidden data, such as the GPS position where they were taken. This command replaces them with clean WebP copies. It deletes the old file once the clean copy is saved, so back up the photo storage first and preview:
+
+```bash
+cd /var/www/dabroker/dabroker/backend/api
+sudo -u www-data php artisan media:clean-listing-photos --dry-run
+sudo -u www-data php artisan media:clean-listing-photos
+```
+
+Photo IDs, captions and order stay the same, but photo addresses change. Photos that cannot be read are listed and left alone. It is safe to run again. Originals kept on the private disk by `media:recover-listing-photos` are not touched.
+
 ## Verification
 
 1. Upload a large JPEG to a property, lodging and each room type. Confirm the gallery still displays it and the stored file is WebP with a longest edge no greater than 1920 pixels.

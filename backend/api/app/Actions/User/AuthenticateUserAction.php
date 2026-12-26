@@ -22,29 +22,38 @@ class AuthenticateUserAction
 
     public function __construct(
         private readonly GetVerificationEmailAction $getVerificationEmailAction,
+        private readonly ConfirmAdministratorSignInAction $confirmAdministratorSignInAction,
         private readonly SecurityMonitor $securityMonitor,
     ) {}
 
-    public function __invoke(string $identifier, string $password): User
+    public function __invoke(string $identifier, string $password, ?string $code = null): User
     {
-        $limiterKey = 'login:'.hash('sha256', mb_strtolower(trim($identifier)));
-        if (RateLimiter::tooManyAttempts($limiterKey, self::MAX_FAILURES)) {
-            throw ValidationException::withMessages([
-                'identifier' => [__('auth.throttle', ['seconds' => RateLimiter::availableIn($limiterKey)])],
-            ])->status(429);
+        $user = User::query()->identifiedBy($identifier)->first();
+        // Count by account as well as by what was typed: an account's email, phone and
+        // any spelling the database treats as equal all reach the same account.
+        $limiterKeys = ['login:'.hash('sha256', mb_strtolower(trim($identifier)))];
+        if ($user) {
+            $limiterKeys[] = 'login:account:'.$user->id;
+        }
+        foreach ($limiterKeys as $limiterKey) {
+            if (RateLimiter::tooManyAttempts($limiterKey, self::MAX_FAILURES)) {
+                throw ValidationException::withMessages([
+                    'identifier' => [__('auth.throttle', ['seconds' => RateLimiter::availableIn($limiterKey)])],
+                ])->status(429);
+            }
         }
 
-        $user = User::query()->identifiedBy($identifier)->first();
         // Hash even when the account doesn't exist, so response time doesn't reveal which accounts exist.
         $passwordMatches = Hash::check($password, $user?->password ?? self::dummyHash());
         if (! $user || ! $passwordMatches) {
-            $failures = RateLimiter::hit($limiterKey, self::LOCK_SECONDS);
+            $failures = max(array_map(fn (string $key) => RateLimiter::hit($key, self::LOCK_SECONDS), $limiterKeys));
             $this->recordFailure($identifier, $user, $failures);
             throw ValidationException::withMessages(['identifier' => [__('auth.failed')]]);
         }
-        RateLimiter::clear($limiterKey);
+        array_map(RateLimiter::clear(...), $limiterKeys);
 
         $this->guardStatus($user);
+        ($this->confirmAdministratorSignInAction)($user, $code);
 
         return $user;
     }

@@ -13,13 +13,17 @@
     <div class="container">
         <div class="logo">DaBroker</div>
         <h2>Verification Code</h2>
-        <p>You requested a verification code to {{ $purpose === 'registration' ? 'verify your new account' : 'reset your password' }}.</p>
+        <p>You requested a verification code to {{ match ($purpose) { 'registration' => 'verify your new account', 'admin_login' => 'sign in to your administrator account', default => 'reset your password' } }}.</p>
         <p>Please enter the following 6-digit code in the app:</p>
         
         <div class="otp-code">{{ $code }}</div>
         
         <p>This code will expire in {{ ceil(config('otp.ttl', 300) / 60) }} minutes.</p>
+        @if ($purpose === 'admin_login')
+        <p>If you did not try to sign in, someone else knows your password. Do not share this code, and reset your password now.</p>
+        @else
         <p>If you did not request this code, please ignore this email.</p>
+        @endif
         
         <div class="footer">
             &copy; {{ date('Y') }} DaBroker. All rights reserved.
