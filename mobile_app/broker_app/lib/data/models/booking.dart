@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:broker_app/data/models/booking_payment.dart';
 import 'package:broker_app/data/models/lodging.dart';
 import 'package:broker_app/data/models/lodging_room.dart';
 import 'package:broker_app/data/models/user.dart';
@@ -68,6 +69,7 @@ abstract class Booking with _$Booking {
     required String status,
     String? notes,
     String? cancellationReason,
+    BookingPayment? payment,
     Lodging? lodging,
     LodgingRoom? lodgingRoom,
     User? user,

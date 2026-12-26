@@ -16,7 +16,9 @@ class BillingPayment {
   final MarketplaceMoney amount;
 
   bool get isDevelopmentTest =>
-      provider == 'mock' || provider == 'marzpay_sandbox';
+      provider == 'mock' ||
+      provider == 'marzpay_sandbox' ||
+      provider == 'flutterwave_test';
 }
 
 class BillingPage {

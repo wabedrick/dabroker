@@ -36,7 +36,7 @@ export default function AdminBilling() {
   const [page, setPage] = React.useState(1);
   const query = useQuery({ queryKey: ['admin-billing', page], queryFn: () => api.get<{ data: Payment[]; last_page: number }>('/admin/marketplace/payments', { params: { page } }).then(r => r.data) });
   return <div className="container" style={{ padding: 24 }}>
-    <h1>Billing records</h1><p>Development records marked “mock” represent no real charge. Refund controls only work with development billing enabled. Financial record access is audited.</p>
+    <h1>Billing records</h1><p>Records marked “mock”, “sandbox” or “test” represent no real charge. Refund controls only work with development billing enabled. Financial record access is audited.</p>
     {query.isLoading && <p role="status">Loading billing…</p>}
     {query.isError && <p role="alert">{extractApiError(query.error)} <button onClick={() => query.refetch()}>Retry</button></p>}
     {query.data?.data.length === 0 && <p>No payment records yet.</p>}

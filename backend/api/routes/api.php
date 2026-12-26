@@ -161,6 +161,7 @@ Route::prefix('v1')->group(function (): void {
     Route::get('marketplace/countries', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'countries'])->middleware('throttle:browse');
     Route::post('marketplace/webhooks/mock', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'webhook'])->middleware('throttle:60,1');
     Route::post('marketplace/webhooks/marzpay-sandbox', [\App\Http\Controllers\API\MarzPaySandboxController::class, 'webhook'])->middleware('throttle:60,1');
+    Route::post('marketplace/webhooks/flutterwave', [\App\Http\Controllers\API\BookingPaymentController::class, 'webhook'])->middleware('throttle:120,1');
     Route::get('marketplace/catalog/{country}', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'show'])->middleware('throttle:browse');
     Route::get('properties', [PropertyBrowseController::class, 'index'])->middleware('throttle:browse');
     Route::get('properties/promoted', [PropertyBrowseController::class, 'promoted'])->middleware('throttle:60,1');
@@ -407,6 +408,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('bookings/{booking:public_id}/inquiry', [App\Http\Controllers\API\BookingInquiryController::class, 'show']);
         Route::apiResource('bookings', App\Http\Controllers\API\BookingController::class)->only(['index', 'show']);
         Route::post('bookings', [App\Http\Controllers\API\BookingController::class, 'store'])->middleware('throttle:10,1')->name('bookings.store');
+        Route::post('bookings/{booking:public_id}/payment', [App\Http\Controllers\API\BookingPaymentController::class, 'store'])->middleware('throttle:10,1');
+        Route::post('bookings/{booking:public_id}/payment/verify', [App\Http\Controllers\API\BookingPaymentController::class, 'verify'])->middleware('throttle:20,1');
         Route::match(['put', 'patch'], 'bookings/{booking}', [App\Http\Controllers\API\BookingController::class, 'update'])->middleware('throttle:20,1')->name('bookings.update');
 
         // Auction routes

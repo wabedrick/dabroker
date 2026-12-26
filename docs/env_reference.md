@@ -103,3 +103,7 @@ can enable the synthetic subscription and promotion checkout flow. Set a random
 callbacks; never commit it. Country purchase flags also apply. Neither setting
 enables live collection. See [the billing guide](phase2_billing_guide.md) for
 commands, signature format, migrations and remaining provider work.
+
+`FLUTTERWAVE_SECRET_KEY` and `FLUTTERWAVE_WEBHOOK_HASH` enable online payment for
+stays. A live key is refused unless `FLUTTERWAVE_LIVE_ENABLED=true`. See
+[booking_payments.md](booking_payments.md).

@@ -14,6 +14,7 @@ import 'package:broker_app/features/bookings/providers/saved_bookings_lock.dart'
 import 'package:broker_app/features/bookings/widgets/saved_bookings_unlock.dart';
 import 'package:broker_app/core/widgets/marketplace_status_view.dart';
 import 'package:broker_app/features/bookings/widgets/booking_decision_dialog.dart';
+import 'package:broker_app/features/bookings/widgets/booking_payment_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -316,6 +317,7 @@ class BookingDetailScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              BookingPaymentSection(booking: current, ready: ready),
               SelectableText(
                 'Booking Reference: ${current.publicId}',
                 style: Theme.of(context).textTheme.bodySmall,

@@ -57,6 +57,9 @@ class BookingStatusService
             $booking->status = $status;
             $booking->save();
             $this->notifyOtherParty($booking, $lodging, $previous, $actorId);
+            if ($status === 'cancelled') {
+                app(MarketplacePaymentService::class)->reportRefundReview($booking);
+            }
 
             return $booking;
         }, 3);

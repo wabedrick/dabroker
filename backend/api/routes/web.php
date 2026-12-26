@@ -24,3 +24,11 @@ Route::get('/ready', function () {
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,
 ]);
+
+// Where Flutterwave sends a guest after its payment page. It claims nothing about the
+// outcome, because anyone can open this address.
+Route::view('/payments/return', 'payment-return')->withoutMiddleware([
+    \Illuminate\Session\Middleware\StartSession::class,
+    \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+    \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+]);

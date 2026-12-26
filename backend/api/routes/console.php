@@ -56,6 +56,11 @@ Artisan::command('marketplace:mock-payment {payment} {status}', function (): voi
     $this->info('DEVELOPMENT ONLY: '.$result->status.'. No real funds moved.');
 })->purpose('Simulate a provider outcome for an explicitly enabled development checkout');
 
+Artisan::command('bookings:check-payments', function (): void {
+    $this->info(app(App\Services\BookingPaymentService::class)->reconcileOpenCheckouts().' bookings became paid.');
+})->purpose('Ask Flutterwave about recent payment pages whose webhook never arrived');
+Schedule::command('bookings:check-payments')->everyTenMinutes()->withoutOverlapping(30)->onOneServer();
+
 Artisan::command('marketplace:audit-legacy-brokers', function (): void {
     App\Models\User::legacyBrokers()
         ->select(['id', 'status'])->withCount(['properties', 'lodgings'])->chunkById(100, function ($accounts): void {

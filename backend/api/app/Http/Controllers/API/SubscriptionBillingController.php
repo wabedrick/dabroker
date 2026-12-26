@@ -72,7 +72,7 @@ class SubscriptionBillingController extends Controller
     private function summary(MarketplacePaymentIntent $payment): array
     {
         return $payment->only(['public_id', 'purpose', 'amount_minor', 'currency', 'status', 'refunded_minor', 'verified_at', 'created_at'])
-            + ['sandbox' => in_array($payment->provider, ['mock', 'marzpay_sandbox'], true), 'can_cancel' => $payment->provider === 'mock', 'receipt' => in_array($payment->status, ['paid', 'partially_refunded', 'refunded'], true) ? $payment->public_id : null,
+            + ['sandbox' => in_array($payment->provider, ['mock', 'marzpay_sandbox', \App\Services\FlutterwaveClient::TEST], true), 'can_cancel' => $payment->provider === 'mock', 'receipt' => in_array($payment->status, ['paid', 'partially_refunded', 'refunded'], true) ? $payment->public_id : null,
                 'purchase' => $payment->snapshot,
                 'currency_decimals' => DB::table('marketplace_countries')->where('currency', $payment->currency)->value('currency_decimals'),
                 'refunds' => DB::table('marketplace_refunds')->where('payment_id', $payment->id)

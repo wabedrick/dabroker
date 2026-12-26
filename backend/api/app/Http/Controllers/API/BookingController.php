@@ -121,6 +121,7 @@ class BookingController extends Controller
         $booking->load([
             ...Booking::lodgingSummaryRelations(),
             'user.media',
+            'payment',
             'lodging.host.roles',
             'lodging.host.media',
         ]);

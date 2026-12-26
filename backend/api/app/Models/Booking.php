@@ -86,6 +86,11 @@ class Booking extends Model
                 PropertyOrganization::authorizedFor($hostId)->select('id'))));
     }
 
+    public function payment(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(MarketplacePaymentIntent::class);
+    }
+
     public function lodgingRoom(): BelongsTo
     {
         return $this->belongsTo(LodgingRoom::class);

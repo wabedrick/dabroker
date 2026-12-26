@@ -38,6 +38,9 @@ class BookingResource extends JsonResource
             'taxes_included' => false,
             'available_rooms' => isset($availableRooms) ? (int) $availableRooms : null,
             'status' => $this->status,
+            // Loaded only for a single booking, to keep lists free of extra queries.
+            'payment' => $this->when($this->resource->relationLoaded('payment'),
+                fn () => app(\App\Services\BookingPaymentService::class)->summary($this->resource, $request->user())),
             'cancellation_reason' => $this->cancellation_reason ?? null,
             'notes' => $this->notes,
             'lodging' => new LodgingResource($this->whenLoaded('lodging')),

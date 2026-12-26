@@ -1,5 +1,6 @@
 import 'package:broker_app/core/errors/request_failure.dart';
 import 'package:broker_app/data/models/booking.dart';
+import 'package:broker_app/data/models/booking_payment.dart';
 import 'package:broker_app/features/bookings/repositories/booking_api_client.dart';
 
 class BookingRepository {
@@ -33,6 +34,40 @@ class BookingRepository {
     } catch (error) {
       throw RequestFailure.from(error);
     }
+  }
+
+  /// Opens a payment page. Its address is null when the booking is already paid.
+  Future<({BookingPayment payment, Uri? page})> openPayment(String id) async {
+    try {
+      final response = await _apiClient.openPaymentRaw(id);
+      final data = response['data'] as Map<String, dynamic>;
+      final url = data['checkout_url'] as String?;
+      return (
+        payment: BookingPayment.fromJson(data),
+        page: url == null ? null : _paymentPage(url),
+      );
+    } catch (error) {
+      throw RequestFailure.from(error);
+    }
+  }
+
+  /// Asks the server to check with the payment provider.
+  Future<BookingPayment> verifyPayment(String id) async {
+    try {
+      final response = await _apiClient.verifyPaymentRaw(id);
+      return BookingPayment.fromJson(response['data'] as Map<String, dynamic>);
+    } catch (error) {
+      throw RequestFailure.from(error);
+    }
+  }
+
+  /// People type card details here, so no other site may ever be opened.
+  static Uri _paymentPage(String url) {
+    final uri = Uri.parse(url);
+    if (uri.scheme != 'https' || !uri.host.endsWith('.flutterwave.com')) {
+      throw const FormatException('The payment page could not be opened.');
+    }
+    return uri;
   }
 
   Future<Booking> createBooking(Map<String, dynamic> data) async {
