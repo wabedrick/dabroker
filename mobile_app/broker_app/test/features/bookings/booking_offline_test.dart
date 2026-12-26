@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
+import 'package:broker_app/core/security/biometric_service.dart';
 import 'package:broker_app/core/storage/offline_vault.dart';
 import 'package:broker_app/core/storage/storage_service.dart';
 import 'package:broker_app/data/models/booking.dart';
@@ -9,6 +10,7 @@ import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/bookings/providers/booking_decision_provider.dart';
 import 'package:broker_app/features/bookings/providers/booking_provider.dart';
+import 'package:broker_app/features/bookings/providers/saved_bookings_lock.dart';
 import 'package:broker_app/features/bookings/repositories/saved_bookings.dart';
 import 'package:broker_app/features/bookings/screens/booking_detail_screen.dart';
 import 'package:broker_app/features/bookings/screens/booking_list_screen.dart';
@@ -17,6 +19,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/routed_app.dart';
@@ -41,6 +45,19 @@ class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+/// The phone's own fingerprint, face or PIN check.
+class _Phone extends Fake implements BiometricService {
+  OwnerCheck answer = OwnerCheck.confirmed;
+  int asked = 0;
+  @override
+  Future<OwnerCheck> confirmOwner(String reason) async {
+    asked++;
+    return answer;
+  }
+}
+
+class _LocalAuth extends Mock implements LocalAuthentication {}
 
 /// Answers like the API. A null [failure] is a working connection, 0 is no
 /// connection, and anything else is that HTTP status.
@@ -154,11 +171,14 @@ Future<List<String>> _savedIds(int account) async => [
 ];
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late _Server server;
+  late _Phone phone;
 
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({'auth_token': 'session'});
     server = _Server();
+    phone = _Phone();
   });
 
   group('saved copies', () {
@@ -227,6 +247,17 @@ void main() {
       expect(ids.last, 'leaving-today');
     });
 
+    test('stop being readable when a sign-in would have ended', () async {
+      final saved = DateTime.utc(2026, 12, 1);
+      await SavedBookings(2, now: () => saved).save([_booking()]);
+      Future<int> after(int days) async => (await SavedBookings(
+        2,
+        now: () => saved.add(Duration(days: days)),
+      ).all()).length;
+      expect(await after(29), 1);
+      expect(await after(30), 0);
+    });
+
     test('ignore unreadable data and recover on the next save', () async {
       for (final bad in ['not json', '[]', '{"account":2,"items":[{}]}']) {
         await _storage.write(key: OfflineVault.bookingsKey, value: bad);
@@ -258,6 +289,7 @@ void main() {
       overrides: [
         authStateProvider.overrideWith((_) => _Auth(account)),
         dioClientProvider.overrideWithValue(server),
+        biometricServiceProvider.overrideWithValue(phone),
       ],
     );
     addTearDown(result.dispose);
@@ -293,6 +325,7 @@ void main() {
       server.failure = status;
       final c = container();
       c.listen(myBookingsProvider, (_, _) {});
+      await c.read(savedBookingsLockProvider.notifier).unlock();
       await pumpEventQueue();
       final state = c.read(myBookingsProvider);
       expect(state.items, hasLength(shown), reason: '$status');
@@ -324,6 +357,7 @@ void main() {
           startRouterAt(screen),
           authStateProvider.overrideWith((_) => _Auth(2)),
           dioClientProvider.overrideWithValue(server),
+          biometricServiceProvider.overrideWithValue(phone),
         ],
         child: const RoutedTestApp(),
       ),
@@ -338,10 +372,16 @@ void main() {
     server.failure = 0;
 
     await open(tester, const BookingListScreen());
+    expect(find.text('A peaceful Kampala stay'), findsNothing);
+    await tester.tap(find.text('Unlock saved trips'));
+    await tester.pumpAndSettle();
     expect(find.text('A peaceful Kampala stay'), findsOneWidget);
     expect(find.textContaining('were saved on this phone'), findsOneWidget);
 
     await open(tester, const BookingDetailLoader(bookingId: 'trip-1'));
+    expect(find.text('12 Garden Road'), findsNothing);
+    await tester.tap(find.text('Unlock saved trips'));
+    await tester.pumpAndSettle();
     expect(find.text('CONFIRMED'), findsOneWidget);
     expect(find.text('12 Garden Road'), findsOneWidget);
     expect(find.text('Room: Garden suite'), findsOneWidget);
@@ -364,6 +404,94 @@ void main() {
       ((jsonDecode(raw!) as Map)['items'] as List).single['booking']['status'],
       'cancelled',
     );
+  });
+
+  void leaveAndReturn(WidgetTester tester) {
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+  }
+
+  testWidgets('leaving the app locks the list and an opened trip again', (
+    tester,
+  ) async {
+    await SavedBookings(2).save([_booking()]);
+    server.failure = 0;
+    await open(tester, const BookingListScreen());
+    await tester.tap(find.text('Unlock saved trips'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A peaceful Kampala stay'));
+    await tester.pumpAndSettle();
+    expect(find.text('12 Garden Road'), findsOneWidget);
+    expect(phone.asked, 1);
+
+    phone.answer = OwnerCheck.notConfirmed;
+    leaveAndReturn(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('12 Garden Road', skipOffstage: false), findsNothing);
+    expect(
+      find.text('A peaceful Kampala stay', skipOffstage: false),
+      findsNothing,
+    );
+    await tester.tap(find.text('Unlock saved trips'));
+    await tester.pumpAndSettle();
+    expect(phone.asked, 2);
+    expect(find.text('12 Garden Road'), findsNothing);
+  });
+
+  testWidgets('a phone without a screen lock never shows saved trips', (
+    tester,
+  ) async {
+    await SavedBookings(2).save([_booking()]);
+    server.failure = 0;
+    phone.answer = OwnerCheck.noScreenLock;
+    await open(tester, const BookingListScreen());
+    await tester.tap(find.text('Unlock saved trips'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Set a screen lock'), findsOneWidget);
+    expect(find.text('A peaceful Kampala stay'), findsNothing);
+  });
+
+  testWidgets('online trips need no unlocking', (tester) async {
+    await SavedBookings(2).save([_booking()]);
+    await open(tester, const BookingListScreen());
+    expect(find.text('A peaceful Kampala stay'), findsOneWidget);
+    expect(find.text('Unlock saved trips'), findsNothing);
+    expect(phone.asked, 0);
+  });
+
+  test('only a clear success from the phone counts as its owner', () async {
+    final device = _LocalAuth();
+    final service = BiometricService(device);
+    Future<OwnerCheck> check(Future<bool> Function() answer) {
+      when(
+        () =>
+            device.authenticate(localizedReason: any(named: 'localizedReason')),
+      ).thenAnswer((_) => answer());
+      return service.confirmOwner('test');
+    }
+
+    expect(await check(() async => true), OwnerCheck.confirmed);
+    expect(await check(() async => false), OwnerCheck.notConfirmed);
+    expect(
+      await check(() async => throw Exception('broken')),
+      OwnerCheck.notConfirmed,
+    );
+    for (final code in LocalAuthExceptionCode.values) {
+      expect(
+        await check(() async => throw LocalAuthException(code: code)),
+        code == LocalAuthExceptionCode.noCredentialsSet
+            ? OwnerCheck.noScreenLock
+            : OwnerCheck.notConfirmed,
+      );
+    }
   });
 
   testWidgets('a refused or never saved booking shows the error', (

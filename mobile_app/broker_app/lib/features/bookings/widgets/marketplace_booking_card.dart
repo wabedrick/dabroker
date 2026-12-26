@@ -39,12 +39,14 @@ class MarketplaceBookingCard extends ConsumerWidget {
       ),
       child: InkWell(
         onTap: () async {
+          final provider = isHost ? hostBookingsProvider : myBookingsProvider;
+          // A saved copy is not handed over, so that it locks with the rest.
+          final saved = ref.read(provider).savedAt != null;
           await context.push(
             AppRoutes.booking(booking.publicId),
-            extra: booking,
+            extra: saved ? null : booking,
           );
           if (!context.mounted) return;
-          final provider = isHost ? hostBookingsProvider : myBookingsProvider;
           if (ref.exists(provider)) ref.read(provider.notifier).refresh();
         },
         child: Padding(

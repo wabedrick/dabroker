@@ -28,6 +28,9 @@ class SavedBookings {
   /// The platform's secure storage is meant for small values.
   static const maxSaved = 20;
 
+  /// As long as a sign-in lasts on the server without being ended early.
+  static const maxAge = Duration(days: 30);
+
   final int accountId;
   final OfflineVault _vault;
   final DateTime Function() _now;
@@ -86,12 +89,15 @@ class SavedBookings {
     try {
       final data = jsonDecode(value) as Map<String, dynamic>;
       if (data['account'] != accountId) return const [];
+      final oldest = _now().subtract(maxAge);
       return [
         for (final item in data['items'] as List)
-          SavedBooking(
-            Booking.fromJson(item['booking'] as Map<String, dynamic>),
-            DateTime.parse(item['saved_at'] as String),
-          ),
+          if (DateTime.parse(item['saved_at'] as String) case final savedAt
+              when savedAt.isAfter(oldest))
+            SavedBooking(
+              Booking.fromJson(item['booking'] as Map<String, dynamic>),
+              savedAt,
+            ),
       ];
     } catch (_) {
       return const [];

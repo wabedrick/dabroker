@@ -10,6 +10,8 @@ import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/bookings/providers/booking_decision_provider.dart';
+import 'package:broker_app/features/bookings/providers/saved_bookings_lock.dart';
+import 'package:broker_app/features/bookings/widgets/saved_bookings_unlock.dart';
 import 'package:broker_app/core/widgets/marketplace_status_view.dart';
 import 'package:broker_app/features/bookings/widgets/booking_decision_dialog.dart';
 import 'package:flutter/material.dart';
@@ -495,10 +497,11 @@ class BookingDetailLoader extends ConsumerWidget {
     final refused =
         failure is RequestFailure &&
         const [401, 403, 404].contains(failure.statusCode);
-    final booking =
-        result.valueOrNull ??
-        initial ??
-        (refused ? null : saved.valueOrNull?.booking);
+    final unlocked = ref.watch(
+      savedBookingsLockProvider.select((l) => l == SavedBookingsLock.unlocked),
+    );
+    final copy = refused ? null : saved.valueOrNull?.booking;
+    final booking = result.valueOrNull ?? initial ?? (unlocked ? copy : null);
     if (booking != null) {
       return BookingDetailScreen(
         booking: booking,
@@ -513,6 +516,7 @@ class BookingDetailLoader extends ConsumerWidget {
               icon: Icons.cloud_off_outlined,
               title: 'Could not open this booking',
               message: _failureMessage(result.error),
+              action: copy == null ? null : const SavedBookingsUnlock(),
               onRetry: () => ref.invalidate(bookingRecordProvider(bookingId)),
             )
           : const Center(child: CircularProgressIndicator()),

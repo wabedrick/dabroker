@@ -16,6 +16,7 @@ class BookingListState {
     this.page = 0,
     this.lastPage = 1,
     this.savedAt,
+    this.savedLocked = false,
   });
   final List<Booking> items;
   final bool loading, refreshing, loadingMore, failed;
@@ -23,6 +24,9 @@ class BookingListState {
 
   /// Set while [items] are copies kept on this phone, not a server answer.
   final DateTime? savedAt;
+
+  /// The server did not answer and this phone holds copies it may not show yet.
+  final bool savedLocked;
   bool get hasMore => page > 0 && page < lastPage;
 }
 
@@ -32,14 +36,18 @@ class BookingListNotifier extends StateNotifier<BookingListState> {
     this.host, {
     this.enabled = true,
     this.saved,
-  }) : super(const BookingListState()) {
+    bool unlocked = false,
+  }) : _unlocked = unlocked,
+       super(const BookingListState()) {
     refresh();
   }
   final BookingRepository repository;
   final bool host, enabled;
 
-  /// Copies shown until the server answers. Null for hosts' reservations.
+  /// Copies that may be shown, once unlocked, until the server answers.
+  /// Null for hosts' reservations.
   final SavedBookings? saved;
+  bool _unlocked;
   int _generation = 0;
   Future<void> refresh() => _load(false);
   Future<void> loadMore() => _load(true);
@@ -63,7 +71,9 @@ class BookingListNotifier extends StateNotifier<BookingListState> {
       lastPage: more ? state.lastPage : 1,
       savedAt: state.savedAt,
     );
-    final copies = !more && state.items.isEmpty ? _showSaved(generation) : null;
+    if (!more && state.items.isEmpty && _unlocked) {
+      unawaited(_showSaved(generation));
+    }
     try {
       final result = await repository.getPage(host: host, page: requested);
       if (!mounted || generation != _generation) return;
@@ -88,7 +98,6 @@ class BookingListNotifier extends StateNotifier<BookingListState> {
         ),
       );
     } catch (error) {
-      if (copies != null) await copies;
       if (!mounted || generation != _generation) return;
       // Saved copies stand in for a missing answer, never for a refusal.
       final refused =
@@ -103,27 +112,56 @@ class BookingListNotifier extends StateNotifier<BookingListState> {
         lastPage: more ? state.lastPage : 1,
         savedAt: hide ? null : state.savedAt,
       );
+      if (!refused && !more && state.items.isEmpty) {
+        await _showSaved(generation);
+      }
     }
   }
 
-  /// Fills an empty list while the server is asked, so that a weak connection
-  /// does not hide a trip until the request times out.
-  Future<void>? _showSaved(int generation) => saved?.all().then((copies) {
+  /// Fills an empty list from this phone. Once unlocked this also happens while
+  /// the server is asked, so that a weak connection does not hide a trip until
+  /// the request times out.
+  Future<void> _showSaved(int generation) async {
+    final copies = await saved?.all() ?? const [];
     if (!mounted ||
         generation != _generation ||
-        !state.loading ||
+        state.items.isNotEmpty ||
+        state.page > 0 ||
         copies.isEmpty) {
+      return;
+    }
+    final waiting = state.loading || state.refreshing;
+    if (!_unlocked) {
+      if (!waiting) _hideSaved();
       return;
     }
     state = BookingListState(
       items: List.unmodifiable(copies.map((copy) => copy.booking)),
       loading: false,
-      refreshing: true,
+      refreshing: waiting,
+      failed: state.failed,
       savedAt: copies
           .map((copy) => copy.savedAt)
           .reduce((a, b) => a.isBefore(b) ? a : b),
     );
-  });
+  }
+
+  void _hideSaved() => state = BookingListState(
+    loading: state.loading || state.refreshing,
+    failed: state.failed,
+    savedLocked: true,
+  );
+
+  /// Follows the phone owner's confirmation. Server answers are unaffected.
+  void setUnlocked(bool unlocked) {
+    if (!mounted) return;
+    _unlocked = unlocked;
+    if (unlocked) {
+      if (state.items.isEmpty) unawaited(_showSaved(_generation));
+    } else if (state.savedAt != null) {
+      _hideSaved();
+    }
+  }
 
   void replace(Booking booking) {
     if (!mounted) return;

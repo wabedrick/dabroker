@@ -320,13 +320,20 @@ environment was touched. Proof for each fix:
   Bids placed before this rule stay valid. Tests:
   `tests/Feature/AuctionFlowTest.php`.
 
-### Accepted: bookings saved on the phone
+### Bookings saved on the phone
 
 The phone app keeps up to 20 of the signed-in guest's own trips in the phone's
 encrypted storage, so an address and dates can be read without a connection. The
 API still sends `no-store`; this copy is a deliberate exception. It leaves out
 the guest's email and never includes a host's reservations. Signing out or an
-expired session deletes it. Someone who can open the unlocked phone while the
-app is signed in can read these trips offline, even after the session is ended
-from another device, until the app next reaches the server. Tests:
+expired session deletes it.
+
+An offline phone cannot learn that its session was ended from another device.
+Saved trips therefore need the phone's fingerprint, face or PIN each time the app
+is opened or returned to, and are not shown after 30 days without a refresh. A
+phone without a screen lock cannot show them.
+
+Remaining: someone who knows the phone's PIN can read saved trips until they
+expire (or longer by setting the clock back), and a booking already loaded from the server stays on screen, or in the
+running app, as with any open page. Tests:
 `mobile_app/broker_app/test/features/bookings/booking_offline_test.dart`.

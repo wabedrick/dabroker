@@ -4,6 +4,7 @@ import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/features/bookings/repositories/booking_repository.dart';
 import 'package:broker_app/features/bookings/repositories/saved_bookings.dart';
+import 'package:broker_app/features/bookings/providers/saved_bookings_lock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:broker_app/features/bookings/repositories/booking_api_client.dart';
@@ -27,12 +28,24 @@ final savedBookingsProvider = Provider<SavedBookings?>((ref) {
 final bookingListsProvider = StateNotifierProvider.autoDispose
     .family<BookingListNotifier, BookingListState, bool>((ref, host) {
       final userId = ref.watch(authStateProvider.select((s) => s.user?.id));
-      return BookingListNotifier(
+      final notifier = BookingListNotifier(
         ref.watch(bookingRepositoryProvider),
         host,
         enabled: userId != null,
         saved: host ? null : ref.watch(savedBookingsProvider),
+        unlocked:
+            !host &&
+            ref.read(savedBookingsLockProvider) == SavedBookingsLock.unlocked,
       );
+      if (!host) {
+        ref.listen(
+          savedBookingsLockProvider.select(
+            (lock) => lock == SavedBookingsLock.unlocked,
+          ),
+          (_, unlocked) => notifier.setUnlocked(unlocked),
+        );
+      }
+      return notifier;
     });
 final myBookingsProvider = bookingListsProvider(false);
 final hostBookingsProvider = bookingListsProvider(true);

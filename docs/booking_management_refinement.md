@@ -16,7 +16,9 @@ The phone app keeps a guest's own trips so they can be read without a connection
 
 - **What is saved:** up to 20 trips from the first page of My bookings, plus any own trip that is opened. Current and future stays are kept ahead of past and cancelled ones. A copy holds the dates, status, room, address, host name, notes, price and reference. It leaves out photos, descriptions and the guest's email.
 - **What is not saved:** a host's reservations, because they hold other people's names and email addresses. Booking chat also needs a connection.
-- **When it is shown:** My bookings shows saved trips at once while it asks the server. A booking opened from a link or notification uses its saved copy if the server cannot be reached or has a fault. Once loading fails, both screens say when the copy was saved and offer Retry.
+- **When it is shown:** if the server cannot be reached or has a fault, My bookings and booking details offer "Unlock saved trips". After that they show the copy, say when it was saved and offer Retry. While unlocked, saved trips appear at once while the server is asked.
+- **Unlocking:** the phone asks for its own fingerprint, face, PIN, pattern or passcode, because an offline app cannot learn that its session was ended elsewhere. Leaving the app locks the copies again. A phone with no screen lock cannot show them. Trips loaded from the server never need unlocking.
+- **Expiry:** a copy is no longer shown 30 days after it was last refreshed, the default length of a sign-in.
 - **When it is not used:** if the server refuses the request (401 or 403) or no longer has the booking (404). A booking that returns 403 or 404 is also deleted from the phone. Contacting the host, cancelling and other actions still need the current record.
 - **Where it is:** in the phone's encrypted storage, tied to one account. Signing out or an expired session deletes it. See `OfflineVault` and `SavedBookings`.
 

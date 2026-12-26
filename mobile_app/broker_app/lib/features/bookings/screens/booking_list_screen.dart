@@ -2,6 +2,7 @@ import 'package:broker_app/core/utils/device_time.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/bookings/providers/booking_provider.dart';
 import 'package:broker_app/features/bookings/widgets/marketplace_booking_card.dart';
+import 'package:broker_app/features/bookings/widgets/saved_bookings_unlock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -88,6 +89,7 @@ class BookingListScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
+                        if (state.savedLocked) const SavedBookingsUnlock(),
                         if (items.isEmpty && !state.failed)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 48),
