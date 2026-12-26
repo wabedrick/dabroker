@@ -9,6 +9,7 @@ import 'package:broker_app/features/bookings/screens/booking_list_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:broker_app/features/auth/screens/welcome_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -86,6 +87,7 @@ void main() {
       firstOtherStay = false;
   Completer<void>? holdUpdate;
   setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
     client = Client();
     auth = Auth();
     requests = [];

@@ -3,6 +3,7 @@ import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/errors/request_failure.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/features/bookings/models/booking_presentation.dart';
+import 'package:broker_app/core/utils/device_time.dart';
 import 'package:broker_app/core/utils/status_badge.dart';
 import 'package:broker_app/core/widgets/booking_timeline.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
@@ -122,6 +123,10 @@ class BookingDetailScreen extends ConsumerWidget {
     }
     final record = ref.watch(bookingRecordProvider(booking.publicId));
     final current = record.valueOrNull ?? booking;
+    final savedAt = ref
+        .watch(savedBookingProvider(booking.publicId))
+        .valueOrNull
+        ?.savedAt;
     final decision = ref.watch(bookingDecisionProvider(booking.publicId));
     final hostView = isHost && current.lodging?.hostId == userId;
     final guestView = current.userId == userId && !hostView;
@@ -183,8 +188,10 @@ class BookingDetailScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Could not refresh this reservation. Saved details are shown; actions require a current record.',
+                      Text(
+                        savedAt == null
+                            ? 'Could not refresh this reservation. Saved details are shown; actions require a current record.'
+                            : 'Could not refresh this reservation. These details were saved on ${formatDeviceTime(savedAt)} and may have changed; actions require a current record.',
                       ),
                       TextButton(
                         onPressed: () => ref.invalidate(
@@ -483,7 +490,15 @@ class BookingDetailLoader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final userId = ref.watch(authStateProvider.select((s) => s.user?.id));
     final result = ref.watch(bookingRecordProvider(bookingId));
-    final booking = result.valueOrNull ?? initial;
+    final saved = ref.watch(savedBookingProvider(bookingId));
+    final failure = result.error;
+    final refused =
+        failure is RequestFailure &&
+        const [401, 403, 404].contains(failure.statusCode);
+    final booking =
+        result.valueOrNull ??
+        initial ??
+        (refused ? null : saved.valueOrNull?.booking);
     if (booking != null) {
       return BookingDetailScreen(
         booking: booking,
@@ -492,7 +507,7 @@ class BookingDetailLoader extends ConsumerWidget {
     }
     return Scaffold(
       appBar: AppBar(title: const Text('Booking')),
-      body: result.hasError
+      body: result.hasError && (refused || !saved.isLoading)
           ? MarketplaceStatusView(
               tone: FeedbackTone.error,
               icon: Icons.cloud_off_outlined,

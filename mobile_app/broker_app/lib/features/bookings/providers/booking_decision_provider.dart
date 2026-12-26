@@ -1,14 +1,37 @@
+import 'dart:async';
+
+import 'package:broker_app/core/errors/request_failure.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/bookings/providers/booking_provider.dart';
 import 'package:broker_app/features/bookings/repositories/booking_repository.dart';
+import 'package:broker_app/features/bookings/repositories/saved_bookings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final bookingRecordProvider = FutureProvider.autoDispose
-    .family<Booking, String>((ref, id) {
+    .family<Booking, String>((ref, id) async {
       final userId = ref.watch(authStateProvider.select((s) => s.user?.id));
       if (userId == null) throw StateError('Sign in to view this booking.');
-      return ref.watch(bookingRepositoryProvider).getBooking(id);
+      final saved = ref.watch(savedBookingsProvider);
+      try {
+        final booking = await ref
+            .watch(bookingRepositoryProvider)
+            .getBooking(id);
+        unawaited(saved?.save([booking]));
+        return booking;
+      } on RequestFailure catch (failure) {
+        // The server answered: this account may no longer see the booking.
+        if (failure.statusCode case 403 || 404) unawaited(saved?.remove(id));
+        rethrow;
+      }
+    });
+
+/// The copy on this phone, for showing a booking that could not be loaded.
+/// It is read again after each attempt to load the current record.
+final savedBookingProvider = FutureProvider.autoDispose
+    .family<SavedBooking?, String>((ref, id) async {
+      ref.watch(bookingRecordProvider(id));
+      return ref.watch(savedBookingsProvider)?.find(id);
     });
 
 final bookingDecisionProvider = StateNotifierProvider.autoDispose
@@ -19,6 +42,7 @@ final bookingDecisionProvider = StateNotifierProvider.autoDispose
         id,
         userId,
         onUpdated: (booking) {
+          unawaited(ref.read(savedBookingsProvider)?.save([booking]));
           ref.invalidate(bookingRecordProvider(id));
           for (final provider in [myBookingsProvider, hostBookingsProvider]) {
             if (ref.exists(provider)) {

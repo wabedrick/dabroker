@@ -1,3 +1,4 @@
+import 'package:broker_app/core/utils/device_time.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/bookings/providers/booking_provider.dart';
 import 'package:broker_app/features/bookings/widgets/marketplace_booking_card.dart';
@@ -69,7 +70,10 @@ class BookingListScreen extends ConsumerWidget {
                                 Text(
                                   items.isEmpty
                                       ? 'Could not load $label'
+                                      : state.savedAt != null
+                                      ? 'Could not reach DaBroker. These $label were saved on this phone on ${formatDeviceTime(state.savedAt!)} and may have changed.'
                                       : 'Could not refresh. Your previous $label are still here.',
+                                  textAlign: TextAlign.center,
                                 ),
                                 TextButton.icon(
                                   onPressed:

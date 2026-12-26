@@ -2,6 +2,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:convert';
 
+import 'offline_vault.dart';
+
 class StorageService {
   final SharedPreferences _prefs;
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
@@ -62,8 +64,10 @@ class StorageService {
     return null;
   }
 
+  /// Also removes the private records saved for offline use.
   Future<void> clearUser() async {
     await _prefs.remove('user');
+    await const OfflineVault().clear();
   }
 
   // Generic Methods

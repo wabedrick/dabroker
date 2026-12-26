@@ -10,6 +10,18 @@ The detail screen shows the booked room when provided, calendar-night duration, 
 
 `BookingResource` now delegates remaining-room calculations to the existing `BookingInventory` service. It uses the same checkout-exclusive date range, confirmed/completed reservations, nightly peak occupancy, blocked dates, room-type capacity and overall lodging capacity as availability and confirmation. Pending requests are not inventory holds. Remaining availability is a snapshot; confirmation still checks inventory under the existing transaction locks.
 
+## Offline bookings
+
+The phone app keeps a guest's own trips so they can be read without a connection, including after the app is closed.
+
+- **What is saved:** up to 20 trips from the first page of My bookings, plus any own trip that is opened. Current and future stays are kept ahead of past and cancelled ones. A copy holds the dates, status, room, address, host name, notes, price and reference. It leaves out photos, descriptions and the guest's email.
+- **What is not saved:** a host's reservations, because they hold other people's names and email addresses. Booking chat also needs a connection.
+- **When it is shown:** My bookings shows saved trips at once while it asks the server. A booking opened from a link or notification uses its saved copy if the server cannot be reached or has a fault. Once loading fails, both screens say when the copy was saved and offer Retry.
+- **When it is not used:** if the server refuses the request (401 or 403) or no longer has the booking (404). A booking that returns 403 or 404 is also deleted from the phone. Contacting the host, cancelling and other actions still need the current record.
+- **Where it is:** in the phone's encrypted storage, tied to one account. Signing out or an expired session deletes it. See `OfflineVault` and `SavedBookings`.
+
+A trip has to be loaded once with a connection before it is available offline.
+
 ## Backend rollout
 
 The remaining-room calculation uses the existing schema. **Booking declines and confirmed cancellations require the nullable `bookings.cancellation_reason` column.** Older records can have a null reason. Apply the migration before accepting decisions that store a reason.

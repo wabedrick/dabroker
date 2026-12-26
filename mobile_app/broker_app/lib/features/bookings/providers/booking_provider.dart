@@ -3,6 +3,7 @@ import 'package:broker_app/features/bookings/providers/booking_list_provider.dar
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/features/bookings/repositories/booking_repository.dart';
+import 'package:broker_app/features/bookings/repositories/saved_bookings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:broker_app/features/bookings/repositories/booking_api_client.dart';
@@ -17,6 +18,12 @@ final bookingRepositoryProvider = Provider<BookingRepository>((ref) {
   return BookingRepository(apiClient);
 });
 
+/// The signed-in account's saved trips, or null when signed out.
+final savedBookingsProvider = Provider<SavedBookings?>((ref) {
+  final userId = ref.watch(authStateProvider.select((s) => s.user?.id));
+  return userId == null ? null : SavedBookings(userId);
+});
+
 final bookingListsProvider = StateNotifierProvider.autoDispose
     .family<BookingListNotifier, BookingListState, bool>((ref, host) {
       final userId = ref.watch(authStateProvider.select((s) => s.user?.id));
@@ -24,6 +31,7 @@ final bookingListsProvider = StateNotifierProvider.autoDispose
         ref.watch(bookingRepositoryProvider),
         host,
         enabled: userId != null,
+        saved: host ? null : ref.watch(savedBookingsProvider),
       );
     });
 final myBookingsProvider = bookingListsProvider(false);

@@ -319,3 +319,14 @@ environment was touched. Proof for each fix:
   not stop two verified people from cooperating, but it makes them traceable.
   Bids placed before this rule stay valid. Tests:
   `tests/Feature/AuctionFlowTest.php`.
+
+### Accepted: bookings saved on the phone
+
+The phone app keeps up to 20 of the signed-in guest's own trips in the phone's
+encrypted storage, so an address and dates can be read without a connection. The
+API still sends `no-store`; this copy is a deliberate exception. It leaves out
+the guest's email and never includes a host's reservations. Signing out or an
+expired session deletes it. Someone who can open the unlocked phone while the
+app is signed in can read these trips offline, even after the session is ended
+from another device, until the app next reaches the server. Tests:
+`mobile_app/broker_app/test/features/bookings/booking_offline_test.dart`.

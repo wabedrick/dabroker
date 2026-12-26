@@ -13,6 +13,7 @@ import 'package:broker_app/features/notifications/screens/notification_screen.da
 import 'package:broker_app/features/profile/screens/profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dio/dio.dart';
 import 'package:mocktail/mocktail.dart';
@@ -78,6 +79,7 @@ Map<String, dynamic> _inquiry() => {
 };
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   late _Client client;
   late List<RequestOptions> requests;
   bool fail = false;

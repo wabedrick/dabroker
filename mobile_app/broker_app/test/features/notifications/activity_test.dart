@@ -16,6 +16,7 @@ import 'package:broker_app/features/notifications/screens/notification_screen.da
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/routed_app.dart';
@@ -91,6 +92,7 @@ class _FakeRepository implements ActivityRepository {
 }
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   group('repository', () {
     late Dio dio;
     late Object? Function(RequestOptions) reply;
