@@ -233,7 +233,7 @@ class AttackRegressionTest extends TestCase
     public function test_listings_already_pinned_with_a_future_date_are_repaired(): void
     {
         $approved = now()->subWeek()->startOfSecond();
-        $pinned = Property::factory()->create(['published_at' => '2099-01-01', 'approved_at' => $approved]);
+        $pinned = Property::factory()->create(['published_at' => now()->addYears(5), 'approved_at' => $approved]);
         $normal = Property::factory()->create(['published_at' => now()->subDay()->startOfSecond()]);
         $before = $normal->published_at;
 
