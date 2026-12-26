@@ -80,39 +80,22 @@ class MarketplacePaymentService
         }, 3);
     }
 
-    /** Tells the host, or staff when the booking was cancelled before the money arrived. */
+    /** Tells the host, and starts the record of who receives the money. */
     private function announceBookingPayment(MarketplacePaymentIntent $payment): void
     {
         if ($payment->purpose !== 'booking' || $payment->status !== 'paid') {
             return;
         }
         $booking = Booking::with('lodging.host')->lockForUpdate()->findOrFail($payment->booking_id);
+        app(BookingSettlementService::class)->open($booking, $payment);
         if ($booking->status === 'cancelled') {
-            $this->reportRefundReview($booking);
-
             return;
         }
+        $payable = \App\Models\HostPayoutAccount::where('user_id', $booking->lodging?->host_id)->exists();
         \App\Notifications\AccountNotification::send($booking->lodging?->host, new \App\Notifications\AccountNotification(
             'booking.paid', 'Booking paid',
-            "The guest paid for their stay at {$booking->lodging?->title} from {$booking->check_in->toFormattedDateString()}.",
-            \App\Notifications\AccountNotification::target('booking', $booking->public_id),
-        ));
-    }
-
-    /** DaBroker does not refund automatically: staff decide, then refund in the provider's dashboard. */
-    public function reportRefundReview(Booking $booking): void
-    {
-        $payment = MarketplacePaymentIntent::where('booking_id', $booking->id)->where('purpose', 'booking')->where('status', 'paid')->lockForUpdate()->first();
-        if (! $payment) {
-            return;
-        }
-        \App\Notifications\AccountNotification::staff(new \App\Notifications\AccountNotification(
-            'payment.review', 'Refund to review',
-            "Booking {$booking->public_id} is cancelled but was paid. Provider: {$payment->provider}, transaction {$payment->provider_reference}.",
-        ));
-        \App\Notifications\AccountNotification::send(User::find($booking->user_id), new \App\Notifications\AccountNotification(
-            'payment.refund_review', 'Refund under review',
-            'You paid for a booking that is now cancelled. Our team will review your refund and contact you.',
+            "The guest paid for their stay at {$booking->lodging?->title} from {$booking->check_in->toFormattedDateString()}. You will be paid after they check in."
+                .($payable ? '' : ' Open this booking to add your payout details.'),
             \App\Notifications\AccountNotification::target('booking', $booking->public_id),
         ));
     }

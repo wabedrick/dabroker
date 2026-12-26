@@ -41,6 +41,7 @@ export default function AdminDashboard() {
               { to: '/admin/marketplace-rollout', label: 'Marketplace Rollout' },
               { to: '/admin/marketplace-catalog', label: 'Marketplace Catalog' },
               { to: '/admin/billing', label: 'Billing records' },
+              { to: '/admin/settlements', label: 'Payouts and refunds' },
               { to: '/admin/verifications', label: 'Owner verification' },
               { to: '/admin/deletion-requests', label: 'Deletion requests' },
               { to: '/admin/logs', label: 'Moderation Logs' },

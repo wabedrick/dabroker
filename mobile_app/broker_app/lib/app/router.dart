@@ -11,6 +11,7 @@ import 'package:broker_app/features/admin/screens/user_management_screen.dart';
 import 'package:broker_app/features/auctions/screens/create_auction_screen.dart';
 import 'package:broker_app/features/bookings/screens/booking_list_screen.dart';
 import 'package:broker_app/features/bookings/screens/host_booking_list_screen.dart';
+import 'package:broker_app/features/bookings/screens/payout_account_screen.dart';
 import 'package:broker_app/features/inquiries/screens/owner_inquiry_list_screen.dart';
 import 'package:broker_app/features/lodgings/screens/add_lodging_screen.dart';
 import 'package:broker_app/features/lodgings/screens/host_lodging_list_screen.dart';
@@ -421,6 +422,10 @@ final _ownerRoutes = <RouteBase>[
         ),
       ),
     ],
+  ),
+  GoRoute(
+    path: 'host/payout-account',
+    builder: (context, state) => const PayoutAccountScreen(),
   ),
   GoRoute(
     path: 'host/reservations',

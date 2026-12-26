@@ -106,4 +106,5 @@ commands, signature format, migrations and remaining provider work.
 
 `FLUTTERWAVE_SECRET_KEY` and `FLUTTERWAVE_WEBHOOK_HASH` enable online payment for
 stays. A live key is refused unless `FLUTTERWAVE_LIVE_ENABLED=true`. See
-[booking_payments.md](booking_payments.md).
+[booking_payments.md](booking_payments.md). `BOOKING_TIMEZONE` (default
+`Africa/Kampala`) is the local time used for check-in and refund deadlines.

@@ -88,8 +88,12 @@ class FlutterwaveClient
             && is_string($data['currency'] ?? null) && is_numeric($amount),
             502, 'The payment could not be checked right now. Please try again shortly.');
 
+        $charged = $data['charged_amount'] ?? $amount;
+        $fee = is_numeric($data['app_fee'] ?? null) && is_numeric($charged) && (float) $charged <= (float) $amount
+            ? max(0.0, (float) $data['app_fee']) : 0.0;
+
         return new FlutterwaveTransaction((string) $data['id'], $data['tx_ref'], $data['status'],
-            number_format((float) $amount, 4, '.', ''), $data['currency']);
+            number_format((float) $amount, 4, '.', ''), $data['currency'], number_format($fee, 4, '.', ''));
     }
 
     /** @param  callable(PendingRequest): Response  $request */

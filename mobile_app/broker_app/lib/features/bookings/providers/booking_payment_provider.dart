@@ -4,7 +4,7 @@ import 'package:broker_app/features/bookings/providers/booking_provider.dart';
 import 'package:broker_app/features/bookings/repositories/booking_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-enum PaymentStep { idle, opening, waiting, checking }
+enum PaymentStep { idle, opening, waiting, checking, sending }
 
 class BookingPaymentState {
   const BookingPaymentState({
@@ -18,7 +18,11 @@ class BookingPaymentState {
   /// The person came back, but the provider reports no completed payment.
   final bool notFound;
 
-  bool get busy => step == PaymentStep.opening || step == PaymentStep.checking;
+  bool get busy => const [
+    PaymentStep.opening,
+    PaymentStep.checking,
+    PaymentStep.sending,
+  ].contains(step);
 }
 
 final bookingPaymentProvider = StateNotifierProvider.autoDispose
@@ -70,6 +74,26 @@ class BookingPaymentNotifier extends StateNotifier<BookingPaymentState> {
       if (!payment.isUnpaid) onChanged?.call();
     } catch (error) {
       if (mounted) state = BookingPaymentState(error: error, notFound: true);
+    }
+  }
+
+  Future<bool> confirmArrival() => _send(() => repository.confirmArrival(id));
+
+  Future<bool> reportProblem(String problem) =>
+      _send(() => repository.reportProblem(id, problem));
+
+  Future<bool> _send(Future<void> Function() request) async {
+    if (!mounted || state.busy) return false;
+    state = const BookingPaymentState(step: PaymentStep.sending);
+    try {
+      await request();
+      if (!mounted) return false;
+      state = const BookingPaymentState();
+      onChanged?.call();
+      return true;
+    } catch (error) {
+      if (mounted) state = BookingPaymentState(error: error);
+      return false;
     }
   }
 

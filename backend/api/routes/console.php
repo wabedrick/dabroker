@@ -61,6 +61,13 @@ Artisan::command('bookings:check-payments', function (): void {
 })->purpose('Ask Flutterwave about recent payment pages whose webhook never arrived');
 Schedule::command('bookings:check-payments')->everyTenMinutes()->withoutOverlapping(30)->onOneServer();
 
+Artisan::command('bookings:settle', function (): void {
+    $released = app(App\Services\BookingPaymentService::class)->releaseUnpaid(app(App\Services\BookingStatusService::class));
+    $due = app(App\Services\BookingSettlementService::class)->announceDuePayouts();
+    $this->info("Released {$released} unpaid bookings. {$due} payouts became due.");
+})->purpose('Release bookings that were not paid in time and tell staff about payouts that became due');
+Schedule::command('bookings:settle')->everyTenMinutes()->withoutOverlapping(30)->onOneServer();
+
 Artisan::command('marketplace:audit-legacy-brokers', function (): void {
     App\Models\User::legacyBrokers()
         ->select(['id', 'status'])->withCount(['properties', 'lodgings'])->chunkById(100, function ($accounts): void {

@@ -25,6 +25,21 @@ abstract class BookingApiClient {
   @POST('/bookings/{id}/payment/verify')
   Future<dynamic> verifyPaymentRaw(@Path('id') String id);
 
+  @POST('/bookings/{id}/arrival')
+  Future<dynamic> confirmArrivalRaw(@Path('id') String id);
+
+  @POST('/bookings/{id}/problem')
+  Future<dynamic> reportProblemRaw(
+    @Path('id') String id,
+    @Body() Map<String, dynamic> body,
+  );
+
+  @GET('/marketplace/payout-account')
+  Future<dynamic> getPayoutAccountRaw();
+
+  @PUT('/marketplace/payout-account')
+  Future<dynamic> savePayoutAccountRaw(@Body() Map<String, dynamic> body);
+
   @PUT('/bookings/{id}')
   Future<dynamic> updateBookingStatusRaw(
     @Path('id') String id,

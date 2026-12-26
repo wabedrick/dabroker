@@ -184,6 +184,17 @@ export default function BookingDetailPage() {
               </div>
             )}
 
+            {/* Payment rules. Paying itself happens in the phone app. */}
+            {booking.payment && (booking.payment.message || booking.payment.cancel_note || !!booking.payment.rules?.length) && (
+              <div style={{ padding: '16px 24px', borderBottom: '1px solid var(--color-border)', fontSize: '0.9rem' }}>
+                <div style={{ fontWeight: 700, marginBottom: 8 }}>Payment and cancellation</div>
+                {booking.payment.due_at && !!booking.payment.rules?.length && <p><strong>Pay in the DaBroker phone app by {new Date(booking.payment.due_at).toLocaleString()} to keep this booking.</strong></p>}
+                {booking.payment.message && <p>{booking.payment.message}</p>}
+                {!!booking.payment.rules?.length && <ul style={{ margin: '8px 0 8px 20px', listStyle: 'disc' }}>{booking.payment.rules.map(rule => <li key={rule}>{rule}</li>)}</ul>}
+                {booking.payment.cancel_note && <p>{booking.payment.cancel_note}</p>}
+              </div>
+            )}
+
             {/* Notes */}
             {booking.notes && (
               <div style={{ padding: '16px 24px', borderBottom: '1px solid var(--color-border)' }}>
@@ -200,7 +211,7 @@ export default function BookingDetailPage() {
                   disabled={isCancelling}
                   onClick={() => {
                     if (status === 'confirmed') {
-                      const reason = requestReason('cancel');
+                      const reason = requestReason('cancel', booking.payment?.cancel_note);
                       if (reason) cancel(reason);
                     } else if (confirm('Cancel this booking? This cannot be undone.')) cancel(undefined);
                   }}

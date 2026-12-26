@@ -31,7 +31,11 @@ Future<void> requestBookingDecision(
             : 'Cancel Booking?',
     };
     if (status == 'cancelled' && (host || fresh.status == 'confirmed')) {
-      reason = await askBookingReason(context, title, details: dates);
+      reason = await askBookingReason(
+        context,
+        title,
+        details: _withMoney(dates, fresh),
+      );
       return reason != null &&
           context.mounted &&
           ref.read(authStateProvider).user?.id == requestedUser;
@@ -123,6 +127,10 @@ Future<void> requestBookingDecision(
     }
   }
 }
+
+/// Cancelling a paid stay can cost money, so that is said before the reason.
+String _withMoney(String dates, Booking booking) =>
+    [dates, ?booking.payment?.cancelNote].join('\n\n');
 
 Future<String?> askBookingReason(
   BuildContext context,

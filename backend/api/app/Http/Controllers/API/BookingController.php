@@ -122,6 +122,7 @@ class BookingController extends Controller
             ...Booking::lodgingSummaryRelations(),
             'user.media',
             'payment',
+            'settlement',
             'lodging.host.roles',
             'lodging.host.media',
         ]);

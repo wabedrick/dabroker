@@ -64,6 +64,7 @@ abstract final class AppRoutes {
   static String newAuction(String id) => '${_owned(id)}/auction/new';
   static const ownerInquiries = '/owner/inquiries';
   static const hostLodgings = '/host/lodgings';
+  static const payoutAccount = '/host/payout-account';
   static const newLodging = '$hostLodgings/new';
   static String editLodging(String id) => '$hostLodgings/${_id(id)}/edit';
   static String lodgingRooms(String id) => '$hostLodgings/${_id(id)}/rooms';

@@ -229,6 +229,8 @@ export interface Booking {
   currency?: string;
   status: BookingStatus;
   cancellation_reason?: string | null;
+  /** Present on a single booking. The sentences come from the server. */
+  payment?: { status: string; due_at?: string | null; rules?: string[]; cancel_note?: string | null; message?: string | null };
   notes?: string;
   created_at?: string;
 }

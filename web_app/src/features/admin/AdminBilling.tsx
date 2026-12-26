@@ -1,12 +1,12 @@
 import React from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/axios';
+import { formatMinor } from '@/lib/minorMoney';
 import { extractApiError } from '@/lib/utils';
 
 interface Payment { public_id: string; purpose: string; provider: string; currency: string; currency_decimals: number; amount_minor: number; refunded_minor: number; status: string }
 function money(amount: number, payment: Payment) {
-  const digits = String(amount).padStart(payment.currency_decimals + 1, '0');
-  return `${payment.currency} ${payment.currency_decimals ? `${digits.slice(0, -payment.currency_decimals)}.${digits.slice(-payment.currency_decimals)}` : digits}`;
+  return formatMinor(amount, payment.currency, payment.currency_decimals);
 }
 function Refund({ payment }: { payment: Payment }) {
   const [amount, setAmount] = React.useState('');

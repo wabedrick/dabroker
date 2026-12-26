@@ -1,6 +1,7 @@
 import 'package:broker_app/core/errors/request_failure.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/data/models/booking_payment.dart';
+import 'package:broker_app/data/models/payout_account.dart';
 import 'package:broker_app/features/bookings/repositories/booking_api_client.dart';
 
 class BookingRepository {
@@ -52,10 +53,40 @@ class BookingRepository {
   }
 
   /// Asks the server to check with the payment provider.
-  Future<BookingPayment> verifyPayment(String id) async {
+  Future<BookingPayment> verifyPayment(String id) =>
+      _payment(() => _apiClient.verifyPaymentRaw(id));
+
+  Future<BookingPayment> confirmArrival(String id) =>
+      _payment(() => _apiClient.confirmArrivalRaw(id));
+
+  /// Holds the host's payout until staff have decided.
+  Future<BookingPayment> reportProblem(String id, String problem) =>
+      _payment(() => _apiClient.reportProblemRaw(id, {'problem': problem}));
+
+  Future<BookingPayment> _payment(Future<dynamic> Function() request) async {
     try {
-      final response = await _apiClient.verifyPaymentRaw(id);
+      final response = await request();
       return BookingPayment.fromJson(response['data'] as Map<String, dynamic>);
+    } catch (error) {
+      throw RequestFailure.from(error);
+    }
+  }
+
+  /// Null when the host has not said where to be paid.
+  Future<PayoutAccount?> getPayoutAccount() async {
+    try {
+      final response = await _apiClient.getPayoutAccountRaw();
+      final data = response['data'] as Map<String, dynamic>?;
+      return data == null ? null : PayoutAccount.fromJson(data);
+    } catch (error) {
+      throw RequestFailure.from(error);
+    }
+  }
+
+  Future<PayoutAccount> savePayoutAccount(PayoutAccount account) async {
+    try {
+      final response = await _apiClient.savePayoutAccountRaw(account.toJson());
+      return PayoutAccount.fromJson(response['data'] as Map<String, dynamic>);
     } catch (error) {
       throw RequestFailure.from(error);
     }

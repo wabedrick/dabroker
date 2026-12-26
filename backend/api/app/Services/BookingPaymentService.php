@@ -6,7 +6,9 @@ use App\Contracts\FlutterwaveTransaction;
 use App\Contracts\VerifiedMarketplacePayment;
 use App\Enums\MarketplaceFeature;
 use App\Models\Booking;
+use App\Models\BookingSettlement;
 use App\Models\FlutterwaveCheckout;
+use App\Models\HostPayoutAccount;
 use App\Models\MarketplacePaymentIntent;
 use App\Models\User;
 use App\Notifications\AccountNotification;
@@ -33,20 +35,75 @@ class BookingPaymentService
         private readonly FlutterwaveClient $flutterwave,
         private readonly MarketplacePaymentService $payments,
         private readonly MarketplaceRollout $rollout,
+        private readonly BookingSettlementService $settlements,
     ) {}
 
-    /** @return array{status: string, can_pay: bool, test: bool, paid_at: ?string} */
+    /**
+     * What the viewer may know and do about paying for this booking. The rules and
+     * notes are complete sentences, so every client shows the same wording.
+     *
+     * @return array<string, mixed>
+     */
     public function summary(Booking $booking, ?User $viewer): array
     {
+        $booking->loadMissing(['payment', 'settlement', 'lodging']);
         $payment = $booking->payment;
         $paid = $payment && in_array($payment->status, self::PAID, true);
+        $guest = (int) $booking->user_id === (int) $viewer?->id;
+        $settlement = $paid ? $booking->settlement : null;
+        $open = $this->settlements->arrivalWindowOpen($booking, $settlement) && $guest;
 
         return [
             'status' => $paid ? $payment->status : 'unpaid',
-            'can_pay' => ! $paid && (int) $booking->user_id === (int) $viewer?->id && $this->payable($booking),
+            'can_pay' => ! $paid && $guest && $this->payable($booking),
             'test' => $paid ? $payment->provider === FlutterwaveClient::TEST : $this->flutterwave->provider() === FlutterwaveClient::TEST,
             'paid_at' => $paid ? $payment->verified_at?->toIso8601String() : null,
+            'due_at' => $paid || $booking->status !== 'confirmed' ? null : $booking->payment_due_at?->toIso8601String(),
+            'rules' => $guest && $booking->status === 'confirmed' && ($paid || $this->payable($booking)) ? BookingTerms::of($booking)->rules() : [],
+            'cancel_note' => $settlement && $booking->status === 'confirmed' ? $this->cancelNote($booking, $settlement, $guest) : null,
+            'message' => $settlement ? $this->message($booking, $settlement, $guest) : null,
+            'can_confirm_arrival' => $open && $booking->arrived_at === null && $booking->status === 'confirmed',
+            'can_report_problem' => $open && $settlement->problem_reported_at === null,
+            'needs_payout_details' => ! $guest && $settlement !== null && in_array($settlement->payout_status, ['pending', 'held'], true)
+                && ! HostPayoutAccount::where('user_id', $booking->lodging?->host_id)->exists(),
         ];
+    }
+
+    private function cancelNote(Booking $booking, BookingSettlement $settlement, bool $guest): string
+    {
+        if (! $guest) {
+            return 'This booking is paid. If you cancel, the guest is refunded in full and you are not paid.';
+        }
+        $refund = $this->settlements->guestRefundNow($settlement, $booking);
+
+        return $refund > 0 ? "If you cancel now, you will be refunded {$this->settlements->money($settlement, $refund)}."
+            : 'If you cancel now, you will not be refunded.';
+    }
+
+    /** Where the money is, for the guest or the host. Neither is shown the other's amount. */
+    private function message(Booking $booking, BookingSettlement $settlement, bool $guest): ?string
+    {
+        if ($guest) {
+            $refund = $this->settlements->money($settlement, $settlement->refund_minor);
+
+            return match (true) {
+                $settlement->payout_status === 'held' => 'Our team is reviewing the problem you reported.',
+                $settlement->refund_status === 'due' => "Your refund of {$refund} is being processed.",
+                $settlement->refund_status === 'sent' => "Your refund of {$refund} was sent on ".BookingTerms::of($booking)->local($settlement->refund_sent_at).'.',
+                $booking->status === 'cancelled' => 'No refund is due for this booking.',
+                default => null,
+            };
+        }
+        $payout = $this->settlements->money($settlement, $settlement->payout_minor);
+
+        return match ($settlement->payout_status) {
+            'held' => 'Your guest reported a problem. Your payout is on hold while our team reviews it.',
+            'none' => 'No payout is due for this booking.',
+            'sent' => "{$payout} was sent to you on ".BookingTerms::of($booking)->local($settlement->payout_sent_at).'.',
+            default => $settlement->payout_due_at->isFuture()
+                ? "You will be paid {$payout} after ".BookingTerms::of($booking)->local($settlement->payout_due_at).'.'
+                : "Your payout of {$payout} is being processed.",
+        };
     }
 
     /** Returns the address of a checkout page, or null when the booking turns out to be paid already. */
@@ -57,6 +114,10 @@ class BookingPaymentService
             return null;
         }
         abort_unless($this->payable($booking), 409, 'This booking cannot be paid online right now.');
+        if ($booking->payment_terms === null) {
+            // Confirmed before these rules existed, so the ones shown now apply.
+            $booking->update(['payment_terms' => config('bookings.terms')]);
+        }
 
         // Two taps must not open two pages that could both be paid.
         $lock = Cache::lock('booking-checkout:'.$booking->id, 60);
@@ -136,6 +197,28 @@ class BookingPaymentService
         return $paid;
     }
 
+    /** Cancels confirmed bookings that were not paid in time. Returns how many were released. */
+    public function releaseUnpaid(BookingStatusService $statuses): int
+    {
+        $released = 0;
+        Booking::where('status', 'confirmed')->where('payment_due_at', '<=', now())
+            ->whereNotIn('id', MarketplacePaymentIntent::whereIn('status', self::PAID)->whereNotNull('booking_id')->select('booking_id'))
+            ->with(['payment', 'lodging'])->eachById(function (Booking $booking) use ($statuses, &$released): void {
+                try {
+                    // Nobody loses a booking they had no way to pay for, or may be paying for now.
+                    if (! $this->online($booking) || ($booking->payment && ($this->check($booking->payment)->status !== 'pending'
+                        || $this->checkouts($booking->payment)->where('expires_at', '>', now())->exists()))) {
+                        return;
+                    }
+                    $released += $statuses->releaseUnpaid($booking) ? 1 : 0;
+                } catch (\Throwable $error) {
+                    report($error);
+                }
+            }, 50);
+
+        return $released;
+    }
+
     private function settle(FlutterwaveCheckout $checkout, FlutterwaveTransaction $transaction): void
     {
         if ($transaction->txRef !== $checkout->tx_ref || $transaction->status !== 'successful') {
@@ -166,6 +249,8 @@ class BookingPaymentService
             }
             $this->payments->reconcile($payment, new VerifiedOutcomeGateway($payment->provider,
                 new VerifiedMarketplacePayment($payment->public_id, $transaction->id, $payment->currency, $payment->amount_minor, 'paid')), $transaction->id);
+            BookingSettlement::where('payment_id', $payment->id)->update([
+                'provider_fee_minor' => (int) bcadd(bcmul($transaction->fee, bcpow('10', (string) $scale), 4), '0.5', 0)]);
             $checkout->update(['paid_at' => now()]);
         }, 3);
     }
@@ -185,7 +270,13 @@ class BookingPaymentService
 
     private function payable(Booking $booking): bool
     {
-        if (! $this->flutterwave->configured() || $booking->status !== 'confirmed' || blank($booking->price_currency)
+        return $booking->status === 'confirmed' && ! $booking->payment_due_at?->isPast() && $this->online($booking);
+    }
+
+    /** Whether this stay could be paid online at all, whatever its status. */
+    public function online(Booking $booking): bool
+    {
+        if (! $this->flutterwave->configured() || blank($booking->price_currency)
             || bccomp((string) $booking->total_price, '0', 2) !== 1 || $booking->check_out->lt(today())) {
             return false;
         }

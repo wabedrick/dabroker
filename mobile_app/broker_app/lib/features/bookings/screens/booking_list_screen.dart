@@ -1,3 +1,4 @@
+import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/utils/device_time.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/bookings/providers/booking_provider.dart';
@@ -5,6 +6,7 @@ import 'package:broker_app/features/bookings/widgets/marketplace_booking_card.da
 import 'package:broker_app/features/bookings/widgets/saved_bookings_unlock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class BookingListScreen extends ConsumerWidget {
   const BookingListScreen({
@@ -41,6 +43,12 @@ class BookingListScreen extends ConsumerWidget {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (isHost)
+            IconButton(
+              tooltip: 'Payout details',
+              onPressed: () => context.push(AppRoutes.payoutAccount),
+              icon: const Icon(Icons.account_balance_wallet_outlined),
+            ),
           IconButton(
             tooltip: 'Refresh $label',
             onPressed: state.loading || state.refreshing

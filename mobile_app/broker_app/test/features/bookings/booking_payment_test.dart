@@ -9,6 +9,7 @@ import 'package:broker_app/features/bookings/providers/booking_payment_provider.
 import 'package:broker_app/features/bookings/repositories/booking_api_client.dart';
 import 'package:broker_app/features/bookings/repositories/booking_repository.dart';
 import 'package:broker_app/features/bookings/screens/booking_detail_screen.dart';
+import 'package:broker_app/features/bookings/screens/payout_account_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,6 +45,7 @@ class _Server implements DioClient {
       InterceptorsWrapper(
         onRequest: (options, handler) {
           requests.add('${options.method} ${options.path}');
+          if (options.data != null) sent.add(options.data);
           final status = failure;
           if (status != null && options.method == 'POST') {
             handler.reject(
@@ -64,7 +66,18 @@ class _Server implements DioClient {
               ...payment!,
               'checkout_url': checkoutUrl,
             },
-            final path when path.endsWith('/verify') => payment,
+            final path
+                when path.endsWith('/verify') ||
+                    path.endsWith('/arrival') ||
+                    path.endsWith('/problem') =>
+              payment,
+            '/marketplace/payout-account' =>
+              options.method == 'PUT'
+                  ? account = {
+                      ...options.data as Map<String, dynamic>,
+                      'account_number': '•••• 1234',
+                    }
+                  : account,
             _ => _row(payment),
           };
           handler.resolve(
@@ -86,6 +99,8 @@ class _Server implements DioClient {
   String? checkoutUrl = _page;
   int? failure;
   final requests = <String>[];
+  final sent = <Object?>[];
+  Map<String, dynamic>? account;
   @override
   final Dio dio = Dio(BaseOptions(baseUrl: 'https://example.test/api/v1'));
   @override
@@ -280,5 +295,130 @@ void main() {
     await open(tester);
     expect(find.text('Payment'), findsNothing);
     expect(find.text('Cancel Booking'), findsOneWidget);
+  });
+
+  testWidgets('a guest reads the deadline and the rules before paying', (
+    tester,
+  ) async {
+    server.payment = {
+      'status': 'unpaid',
+      'can_pay': true,
+      'due_at': '2027-01-02T08:00:00+00:00',
+      'rules': ['Cancel by 5 Jan 2027, 14:00 for a full refund.'],
+    };
+    await open(tester);
+    expect(find.textContaining('to keep this booking'), findsOneWidget);
+    final rule = tester.getTopLeft(find.textContaining('for a full refund'));
+    expect(
+      rule.dy,
+      lessThan(tester.getTopLeft(find.text('Pay UGX 150,000')).dy),
+    );
+  });
+
+  testWidgets('a host sees that the guest has not paid yet', (tester) async {
+    server.payment = {
+      'status': 'unpaid',
+      'can_pay': false,
+      'due_at': '2027-01-02T08:00:00+00:00',
+    };
+    await open(tester, account: 1);
+    expect(find.textContaining('Not paid yet'), findsOneWidget);
+    expect(find.textContaining('Pay UGX'), findsNothing);
+  });
+
+  testWidgets('cancelling a paid stay says what will be refunded', (
+    tester,
+  ) async {
+    server.payment = {
+      'status': 'paid',
+      'cancel_note': 'If you cancel now, you will be refunded UGX 72,100.',
+    };
+    await open(tester);
+    await tester.ensureVisible(find.text('Cancel Booking'));
+    await tester.tap(find.text('Cancel Booking'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('refunded UGX 72,100'), findsOneWidget);
+  });
+
+  testWidgets('a guest confirms arrival', (tester) async {
+    server.payment = {'status': 'paid', 'can_confirm_arrival': true};
+    await open(tester);
+    await tester.ensureVisible(find.text('I have arrived'));
+    server.payment = {'status': 'paid'};
+    await tester.tap(find.text('I have arrived'));
+    await tester.pumpAndSettle();
+    expect(server.requests, contains('POST /bookings/trip-1/arrival'));
+    expect(find.text('I have arrived'), findsNothing);
+  });
+
+  testWidgets('a problem needs a description and a refusal is shown', (
+    tester,
+  ) async {
+    server.payment = {'status': 'paid', 'can_report_problem': true};
+    await open(tester);
+    await tester.ensureVisible(find.text('Report a problem'));
+    await tester.tap(find.text('Report a problem'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Bad');
+    await tester.tap(find.text('Send report'));
+    await tester.pumpAndSettle();
+    expect(server.sent, isEmpty);
+
+    server.failure = 409;
+    await tester.enterText(find.byType(TextFormField), 'The room is locked.');
+    await tester.tap(find.text('Send report'));
+    await tester.pumpAndSettle();
+    expect(server.sent, [
+      {'problem': 'The room is locked.'},
+    ]);
+    expect(find.textContaining('cannot be paid online'), findsOneWidget);
+    expect(find.textContaining('Our team will review'), findsNothing);
+  });
+
+  testWidgets('a host without payout details is asked for them', (
+    tester,
+  ) async {
+    server.payment = {
+      'status': 'paid',
+      'message': 'You will be paid UGX 135,000 after 11 Jan 2027, 14:00.',
+      'needs_payout_details': true,
+    };
+    await open(tester, account: 1);
+    expect(find.textContaining('UGX 135,000'), findsOneWidget);
+    expect(find.text('Add payout details'), findsOneWidget);
+  });
+
+  testWidgets('payout details are checked, saved and shown masked', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          startRouterAt(const PayoutAccountScreen()),
+          authStateProvider.overrideWith((_) => _Auth(1)),
+          dioClientProvider.overrideWithValue(server),
+        ],
+        child: const RoutedTestApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'MTN');
+    await tester.enterText(fields.at(1), 'Host Name');
+    await tester.enterText(fields.at(2), '12');
+    await tester.ensureVisible(find.text('Save payout details'));
+    await tester.tap(find.text('Save payout details'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a valid phone number'), findsOneWidget);
+    expect(server.sent, isEmpty);
+
+    await tester.enterText(fields.at(2), '0700 001 234');
+    await tester.tap(find.text('Save payout details'));
+    await tester.pumpAndSettle();
+    expect(server.sent, hasLength(1));
+    await tester.drag(find.byType(ListView), const Offset(0, 600));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('MTN •••• 1234'), findsOneWidget);
+    expect(find.text('0700 001 234'), findsNothing);
   });
 }

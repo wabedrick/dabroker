@@ -220,6 +220,8 @@ Route::prefix('v1')->group(function (): void {
             Route::get('subscriptions/listing-selection', [\App\Http\Controllers\API\MarketplaceSubscriptionController::class, 'listingOptions']);
             Route::post('subscriptions/{subscription:public_id}/cancel', [\App\Http\Controllers\API\MarketplaceSubscriptionController::class, 'cancel'])->middleware('throttle:10,1');
             Route::get('payments', [\App\Http\Controllers\API\MarketplacePaymentController::class, 'index']);
+            Route::get('payout-account', [\App\Http\Controllers\API\HostPayoutAccountController::class, 'show']);
+            Route::put('payout-account', [\App\Http\Controllers\API\HostPayoutAccountController::class, 'update'])->middleware('throttle:6,1');
             Route::get('verifications', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'index']);
             Route::get('ownership-requirements/{kind}/{subject}', [\App\Http\Controllers\API\MarketplaceVerificationController::class, 'requirements'])
                 ->whereIn('kind', ['property', 'lodging'])->whereUuid('subject');
@@ -253,6 +255,12 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware(['can:marketplace.manage_billing', 'throttle:10,1']);
             Route::get('admin/marketplace/payments', [\App\Http\Controllers\API\SubscriptionBillingController::class, 'adminIndex'])
                 ->middleware(['can:marketplace.manage_billing', 'throttle:30,1']);
+            Route::prefix('admin/marketplace/settlements')->middleware(['can:marketplace.manage_billing', 'throttle:30,1'])->group(function (): void {
+                Route::get('/', [\App\Http\Controllers\API\Admin\BookingSettlementController::class, 'index']);
+                Route::post('{settlement:public_id}/payout', [\App\Http\Controllers\API\Admin\BookingSettlementController::class, 'payout']);
+                Route::post('{settlement:public_id}/refund', [\App\Http\Controllers\API\Admin\BookingSettlementController::class, 'refund']);
+                Route::post('{settlement:public_id}/resolve', [\App\Http\Controllers\API\Admin\BookingSettlementController::class, 'resolve']);
+            });
 
             Route::prefix('admin/marketplace')->middleware('can:admin.manage_settings')->group(function (): void {
                 Route::get('catalog', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'adminIndex']);
@@ -410,6 +418,8 @@ Route::prefix('v1')->group(function (): void {
         Route::post('bookings', [App\Http\Controllers\API\BookingController::class, 'store'])->middleware('throttle:10,1')->name('bookings.store');
         Route::post('bookings/{booking:public_id}/payment', [App\Http\Controllers\API\BookingPaymentController::class, 'store'])->middleware('throttle:10,1');
         Route::post('bookings/{booking:public_id}/payment/verify', [App\Http\Controllers\API\BookingPaymentController::class, 'verify'])->middleware('throttle:20,1');
+        Route::post('bookings/{booking:public_id}/arrival', [App\Http\Controllers\API\BookingPaymentController::class, 'arrive'])->middleware('throttle:10,1');
+        Route::post('bookings/{booking:public_id}/problem', [App\Http\Controllers\API\BookingPaymentController::class, 'problem'])->middleware('throttle:5,1');
         Route::match(['put', 'patch'], 'bookings/{booking}', [App\Http\Controllers\API\BookingController::class, 'update'])->middleware('throttle:20,1')->name('bookings.update');
 
         // Auction routes

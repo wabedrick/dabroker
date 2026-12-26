@@ -51,7 +51,7 @@ class BookingPaymentTest extends TestCase
         $this->booking = Booking::factory()->create([
             'user_id' => $this->guest->id, 'status' => 'confirmed', 'price_currency' => 'UGX', 'total_price' => '150000.00',
             'lodging_id' => Lodging::factory()->create(['host_id' => $this->host->id, 'country' => 'Uganda'])->id,
-            'check_in' => today()->addDays(5), 'check_out' => today()->addDays(7),
+            'check_in' => today()->addDays(10), 'check_out' => today()->addDays(12),
         ]);
         Http::preventStrayRequests();
         Http::fake(function (Request $request) {

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Payment\FlutterwaveWebhookRequest;
 use App\Models\Booking;
 use App\Services\BookingPaymentService;
+use App\Services\BookingSettlementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -32,6 +33,23 @@ class BookingPaymentController extends Controller
         return $this->respond($request, $booking);
     }
 
+    /** The guest confirms they arrived. */
+    public function arrive(Request $request, Booking $booking, BookingSettlementService $settlements): JsonResponse
+    {
+        $settlements->confirmArrival($booking, $request->user());
+
+        return $this->respond($request, $booking);
+    }
+
+    /** The guest reports a problem, which holds the host's payout until staff decide. */
+    public function problem(Request $request, Booking $booking, BookingSettlementService $settlements): JsonResponse
+    {
+        $data = $request->validate(['problem' => 'required|string|min:10|max:2000']);
+        $settlements->reportProblem($booking, $request->user(), $data['problem']);
+
+        return $this->respond($request, $booking);
+    }
+
     public function webhook(FlutterwaveWebhookRequest $request): JsonResponse
     {
         if ($request->input('event') === 'charge.completed'
@@ -45,7 +63,7 @@ class BookingPaymentController extends Controller
     private function respond(Request $request, Booking $booking, array $extra = []): JsonResponse
     {
         return response()->json(['data' => [
-            ...$this->payments->summary($booking->unsetRelation('payment'), $request->user()), ...$extra,
+            ...$this->payments->summary($booking->refresh()->unsetRelation('payment')->unsetRelation('settlement'), $request->user()), ...$extra,
         ]])->header('Cache-Control', 'private, no-store');
     }
 }

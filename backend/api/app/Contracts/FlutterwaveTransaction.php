@@ -11,5 +11,7 @@ final readonly class FlutterwaveTransaction
         public string $status,
         public string $amount,
         public string $currency,
+        /** What Flutterwave kept from the amount DaBroker receives. Zero when the payer paid it on top. */
+        public string $fee = '0',
     ) {}
 }

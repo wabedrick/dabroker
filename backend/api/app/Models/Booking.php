@@ -44,6 +44,9 @@ class Booking extends Model
         'notes',
         'confirmed_at',
         'cancelled_at',
+        'payment_terms',
+        'payment_due_at',
+        'arrived_at',
     ];
 
     protected $casts = [
@@ -55,6 +58,9 @@ class Booking extends Model
         'guests_count' => 'integer',
         'confirmed_at' => 'datetime',
         'cancelled_at' => 'datetime',
+        'payment_terms' => 'array',
+        'payment_due_at' => 'datetime',
+        'arrived_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -89,6 +95,11 @@ class Booking extends Model
     public function payment(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(MarketplacePaymentIntent::class);
+    }
+
+    public function settlement(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(BookingSettlement::class);
     }
 
     public function lodgingRoom(): BelongsTo
