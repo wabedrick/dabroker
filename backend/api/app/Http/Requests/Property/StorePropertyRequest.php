@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Property;
 
 use App\Http\Requests\Property\Concerns\ValidatesListingDetails;
+use App\Rules\MaxJsonSize;
 use App\Support\PropertyListingForm;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -39,10 +40,9 @@ class StorePropertyRequest extends FormRequest
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'amenities' => ['nullable', 'array'],
             'amenities.*' => ['string', 'max:50'],
-            'metadata' => ['nullable', 'array'],
+            'metadata' => ['nullable', 'array', new MaxJsonSize],
             'description' => ['nullable', 'string'],
             'available_from' => ['nullable', 'date'],
-            'published_at' => ['nullable', 'date'],
             'video_url' => ['nullable', 'url:http,https', 'max:255'],
             'virtual_tour_url' => ['nullable', 'url:http,https', 'max:255'],
             'nearby_places' => ['nullable', 'array'],

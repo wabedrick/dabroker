@@ -18,7 +18,7 @@ class AuctionResource extends JsonResource
             'minimum_next_bid' => $this->resource->minimumNextBid(),
             'start_time' => $this->start_time?->toJSON(),
             'end_time' => $this->end_time?->toJSON(),
-            'currency' => $this->whenLoaded('property', fn () => $this->property->currency),
+            'currency' => $this->currency,
             'starting_price' => $this->starting_price,
             'current_price' => $this->current_price,
             'status' => $this->status,

@@ -4,6 +4,7 @@ namespace App\Actions\User;
 
 use App\Models\User;
 use App\Services\OtpService;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\Log;
 
 /** Emails a one-time code for registration, sign-in or a password reset. */
@@ -20,6 +21,8 @@ class SendAccountCodeAction
         $email = ($this->getVerificationEmailAction)($user);
         try {
             $this->otp->send($email, $purpose);
+        } catch (ThrottleRequestsException $error) {
+            throw $error;
         } catch (\Throwable $error) {
             Log::error('Failed to send account code', ['purpose' => $purpose, 'error_type' => $error::class]);
 

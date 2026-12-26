@@ -72,7 +72,7 @@ class AuctionLifecycle
 
             return;
         }
-        $price = strtoupper($auction->property?->currency ?? 'UGX').' '.number_format((float) $winner->amount, 2);
+        $price = strtoupper($auction->currency).' '.number_format((float) $winner->amount, 2);
         \App\Notifications\AccountNotification::send($seller, new \App\Notifications\AccountNotification(
             'auction.sold', 'Auction ended', "The auction for {$title} ended with a winning bid of {$price}.", $target,
         ));

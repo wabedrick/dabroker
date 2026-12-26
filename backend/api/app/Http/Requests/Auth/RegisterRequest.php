@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Rules\MaxJsonSize;
 use Illuminate\Foundation\Http\FormRequest;
 
 class RegisterRequest extends FormRequest
@@ -26,7 +27,7 @@ class RegisterRequest extends FormRequest
             'password' => ['required', 'string', 'min:10', 'confirmed'],
             'preferred_role' => ['nullable', 'in:buyer,seller,host,professional'],
             'bio' => ['nullable', 'string', 'max:500'],
-            'metadata' => ['nullable', 'array'],
+            'metadata' => ['nullable', 'array', new MaxJsonSize],
         ];
     }
 }

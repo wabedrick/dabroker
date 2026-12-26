@@ -20,7 +20,7 @@ class FavoritePropertyController extends Controller
             ->favoriteProperties()->approved()->where('is_available', true)
             ->with(['owner.roles', 'owner.latestOwnerIdentity', 'media', 'ownershipReview', 'propertyOrganization'])
             ->latest('property_favorites.created_at')
-            ->paginate((int) $request->integer('per_page', 15));
+            ->paginate(max(1, min($request->integer('per_page', 15), 100)));
 
         foreach ($favorites as $property) {
             $property->setAttribute('owner_identity_verified', $property->owner && $verification->propertyOwnerApproval($property->owner) !== null);

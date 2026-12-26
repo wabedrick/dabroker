@@ -5,6 +5,7 @@ namespace App\Providers;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
@@ -37,6 +38,13 @@ class AppServiceProvider extends ServiceProvider
             config(['app.url' => $host]);
             config(['filesystems.disks.public.url' => $host . '/storage']);
         }
+
+        // Emails quote what people typed; escape it so it cannot add links or images.
+        Markdown::withSecuredEncoding();
+
+        RateLimiter::for('manage-listings', fn (Request $request) => $request->isMethodSafe()
+            ? Limit::perMinute(config('marketplace.manage_reads_per_minute'))->by('manage:read:'.$request->user()?->id)
+            : Limit::perMinute(config('marketplace.manage_writes_per_minute'))->by('manage:write:'.$request->user()?->id));
 
         RateLimiter::for('browse', function (Request $request) {
             $user = $request->user('sanctum');

@@ -138,9 +138,11 @@ class AuctionFlowTest extends TestCase
         $this->postJson($path, ['amount' => '101000.00'])->assertCreated();
         $this->postJson($path, ['amount' => '101000.00'])->assertUnprocessable()->assertJsonPath('minimum_next_bid', '102000.00');
         $this->assertDatabaseCount('bids', 1);
+        // The auction keeps the currency its bids were placed in.
         $auction->property->update(['currency' => 'USD']);
-        $this->getJson('/api/v1/auctions/'.$auction->public_id)->assertJsonPath('bid_increment', '1.00')->assertJsonPath('minimum_next_bid', '101001.00');
-        $this->postJson($path, ['amount' => '101001.50'])->assertCreated();
+        $this->getJson('/api/v1/auctions/'.$auction->public_id)->assertJsonPath('currency', 'UGX')
+            ->assertJsonPath('bid_increment', '1000.00')->assertJsonPath('minimum_next_bid', '102000.00');
+        $this->postJson($path, ['amount' => '102000.50'])->assertCreated();
     }
 
     public function test_owner_can_schedule_once_and_reserve_stays_private(): void

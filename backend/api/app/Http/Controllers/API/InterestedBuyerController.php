@@ -32,7 +32,7 @@ class InterestedBuyerController extends Controller
             $query->whereNull('owner_read_at');
         }
 
-        $favorites = $query->paginate((int) $request->integer('per_page', 15));
+        $favorites = $query->paginate(max(1, min($request->integer('per_page', 15), 100)));
 
         return InterestedBuyerResource::collection($favorites);
     }

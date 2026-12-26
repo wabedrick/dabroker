@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Lodging;
 
+use App\Rules\MaxDateRange;
 use Illuminate\Foundation\Http\FormRequest;
 
 class SetLodgingAvailabilityRequest extends FormRequest
@@ -21,7 +22,7 @@ class SetLodgingAvailabilityRequest extends FormRequest
     {
         return [
             'start_date' => 'required|date',
-            'end_date' => 'required|date|after_or_equal:start_date',
+            'end_date' => ['required', 'date', 'after_or_equal:start_date', new MaxDateRange($this->input('start_date'))],
             'is_available' => 'required|boolean',
             'price_override' => 'nullable|numeric|min:0',
         ];

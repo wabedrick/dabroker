@@ -16,4 +16,7 @@ return [
     // because mobile carriers put many customers behind one address.
     'browse_per_minute_user' => (int) env('BROWSE_PER_MINUTE_USER', 240),
     'browse_per_minute_guest' => (int) env('BROWSE_PER_MINUTE_GUEST', 600),
+    // Host and owner management routes, per account. Writes include photo uploads.
+    'manage_reads_per_minute' => (int) env('MANAGE_READS_PER_MINUTE', 240),
+    'manage_writes_per_minute' => (int) env('MANAGE_WRITES_PER_MINUTE', 120),
 ];

@@ -299,7 +299,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('inquiries/{inquiry:public_id}/messages', [PropertyInquiryMessageController::class, 'store'])->middleware('throttle:30,1');
         Route::post('inquiries/{inquiry:public_id}/read', [PropertyInquiryMessageController::class, 'markRead']);
 
-        Route::prefix('host')->middleware(\App\Http\Middleware\RequireOrganizationListingAuthorization::class)->group(function (): void {
+        Route::prefix('host')->middleware(['throttle:manage-listings', \App\Http\Middleware\RequireOrganizationListingAuthorization::class])->group(function (): void {
             Route::get('lodgings', [App\Http\Controllers\API\HostLodgingController::class, 'index']);
             Route::get('lodgings/{lodging:public_id}', [App\Http\Controllers\API\HostLodgingController::class, 'show']);
             Route::post('lodgings', [App\Http\Controllers\API\HostLodgingController::class, 'store']);
@@ -311,7 +311,7 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('lodgings/{lodging:public_id}/media/{media}', [App\Http\Controllers\API\HostLodgingMediaController::class, 'destroy']);
         });
 
-        Route::prefix('owner')->middleware(\App\Http\Middleware\RequireOrganizationListingAuthorization::class)->group(function (): void {
+        Route::prefix('owner')->middleware(['throttle:manage-listings', \App\Http\Middleware\RequireOrganizationListingAuthorization::class, \App\Http\Middleware\LockListingDuringAuction::class])->group(function (): void {
             Route::get('dashboard', OwnerDashboardController::class);
             Route::get('statistics', \App\Http\Controllers\API\OwnerStatisticsController::class)->middleware('throttle:30,1');
 
@@ -386,7 +386,7 @@ Route::prefix('v1')->group(function (): void {
             });
 
         // Lodging routes (authenticated)
-        Route::prefix('host')->middleware(\App\Http\Middleware\RequireOrganizationListingAuthorization::class)->group(function (): void {
+        Route::prefix('host')->middleware(['throttle:manage-listings', \App\Http\Middleware\RequireOrganizationListingAuthorization::class])->group(function (): void {
             Route::apiResource('lodgings.rooms', App\Http\Controllers\API\HostLodgingRoomController::class)
                 ->scoped(['lodging' => 'public_id', 'room' => 'public_id'])
                 ->except(['show', 'edit', 'create']);

@@ -79,6 +79,21 @@ class MarketplaceSubscriptionTest extends TestCase
         $this->assertDatabaseCount('marketplace_subscriptions', 0);
     }
 
+    public function test_listing_selection_cannot_hide_a_property_during_its_auction(): void
+    {
+        $user = $this->enableTrial();
+        $this->verifyPropertyOwner($user);
+        $this->postJson('/api/v1/marketplace/subscriptions/trial', ['country' => 'UG', 'plan' => 'owner-plus'])->assertCreated();
+        [$auctioned, $other] = Property::factory()->count(2)->create(['owner_id' => $user->id, 'country' => 'Uganda', 'status' => 'approved', 'is_available' => true]);
+        \App\Models\Auction::create(['property_id' => $auctioned->id, 'seller_id' => $user->id, 'starting_price' => 1000,
+            'start_time' => now()->subHour(), 'end_time' => now()->addHour(), 'status' => 'active']);
+        $path = '/api/v1/marketplace/subscriptions/listing-selection';
+        $this->putJson($path, ['country' => 'UG', 'properties' => [$other->public_id]])->assertConflict();
+        $this->assertTrue($auctioned->fresh()->is_available);
+        $this->putJson($path, ['country' => 'UG', 'properties' => [$auctioned->public_id]])->assertNoContent();
+        $this->assertFalse($other->fresh()->is_available);
+    }
+
     public function test_expiry_reminders_are_once_only_and_owner_selects_retained_listings_without_deletion(): void
     {
         $user = $this->enableTrial();

@@ -33,7 +33,7 @@ class OwnerPropertyInquiryController extends Controller
             $query->whereNull('read_at');
         }
 
-        $inquiries = $query->paginate((int) $request->integer('per_page', 15));
+        $inquiries = $query->paginate(max(1, min($request->integer('per_page', 15), 100)));
 
         return PropertyInquiryResource::collection($inquiries);
     }

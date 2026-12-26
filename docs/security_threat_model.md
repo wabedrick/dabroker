@@ -268,3 +268,28 @@ Left as is:
 - Forgot-password returns 404 for an unknown account. Registration must reject
   duplicate emails and phone numbers, which reveals the same thing, so changing
   only this endpoint would hide nothing.
+
+## Penetration test (December 2026)
+
+Method: attacks written as tests against an in-memory database. No hosted
+environment was touched. Proof for each fix:
+`tests/Feature/Security/AttackRegressionTest.php`.
+
+### Fixed
+
+- **Password reset codes could be guessed.** Each code allowed 5 guesses, but a
+  new code reset the count. Each address and purpose now allows 5 codes an hour
+  and 20 wrong guesses a day from any network. Trade-off: someone can
+  deliberately use up a person's limits and block their reset for up to a day.
+- **Messages could add links and images to our emails.** Text people typed was
+  read as Markdown. It is now escaped in every Markdown email.
+- **Auctions could be manipulated.** An auction now stores its own currency. Its
+  owner cannot change, pause or delete the property, or touch its photos and
+  rooms, while it is live. A bid may be at most ten times the starting price,
+  the listing price or the next bid over other bidders, whichever is highest.
+- **Photos could keep hidden GPS data.** Every photo is now re-encoded.
+- **Unbounded requests.** Availability ranges stop at 731 days, inquiry,
+  favourite and interested-buyer pages at 100 rows and free-form metadata at
+  16 KB. Host and owner routes are rate limited per account.
+- **Owners could pin a listing first** with a future `published_at`. They can no
+  longer set it, and a migration repairs dates already in the future.

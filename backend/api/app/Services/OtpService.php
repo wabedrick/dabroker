@@ -3,13 +3,24 @@
 namespace App\Services;
 
 use App\Services\OtpChannels\EmailOtpChannel;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
 use InvalidArgumentException;
 
+/**
+ * Emails and checks one-time codes. Each code allows a few guesses, and each
+ * address has its own limits on codes sent and wrong guesses, so asking for a
+ * new code or changing network never buys an attacker unlimited guesses.
+ */
 class OtpService
 {
     private const CACHE_PREFIX = 'otp:';
+
+    private const SEND_WINDOW_SECONDS = 3600;
+
+    private const FAILURE_WINDOW_SECONDS = 86400;
 
     public function __construct(private readonly EmailOtpChannel $emailChannel) {}
 
@@ -29,7 +40,15 @@ class OtpService
             'expires_at' => now()->addSeconds($ttl)->timestamp,
         ];
 
-        $this->emailChannel->send($identifier, $code, $purpose);
+        // Counted before sending, so parallel requests cannot slip past the limit.
+        $this->refuseIfOver($key.':sends', (int) config('otp.max_sends_per_hour', 5));
+        RateLimiter::hit($key.':sends', self::SEND_WINDOW_SECONDS);
+        try {
+            $this->emailChannel->send($identifier, $code, $purpose);
+        } catch (\Throwable $error) {
+            RateLimiter::decrement($key.':sends', self::SEND_WINDOW_SECONDS);
+            throw $error;
+        }
         Cache::lock($key.':lock', 5)->block(2, fn () => Cache::put($key, $payload, $ttl));
 
         return $code;
@@ -38,10 +57,19 @@ class OtpService
     public function verify(string $identifier, string $purpose, string $code): bool
     {
         $key = $this->cacheKey($identifier, $purpose);
+        $this->refuseIfOver($key.':failures', (int) config('otp.max_failures_per_day', 20));
         try {
             return Cache::lock($key.':lock', 5)->block(2, fn () => $this->consume($key, $code));
         } catch (LockTimeoutException) {
             return false;
+        }
+    }
+
+    private function refuseIfOver(string $limiterKey, int $limit): void
+    {
+        if (RateLimiter::tooManyAttempts($limiterKey, $limit)) {
+            throw new ThrottleRequestsException('Too many verification code requests. Please try again later.',
+                headers: ['Retry-After' => RateLimiter::availableIn($limiterKey)]);
         }
     }
 
@@ -70,10 +98,12 @@ class OtpService
 
         if ($isValid) {
             Cache::forget($key);
+            RateLimiter::clear($key.':failures');
 
             return true;
         }
 
+        RateLimiter::hit($key.':failures', self::FAILURE_WINDOW_SECONDS);
         $payload['attempts'] = $attempts + 1;
         $remainingSeconds = max(($payload['expires_at'] ?? now()->timestamp) - now()->timestamp, 0);
 

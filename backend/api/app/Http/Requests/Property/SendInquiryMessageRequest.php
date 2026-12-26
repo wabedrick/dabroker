@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Property;
 
+use App\Rules\MaxJsonSize;
 use Illuminate\Foundation\Http\FormRequest;
 
 class SendInquiryMessageRequest extends FormRequest
@@ -18,7 +19,7 @@ class SendInquiryMessageRequest extends FormRequest
     {
         return [
             'message' => ['required', 'string', 'min:1', 'max:1000'],
-            'metadata' => ['nullable', 'array'],
+            'metadata' => ['nullable', 'array', new MaxJsonSize],
         ];
     }
 }

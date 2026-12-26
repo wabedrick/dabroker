@@ -27,7 +27,7 @@ class PropertyInquiryController extends Controller
                     ->orWhere(fn ($manager) => $manager->managedBy($userId));
             })
             ->latest()
-            ->paginate((int) $request->integer('per_page', 15));
+            ->paginate(max(1, min($request->integer('per_page', 15), 100)));
 
         return PropertyInquiryResource::collection($inquiries);
     }

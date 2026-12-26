@@ -3,7 +3,7 @@
 New property, lodging and room uploads are processed before Media Library saves them. MySQL contains the paths and media metadata; image files live on the configured media disk.
 
 - The backend preserves aspect ratio and orientation, caps the longest edge at 1920 pixels and encodes WebP at quality 78.
-- Already small images keep their original format if WebP would take more space. Images are never upscaled.
+- Every photo is stored as the re-encoded WebP, even when it is larger than the original, because originals can carry hidden data such as GPS position. Images are never upscaled.
 - Only the selected optimized file is stored. Unused responsive property image copies are no longer generated.
 - Flutter also requests images at up to 1920 × 1920 and quality 82 from the image picker to reduce upload traffic. Backend processing applies to every client.
 - Existing stored photos and private verification evidence are unchanged.

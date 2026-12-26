@@ -2,6 +2,7 @@
 
 namespace App\Actions\Subscription;
 
+use App\Models\Auction;
 use App\Models\ModerationLog;
 use App\Models\Property;
 use App\Models\PropertyOrganization;
@@ -39,6 +40,9 @@ final class SelectSubscriptionListingsAction
             foreach ($selected as $property) {
                 $this->verification->assertCanPublish($property);
             }
+            $hidden = $listings->whereNotIn('public_id', $properties)->where('is_available', true);
+            abort_if(Auction::running()->whereIn('property_id', $hidden->pluck('id'))->exists(), 409,
+                'A listing with a live auction must stay selected until the auction ends.');
             foreach ($listings as $property) {
                 $property->update(['is_available' => in_array($property->public_id, $properties, true)]);
             }

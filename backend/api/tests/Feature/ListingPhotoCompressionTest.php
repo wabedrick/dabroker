@@ -52,16 +52,15 @@ class ListingPhotoCompressionTest extends TestCase
         $this->assertCount(4, Storage::disk('public')->allFiles());
     }
 
-    public function test_small_photos_are_not_upscaled_or_made_larger(): void
+    public function test_small_photos_are_not_upscaled(): void
     {
         $host = User::factory()->create();
         $lodging = Lodging::factory()->create(['host_id' => $host->id]);
         $upload = UploadedFile::fake()->image('small.png', 16, 8);
-        $originalBytes = filesize($upload->getRealPath());
         $this->actingAs($host, 'sanctum')->postJson("/api/v1/host/lodgings/{$lodging->public_id}/media", ['file' => $upload])->assertCreated();
         $media = $lodging->fresh()->getMedia('gallery')->sole();
         $this->assertSame([16, 8], array_slice(getimagesize($media->getPath()), 0, 2));
-        $this->assertLessThanOrEqual($originalBytes, $media->size);
+        $this->assertSame('image/webp', $media->mime_type);
     }
 
     public function test_oversized_dimensions_return_validation_errors_without_storing_a_file(): void

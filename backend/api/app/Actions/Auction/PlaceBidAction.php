@@ -27,6 +27,8 @@ class PlaceBidAction
 
             $minimum = $locked->minimumNextBid();
             throw_if(bccomp($amount, $minimum, 2) < 0, AuctionException::bidTooLow($minimum));
+            $maximum = $locked->maximumBidFor($bidder);
+            throw_if(bccomp($amount, $maximum, 2) > 0, AuctionException::bidTooHigh($maximum));
 
             $previousLeader = $locked->bids()->orderByDesc('amount')->orderBy('id')->value('user_id');
             $bid = Bid::create([
@@ -63,7 +65,7 @@ class PlaceBidAction
     private function notify(Auction $auction, string $amount, ?int $previousLeader, User $bidder): void
     {
         $title = $auction->property?->title ?? 'your auction';
-        $price = strtoupper($auction->property?->currency ?? 'UGX').' '.number_format((float) $amount, 2);
+        $price = strtoupper($auction->currency).' '.number_format((float) $amount, 2);
         $target = AccountNotification::target('auction', $auction->public_id);
         AccountNotification::send(User::find($auction->seller_id), new AccountNotification(
             'auction.bid_received', 'New bid', "A bid of {$price} was placed on {$title}.", $target,

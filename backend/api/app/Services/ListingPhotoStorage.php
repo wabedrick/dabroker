@@ -69,27 +69,23 @@ class ListingPhotoStorage
             clearstatcache(true, $temporary);
             $outputBytes = filesize($temporary);
             abort_unless($outputBytes > 0, 503, 'Photo processing failed. Please try again.');
-            // Keep an already-small source when re-encoding would take more space.
-            $useCompressed = $width > $edge || $height > $edge || $outputBytes < $inputBytes;
-            $source = $useCompressed ? $temporary : $input;
-            $extension = $useCompressed ? 'webp' : match ($dimensions['mime']) {
-                'image/jpeg' => 'jpg', 'image/png' => 'png', default => 'webp',
-            };
+            // Always store the re-encoded image, even when it is larger: the original
+            // can carry hidden data such as the GPS position where it was taken.
 
-            // Keep request input available for a database retry. Only the selected
-            // optimized image is copied to storage; temporary input is not a backup.
-            return $model->addMedia($source)
+            // Keep request input available for a database retry. Only the
+            // re-encoded image is copied to storage; temporary input is not a backup.
+            return $model->addMedia($temporary)
                 ->preservingOriginal()
                 ->usingName(Str::limit(pathinfo($upload->getClientOriginalName(), PATHINFO_FILENAME), 200, ''))
-                ->usingFileName(Str::uuid().'.'.$extension)
+                ->usingFileName(Str::uuid().'.webp')
                 ->withCustomProperties([
                     'caption' => $caption,
                     'upload_id' => $uploadId,
                     'photo_optimization' => [
                         'version' => 1, 'upload_bytes' => $inputBytes,
-                        'stored_bytes' => $useCompressed ? $outputBytes : $inputBytes,
-                        'width' => $useCompressed ? $image->getWidth() : $width,
-                        'height' => $useCompressed ? $image->getHeight() : $height,
+                        'stored_bytes' => $outputBytes,
+                        'width' => $image->getWidth(),
+                        'height' => $image->getHeight(),
                     ],
                 ])->toMediaCollection('gallery');
         } finally {

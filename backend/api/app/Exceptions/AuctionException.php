@@ -29,6 +29,11 @@ class AuctionException extends RuntimeException
         return new self('The bid is too low. Refresh the auction for the current minimum.', 422, ['minimum_next_bid' => $minimumNextBid]);
     }
 
+    public static function bidTooHigh(string $maximumBid): self
+    {
+        return new self('This bid is far above the current price. Check the amount and try again.', 422, ['maximum_bid' => $maximumBid]);
+    }
+
     public function render(): JsonResponse
     {
         return response()->json(['message' => $this->getMessage(), ...$this->extra], $this->status);
