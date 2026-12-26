@@ -19,9 +19,14 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         MarketplaceSearchSelection? result;
-        final start = DateUtils.dateOnly(
+        var start = DateUtils.dateOnly(
           DateTime.now(),
         ).add(const Duration(days: 5));
+        // Flutter's picker adds the year to a start date only when the stay
+        // crosses New Year, which the wide test font cannot fit at this width.
+        if (start.add(const Duration(days: 3)).year != start.year) {
+          start = DateTime(start.year + 1, 1, 2);
+        }
         await tester.pumpWidget(
           MaterialApp(
             theme: ThemeData(

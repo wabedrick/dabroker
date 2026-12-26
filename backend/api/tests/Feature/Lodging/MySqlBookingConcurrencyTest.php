@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Lodging;
 use App\Models\User;
 use App\Services\BookingStatusService;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\TestCase;
@@ -56,8 +57,9 @@ class MySqlBookingConcurrencyTest extends TestCase
             $this->assertEqualsCanonicalizing([0, 1], $results);
             $this->assertSame(1, Booking::where('lodging_id', $lodging->id)->where('status', 'confirmed')->count());
         } finally {
-            $host->delete();
-            $guest->delete();
+            // Separate processes need committed rows, which no transaction rolls back.
+            // Rebuild the schema before the next test so none of them leak into it.
+            RefreshDatabaseState::$migrated = false;
         }
     }
 }
