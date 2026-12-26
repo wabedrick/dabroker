@@ -12,18 +12,22 @@ The detail screen shows the booked room when provided, calendar-night duration, 
 
 ## Backend rollout
 
-The Flutter screens use existing endpoints and remain usable with the hosted backend. **The corrected remaining-room response needs the updated backend code.** No database migration is required for this change. No Droplet deployment has been performed.
+The remaining-room calculation uses the existing schema. **Booking declines and confirmed cancellations require the nullable `bookings.cancellation_reason` column.** Older records can have a null reason. Apply the migration before accepting decisions that store a reason.
 
 After reviewing and choosing to deploy, on the Droplet:
 
 ```bash
 cd /var/www/dabroker/dabroker/backend/api
 git pull --ff-only origin main
+reason_migration=database/migrations/2026_12_22_120000_add_cancellation_reason_to_bookings.php
+php artisan migrate:status --path="$reason_migration"
+php artisan migrate --path="$reason_migration" --force
+php artisan migrate:status --path="$reason_migration"
 php artisan optimize:clear
 sudo systemctl reload php8.3-fpm
 ```
 
-This rollout changes no Nginx configuration. Follow any deployment requirements for other pending backend changes separately.
+Confirm the migration shows `Ran`. If Laravel reports a missing attribute despite that status, check the column on the database used by the running API and confirm its queries include the field. Do not roll back a populated column. Verify a guest can open Bookings and a host can open Reservations, then open the same booking from each account. Handle unrelated pending migrations separately.
 
 ## Local checks
 

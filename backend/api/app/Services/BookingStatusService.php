@@ -41,10 +41,15 @@ class BookingStatusService
             }
             if ($status === 'cancelled') {
                 if ($isHost || $booking->status === 'confirmed') {
-                    $booking->cancellation_reason = validator(
+                    $validatedReason = validator(
                         ['reason' => trim((string) $reason)],
                         ['reason' => 'required|string|max:500'],
                     )->validate()['reason'];
+                    // The locked row includes every column. Never discard a required reason
+                    // if the application was updated before the database migration.
+                    abort_unless(array_key_exists('cancellation_reason', $booking->getAttributes()), 503,
+                        'Cancellations and declines are temporarily unavailable. Please try again later.');
+                    $booking->cancellation_reason = $validatedReason;
                 }
                 $booking->cancelled_at = now();
             }
@@ -61,7 +66,7 @@ class BookingStatusService
     private function notifyOtherParty(Booking $booking, Lodging $lodging, string $previous, int $actorId): void
     {
         $dates = $booking->check_in->toFormattedDateString().' – '.$booking->check_out->toFormattedDateString();
-        $reason = $booking->cancellation_reason !== null ? " Reason: {$booking->cancellation_reason}" : '';
+        $reason = isset($booking->cancellation_reason) ? " Reason: {$booking->cancellation_reason}" : '';
         $target = AccountNotification::target('booking', $booking->public_id);
         if ((int) $booking->user_id === $actorId) {
             if ($booking->status !== 'cancelled' || (int) $lodging->host_id === $actorId) {

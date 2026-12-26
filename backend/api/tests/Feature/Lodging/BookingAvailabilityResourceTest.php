@@ -28,6 +28,31 @@ class BookingAvailabilityResourceTest extends TestCase
             ->assertOk()->assertJsonPath('data.available_rooms', $expected);
     }
 
+    public function test_booking_reads_and_approval_work_without_the_cancellation_reason_attribute(): void
+    {
+        $host = User::factory()->create();
+        $booking = $this->requestBooking(Lodging::factory()->create([
+            'host_id' => $host->id, 'is_available' => true, 'total_rooms' => 2,
+        ]));
+        // Simulate records fetched before the additive migration, without changing the schema.
+        Booking::retrieved(static function (Booking $record): void {
+            unset($record->cancellation_reason);
+        });
+
+        $this->actingAs($booking->user)->getJson('/api/v1/bookings')
+            ->assertOk()->assertJsonStructure(['data' => [['cancellation_reason']]])
+            ->assertJsonPath('data.0.cancellation_reason', null);
+        $this->getJson('/api/v1/bookings/'.$booking->public_id)
+            ->assertOk()->assertJsonPath('data.public_id', $booking->public_id);
+        $this->actingAs($host)->getJson('/api/v1/host/bookings')
+            ->assertOk()->assertJsonPath('data.0.public_id', $booking->public_id);
+        $this->postJson('/api/v1/host/bookings/'.$booking->public_id.'/reject', ['reason' => 'Repairs'])
+            ->assertStatus(503);
+        $this->assertDatabaseHas('bookings', ['id' => $booking->id, 'status' => 'pending']);
+        $this->postJson('/api/v1/host/bookings/'.$booking->public_id.'/approve')
+            ->assertOk()->assertJsonPath('data.status', 'confirmed');
+    }
+
     public function test_guest_bookings_and_host_reservations_include_room_galleries_without_lazy_loading(): void
     {
         config(['media-library.force_lazy_loading' => false]);

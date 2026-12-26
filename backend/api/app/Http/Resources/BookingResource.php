@@ -38,7 +38,7 @@ class BookingResource extends JsonResource
             'taxes_included' => false,
             'available_rooms' => isset($availableRooms) ? (int) $availableRooms : null,
             'status' => $this->status,
-            'cancellation_reason' => $this->cancellation_reason,
+            'cancellation_reason' => $this->cancellation_reason ?? null,
             'notes' => $this->notes,
             'lodging' => new LodgingResource($this->whenLoaded('lodging')),
             'lodging_room' => new LodgingRoomResource($this->whenLoaded('lodgingRoom')),
