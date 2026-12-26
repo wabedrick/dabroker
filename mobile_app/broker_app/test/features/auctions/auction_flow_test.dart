@@ -8,6 +8,7 @@ import 'package:broker_app/features/auctions/models/auction.dart';
 import 'package:broker_app/features/auctions/screens/auction_list_screen.dart';
 import 'package:broker_app/features/auctions/screens/auction_detail_screen.dart';
 import 'package:broker_app/features/auctions/screens/create_auction_screen.dart';
+import 'package:broker_app/features/marketplace/screens/marketplace_verification_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,6 +86,7 @@ void main() {
   late _Client client;
   late List<RequestOptions> requests;
   var rejectBid = false;
+  bool? identityVerified;
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     dio = Dio(BaseOptions(baseUrl: 'https://example.test/api/v1'));
@@ -92,6 +94,7 @@ void main() {
     when(() => client.dio).thenReturn(dio);
     requests = [];
     rejectBid = false;
+    identityVerified = null;
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
@@ -152,7 +155,10 @@ void main() {
               };
             }
           } else if (options.path.startsWith('/auctions/')) {
-            payload = auctionJson();
+            payload = {
+              ...auctionJson(),
+              'viewer_identity_verified': ?identityVerified,
+            };
           }
           handler.resolve(
             Response(
@@ -262,6 +268,35 @@ void main() {
     expect(find.byType(AuctionListScreen), findsOneWidget);
     expect(find.text(_property.title), findsOneWidget);
     expect(find.byType(LoginScreen), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an unverified buyer verifies before bidding opens to them', (
+    tester,
+  ) async {
+    identityVerified = false;
+    await open(
+      tester,
+      const AuctionDetailScreen(auctionPublicId: 'auction-1'),
+      user: _buyer,
+      scale: 2,
+    );
+    expect(find.textContaining('Only verified people can bid'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Place bid'), findsNothing);
+    final verify = find.widgetWithText(FilledButton, 'Verify your identity');
+    await tester.ensureVisible(verify);
+    await tester.pumpAndSettle();
+    await tester.tap(verify);
+    await settle(tester);
+    expect(find.byType(MarketplaceVerificationScreen), findsOneWidget);
+
+    // Back from verification, the auction reloads and bidding is open.
+    identityVerified = true;
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+    await settle(tester);
+    expect(find.widgetWithText(FilledButton, 'Place bid'), findsOneWidget);
+    expect(find.textContaining('Only verified people can bid'), findsNothing);
+    expect(requests.where((r) => r.path.endsWith('/bid')), isEmpty);
     expect(tester.takeException(), isNull);
   });
 

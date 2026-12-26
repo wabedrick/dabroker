@@ -149,7 +149,7 @@ class AccountNotificationTest extends TestCase
     public function test_bids_notify_the_seller_and_the_outbid_leader(): void
     {
         $auction = $this->auction();
-        [$first, $second] = User::factory()->count(2)->create();
+        [$first, $second] = [$this->verifiedBidder(), $this->verifiedBidder()];
         $path = '/api/v1/auctions/'.$auction->public_id.'/bid';
 
         $this->actingAs($first, 'sanctum')->postJson($path, ['amount' => '101000.00'])->assertCreated();
@@ -165,7 +165,7 @@ class AccountNotificationTest extends TestCase
     public function test_closing_an_auction_notifies_seller_and_winner(): void
     {
         $sold = $this->auction();
-        $winner = User::factory()->create();
+        $winner = $this->verifiedBidder();
         $this->actingAs($winner, 'sanctum')->postJson('/api/v1/auctions/'.$sold->public_id.'/bid', ['amount' => '101000.00'])->assertCreated();
         $unsold = $this->auction();
         $sold->update(['end_time' => now()->subMinute()]);

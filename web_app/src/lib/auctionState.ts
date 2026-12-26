@@ -9,6 +9,11 @@ export function auctionState(auction: Auction, now = Date.now()): 'live' | 'upco
   return Number.isFinite(start) && ['active', 'scheduled'].includes(auction.status ?? '') ? 'live' : 'ended';
 }
 
+/** Unknown (an older answer) counts as allowed: the server still decides. */
+export function needsIdentityToBid(auction: Auction): boolean {
+  return auction.viewer_identity_verified === false;
+}
+
 export function minimumAuctionBid(auction: Auction): number {
   const supplied = Number(auction.minimum_next_bid);
   if (auction.minimum_next_bid != null && Number.isFinite(supplied)) return supplied;

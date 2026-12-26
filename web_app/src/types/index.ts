@@ -334,6 +334,8 @@ export interface Auction {
   seller_id?: number;
   server_time?: string;
   minimum_next_bid?: number | string;
+  /** Sent when signed in. Only identity-verified people may bid. */
+  viewer_identity_verified?: boolean;
   bid_increment?: number | string;
   status?: string;
   bids?: AuctionBid[];

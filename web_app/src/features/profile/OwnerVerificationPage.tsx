@@ -45,6 +45,7 @@ export default function OwnerVerificationPage() {
     <h1>My owner verification</h1>
     <p>Submit your own documents for administrator review and check your request status here.</p>
     <p>Verify your owner account once. After approval, new properties are approved automatically, subject to your listing allowance and organization authorization.</p>
+    <p>You also need this approval to bid in auctions.</p>
     <p>Basic verification is free. Owner verification does not mean each property has been physically inspected.</p>
     <p>Upload clear identity evidence, such as a national ID or passport, with a name matching your profile. Submit the request for administrator review and check the status here.</p>
     {query.isLoading ? <p>Loading verification status…</p> : query.isError ?

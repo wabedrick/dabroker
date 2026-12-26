@@ -8,6 +8,12 @@ use App\Services\MarketplaceVerificationService;
 
 trait VerifiesPropertyOwners
 {
+    /** Only identity-verified people may bid. */
+    protected function verifiedBidder(): User
+    {
+        return tap(User::factory()->create(), $this->verifyPropertyOwner(...));
+    }
+
     protected function verifyPropertyOwner(User $owner): void
     {
         MarketplaceVerification::create([

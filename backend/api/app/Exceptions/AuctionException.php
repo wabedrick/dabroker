@@ -19,6 +19,12 @@ class AuctionException extends RuntimeException
         return new self('Sellers cannot bid on their own auctions.', 422);
     }
 
+    public static function identityRequired(): self
+    {
+        return new self('Verify your identity before bidding. Send your documents from your profile, and bid once staff approve them.',
+            403, ['code' => 'identity_verification_required']);
+    }
+
     public static function notActive(): self
     {
         return new self('Auction is not active', 400);

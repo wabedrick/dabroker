@@ -14,7 +14,7 @@ The listing API supports `status=all|live|upcoming|ended`, `page`, bounded `per_
 
 Due scheduled auctions open and elapsed auctions close using the same `AuctionLifecycle` service from HTTP requests and `auction:close`. This removes a dependency on a perfectly timed scheduler tick for bidding. Closing is idempotent and assigns the winning bid only when the private reserve is met. No-bid or unmet-reserve auctions become unsold. Completed/cancelled/unsold auctions cannot accept bids.
 
-The API supplies `minimum_next_bid`, `bid_increment`, `bid_count` and `server_time`. UGX uses a 1,000-unit minimum increase; other currencies use 1 unit. These are minimum increases, not an enforced multiple. Monetary values accept up to two decimal places within the existing database precision. The backend validates against the latest price under database locks and rejects bids from guests, the seller, hidden properties, early requests and late requests. A stale minimum is returned with a rejected bid, and Flutter requires an explicit new confirmation rather than automatically submitting a higher amount.
+The API supplies `minimum_next_bid`, `bid_increment`, `bid_count` and `server_time`. UGX uses a 1,000-unit minimum increase; other currencies use 1 unit. These are minimum increases, not an enforced multiple. Monetary values accept up to two decimal places within the existing database precision. The backend validates against the latest price under database locks and rejects bids from guests, people without a current approved identity (HTTP 403, code `identity_verification_required`), the seller, hidden properties, early requests and late requests. A stale minimum is returned with a rejected bid, and Flutter requires an explicit new confirmation rather than automatically submitting a higher amount.
 
 Scheduling locks the property to prevent duplicate upcoming/live auctions. Times are picked locally and sent as UTC. Reserve prices and bidder identities/IP addresses remain private. Embedded property save flags are scoped to the authenticated account; personalized responses are not cached publicly.
 
@@ -76,6 +76,6 @@ Device checklist:
 
 1. Open Auctions as a guest; switch All/Live/Upcoming/Ended, load another page and open property details.
 2. As a verified test owner, schedule an auction for an approved demo property. Verify UTC/local times, private reserve and duplicate scheduling rejection.
-3. As a separate test buyer, place a valid bid. Try a lower bid, a stale minimum and a repeat tap. Confirm refresh shows the server price and real bid count.
+3. As a separate test buyer, confirm the auction asks you to verify your identity. Submit identity documents, approve them as an administrator, then place a valid bid. Try a lower bid, a stale minimum and a repeat tap. Confirm refresh shows the server price and real bid count.
 4. Confirm owners cannot bid, upcoming auctions cannot be bid on early, and ended auctions reject new bids. Verify reserve-met versus unsold closure using demo records.
 5. Check both themes, large text, keyboard visibility and a narrow phone across auctions, Profile, bookings, inquiries and notifications. Confirm existing owner actions, booking actions and chat links still work.

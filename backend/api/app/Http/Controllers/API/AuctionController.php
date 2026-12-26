@@ -13,6 +13,7 @@ use App\Http\Resources\AuctionResource;
 use App\Http\Resources\BidResource;
 use App\Models\Auction;
 use App\Services\AuctionLifecycle;
+use App\Services\MarketplaceVerificationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
@@ -59,13 +60,14 @@ class AuctionController extends Controller
         return response()->json((new AuctionResource($auction))->resolve($request), 201)->header('Cache-Control', 'private, no-store');
     }
 
-    public function show(Auction $auction, Request $request, AuctionLifecycle $lifecycle)
+    public function show(Auction $auction, Request $request, AuctionLifecycle $lifecycle, MarketplaceVerificationService $verification)
     {
         abort_unless($auction->property?->status === PropertyStatus::Approved && $auction->property->is_available, 404);
         $auction = $lifecycle->refresh($auction);
         $auction->load([...$this->publicRelations($request), 'bids' => fn ($query) => $query->latest('id')->limit(50)])->loadCount('bids');
-        if ($viewerId = $request->user('sanctum')?->id) {
-            $auction->loadExists(['bids as viewer_has_bid' => fn ($bids) => $bids->where('user_id', $viewerId)]);
+        if ($viewer = $request->user('sanctum')) {
+            $auction->loadExists(['bids as viewer_has_bid' => fn ($bids) => $bids->where('user_id', $viewer->id)]);
+            $auction->setAttribute('viewer_identity_verified', $verification->identityApproval($viewer) !== null);
         }
 
         return response()->json((new AuctionResource($auction))->resolve($request))->header('Cache-Control', 'private, no-store');

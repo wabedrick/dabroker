@@ -215,6 +215,12 @@ class BidSubmissionNotifier extends StateNotifier<BidSubmissionState> {
           null,
         );
       }
+      if (fresh.needsIdentityToBid) {
+        throw const AuctionBidRejected(
+          'Verify your identity before bidding.',
+          null,
+        );
+      }
       if (amount < fresh.minimumNextBid) {
         throw AuctionBidRejected(
           'The minimum bid has changed. Review the current amount.',

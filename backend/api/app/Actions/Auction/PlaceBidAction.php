@@ -10,13 +10,21 @@ use App\Models\Bid;
 use App\Models\User;
 use App\Notifications\AccountNotification;
 use App\Services\AuctionLifecycle;
+use App\Services\MarketplaceVerificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/** Places a bid on a live auction, tells the seller and the bidder it replaced. */
+/**
+ * Places a bid on a live auction, tells the seller and the bidder it replaced.
+ * Bidders must have an approved identity, so bids made to push up a price can
+ * be traced to a person.
+ */
 class PlaceBidAction
 {
-    public function __construct(private readonly AuctionLifecycle $lifecycle) {}
+    public function __construct(
+        private readonly AuctionLifecycle $lifecycle,
+        private readonly MarketplaceVerificationService $verification,
+    ) {}
 
     public function __invoke(User $bidder, Auction $auction, string $amount, ?string $ipAddress, ?string $userAgent): Bid
     {
@@ -24,6 +32,8 @@ class PlaceBidAction
 
         return DB::transaction(function () use ($bidder, $auction, $amount, $ipAddress, $userAgent): Bid {
             $locked = $this->lockLiveAuction($auction);
+
+            throw_if($this->verification->identityApproval($bidder) === null, AuctionException::identityRequired());
 
             $minimum = $locked->minimumNextBid();
             throw_if(bccomp($amount, $minimum, 2) < 0, AuctionException::bidTooLow($minimum));

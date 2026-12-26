@@ -1,5 +1,5 @@
 import React from 'react';
-import { auctionState, minimumAuctionBid } from '@/lib/auctionState';
+import { auctionState, minimumAuctionBid, needsIdentityToBid } from '@/lib/auctionState';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Gavel, Clock, Users, TrendingUp, Loader2 } from 'lucide-react';
@@ -118,7 +118,15 @@ export default function AuctionDetailPage() {
               </div>
 
               {/* Bid form */}
-              {state === 'live' && !isOwner && isAuthenticated() && (
+              {!isEnded && !isOwner && isAuthenticated() && needsIdentityToBid(auction) && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <p>Only verified people can bid. Send your identity documents once, and bid after our staff approve them.</p>
+                  <button className="btn btn-primary w-full btn-lg" onClick={() => navigate('/profile/verification')} id="verify-to-bid">
+                    Verify your identity
+                  </button>
+                </div>
+              )}
+              {state === 'live' && !isOwner && isAuthenticated() && !needsIdentityToBid(auction) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div className="form-group">
                     <label className="form-label">Your Bid (min: {formatPrice(minBid, auction.currency)})</label>

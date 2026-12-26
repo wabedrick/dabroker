@@ -160,12 +160,12 @@ class AttackRegressionTest extends TestCase
     {
         $auction = $this->auction();
         $path = "/api/v1/auctions/{$auction->public_id}/bid";
-        $this->actingAs(User::factory()->create(), 'sanctum');
+        $this->actingAs($this->verifiedBidder(), 'sanctum');
         $this->postJson($path, ['amount' => '9999999999999.99'])->assertUnprocessable()->assertJsonPath('maximum_bid', '1010000.00');
         $this->postJson($path, ['amount' => 1010000])->assertCreated();
         // A bidder's own bids do not raise their limit, so nobody can climb there alone.
         $this->postJson($path, ['amount' => 1011000])->assertUnprocessable();
-        $this->actingAs(User::factory()->create(), 'sanctum')->postJson($path, ['amount' => 1011000])->assertCreated();
+        $this->actingAs($this->verifiedBidder(), 'sanctum')->postJson($path, ['amount' => 1011000])->assertCreated();
     }
 
     public function test_public_photos_never_keep_hidden_data_from_the_original(): void

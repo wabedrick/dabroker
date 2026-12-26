@@ -65,7 +65,7 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen>
     super.dispose();
   }
 
-  void _bid(Auction auction) {
+  Future<void> _bid(Auction auction) async {
     final userId = ref.read(authStateProvider).user?.id;
     if (userId == null) {
       Navigator.of(
@@ -73,8 +73,14 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen>
       ).push(MaterialPageRoute<void>(builder: (_) => const LoginScreen()));
       return;
     }
-    if (userId == auction.sellerId || !auction.isLive) return;
-    showModalBottomSheet<void>(
+    if (userId == auction.sellerId) return;
+    if (auction.needsIdentityToBid) {
+      await context.push(AppRoutes.verification());
+      if (mounted) await _reload();
+      return;
+    }
+    if (!auction.isLive) return;
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -337,6 +343,7 @@ class _AuctionBidAction extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final userId = ref.watch(authStateProvider.select((s) => s.user?.id));
     final seller = userId == auction.sellerId;
+    final verify = userId != null && !seller && auction.needsIdentityToBid;
     final moment = ref.watch(
       ModalRoute.of(context)?.isCurrent == true
           ? auctionMomentProvider(auction)
@@ -375,19 +382,31 @@ class _AuctionBidAction extends ConsumerWidget {
                         : 'Bidding closed',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
+                  if (verify && !moment.ended)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Only verified people can bid. Send your identity documents once, and bid after our staff approve them.',
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   FilledButton(
-                    onPressed: moment.live && !seller ? onBid : null,
+                    onPressed:
+                        !seller && (moment.live || (verify && moment.upcoming))
+                        ? onBid
+                        : null,
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(48, 48),
                     ),
                     child: Text(
                       seller
                           ? 'Owners cannot bid'
-                          : moment.upcoming
-                          ? 'Bidding opens at the start time'
                           : moment.ended
                           ? 'Auction ended'
+                          : verify
+                          ? 'Verify your identity'
+                          : moment.upcoming
+                          ? 'Bidding opens at the start time'
                           : userId == null
                           ? 'Sign in to bid'
                           : 'Place bid',

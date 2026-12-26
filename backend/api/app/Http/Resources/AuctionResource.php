@@ -26,6 +26,8 @@ class AuctionResource extends JsonResource
                 $request->user('sanctum') !== null && array_key_exists('viewer_has_bid', $this->resource->getAttributes()),
                 fn () => $this->viewerBidStatus((int) $request->user('sanctum')->id),
             ),
+            // Only identity-verified people may bid. Sent with one auction, not with lists.
+            'viewer_identity_verified' => $this->whenHas('viewer_identity_verified'),
             'bid_count' => $this->whenCounted('bids'),
             'property' => PropertyResource::make($this->whenLoaded('property')),
             'highest_bid' => BidResource::make($this->whenLoaded('highestBid')),

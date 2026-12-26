@@ -116,11 +116,16 @@ class MarketplaceVerificationService
     /** Property owner verification is reusable and does not expire with listing evidence. */
     public function propertyOwnerApproval(User $user): ?MarketplaceVerification
     {
-        // Public listing queries intentionally select only public owner columns.
-        if (array_diff(['status', 'email', 'email_verified_at'], array_keys($user->getAttributes()))) {
-            $user = $user->fresh();
-        }
-        if ($user->status !== 'active' || ! $this->verifiedContact($user, 'email') || $user->hasLegacyListingRole()) {
+        $user = $this->withAccountColumns($user);
+
+        return $user->hasLegacyListingRole() ? null : $this->identityApproval($user);
+    }
+
+    /** The person's identity, as staff approved it under the name they use now. */
+    public function identityApproval(User $user): ?MarketplaceVerification
+    {
+        $user = $this->withAccountColumns($user);
+        if ($user->status !== 'active' || ! $this->verifiedContact($user, 'email')) {
             return null;
         }
         $case = $user->relationLoaded('latestOwnerIdentity') ? $user->getRelation('latestOwnerIdentity')
@@ -128,6 +133,12 @@ class MarketplaceVerificationService
 
         return $case && $case->status === 'approved' && $case->reviewed_at
             && $case->subject_fingerprint === $this->identityFingerprint($user) ? $case : null;
+    }
+
+    /** Public listing queries intentionally select only public owner columns. */
+    private function withAccountColumns(User $user): User
+    {
+        return array_diff(['status', 'email', 'email_verified_at'], array_keys($user->getAttributes())) ? $user->fresh() : $user;
     }
 
     public function requiresVerification(Property|Lodging $listing, ?User $manager = null): bool

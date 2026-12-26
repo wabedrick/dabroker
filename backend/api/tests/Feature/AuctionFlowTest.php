@@ -3,10 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\Auction;
+use App\Models\MarketplaceVerification;
 use App\Models\Property;
 use App\Models\User;
+use Database\Seeders\BasePermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\VerifiesPropertyOwners;
 use Tests\TestCase;
 
@@ -107,7 +111,7 @@ class AuctionFlowTest extends TestCase
     public function test_due_auction_accepts_bids_without_waiting_for_cron_and_reports_server_minimum(): void
     {
         $auction = $this->auction(['status' => 'scheduled']);
-        $this->actingAs(User::factory()->create(), 'sanctum')->postJson('/api/v1/auctions/'.$auction->public_id.'/bid', ['amount' => '101000.00'])->assertCreated();
+        $this->actingAs($this->verifiedBidder(), 'sanctum')->postJson('/api/v1/auctions/'.$auction->public_id.'/bid', ['amount' => '101000.00'])->assertCreated();
         $this->assertSame('active', $auction->fresh()->status);
         $this->getJson('/api/v1/auctions/'.$auction->public_id)->assertOk()->assertJsonPath('bid_count', 1)
             ->assertJsonPath('minimum_next_bid', '102000.00')->assertJsonPath('bid_increment', '1000.00')
@@ -128,10 +132,60 @@ class AuctionFlowTest extends TestCase
         $this->assertDatabaseCount('bids', 0);
     }
 
+    public function test_only_people_with_a_current_approved_identity_can_bid(): void
+    {
+        $auction = $this->auction();
+        $path = '/api/v1/auctions/'.$auction->public_id;
+        $this->getJson($path)->assertOk()->assertJsonMissingPath('viewer_identity_verified');
+        $bidder = User::factory()->create();
+        $this->actingAs($bidder, 'sanctum');
+        $refused = function () use ($path): void {
+            $this->getJson($path)->assertOk()->assertJsonPath('viewer_identity_verified', false);
+            $this->postJson($path.'/bid', ['amount' => 101000])->assertForbidden()
+                ->assertJsonPath('code', 'identity_verification_required');
+            $this->assertDatabaseCount('bids', 0);
+        };
+
+        $refused();
+        $this->verifyPropertyOwner($bidder);
+        $case = MarketplaceVerification::where('submitted_by', $bidder->id)->sole();
+        foreach (['pending', 'under_review', 'rejected', 'suspended'] as $status) {
+            $case->update(['status' => $status]);
+            $refused();
+        }
+        $case->update(['status' => 'approved']);
+        $name = $bidder->name;
+        $bidder->update(['name' => 'Somebody Else']);
+        $refused();
+        $bidder->update(['name' => $name]);
+
+        $this->getJson($path)->assertOk()->assertJsonPath('viewer_identity_verified', true);
+        $this->postJson($path.'/bid', ['amount' => 101000])->assertCreated();
+        $this->getJson('/api/v1/auctions')->assertOk()->assertJsonMissingPath('data.0.viewer_identity_verified');
+    }
+
+    public function test_an_ordinary_buyer_can_verify_and_then_bid(): void
+    {
+        Storage::fake('private');
+        $this->seed(BasePermissionsSeeder::class);
+        $auction = $this->auction();
+        $path = '/api/v1/auctions/'.$auction->public_id.'/bid';
+        $buyer = User::factory()->create(['preferred_role' => 'buyer'])->assignRole('buyer');
+        $id = $this->actingAs($buyer, 'sanctum')->postJson('/api/v1/marketplace/verifications', [
+            'kind' => 'identity', 'consent' => true, 'consent_version' => config('marketplace.consent_version', 'v1'),
+            'documents' => [UploadedFile::fake()->createWithContent('id.pdf', "%PDF-1.4\ntest")],
+        ])->assertCreated()->json('data.id');
+        $this->postJson($path, ['amount' => 101000])->assertForbidden();
+
+        $this->actingAs(User::factory()->create()->assignRole('admin'), 'sanctum')
+            ->patchJson("/api/v1/admin/marketplace/verifications/{$id}", ['status' => 'approved', 'reason' => 'Documents match'])->assertOk();
+        $this->actingAs($buyer, 'sanctum')->postJson($path, ['amount' => 101000])->assertCreated();
+    }
+
     public function test_minimum_increment_and_precision_are_enforced_against_latest_price(): void
     {
         $auction = $this->auction();
-        $this->actingAs(User::factory()->create(), 'sanctum');
+        $this->actingAs($this->verifiedBidder(), 'sanctum');
         $path = '/api/v1/auctions/'.$auction->public_id.'/bid';
         $this->postJson($path, ['amount' => '100000.01'])->assertUnprocessable()->assertJsonPath('minimum_next_bid', '101000.00');
         $this->postJson($path, ['amount' => '101000.001'])->assertUnprocessable();
@@ -190,7 +244,7 @@ class AuctionFlowTest extends TestCase
         $broadcaster->shouldReceive('queue')->once()->andThrow(new \RuntimeException('Test broadcaster unavailable'));
         app()->instance(\Illuminate\Contracts\Broadcasting\Factory::class, $broadcaster);
         $auction = $this->auction();
-        $this->actingAs(User::factory()->create(), 'sanctum')->postJson('/api/v1/auctions/'.$auction->public_id.'/bid', ['amount' => 101000])->assertCreated();
+        $this->actingAs($this->verifiedBidder(), 'sanctum')->postJson('/api/v1/auctions/'.$auction->public_id.'/bid', ['amount' => 101000])->assertCreated();
         $this->assertDatabaseHas('bids', ['auction_id' => $auction->id, 'amount' => 101000]);
         $this->assertSame('101000.00', $auction->fresh()->current_price);
     }

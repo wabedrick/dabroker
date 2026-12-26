@@ -95,6 +95,10 @@ class Auction {
   final Duration serverClockOffset;
   final String? viewerBidStatus;
 
+  /// Whether the signed-in person's identity is approved, which bidding needs.
+  /// Null when signed out or when the server did not say; it still decides.
+  final bool? viewerIdentityVerified;
+
   const Auction({
     required this.id,
     required this.publicId,
@@ -117,8 +121,10 @@ class Auction {
     this.auctionCurrency,
     this.serverClockOffset = Duration.zero,
     this.viewerBidStatus,
+    this.viewerIdentityVerified,
   });
 
+  bool get needsIdentityToBid => viewerIdentityVerified == false;
   DateTime get serverNow => DateTime.now().add(serverClockOffset);
   int get totalBids => bidCount ?? bids.length;
   double get bidIncrement =>
@@ -224,6 +230,7 @@ class Auction {
       serverBidIncrement: double.tryParse('${json['bid_increment']}'),
       auctionCurrency: json['currency']?.toString(),
       viewerBidStatus: json['viewer_bid_status'] as String?,
+      viewerIdentityVerified: json['viewer_identity_verified'] as bool?,
       serverClockOffset:
           DateTime.tryParse(
             '${json['server_time']}',

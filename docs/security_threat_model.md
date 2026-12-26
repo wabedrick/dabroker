@@ -314,3 +314,8 @@ environment was touched. Proof for each fix:
 - **Dependencies** with published vulnerabilities were updated.
 - A faked `X-Forwarded-For` header does not avoid the rate limits, because the
   API trusts no proxy. A test keeps it that way.
+- **Accounts working together could push up a price anonymously.** Only people
+  whose identity staff approved, under the name they use now, can bid. This does
+  not stop two verified people from cooperating, but it makes them traceable.
+  Bids placed before this rule stay valid. Tests:
+  `tests/Feature/AuctionFlowTest.php`.

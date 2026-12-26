@@ -86,7 +86,7 @@ class AuctionTest extends TestCase
         Event::fake();
 
         $seller = User::factory()->create();
-        $buyer = User::factory()->create();
+        $buyer = $this->verifiedBidder();
         $property = Property::factory()->create(['owner_id' => $seller->id, 'status' => 'approved']);
 
         $auction = Auction::create([
