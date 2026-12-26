@@ -125,7 +125,16 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen>
           for (final tab in _tabs)
             tab == null
                 ? ActivityListView(onRefresh: _refreshCurrentTab)
-                : _NotificationListView(category: tab),
+                : _NotificationListView(
+                    category: tab,
+                    onViewReservations:
+                        tab == NotificationCategory.bookings &&
+                            _tabs.contains(NotificationCategory.reservations)
+                        ? () => _tabController.animateTo(
+                            _tabs.indexOf(NotificationCategory.reservations),
+                          )
+                        : null,
+                  ),
         ],
       ),
     );
@@ -151,7 +160,12 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen>
 }
 
 class _NotificationListView extends ConsumerWidget {
-  const _NotificationListView({required this.category});
+  const _NotificationListView({
+    required this.category,
+    this.onViewReservations,
+  });
+
+  final VoidCallback? onViewReservations;
 
   final NotificationCategory category;
 
@@ -177,6 +191,30 @@ class _NotificationListView extends ConsumerWidget {
           return asyncValue.when(
             data: (items) {
               if (items.isEmpty) {
+                if (category == NotificationCategory.bookings) {
+                  return MarketplaceStatusView(
+                    icon: Icons.luggage_outlined,
+                    title: 'No stays booked as a guest yet',
+                    message: onViewReservations == null
+                        ? 'When you book a stay, you’ll see its dates and status here.'
+                        : 'Bookings you make appear here. Guest requests for your properties are in Reservations.',
+                    action: onViewReservations == null
+                        ? null
+                        : FilledButton.tonalIcon(
+                            onPressed: onViewReservations,
+                            icon: const Icon(Icons.event_note_rounded),
+                            label: const Text('View reservations'),
+                          ),
+                  );
+                }
+                if (category == NotificationCategory.reservations) {
+                  return const MarketplaceStatusView(
+                    icon: Icons.event_note_rounded,
+                    title: 'No reservations yet',
+                    message:
+                        'When guests request a stay at your properties, you’ll see it here.',
+                  );
+                }
                 return _EmptyState(category: category);
               }
               return ListView.separated(

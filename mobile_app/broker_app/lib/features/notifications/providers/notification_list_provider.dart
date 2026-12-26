@@ -29,7 +29,12 @@ class NotificationListNotifier
   Future<void> load(NotificationCategory category, {bool force = false}) async {
     if (!mounted) return;
     final current = state[category];
-    if (!force && current is AsyncData<List<NotificationItem>>) {
+    final isStay =
+        category == NotificationCategory.bookings ||
+        category == NotificationCategory.reservations;
+    if (!force &&
+        current is AsyncData<List<NotificationItem>> &&
+        (!isStay || current.value.isNotEmpty)) {
       return;
     }
 

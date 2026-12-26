@@ -9,11 +9,13 @@ class MarketplaceStatusView extends StatelessWidget {
     required this.title,
     required this.message,
     this.onRetry,
+    this.action,
     this.tone = FeedbackTone.info,
   });
   final IconData icon;
   final String title, message;
   final VoidCallback? onRetry;
+  final Widget? action;
   final FeedbackTone tone;
   @override
   Widget build(BuildContext context) => ListView(
@@ -58,6 +60,11 @@ class MarketplaceStatusView extends StatelessWidget {
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       ),
+      if (action != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 20),
+          child: Center(child: action),
+        ),
       if (onRetry != null)
         Padding(
           padding: const EdgeInsets.only(top: 20),

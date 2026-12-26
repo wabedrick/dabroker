@@ -483,6 +483,19 @@ void main() {
                   },
                 },
               },
+              '/bookings' => {
+                'data': [
+                  if (paths.where((p) => p == '/bookings').length > 1)
+                    {
+                      'id': 50,
+                      'public_id': 'stay-50',
+                      'lodging': {'title': 'Lake House'},
+                      'status': 'confirmed',
+                      'check_in': '2027-01-03',
+                      'check_out': '2027-01-04',
+                    },
+                ],
+              },
               '/host/bookings' => {
                 'data': [
                   {
@@ -564,6 +577,36 @@ void main() {
       await open(tester, ['buyer']);
       expect(tabs(tester), ['Activity', 'My chats', 'Bookings', 'Favourites']);
       expect(find.text('Title n1'), findsOneWidget);
+    });
+
+    testWidgets('hosts can switch from empty guest bookings to reservations', (
+      tester,
+    ) async {
+      await open(tester, ['host']);
+      await tester.tap(find.text('Bookings'));
+      await tester.pumpAndSettle();
+      expect(find.text('No stays booked as a guest yet'), findsOneWidget);
+      expect(paths, isNot(contains('/host/bookings')));
+      await tester.tap(find.text('View reservations'));
+      await tester.pumpAndSettle();
+      expect(find.text('Garden Lodge'), findsOneWidget);
+      expect(paths, contains('/host/bookings'));
+    });
+
+    testWidgets('guests see new stays on returning to empty bookings', (
+      tester,
+    ) async {
+      await open(tester, ['buyer']);
+      await tester.tap(find.text('Bookings'));
+      await tester.pumpAndSettle();
+      expect(find.text('No stays booked as a guest yet'), findsOneWidget);
+      expect(find.text('View reservations'), findsNothing);
+      await tester.tap(find.text('Activity'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bookings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lake House'), findsOneWidget);
+      expect(paths, isNot(contains('/host/bookings')));
     });
 
     testWidgets('owners who host also get enquiries, reservations and buyers', (
