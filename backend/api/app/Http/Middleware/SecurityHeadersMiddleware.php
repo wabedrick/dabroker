@@ -8,16 +8,15 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SecurityHeadersMiddleware
 {
-    /**
-     * Handle an incoming request and attach cybersecurity defensive headers conforming to 2026 standards.
-     *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
-     */
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
 
-        // Standard OWASP & 2026 Security Defensive Headers
+        // Apply the inbox's storage policy to private API responses, including errors.
+        if ($request->is('api/*') && $response->headers->hasCacheControlDirective('private')) {
+            $response->headers->addCacheControlDirective('no-store');
+        }
+
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-XSS-Protection', '0');

@@ -21,11 +21,13 @@ class BookingGuestPrivacyTest extends TestCase
         $url = '/api/v1/bookings/'.$booking->public_id;
         foreach ([$booking->lodging->host, $guest] as $viewer) {
             $this->actingAs($viewer)->getJson($url)->assertOk()
+                ->assertHeader('Cache-Control', 'no-store, private')
                 ->assertJsonPath('data.public_id', $booking->public_id)
                 ->assertJsonPath('data.user.name', $guest->name)
                 ->assertJsonPath('data.user.preferred_role', 'user');
         }
-        $this->actingAs(User::factory()->create())->getJson($url)->assertForbidden();
+        $this->actingAs(User::factory()->create())->getJson($url)->assertForbidden()
+            ->assertHeader('Cache-Control', 'no-store, private');
     }
 
     public function test_reservation_notifications_only_load_the_hosts_summary_without_inventory(): void

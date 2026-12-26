@@ -7,6 +7,7 @@ use App\Models\Property;
 use App\Models\User;
 use Database\Seeders\BasePermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class SecurityHardeningTest extends TestCase
@@ -28,6 +29,15 @@ class SecurityHardeningTest extends TestCase
         $response->assertHeader('X-XSS-Protection', '0');
         $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    }
+
+    public function test_private_api_storage_policy_preserves_public_and_non_api_cache_settings(): void
+    {
+        Route::get('/api/test-public', fn () => response()->json([])->header('Cache-Control', 'public, max-age=60'));
+        Route::get('/test-private', fn () => response('')->header('Cache-Control', 'private, max-age=30'));
+
+        $this->getJson('/api/test-public')->assertOk()->assertHeader('Cache-Control', 'max-age=60, public');
+        $this->get('/test-private')->assertOk()->assertHeader('Cache-Control', 'max-age=30, private');
     }
 
     public function test_seller_cannot_bid_on_their_own_auction(): void
