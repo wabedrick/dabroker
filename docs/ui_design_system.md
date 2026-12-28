@@ -4,25 +4,25 @@ This document describes the implemented browse UI. See [premium_browse.md](premi
 
 ## Theme and typography
 
-The application theme is defined in `mobile_app/broker_app/lib/core/theme/app_theme.dart`: emerald brand colors, warm light backgrounds and dark surface variants. Profile → Appearance offers Light, Dark and System. Components should use `Theme.of(context).colorScheme` for surfaces, borders and secondary text.
+The application theme is defined in `mobile_app/broker_app/lib/core/theme/app_theme.dart`: ivory pages, white cards, search bars and form fields, and dark surface variants. Deep green (`#06604D`) is the light theme's main action color; the dark theme uses pale green (`#9DE0C6`) with dark text. Amber is for small highlights such as rating stars. Do not take light surfaces from the seed color, because it tints them mint. `test/core/theme/theme_contrast_test.dart` checks the main color pairs reach 4.5:1. Profile → Appearance offers Light, Dark and System. Components should use `Theme.of(context).colorScheme` for surfaces, borders and secondary text.
 
-The existing Flutter typography pairs DM Sans for body/UI text with DM Serif Display for display/headline styles. Browse cards use a 19dp title, body-sized facts and an 18dp price. Support platform text scaling without fixed-height text containers. Verify actual text/background contrast for each usage; palette membership alone does not guarantee accessibility.
+The existing Flutter typography pairs DM Sans for body/UI text with DM Serif Display for app bar titles, display and headline styles. The serif has one weight, so never make it bold. Prices use DM Sans. Browse cards use a 19dp title, a 20dp price and body-sized facts. Support platform text scaling without fixed-height text containers. Verify actual text/background contrast for each usage; palette membership alone does not guarantee accessibility.
 
 ## Browse layout
 
 - Mobile feeds use a single column, 16dp side padding and 20dp between cards. No tablet split view or two-column feed is implemented by this refresh.
 - Headers are compact and float back into view. Search scrolls away; category chips stay pinned and scroll horizontally.
 - Properties use All, For rent and For sale, with asset types in Filters. Lodgings use accommodation categories and exclude hostels/apartments.
-- Both feeds use a floating Map pill. Owner creation tools remain in Profile’s management screens.
+- Both feeds use a floating Map button in the main action color. Owner creation tools remain in Profile’s management screens.
 - Main navigation includes Properties, Lodgings, Auctions and Profile. Auctions also remain reachable from Properties and each property’s detail screen. See [auctions_restoration.md](auctions_restoration.md) for behavior and deployment.
 
 ## Cards and controls
 
-`BrowseListingCard` provides 4:3 swipeable photos, a themed placeholder/error state, 20dp corners and 16dp body padding. Save controls sit in the top right; photo counts sit in the top left and factual badges at the bottom of the photo. Long titles/locations truncate after two lines; prices and facts can wrap.
+`BrowseListingCard` provides 4:3 swipeable photos, a themed placeholder/error state, 20dp corners and 16dp body padding. Save controls sit in the top right; photo counts sit in the top left and factual badges at the bottom of the photo. The text runs title, type and place, price with rating, then facts with icons under a thin line. “Verified owner” and “Superhost” badges carry an icon. Long titles/locations truncate after two lines; prices and facts can wrap.
 
 Property facts depend on the asset. Verification badges describe owner identity, not inspection. Lodgings show actual review counts and explicitly qualified date totals. Browse prices use full grouped amounts, currency and a monthly/nightly period where applicable.
 
-`BrowseFilterChip`, `BrowseMapButton` and `SavedListingButton` use Material icons and controls. Save/map targets have at least 48dp dimensions. Filter sheets scroll when space or the keyboard constrains them.
+Filter chips are white with a thin border, and filled with the main action color when selected. `BrowseFilterChip`, `BrowseMapButton` and `SavedListingButton` use Material icons and controls. Save/map targets have at least 48dp dimensions. Filter sheets scroll when space or the keyboard constrains them.
 
 ## Loading, motion and feedback
 

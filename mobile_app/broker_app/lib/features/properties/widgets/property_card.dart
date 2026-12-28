@@ -16,34 +16,54 @@ class PropertyCard extends StatelessWidget {
         ? metadata['asset_type']?.toString()
         : property.type;
     final land = asset == 'land';
-    final facts = <String>[
-      if (property.type == 'bank_property') 'Bank-owned',
-      if (asset != null) _label(asset),
-      if (!land && metadata['bedrooms'] != null) '${metadata['bedrooms']} beds',
-      if (!land && metadata['bathrooms'] != null)
-        '${metadata['bathrooms']} baths',
+    final beds = metadata['bedrooms'], baths = metadata['bathrooms'];
+    final facts = <BrowseFact>[
+      if (property.type == 'bank_property')
+        (icon: Icons.account_balance_outlined, label: 'Bank-owned'),
+      if (!land && beds != null)
+        (
+          icon: Icons.bed_outlined,
+          label: '$beds ${'$beds' == '1' ? 'bed' : 'beds'}',
+        ),
+      if (!land && baths != null)
+        (
+          icon: Icons.bathtub_outlined,
+          label: '$baths ${'$baths' == '1' ? 'bath' : 'baths'}',
+        ),
       if (property.size != null)
-        '${formatArea(property.size)} ${property.sizeUnit ?? ''}'.trim(),
+        (
+          icon: Icons.square_foot_outlined,
+          label: '${formatArea(property.size)} ${property.sizeUnit ?? ''}'
+              .trim(),
+        ),
       if (land && metadata['tenure'] != null)
-        _label(metadata['tenure'].toString()),
+        (
+          icon: Icons.description_outlined,
+          label: _label(metadata['tenure'].toString()),
+        ),
     ];
     final promotion = metadata['promotion_label'];
-    final badges = <String>[
-      property.category == 'rent' ? 'For rent' : 'For sale',
-      if (promotion == 'Featured' || promotion == 'Sponsored') 'Sponsored',
+    final badges = <BrowseBadge>[
+      (
+        icon: null,
+        label: property.category == 'rent' ? 'For rent' : 'For sale',
+      ),
+      if (promotion == 'Featured' || promotion == 'Sponsored')
+        (icon: null, label: 'Sponsored'),
       if (promotion != 'Featured' &&
           promotion != 'Sponsored' &&
           metadata['subscription_priority'] == true)
-        'Priority listing',
+        (icon: null, label: 'Priority listing'),
       if (metadata['owner_identity_verified'] == true ||
           property.identityChecks?.identityVerified == true)
-        'Verified owner',
+        (icon: Icons.verified_rounded, label: 'Verified owner'),
     ];
     final price = property.price == null
         ? 'Price on request'
         : '${formatMoney(property.price, property.currency, fractionDigits: property.price!.remainder(1) == 0 ? 0 : 2, compact: false)}${property.category == 'rent' ? ' / month' : ''}';
     return BrowseListingCard(
       title: property.title,
+      kind: asset == null ? null : _label(asset),
       location: [property.city, property.state]
           .whereType<String>()
           .where((text) => text.trim().isNotEmpty)

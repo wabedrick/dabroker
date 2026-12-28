@@ -67,10 +67,12 @@ class MarketplaceSearchBar extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Material(
-        color: colors.surfaceContainerLow,
+        color: Theme.of(context).brightness == Brightness.dark
+            ? colors.surfaceContainerLow
+            : colors.surfaceContainerLowest,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: colors.outlineVariant.withValues(alpha: .6)),
+          side: BorderSide(color: colors.outlineVariant),
         ),
         clipBehavior: Clip.antiAlias,
         child: Row(
@@ -394,9 +396,7 @@ class _MarketplaceSearchSheetState extends State<MarketplaceSearchSheet> {
                         widget.isStay
                             ? 'Find your next stay'
                             : 'Find your next property',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: theme.textTheme.headlineSmall,
                       ),
                     ),
                     IconButton(

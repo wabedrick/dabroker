@@ -54,12 +54,7 @@ class ListingDetailHeader extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 20),
-        Text(
-          price,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        Text(price, style: theme.textTheme.titleLarge?.copyWith(fontSize: 21)),
         if (caption != null) ...[
           const SizedBox(height: 4),
           Text(

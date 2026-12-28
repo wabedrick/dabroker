@@ -739,6 +739,51 @@ void main() {
     }
   }
 
+  testWidgets('cards lead with price and mark facts with icons', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      Scaffold(
+        body: SingleChildScrollView(
+          child: Column(
+            children: [
+              PropertyCard(
+                property: _property.copyWith(
+                  type: 'house',
+                  metadata: {
+                    'bedrooms': 1,
+                    'bathrooms': 3,
+                    'owner_identity_verified': true,
+                  },
+                ),
+              ),
+              LodgingCard(
+                lodging: _lodging.copyWith(
+                  averageRating: 4.7,
+                  ratingsCount: 12,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('1 bed'), findsOneWidget);
+    expect(find.text('3 baths'), findsOneWidget);
+    expect(find.textContaining('House · '), findsOneWidget);
+    expect(find.byIcon(Icons.verified_rounded), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.textContaining('/ month')).dy,
+      lessThan(tester.getTopLeft(find.text('1 bed')).dy),
+    );
+    expect(find.text('Lodge · Entebbe, Uganda'), findsOneWidget);
+    expect(find.text('4.7 · 12 reviews'), findsOneWidget);
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+    expect(find.text('Wi-Fi'), findsOneWidget);
+    expect(find.text('Parking'), findsOneWidget);
+  });
+
   testWidgets(
     'bank-owned land cards preserve asking-price decimals and asset facts',
     (tester) async {

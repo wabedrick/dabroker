@@ -1,7 +1,14 @@
+import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/core/widgets/photo_placeholder.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
+
+/// One short fact under the price, such as "4 beds".
+typedef BrowseFact = ({IconData? icon, String label});
+
+/// A label over the photo, with an icon when it says something about trust.
+typedef BrowseBadge = ({IconData? icon, String label});
 
 class BrowseListingCard extends StatelessWidget {
   const BrowseListingCard({
@@ -17,9 +24,19 @@ class BrowseListingCard extends StatelessWidget {
     this.badges = const [],
     this.secondaryPrice,
     this.rating,
+    this.rated = false,
+    this.kind,
   });
   final String title, location, price, imageTag;
-  final List<String> facts, images, badges;
+  final List<BrowseFact> facts;
+  final List<BrowseBadge> badges;
+  final List<String> images;
+
+  /// What is listed, such as "House"; shown before the place.
+  final String? kind;
+
+  /// Shows a star before [rating].
+  final bool rated;
   final String? secondaryPrice, rating;
   final VoidCallback? onTap;
   final Widget saveButton;
@@ -28,13 +45,22 @@ class BrowseListingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final place = [
+      kind,
+      location,
+    ].whereType<String>().where((text) => text.isNotEmpty).join(' · ');
+    final dark = theme.brightness == Brightness.dark;
+    final amber = dark ? AppColors.brandSecondary : AppColors.amberText;
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.45)),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.7)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -60,17 +86,23 @@ class BrowseListingCard extends StatelessWidget {
                       runSpacing: 6,
                       children: badges
                           .map(
-                            (label) => Container(
+                            (badge) => Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 9,
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: colors.surface.withValues(alpha: 0.96),
+                                color: dark
+                                    ? colors.surface.withValues(alpha: 0.96)
+                                    : colors.surfaceContainerLowest,
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: Text(
-                                label,
+                              child: _IconText(
+                                icon: badge.icon,
+                                label: badge.label,
+                                iconSize: 15,
+                                gap: 4,
+                                iconColor: colors.primary,
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   color: colors.onSurface,
                                   fontWeight: FontWeight.w600,
@@ -101,11 +133,11 @@ class BrowseListingCard extends StatelessWidget {
                       height: 1.25,
                     ),
                   ),
-                  if (location.isNotEmpty)
+                  if (place.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 5),
                       child: Text(
-                        location,
+                        place,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodyMedium?.copyWith(
@@ -113,28 +145,31 @@ class BrowseListingCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (facts.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Text(
-                        facts.join('  ·  '),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        price,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: dark ? colors.onSurface : colors.primary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 20,
+                          height: 1.25,
                         ),
                       ),
-                    ),
-                  if (rating != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(rating!, style: theme.textTheme.bodyMedium),
-                    ),
-                  const SizedBox(height: 12),
-                  Text(
-                    price,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 18,
-                    ),
+                      if (rating != null)
+                        _IconText(
+                          icon: rated ? Icons.star_rounded : null,
+                          label: rating!,
+                          gap: 3,
+                          iconColor: amber,
+                          style: rated ? theme.textTheme.titleSmall : muted,
+                        ),
+                    ],
                   ),
                   if (secondaryPrice != null)
                     Padding(
@@ -146,6 +181,24 @@ class BrowseListingCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (facts.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Divider(height: 1, color: colors.outlineVariant),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 8,
+                      children: [
+                        for (final fact in facts)
+                          _IconText(
+                            icon: fact.icon,
+                            label: fact.label,
+                            iconColor: colors.onSurfaceVariant,
+                            style: muted,
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -154,6 +207,34 @@ class BrowseListingCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _IconText extends StatelessWidget {
+  const _IconText({
+    required this.icon,
+    required this.label,
+    required this.iconColor,
+    required this.style,
+    this.iconSize = 18,
+    this.gap = 5,
+  });
+  final IconData? icon;
+  final String label;
+  final Color iconColor;
+  final TextStyle? style;
+  final double iconSize, gap;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (icon != null) ...[
+        Icon(icon, size: iconSize, color: iconColor),
+        SizedBox(width: gap),
+      ],
+      Flexible(child: Text(label, style: style)),
+    ],
+  );
 }
 
 class BrowseImageCarousel extends StatefulWidget {

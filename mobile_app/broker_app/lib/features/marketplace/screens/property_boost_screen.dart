@@ -124,9 +124,7 @@ class _PropertyBoostScreenState extends ConsumerState<PropertyBoostScreen> {
               const SizedBox(height: 16),
               Text(
                 'Give your property more visibility',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
               if (data.title != null)
                 Text(

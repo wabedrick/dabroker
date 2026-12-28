@@ -121,7 +121,7 @@ class BookingTimeline extends StatelessWidget {
                                 : null,
                           ),
                           child: icon != null
-                              ? Icon(icon, size: 16, color: Colors.white)
+                              ? Icon(icon, size: 16, color: colorScheme.onPrimary)
                               : (isCurrent && !isCancelled && !isRejected
                                   ? Center(
                                       child: Container(

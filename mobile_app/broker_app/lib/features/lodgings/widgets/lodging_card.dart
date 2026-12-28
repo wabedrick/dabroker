@@ -16,6 +16,20 @@ class LodgingCard extends StatelessWidget {
     final total = double.tryParse('${quote?['total']}');
     return BrowseListingCard(
       title: lodging.title,
+      kind: lodging.type == null
+          ? null
+          : const {
+                  'bnb': 'B&B',
+                  'guest_house': 'Guesthouse',
+                  'guesthouse': 'Guesthouse',
+                  'hotel': 'Hotel',
+                  'lodge': 'Lodge',
+                  'resort': 'Resort',
+                  'villa': 'Villa',
+                  'cabin': 'Cabin',
+                  'campsite': 'Campsite',
+                }[lodging.type] ??
+                lodging.type!,
       location: [
         lodging.city,
         lodging.country,
@@ -27,25 +41,21 @@ class LodgingCard extends StatelessWidget {
           ? 'Per room, per night · excluding taxes'
           : '${formatMoney(total, quote?['currency']?.toString(), fractionDigits: total.remainder(1) == 0 ? 0 : 2, compact: false)} for ${quote?['nights']} ${quote?['nights'] == 1 ? 'night' : 'nights'} · 1 room · excluding taxes. Room selection may change the total.',
       facts: [
-        if (lodging.type != null)
-          const {
-                'bnb': 'B&B',
-                'guest_house': 'Guesthouse',
-                'guesthouse': 'Guesthouse',
-                'hotel': 'Hotel',
-                'lodge': 'Lodge',
-                'resort': 'Resort',
-                'villa': 'Villa',
-                'cabin': 'Cabin',
-                'campsite': 'Campsite',
-              }[lodging.type] ??
-              lodging.type!,
-        if (lodging.maxGuests != null) 'Up to ${lodging.maxGuests} guests',
-        ...?lodging.amenities?.take(2),
+        if (lodging.maxGuests != null)
+          (
+            icon: Icons.people_outline_rounded,
+            label:
+                'Up to ${lodging.maxGuests} ${lodging.maxGuests == 1 ? 'guest' : 'guests'}',
+          ),
+        ...?lodging.amenities?.take(2).map(_amenity),
       ],
-      badges: [if (lodging.host?.isSuperhost == true) 'Superhost'],
+      badges: [
+        if (lodging.host?.isSuperhost == true)
+          (icon: Icons.workspace_premium_rounded, label: 'Superhost'),
+      ],
+      rated: lodging.ratingsCount > 0,
       rating: lodging.ratingsCount > 0
-          ? '★ ${lodging.averageRating.toStringAsFixed(1)} · ${lodging.ratingsCount} ${lodging.ratingsCount == 1 ? 'review' : 'reviews'}'
+          ? '${lodging.averageRating.toStringAsFixed(1)} · ${lodging.ratingsCount} ${lodging.ratingsCount == 1 ? 'review' : 'reviews'}'
           : 'Not yet reviewed',
       imageTag: 'lodging_image_${lodging.id}',
       images:
@@ -63,4 +73,24 @@ class LodgingCard extends StatelessWidget {
       onTap: () => context.push(AppRoutes.lodging(lodging.id), extra: lodging),
     );
   }
+}
+
+/// Hosts type amenities freely, so tidy the text and pick an icon by keyword.
+BrowseFact _amenity(String text) {
+  final name = text.trim().replaceAll('_', ' ');
+  final key = name.toLowerCase().replaceAll(RegExp('[^a-z]'), '');
+  if (key == 'wifi') return (icon: Icons.wifi_rounded, label: 'Wi-Fi');
+  final icon = key.contains('wifi')
+      ? Icons.wifi_rounded
+      : key.contains('parking')
+      ? Icons.local_parking_rounded
+      : key.contains('pool')
+      ? Icons.pool_rounded
+      : key.contains('breakfast')
+      ? Icons.free_breakfast_outlined
+      : Icons.check_rounded;
+  return (
+    icon: icon,
+    label: name.isEmpty ? name : '${name[0].toUpperCase()}${name.substring(1)}',
+  );
 }

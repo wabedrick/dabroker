@@ -39,9 +39,18 @@ class AuctionCard extends StatelessWidget {
         secondaryPrice:
             '${auction.totalBids == 0 ? 'Starting bid' : 'Highest bid'} · ${auction.totalBids} ${auction.totalBids == 1 ? 'bid' : 'bids'}',
         facts: [
-          '${auction.isUpcoming ? 'Starts' : 'Ends'} ${formatDeviceTime(auction.isUpcoming ? auction.startTime : auction.endTime)}',
+          (
+            icon: Icons.schedule_rounded,
+            label:
+                '${auction.isUpcoming ? 'Starts' : 'Ends'} ${formatDeviceTime(auction.isUpcoming ? auction.startTime : auction.endTime)}',
+          ),
         ],
-        badges: [auctionStatus(auction)],
+        badges: [
+          (
+            icon: auction.isLive ? Icons.gavel_rounded : null,
+            label: auctionStatus(auction),
+          ),
+        ],
         imageTag: 'auction_image_${auction.publicId}',
         images:
             property?.gallery

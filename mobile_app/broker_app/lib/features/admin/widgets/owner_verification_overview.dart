@@ -69,9 +69,7 @@ class OwnerVerificationOverview extends StatelessWidget {
       children: [
         Text(
           'One review. Every eligible property.',
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+          style: theme.textTheme.headlineSmall,
         ),
         const SizedBox(height: 8),
         Text(

@@ -264,9 +264,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen>
       children: [
         Text(
           'What kind of place will you host?',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.headlineSmall,
         ),
         if (widget.lodging == null && _photos.listingId == null)
           ListingOwnerField(
@@ -300,9 +298,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen>
       children: [
         Text(
           'Where is your place located?',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 24),
         TextFormField(
@@ -364,9 +360,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen>
       children: [
         Text(
           'Share some basics about your place',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 24),
         Row(
@@ -445,9 +439,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen>
       children: [
         Text(
           'Now, let\'s give your place a title',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 8),
         Text(
@@ -470,9 +462,7 @@ class _AddLodgingScreenState extends ConsumerState<AddLodgingScreen>
         const SizedBox(height: 32),
         Text(
           'Now, set your price',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 24),
         Row(

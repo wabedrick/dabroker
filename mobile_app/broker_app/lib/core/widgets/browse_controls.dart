@@ -38,7 +38,13 @@ class BrowseFilterChip extends StatelessWidget {
     padding: const EdgeInsets.only(right: 8),
     child: ChoiceChip(
       label: Text(label),
-      avatar: Icon(icon, size: 18),
+      avatar: Icon(
+        icon,
+        size: 18,
+        color: selected
+            ? Theme.of(context).chipTheme.checkmarkColor
+            : Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
       selected: selected,
       onSelected: (_) => onPressed(),
       showCheckmark: false,

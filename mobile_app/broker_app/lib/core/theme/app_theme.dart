@@ -23,6 +23,19 @@ class AppColors {
   static const Color backgroundLight = Color(0xFFFDFCF9); // Ivory Glow
   static const Color backgroundGray = Color(0xFFF5F5F5); // Light Gray
   static const Color surfaceWhite = Color(0xFFFFFFFF);
+  static const Color warmLow = Color(0xFFF8F6F1);
+  static const Color warmMid = Color(0xFFF3F0EA);
+  static const Color warmHigh = Color(0xFFEEEBE4);
+  static const Color warmHighest = Color(0xFFE8E4DC);
+  static const Color warmLine = Color(0xFFDDD8CE);
+
+  // Amber dark enough to read on white
+  static const Color amberText = Color(0xFFB36B00);
+
+  // Quiet green fills for selected tabs, badges and notices
+  static const Color greenTint = Color(0xFFE3EEE8);
+  static const Color onGreenTint = Color(0xFF05392E);
+  static const Color greenOnDark = Color(0xFF9DE0C6);
 
   // Text Colors
   static const Color textPrimary = Color(0xFF1F2428); // Midnight Slate
@@ -104,11 +117,11 @@ class AppTheme {
         fontWeight: FontWeight.w400,
         letterSpacing: -0.2,
       ),
-      headlineSmall: dmSans.headlineSmall?.copyWith(
-        fontSize: 20,
+      headlineSmall: dmSerif.headlineSmall?.copyWith(
+        fontSize: 21,
         height: 1.3,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.2,
+        fontWeight: FontWeight.w400,
+        letterSpacing: -0.1,
       ),
 
       // ── Title styles (card titles, list headers) ─────────────────────────
@@ -185,7 +198,7 @@ class AppTheme {
       height: 1.4,
     ),
     actionTextColor: scheme.brightness == Brightness.dark
-        ? const Color(0xFF9DE0C6)
+        ? AppColors.greenOnDark
         : AppColors.brandPrimaryDark,
     closeIconColor: scheme.onSurfaceVariant,
     elevation: 2,
@@ -203,15 +216,97 @@ class AppTheme {
       brightness: brightness,
     );
 
+    if (brightness == Brightness.dark) {
+      return base.copyWith(
+        primary: AppColors.greenOnDark,
+        onPrimary: AppColors.onGreenTint,
+        secondary: AppColors.brandSecondary,
+        error: const Color(0xFFFFB4AB),
+        onError: const Color(0xFF690005),
+      );
+    }
+
+    // Ivory pages and white cards. The seed would tint every surface mint.
     return base.copyWith(
-      primary: AppColors.brandPrimary,
+      primary: AppColors.brandPrimaryDark,
+      onPrimary: AppColors.white,
+      primaryContainer: AppColors.greenTint,
+      onPrimaryContainer: AppColors.onGreenTint,
       secondary: AppColors.brandSecondary,
-      error: brightness == Brightness.dark
-          ? const Color(0xFFFFB4AB)
-          : const Color(0xFFB3261E),
-      onError: brightness == Brightness.dark
-          ? const Color(0xFF690005)
-          : Colors.white,
+      onSecondary: AppColors.textPrimary,
+      secondaryContainer: AppColors.greenTint,
+      onSecondaryContainer: AppColors.onGreenTint,
+      surface: AppColors.backgroundLight,
+      onSurface: AppColors.textPrimary,
+      onSurfaceVariant: AppColors.textSecondary,
+      surfaceContainerLowest: AppColors.surfaceWhite,
+      surfaceContainerLow: AppColors.warmLow,
+      surfaceContainer: AppColors.warmMid,
+      surfaceContainerHigh: AppColors.warmHigh,
+      surfaceContainerHighest: AppColors.warmHighest,
+      outlineVariant: AppColors.warmLine,
+      surfaceTint: Colors.transparent,
+      error: const Color(0xFFB3261E),
+      onError: Colors.white,
+    );
+  }
+
+  static ChipThemeData _chipTheme(ColorScheme scheme) {
+    final selected = scheme.primary, onSelected = scheme.onPrimary;
+    final dark = scheme.brightness == Brightness.dark;
+    return ChipThemeData(
+      backgroundColor: dark
+          ? scheme.surfaceContainerHigh
+          : scheme.surfaceContainerLowest,
+      selectedColor: selected,
+      checkmarkColor: onSelected,
+      labelStyle: _buildTextTheme(brightness: scheme.brightness).labelLarge
+          ?.copyWith(
+            color: WidgetStateColor.resolveWith(
+              (states) => states.contains(WidgetState.disabled)
+                  ? scheme.onSurface.withValues(alpha: .38)
+                  : states.contains(WidgetState.selected)
+                  ? onSelected
+                  : scheme.onSurface,
+            ),
+          ),
+      side: WidgetStateBorderSide.resolveWith(
+        (states) => BorderSide(
+          color: states.contains(WidgetState.selected)
+              ? selected
+              : scheme.outlineVariant,
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    );
+  }
+
+  static FloatingActionButtonThemeData _floatingButtonTheme(
+    ColorScheme scheme,
+  ) => FloatingActionButtonThemeData(
+    backgroundColor: scheme.primary,
+    foregroundColor: scheme.onPrimary,
+    elevation: 3,
+  );
+
+  static NavigationBarThemeData _navigationTheme(ColorScheme scheme) {
+    final label = _buildTextTheme(brightness: scheme.brightness).labelMedium;
+    Color color(Set<WidgetState> states) =>
+        states.contains(WidgetState.selected)
+        ? scheme.primary
+        : scheme.onSurfaceVariant;
+    return NavigationBarThemeData(
+      backgroundColor: scheme.brightness == Brightness.dark
+          ? scheme.surfaceContainer
+          : scheme.surfaceContainerLowest,
+      indicatorColor: scheme.secondaryContainer,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(color: color(states)),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => label?.copyWith(color: color(states)),
+      ),
     );
   }
 
@@ -235,17 +330,17 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 1,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.dmSans(
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
+        titleTextStyle: GoogleFonts.dmSerifDisplay(
+          fontSize: 23,
+          fontWeight: FontWeight.w400,
+          letterSpacing: -0.2,
           color: colorScheme.onSurface,
         ),
       ),
 
       // Card Theme
       cardTheme: CardThemeData(
-        color: colorScheme.surface,
+        color: colorScheme.surfaceContainerLowest,
         elevation: 1,
         shadowColor: colorScheme.shadow.withAlpha((0.08 * 255).round()),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -304,14 +399,14 @@ class AppTheme {
       // Input Decoration Theme
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: colorScheme.surfaceContainerHighest,
+        fillColor: colorScheme.surfaceContainerLowest,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+          borderSide: BorderSide(color: colorScheme.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+          borderSide: BorderSide(color: colorScheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -347,19 +442,11 @@ class AppTheme {
       ),
 
       // Floating Action Button Theme
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        // Use ThemeData defaults; most screens should take primary
-        elevation: 4,
-      ),
+      floatingActionButtonTheme: _floatingButtonTheme(colorScheme),
+      navigationBarTheme: _navigationTheme(colorScheme),
 
       // Chip Theme
-      chipTheme: ChipThemeData(
-        backgroundColor: colorScheme.surfaceContainerHighest,
-        labelStyle: _buildTextTheme(brightness: Brightness.light).labelLarge,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        selectedColor: colorScheme.secondaryContainer,
-      ),
+      chipTheme: _chipTheme(colorScheme),
 
       // SnackBar Theme
       snackBarTheme: feedbackSnackBarTheme(
@@ -388,10 +475,10 @@ class AppTheme {
         backgroundColor: colorScheme.surface,
         foregroundColor: colorScheme.onSurface,
         elevation: 0,
-        titleTextStyle: GoogleFonts.dmSans(
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
+        titleTextStyle: GoogleFonts.dmSerifDisplay(
+          fontSize: 23,
+          fontWeight: FontWeight.w400,
+          letterSpacing: -0.2,
           color: colorScheme.onSurface,
         ),
       ),
@@ -433,14 +520,11 @@ class AppTheme {
         suffixIconColor: colorScheme.onSurfaceVariant,
       ),
 
+      floatingActionButtonTheme: _floatingButtonTheme(colorScheme),
+      navigationBarTheme: _navigationTheme(colorScheme),
+
       // Chip Theme
-      chipTheme: ChipThemeData(
-        backgroundColor: colorScheme.surfaceContainerHighest,
-        labelStyle: _buildTextTheme(brightness: Brightness.dark).labelLarge,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        selectedColor: colorScheme.secondaryContainer,
-      ),
+      chipTheme: _chipTheme(colorScheme),
 
       // SnackBar Theme
       snackBarTheme: feedbackSnackBarTheme(
