@@ -23,6 +23,7 @@ import 'package:broker_app/features/lodgings/screens/lodging_list_screen.dart';
 import 'package:broker_app/features/profile/screens/profile_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,8 +89,9 @@ void main() {
     WidgetTester tester, {
     bool signedIn = false,
     String? link,
+    String? appearance,
   }) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'theme_mode': ?appearance});
     FlutterSecureStorage.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     requests = [];
@@ -145,6 +147,42 @@ void main() {
     expect(find.byType(WelcomeScreen), findsOneWidget);
     expect(canGoBack(tester, WelcomeScreen), isFalse);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('clock and battery icons show on every page, $brightness', (
+      tester,
+    ) async {
+      final readable = brightness == Brightness.dark
+          ? Brightness.light
+          : Brightness.dark;
+      Brightness? icons() => SystemChrome.latestStyle?.statusBarIconBrightness;
+
+      await start(tester, appearance: brightness.name);
+      // White over Welcome's dark photo.
+      expect(icons(), Brightness.light);
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+      expect(icons(), readable);
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      expect(icons(), Brightness.light);
+      await tester.tap(find.text('Browse as Guest'));
+      await tester.pumpAndSettle();
+      for (final tab in ['Home', 'Explore']) {
+        await tester.tap(find.text(tab));
+        await tester.pumpAndSettle();
+        expect(icons(), readable, reason: tab);
+        // The strip under the tabs matches them instead of turning black.
+        expect(
+          SystemChrome.latestStyle?.systemNavigationBarColor,
+          Theme.of(
+            tester.element(find.byType(NavigationBar)),
+          ).navigationBarTheme.backgroundColor,
+          reason: tab,
+        );
+      }
+    });
+  }
 
   testWidgets('a signed-in start opens the main tabs with nothing behind', (
     tester,

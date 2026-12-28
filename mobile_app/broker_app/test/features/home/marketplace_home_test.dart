@@ -15,7 +15,6 @@ import 'package:broker_app/features/properties/providers/property_list_provider.
 import 'package:broker_app/features/properties/screens/property_list_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -199,11 +198,6 @@ void main() {
           ),
         );
         expect(tester.takeException(), isNull);
-        // The clock and battery icons contrast with the page behind them.
-        expect(
-          SystemChrome.latestStyle?.statusBarIconBrightness,
-          brightness == Brightness.dark ? Brightness.light : Brightness.dark,
-        );
         expect(find.text('Hilltop mansion'), findsOneWidget);
         // A paid placement always says so.
         expect(find.text('Sponsored'), findsOneWidget);

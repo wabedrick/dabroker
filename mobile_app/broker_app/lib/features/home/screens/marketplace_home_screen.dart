@@ -28,7 +28,6 @@ import 'package:broker_app/features/properties/providers/property_list_provider.
 import 'package:broker_app/features/properties/widgets/featured_property_card.dart';
 import 'package:broker_app/features/properties/widgets/property_card.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -133,53 +132,42 @@ class _MarketplaceHomeScreenState extends ConsumerState<MarketplaceHomeScreen> {
   Widget build(BuildContext context) {
     final step = ref.watch(homeNextStepProvider);
     final unavailable = ref.watch(homeUnavailableProvider);
-    // Home has no app bar to set this, and Welcome leaves white icons behind.
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: Theme.of(context).brightness == Brightness.dark
-          ? SystemUiOverlayStyle.light
-          : SystemUiOverlayStyle.dark,
-      child: Scaffold(
-        body: SafeArea(
-          bottom: false,
-          child: RefreshIndicator(
-            onRefresh: () => Future.wait([
-              refreshHome(ref),
-              ref.read(notificationCountersProvider.notifier).refresh(),
-            ]),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.only(bottom: 32),
-              children: [
-                const _Greeting(),
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: () => Future.wait([
+            refreshHome(ref),
+            ref.read(notificationCountersProvider.notifier).refresh(),
+          ]),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 32),
+            children: [
+              const _Greeting(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: HomeSearchCard(
+                  mode: _mode,
+                  onModeChanged: (mode) => setState(() => _mode = mode),
+                  onSearch: _search,
+                ),
+              ),
+              if (step != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: HomeSearchCard(
-                    mode: _mode,
-                    onModeChanged: (mode) => setState(() => _mode = mode),
-                    onSearch: _search,
-                  ),
+                  child: NextStepCard(step: step),
                 ),
-                if (step != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    child: NextStepCard(step: step),
+              if (unavailable)
+                Padding(
+                  padding: const EdgeInsets.only(top: 32),
+                  child: AppErrorView(
+                    error: ref.watch(homeLatestProvider).error.toString(),
+                    onRetry: () => refreshHome(ref),
                   ),
-                if (unavailable)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 32),
-                    child: AppErrorView(
-                      error: ref.watch(homeLatestProvider).error.toString(),
-                      onRetry: () => refreshHome(ref),
-                    ),
-                  )
-                else ...const [
-                  _Featured(),
-                  _Stays(),
-                  _LiveAuctions(),
-                  _Latest(),
-                ],
-              ],
-            ),
+                )
+              else ...const [_Featured(), _Stays(), _LiveAuctions(), _Latest()],
+            ],
           ),
         ),
       ),

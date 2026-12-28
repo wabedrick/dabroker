@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// App Color Palette - Modern Luxury Real Estate Theme
@@ -307,6 +308,20 @@ class AppTheme {
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => label?.copyWith(color: color(states)),
       ),
+    );
+  }
+
+  /// The phone's own bars on pages that do not choose for themselves: icons
+  /// that show on the page, and a bottom strip that continues the tab bar.
+  static SystemUiOverlayStyle systemBars(ThemeData theme) {
+    final dark = theme.brightness == Brightness.dark;
+    final icons = dark ? Brightness.light : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: icons,
+      statusBarBrightness: theme.brightness,
+      systemNavigationBarColor: theme.navigationBarTheme.backgroundColor,
+      systemNavigationBarIconBrightness: icons,
     );
   }
 
