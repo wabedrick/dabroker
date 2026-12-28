@@ -134,10 +134,4 @@ void main() {
     );
     expect(detail.state.contacting, isFalse);
   });
-
-  test('saving updates the shown listing', () {
-    final detail = controller(initial: listing);
-    detail.markSaved(true);
-    expect(detail.state.property?.isFavorited, isTrue);
-  });
 }

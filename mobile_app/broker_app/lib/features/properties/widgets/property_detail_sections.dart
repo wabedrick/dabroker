@@ -1,3 +1,4 @@
+import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/core/widgets/skeleton_box.dart';
 import 'package:broker_app/data/models/property.dart';
@@ -117,96 +118,102 @@ class PropertyRoomsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Rooms Available', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        ...rooms.map(
-          (room) => Card(
-            elevation: 0,
-            margin: const EdgeInsets.only(bottom: 8),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                color: Theme.of(context).colorScheme.outlineVariant,
+    return ListingDetailSection(
+      title: 'Rooms available',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ...rooms.map(
+            (room) => Card(
+              elevation: 0,
+              margin: const EdgeInsets.only(bottom: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
               ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        room.name,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        formatMoney(
-                          room.price,
-                          room.currency,
-                          compact: false,
-                          fractionDigits: room.price.remainder(1) == 0 ? 0 : 2,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          room.name,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(
-                        room.isAvailable ? Icons.check_circle : Icons.cancel,
-                        size: 16,
-                        color: room.isAvailable ? Colors.green : Colors.red,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        room.isAvailable ? 'Available' : 'Occupied',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        Text(
+                          formatMoney(
+                            room.price,
+                            room.currency,
+                            compact: false,
+                            fractionDigits: room.price.remainder(1) == 0
+                                ? 0
+                                : 2,
+                          ),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(
+                          room.isAvailable ? Icons.check_circle : Icons.cancel,
+                          size: 16,
                           color: room.isAvailable ? Colors.green : Colors.red,
                         ),
+                        const SizedBox(width: 4),
+                        Text(
+                          room.isAvailable ? 'Available' : 'Occupied',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: room.isAvailable
+                                    ? Colors.green
+                                    : Colors.red,
+                              ),
+                        ),
+                      ],
+                    ),
+                    if (room.features.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: room.features
+                            .map(
+                              (f) => Chip(
+                                label: Text(f),
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                              ),
+                            )
+                            .toList(),
                       ),
                     ],
-                  ),
-                  if (room.features.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: room.features
-                          .map(
-                            (f) => Chip(
-                              label: Text(f),
-                              visualDensity: VisualDensity.compact,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
-                            ),
-                          )
-                          .toList(),
-                    ),
+                    if (room.description?.isNotEmpty ?? false) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        room.description!,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
                   ],
-                  if (room.description?.isNotEmpty ?? false) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      room.description!,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -226,26 +233,27 @@ class _PropertyOverviewState extends State<PropertyOverview> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Overview', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        Text(
-          widget.description,
-          maxLines: _expanded ? null : 6,
-          overflow: _expanded ? null : TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5),
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            onPressed: () => setState(() => _expanded = !_expanded),
-            child: Text(_expanded ? 'Show less' : 'Read more'),
+    return ListingDetailSection(
+      title: 'Overview',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.description,
+            maxLines: _expanded ? null : 6,
+            overflow: _expanded ? null : TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5),
           ),
-        ),
-      ],
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => setState(() => _expanded = !_expanded),
+              child: Text(_expanded ? 'Show less' : 'Read more'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -262,27 +270,28 @@ class PropertyDetailsTable extends StatelessWidget {
     final muted = textTheme.bodyMedium?.copyWith(
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Details', style: textTheme.titleLarge),
-        const SizedBox(height: 12),
-        for (final row in rows)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(flex: 2, child: Text(row.label, style: muted)),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 3,
-                  child: Text(row.value, style: textTheme.bodyMedium),
-                ),
-              ],
+    return ListingDetailSection(
+      title: 'Details',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final row in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 2, child: Text(row.label, style: muted)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 3,
+                    child: Text(row.value, style: textTheme.bodyMedium),
+                  ),
+                ],
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

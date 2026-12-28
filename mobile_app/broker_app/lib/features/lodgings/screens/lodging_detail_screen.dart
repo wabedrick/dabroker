@@ -7,6 +7,7 @@ import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
+import 'package:broker_app/core/widgets/listing_detail_scaffold.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/core/widgets/rating_dialog.dart';
 import 'package:broker_app/data/models/lodging.dart';
@@ -283,121 +284,117 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
     final isHost = LodgingDetailFacts.hostedBy(lodging, userId);
     final facts = LodgingDetailFacts(lodging, isHost: isHost);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Lodging details'),
-        actions: [
-          SavedListingButton(
-            kind: 'lodgings',
-            id: lodging.id,
-            initialValue: lodging.isFavorited,
-          ),
-          if (isHost)
-            _HostMenu(
+    final images = [
+      for (final image in lodging.media ?? const [])
+        ImageHelper.fixUrl(image.url),
+    ].where((url) => url.isNotEmpty).toList();
+
+    return ListingDetailScaffold(
+      title: lodging.title,
+      hasPhotos: images.isNotEmpty,
+      loading: state.loading,
+      onRefresh: _controller.load,
+      actions: [
+        SavedListingButton(
+          kind: 'lodgings',
+          id: lodging.id,
+          initialValue: lodging.isFavorited,
+        ),
+        if (isHost)
+          ListingBarButton(
+            child: _HostMenu(
               lodging: lodging,
               onSelected: (action) => _manageLodging(action, lodging),
             ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          RefreshIndicator(
-            onRefresh: _controller.load,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
+          ),
+      ],
+      body: (photoHeight) => CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: ListingDetailGallery(
+              heroTag: 'lodging_image_${lodging.id}',
+              height: photoHeight,
+              images: images,
+            ),
+          ),
+          SliverPadding(
+            padding: EdgeInsets.symmetric(
+              horizontal:
+                  (MediaQuery.sizeOf(context).width - 800).clamp(
+                    0,
+                    double.infinity,
+                  ) /
+                  2,
+            ),
+            sliver: SliverMainAxisGroup(
               slivers: [
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal:
-                        (MediaQuery.sizeOf(context).width - 800).clamp(
-                          0,
-                          double.infinity,
-                        ) /
-                        2,
-                  ),
-                  sliver: SliverMainAxisGroup(
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: ListingDetailGallery(
-                          heroTag: 'lodging_image_${lodging.id}',
-                          images:
-                              lodging.media
-                                  ?.map(
-                                    (image) => ImageHelper.fixUrl(image.url),
-                                  )
-                                  .toList() ??
-                              [],
-                        ),
-                      ),
-                      SliverToBoxAdapter(
-                        child: _LodgingSummary(
-                          facts: facts,
-                          showStaleBanner: state.error != null,
-                          onRetry: _controller.load,
-                          onReview: _showRatingDialog,
-                        ),
-                      ),
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-                          child: LodgingInventoryPanel(
-                            dates: state.dates,
-                            loading: state.inventoryLoading,
-                            availableRooms: state.inventory?.availableRooms,
-                            error: state.inventoryError,
-                            onChooseDates: _chooseInventoryDates,
-                            onRefresh: _controller.loadInventory,
-                          ),
-                        ),
-                      ),
-                      if (lodging.rooms?.isNotEmpty == true) ...[
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
-                            child: Text(
-                              'Choose your room',
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ),
-                        SliverPadding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          sliver: SliverList.builder(
-                            itemCount: lodging.rooms!.length,
-                            itemBuilder: (_, index) {
-                              final room = lodging.rooms![index];
-                              return LodgingRoomCard(
-                                key: ValueKey(room.id),
-                                room: room,
-                                availableRooms: state.inventory?.rooms[room.id],
-                                availabilityDates: state.dates,
-                                checkingAvailability: state.inventoryLoading,
-                                onOpen: () => _openRoom(lodging, room, isHost),
-                                onReserve: isHost
-                                    ? null
-                                    : () => _book(lodging, room: room),
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                      SliverToBoxAdapter(child: _LodgingAbout(lodging)),
-                    ],
+                SliverToBoxAdapter(
+                  child: _LodgingSummary(
+                    facts: facts,
+                    showStaleBanner: state.error != null,
+                    onRetry: _controller.load,
+                    onReview: _showRatingDialog,
                   ),
                 ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                    child: LodgingInventoryPanel(
+                      dates: state.dates,
+                      loading: state.inventoryLoading,
+                      availableRooms: state.inventory?.availableRooms,
+                      error: state.inventoryError,
+                      onChooseDates: _chooseInventoryDates,
+                      onRefresh: _controller.loadInventory,
+                    ),
+                  ),
+                ),
+                if (lodging.rooms?.isNotEmpty == true) ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              'Choose your room',
+                              style: Theme.of(context).textTheme.headlineSmall,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text('Prices can differ by room.'),
+                        ],
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    sliver: SliverList.builder(
+                      itemCount: lodging.rooms!.length,
+                      itemBuilder: (_, index) {
+                        final room = lodging.rooms![index];
+                        return LodgingRoomCard(
+                          key: ValueKey(room.id),
+                          room: room,
+                          availableRooms: state.inventory?.rooms[room.id],
+                          availabilityDates: state.dates,
+                          checkingAvailability: state.inventoryLoading,
+                          onOpen: () => _openRoom(lodging, room, isHost),
+                          onReserve: isHost
+                              ? null
+                              : () => _book(lodging, room: room),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+                SliverToBoxAdapter(child: _LodgingAbout(lodging)),
               ],
             ),
           ),
-          if (state.loading)
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: LinearProgressIndicator(
-                semanticsLabel: 'Refreshing details',
-              ),
-            ),
         ],
       ),
       bottomNavigationBar: isHost
@@ -502,8 +499,11 @@ class _LodgingSummaryState extends State<_LodgingSummary> {
             title: facts.lodging.title,
             category: facts.category,
             location: facts.location,
-            price: facts.price,
-            caption: 'Listed nightly rate · Select a room for its price.',
+            // Guests see it in the reservation bar, which hosts do not have.
+            price: facts.isHost ? facts.price : null,
+            caption: facts.isHost
+                ? 'Listed nightly rate · Rooms can have their own price.'
+                : null,
             badges: facts.badges,
           ),
           const SizedBox(height: 16),

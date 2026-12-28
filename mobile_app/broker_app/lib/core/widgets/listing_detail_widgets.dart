@@ -5,12 +5,15 @@ class ListingDetailHeader extends StatelessWidget {
     super.key,
     required this.title,
     required this.category,
-    required this.price,
+    this.price,
     this.location,
     this.caption,
     this.badges = const [],
   });
-  final String title, category, price;
+  final String title, category;
+
+  /// Left out on pages whose bottom bar already shows the price.
+  final String? price;
   final String? location, caption;
   final List<String> badges;
   @override
@@ -53,8 +56,13 @@ class ListingDetailHeader extends StatelessWidget {
             ],
           ),
         ],
-        const SizedBox(height: 20),
-        Text(price, style: theme.textTheme.titleLarge?.copyWith(fontSize: 21)),
+        if (price != null) ...[
+          const SizedBox(height: 20),
+          Text(
+            price!,
+            style: theme.textTheme.titleLarge?.copyWith(fontSize: 21),
+          ),
+        ],
         if (caption != null) ...[
           const SizedBox(height: 4),
           Text(
@@ -102,11 +110,9 @@ class ListingDetailSection extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+        Semantics(
+          header: true,
+          child: Text(title, style: Theme.of(context).textTheme.headlineSmall),
         ),
         const SizedBox(height: 14),
         child,

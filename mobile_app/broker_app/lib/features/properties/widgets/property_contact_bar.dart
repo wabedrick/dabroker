@@ -6,10 +6,7 @@ class PropertyContactBar extends StatelessWidget {
     super.key,
     required this.price,
     required this.priceLabel,
-    required this.isFavorite,
-    required this.isSaving,
     required this.isContacting,
-    required this.onFavorite,
     required this.onVisit,
     required this.onContact,
     this.onWhatsApp,
@@ -17,10 +14,7 @@ class PropertyContactBar extends StatelessWidget {
 
   final String price;
   final String priceLabel;
-  final bool isFavorite;
-  final bool isSaving;
   final bool isContacting;
-  final VoidCallback onFavorite;
   final VoidCallback onVisit;
   final VoidCallback onContact;
   final VoidCallback? onWhatsApp;
@@ -29,6 +23,54 @@ class PropertyContactBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 19;
+
+    final whatsApp = onWhatsApp == null
+        ? null
+        : SizedBox(
+            width: 48,
+            height: 48,
+            child: OutlinedButton(
+              onPressed: onWhatsApp,
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.zero,
+                foregroundColor: const Color(0xFF25D366),
+              ),
+              child: const Tooltip(
+                message: 'Contact the owner on WhatsApp',
+                child: Icon(Icons.chat_bubble_outline_rounded),
+              ),
+            ),
+          );
+    final contact = OutlinedButton(
+      onPressed: isContacting ? null : onContact,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+      ),
+      child: const Text('Contact'),
+    );
+    final visit = ElevatedButton.icon(
+      onPressed: isContacting ? null : onVisit,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: colors.primary,
+        foregroundColor: colors.onPrimary,
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+      ),
+      icon: isContacting
+          ? SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: colors.onPrimary,
+              ),
+            )
+          : const Icon(Icons.calendar_month_outlined, size: 18),
+      label: const Text('Visit'),
+    );
+
     return Container(
       decoration: BoxDecoration(
         color: theme.scaffoldBackgroundColor,
@@ -48,105 +90,38 @@ class PropertyContactBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    price,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(
-                    priceLabel,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
                   Wrap(
-                    alignment: WrapAlignment.end,
                     spacing: 8,
-                    runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: OutlinedButton(
-                          onPressed: isSaving ? null : onFavorite,
-                          style: OutlinedButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                          ),
-                          child: isSaving
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Tooltip(
-                                  message: isFavorite
-                                      ? 'Remove saved property'
-                                      : 'Save property',
-                                  child: Icon(
-                                    isFavorite
-                                        ? Icons.favorite
-                                        : Icons.favorite_border,
-                                    color: isFavorite
-                                        ? colors.error
-                                        : colors.onSurface,
-                                  ),
-                                ),
+                      Text(price, style: theme.textTheme.titleLarge),
+                      Text(
+                        priceLabel,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
                         ),
-                      ),
-                      if (onWhatsApp != null)
-                        SizedBox(
-                          width: 48,
-                          height: 48,
-                          child: OutlinedButton(
-                            onPressed: onWhatsApp,
-                            style: OutlinedButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              foregroundColor: const Color(0xFF25D366),
-                            ),
-                            child: const Tooltip(
-                              message: 'Contact the owner on WhatsApp',
-                              child: Icon(Icons.chat_bubble_outline_rounded),
-                            ),
-                          ),
-                        ),
-                      ElevatedButton.icon(
-                        onPressed: isContacting ? null : onVisit,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: colors.primary,
-                          foregroundColor: colors.onPrimary,
-                          minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                        ),
-                        icon: isContacting
-                            ? SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: colors.onPrimary,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.calendar_month_outlined,
-                                size: 18,
-                              ),
-                        label: const Text('Visit'),
-                      ),
-                      OutlinedButton(
-                        onPressed: isContacting ? null : onContact,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                        ),
-                        child: const Text('Contact'),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  if (largeText)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [?whatsApp, contact, visit],
+                    )
+                  else
+                    Row(
+                      children: [
+                        if (whatsApp != null) ...[
+                          whatsApp,
+                          const SizedBox(width: 8),
+                        ],
+                        Expanded(child: contact),
+                        const SizedBox(width: 8),
+                        Expanded(child: visit),
+                      ],
+                    ),
                 ],
               ),
             ),

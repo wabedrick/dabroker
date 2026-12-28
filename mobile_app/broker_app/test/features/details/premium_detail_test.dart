@@ -359,7 +359,8 @@ void main() {
           expect(find.text('Owner Identity Verified'), findsNothing);
           expect(find.text('Self-contained'), findsNothing);
           expect(find.text('Verified owner'), findsOneWidget);
-          expect(find.text('UGX 120,000,000.50'), findsNWidgets(2));
+          expect(find.text('UGX 120,000,000.50'), findsOneWidget);
+          expect(find.byIcon(Icons.favorite_border), findsOneWidget);
           await tester.drag(
             find.byType(SingleChildScrollView).first,
             const Offset(0, -1800),
@@ -383,6 +384,7 @@ void main() {
           expect(find.text(_lodging.title), findsOneWidget);
           expect(find.text('Not yet reviewed'), findsOneWidget);
           expect(find.text('Reserve'), findsOneWidget);
+          expect(find.textContaining('/ night'), findsOneWidget);
           await tester.scrollUntilVisible(
             find.text('Book this room'),
             250,
@@ -574,6 +576,8 @@ void main() {
         user: owner,
       );
       expect(find.text('Reserve'), findsNothing);
+      // Hosts have no reservation bar, so the page itself shows the price.
+      expect(find.textContaining('/ night'), findsOneWidget);
       await tester.tap(find.byTooltip('Manage lodging'));
       await tester.pumpAndSettle();
       expect(find.text('Manage rooms'), findsOneWidget);

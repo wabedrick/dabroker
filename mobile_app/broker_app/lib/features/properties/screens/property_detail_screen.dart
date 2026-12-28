@@ -6,6 +6,7 @@ import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/utils/money_format.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
+import 'package:broker_app/core/widgets/listing_detail_scaffold.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
@@ -17,7 +18,6 @@ import 'package:broker_app/features/properties/widgets/property_contact_bar.dart
 import 'package:broker_app/features/properties/widgets/property_detail_sections.dart';
 import 'package:broker_app/features/properties/widgets/property_detail_widgets.dart';
 import 'package:broker_app/features/properties/widgets/property_inquiry_sheets.dart';
-import 'package:broker_app/features/saved_listings/providers/saved_listing_providers.dart';
 import 'package:broker_app/features/saved_listings/widgets/saved_listing_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -75,205 +75,168 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     final details = facts.details;
     final textTheme = Theme.of(context).textTheme;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Property details'),
-        actions: [
-          SavedListingButton(
-            kind: 'properties',
-            id: property.id,
-            initialValue: property.isFavorited == true,
-          ),
-          _PropertyMenu(
+    final images = [
+      for (final image in property.gallery ?? const [])
+        ImageHelper.fixUrl(image.url ?? image.previewUrl ?? ''),
+    ].where((url) => url.isNotEmpty).toList();
+
+    return ListingDetailScaffold(
+      title: property.title,
+      hasPhotos: images.isNotEmpty,
+      loading: state.loading,
+      actions: [
+        SavedListingButton(
+          kind: 'properties',
+          id: property.id,
+          initialValue: property.isFavorited == true,
+        ),
+        ListingBarButton(
+          child: _PropertyMenu(
             facts: facts,
             onSelected: (action) => _manageProperty(action, property),
           ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          SingleChildScrollView(
-            child: Center(
+        ),
+      ],
+      body: (photoHeight) => SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ListingDetailGallery(
+              heroTag: 'property_image_${property.id}',
+              height: photoHeight,
+              images: images,
+            ),
+            Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 800),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ListingDetailGallery(
-                      heroTag: 'property_image_${property.id}',
-                      images:
-                          property.gallery
-                              ?.map(
-                                (image) => ImageHelper.fixUrl(
-                                  image.url ?? image.previewUrl ?? '',
-                                ),
-                              )
-                              .where((url) => url.isNotEmpty)
-                              .toList() ??
-                          [],
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ListingDetailHeader(
-                            title: property.title,
-                            category: facts.category,
-                            location: facts.location,
-                            price: facts.price,
-                            caption: facts.priceCaption,
-                            badges: facts.badges,
-                          ),
-                          if (property.address?.isNotEmpty == true)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Text(
-                                property.address!,
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          if (property.updatedAt != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 12),
-                              child: Text(
-                                'Updated ${formatTimeAgo(property.updatedAt!)}',
-                                style: textTheme.bodySmall,
-                              ),
-                            ),
-                          if (state.error != null)
-                            TextButton.icon(
-                              onPressed: _controller.load,
-                              icon: const Icon(Icons.refresh),
-                              label: const Text(
-                                'Could not refresh details. Retry',
-                              ),
-                            ),
-                          const SizedBox(height: 16),
-                          if (facts.pricing case final pricing
-                              when pricing.isNotEmpty)
-                            ListingDetailSection(
-                              title: 'Pricing & history',
-                              child: ListingDetailFacts(facts: pricing),
-                            ),
-                          if (property.rooms?.isNotEmpty ?? false) ...[
-                            const SizedBox(height: 24),
-                            PropertyRoomsSection(
-                              rooms: property.rooms!,
-                              currency: property.currency ?? 'USD',
-                            ),
-                          ],
-                          ListingDetailSection(
-                            title: 'At a glance',
-                            child: ListingDetailFacts(facts: facts.glance),
-                          ),
-                          const SizedBox(height: 24),
-                          if (property.owner != null)
-                            PropertyOwnerCard(
-                              owner: property.owner!,
-                              onContact: _contactOwner,
-                              onWhatsApp: property.whatsAppNumber == null
-                                  ? null
-                                  : _openWhatsApp,
-                            ),
-                          if (property.description?.isNotEmpty ?? false) ...[
-                            const SizedBox(height: 32),
-                            PropertyOverview(
-                              description: property.description!,
-                            ),
-                          ],
-                          if (amenities.isNotEmpty) ...[
-                            const SizedBox(height: 32),
-                            Text('Amenities', style: textTheme.titleLarge),
-                            const SizedBox(height: 12),
-                            ListingFeatureList(features: amenities),
-                          ],
-                          if (details.isNotEmpty) ...[
-                            const SizedBox(height: 32),
-                            PropertyDetailsTable(rows: details),
-                          ],
-                          if (validMapCoordinates(
-                            property.latitude,
-                            property.longitude,
-                          ))
-                            ListingDetailSection(
-                              title: 'Location',
-                              child: ListingLocationMap(
-                                latitude: property.latitude,
-                                longitude: property.longitude,
-                                title: property.title,
-                              ),
-                            ),
-                          _AuctionsSection(
-                            propertyId: property.id,
-                            isOwner: isOwner,
-                            onSchedule: facts.canScheduleAuction
-                                ? () => _manageProperty('auction', property)
-                                : null,
-                          ),
-                          VirtualTourSection(
-                            videoUrl: property.videoUrl,
-                            virtualTourUrl: property.virtualTourUrl,
-                          ),
-                          if (property.nearbyPlaces?.isNotEmpty ?? false)
-                            NearbyPlacesSection(places: property.nearbyPlaces!),
-                          if (property.priceHistory?.isNotEmpty ?? false)
-                            PriceHistorySection(
-                              history: property.priceHistory!,
-                              currency: property.currency ?? '',
-                            ),
-                          if (property.similarProperties?.isNotEmpty ?? false)
-                            SimilarPropertiesSection(
-                              properties: property.similarProperties!,
-                              onTap: (selected) => context.push(
-                                AppRoutes.property(selected.id),
-                                extra: selected,
-                              ),
-                              onCompare: (selected) => context.push(
-                                AppRoutes.compare(property.id, selected.id),
-                                extra: (property, selected),
-                              ),
-                            ),
-                        ],
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ListingDetailHeader(
+                        title: property.title,
+                        category: facts.category,
+                        location: facts.location,
+                        badges: facts.badges,
                       ),
-                    ),
-                  ],
+                      if (property.address?.isNotEmpty == true)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            property.address!,
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      if (property.updatedAt != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(
+                            'Updated ${formatTimeAgo(property.updatedAt!)}',
+                            style: textTheme.bodySmall,
+                          ),
+                        ),
+                      if (state.error != null)
+                        TextButton.icon(
+                          onPressed: _controller.load,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Could not refresh details. Retry'),
+                        ),
+                      const SizedBox(height: 16),
+                      if (facts.pricing case final pricing
+                          when pricing.isNotEmpty)
+                        ListingDetailSection(
+                          title: 'Pricing & history',
+                          child: ListingDetailFacts(facts: pricing),
+                        ),
+                      if (property.rooms?.isNotEmpty ?? false)
+                        PropertyRoomsSection(
+                          rooms: property.rooms!,
+                          currency: property.currency ?? 'USD',
+                        ),
+                      ListingDetailSection(
+                        title: 'At a glance',
+                        child: ListingDetailFacts(facts: facts.glance),
+                      ),
+                      const SizedBox(height: 24),
+                      if (property.owner != null)
+                        PropertyOwnerCard(
+                          owner: property.owner!,
+                          onContact: _contactOwner,
+                          onWhatsApp: property.whatsAppNumber == null
+                              ? null
+                              : _openWhatsApp,
+                        ),
+                      if (property.description?.isNotEmpty ?? false)
+                        PropertyOverview(description: property.description!),
+                      if (amenities.isNotEmpty)
+                        ListingDetailSection(
+                          title: 'Amenities',
+                          child: ListingFeatureList(features: amenities),
+                        ),
+                      if (details.isNotEmpty)
+                        PropertyDetailsTable(rows: details),
+                      if (validMapCoordinates(
+                        property.latitude,
+                        property.longitude,
+                      ))
+                        ListingDetailSection(
+                          title: 'Location',
+                          child: ListingLocationMap(
+                            latitude: property.latitude,
+                            longitude: property.longitude,
+                            title: property.title,
+                          ),
+                        ),
+                      _AuctionsSection(
+                        propertyId: property.id,
+                        isOwner: isOwner,
+                        onSchedule: facts.canScheduleAuction
+                            ? () => _manageProperty('auction', property)
+                            : null,
+                      ),
+                      VirtualTourSection(
+                        videoUrl: property.videoUrl,
+                        virtualTourUrl: property.virtualTourUrl,
+                      ),
+                      if (property.nearbyPlaces?.isNotEmpty ?? false)
+                        NearbyPlacesSection(places: property.nearbyPlaces!),
+                      if (property.priceHistory?.isNotEmpty ?? false)
+                        PriceHistorySection(
+                          history: property.priceHistory!,
+                          currency: property.currency ?? '',
+                        ),
+                      if (property.similarProperties?.isNotEmpty ?? false)
+                        SimilarPropertiesSection(
+                          properties: property.similarProperties!,
+                          onTap: (selected) => context.push(
+                            AppRoutes.property(selected.id),
+                            extra: selected,
+                          ),
+                          onCompare: (selected) => context.push(
+                            AppRoutes.compare(property.id, selected.id),
+                            extra: (property, selected),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          if (state.loading)
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: LinearProgressIndicator(
-                semanticsLabel: 'Refreshing details',
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
-      bottomNavigationBar: Consumer(
-        builder: (context, ref, _) {
-          final savedState = ref.watch(
-            savedListingProvider((kind: 'properties', id: property.id)),
-          );
-          return PropertyContactBar(
-            price: facts.price,
-            priceLabel: facts.priceCaption,
-            isFavorite: savedState.saved ?? property.isFavorited == true,
-            isSaving: savedState.busy,
-            isContacting: state.contacting,
-            onFavorite: _toggleSaved,
-            onWhatsApp: property.whatsAppNumber == null ? null : _openWhatsApp,
-            onVisit: _requestViewing,
-            onContact: _contactOwner,
-          );
-        },
+      bottomNavigationBar: PropertyContactBar(
+        price: facts.price,
+        priceLabel: facts.priceCaption,
+        isContacting: state.contacting,
+        onWhatsApp: property.whatsAppNumber == null ? null : _openWhatsApp,
+        onVisit: _requestViewing,
+        onContact: _contactOwner,
       ),
     );
   }
@@ -323,35 +286,6 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
         await _confirmDelete(property.id);
       case 'report':
         await _report();
-    }
-  }
-
-  Future<void> _toggleSaved() async {
-    final property = _property;
-    if (property == null || !_requireSignIn('Sign in to save this listing.')) {
-      return;
-    }
-    final key = (kind: 'properties', id: property.id);
-    if (ref.read(savedListingProvider(key)).busy) return;
-    try {
-      final saved = await ref
-          .read(savedListingProvider(key).notifier)
-          .toggle(property.isFavorited == true);
-      if (!mounted) return;
-      _controller.markSaved(saved);
-      _showSnack(
-        AppSnackBar.success(
-          content: Text(
-            saved ? 'Listing saved.' : 'Listing removed from saved listings.',
-          ),
-        ),
-      );
-    } catch (_) {
-      _showSnack(
-        AppSnackBar.error(
-          content: const Text('Could not update saved listings. Please retry.'),
-        ),
-      );
     }
   }
 

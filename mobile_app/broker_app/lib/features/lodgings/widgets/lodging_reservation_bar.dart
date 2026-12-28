@@ -13,6 +13,31 @@ class LodgingReservationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 19;
+    final summary = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(price, style: theme.textTheme.titleLarge),
+        const SizedBox(height: 2),
+        Text(
+          available
+              ? 'Per room · excluding taxes'
+              : 'This lodging is currently unavailable.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+    final reserve = FilledButton(
+      onPressed: available ? onReserve : null,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+      ),
+      child: Text(available ? 'Reserve' : 'Unavailable'),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.scaffoldBackgroundColor,
@@ -30,36 +55,19 @@ class LodgingReservationBar extends StatelessWidget {
             ),
             child: SingleChildScrollView(
               primary: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    price,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+              child: largeText
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [summary, const SizedBox(height: 12), reserve],
+                    )
+                  : Row(
+                      children: [
+                        Expanded(child: summary),
+                        const SizedBox(width: 12),
+                        reserve,
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text('Per room, per night · excluding taxes'),
-                  Text(
-                    available
-                        ? 'Choose dates and a room to review your stay.'
-                        : 'This lodging is currently unavailable.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: available ? onReserve : null,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    child: Text(available ? 'Reserve' : 'Unavailable'),
-                  ),
-                ],
-              ),
             ),
           ),
         ),

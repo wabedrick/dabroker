@@ -14,7 +14,6 @@ void main() {
           addTearDown(tester.view.resetDevicePixelRatio);
           var contacted = 0;
           var visited = 0;
-          var saved = 0;
           var whatsApp = 0;
           await tester.pumpWidget(
             MaterialApp(
@@ -30,10 +29,7 @@ void main() {
                 bottomNavigationBar: PropertyContactBar(
                   price: 'UGX 9,999,999,999,999 / month',
                   priceLabel: 'Monthly rent',
-                  isFavorite: false,
-                  isSaving: false,
                   isContacting: false,
-                  onFavorite: () => saved++,
                   onVisit: () => visited++,
                   onContact: () => contacted++,
                   onWhatsApp: () => whatsApp++,
@@ -47,13 +43,11 @@ void main() {
           await tester.tap(find.text('Contact'));
           await tester.ensureVisible(find.text('Visit'));
           await tester.tap(find.text('Visit'));
-          await tester.ensureVisible(find.byTooltip('Save property'));
-          await tester.tap(find.byTooltip('Save property'));
           await tester.ensureVisible(
             find.byTooltip('Contact the owner on WhatsApp'),
           );
           await tester.tap(find.byTooltip('Contact the owner on WhatsApp'));
-          expect([contacted, visited, saved, whatsApp], [1, 1, 1, 1]);
+          expect([contacted, visited, whatsApp], [1, 1, 1]);
           expect(tester.takeException(), isNull);
         },
       );
@@ -74,10 +68,7 @@ void main() {
             bottomNavigationBar: PropertyContactBar(
               price: 'Contact for price',
               priceLabel: 'Asking price',
-              isFavorite: false,
-              isSaving: false,
               isContacting: false,
-              onFavorite: () {},
               onVisit: () {},
               onContact: () => contacted = true,
             ),

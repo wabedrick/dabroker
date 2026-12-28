@@ -28,7 +28,7 @@ class LodgingInventoryPanel extends StatelessWidget {
         children: [
           Text(
             'Room availability',
-            style: Theme.of(context).textTheme.titleLarge,
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 8),
           Text(

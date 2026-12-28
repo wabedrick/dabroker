@@ -72,13 +72,6 @@ class PropertyDetailController extends StateNotifier<PropertyDetailState> {
     }
   }
 
-  /// Records the saved-listings toggle so the page agrees with it.
-  void markSaved(bool saved) {
-    final property = state.property;
-    if (property == null || !mounted) return;
-    state = state.copyWith(property: property.copyWith(isFavorited: saved));
-  }
-
   /// Publishes or withdraws the listing. The server's copy replaces the page
   /// and supersedes any load still in flight.
   Future<void> setAvailability(bool available) async {

@@ -9,9 +9,14 @@ class ListingDetailGallery extends StatefulWidget {
     super.key,
     required this.images,
     required this.heroTag,
+    this.height,
   });
   final List<String> images;
   final String heroTag;
+
+  /// Set when the photo runs under the phone's clock: it then has this height
+  /// and is darkened at the top so the clock can be read. Otherwise it is 4:3.
+  final double? height;
   @override
   State<ListingDetailGallery> createState() => _ListingDetailGalleryState();
 }
@@ -66,53 +71,73 @@ class _ListingDetailGalleryState extends State<ListingDetailGallery> {
   }
 
   @override
-  Widget build(BuildContext context) => AspectRatio(
-    aspectRatio: 4 / 3,
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        Hero(
-          tag: widget.heroTag,
-          child: widget.images.isEmpty
-              ? const _DetailImage(url: '')
-              : PageView.builder(
-                  key: _pagerKey,
-                  controller: _controller,
-                  itemCount: widget.images.length,
-                  onPageChanged: (value) => _index.value = value,
-                  itemBuilder: (_, index) => Semantics(
-                    label:
-                        'Photo ${index + 1} of ${widget.images.length}. Open full screen',
-                    button: true,
-                    child: GestureDetector(
-                      onTap: _openPhotos,
-                      child: _DetailImage(url: widget.images[index]),
-                    ),
+  Widget build(BuildContext context) {
+    final height = widget.height;
+    return height == null
+        ? AspectRatio(aspectRatio: 4 / 3, child: _photos(context))
+        : SizedBox(height: height, child: _photos(context));
+  }
+
+  Widget _photos(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      Hero(
+        tag: widget.heroTag,
+        child: widget.images.isEmpty
+            ? const _DetailImage(url: '')
+            : PageView.builder(
+                key: _pagerKey,
+                controller: _controller,
+                itemCount: widget.images.length,
+                onPageChanged: (value) => _index.value = value,
+                itemBuilder: (_, index) => Semantics(
+                  label:
+                      'Photo ${index + 1} of ${widget.images.length}. Open full screen',
+                  button: true,
+                  child: GestureDetector(
+                    onTap: _openPhotos,
+                    child: _DetailImage(url: widget.images[index]),
                   ),
                 ),
-        ),
-        if (widget.images.isNotEmpty)
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 16,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: ValueListenableBuilder<int>(
-                valueListenable: _index,
-                builder: (_, index, _) => FilledButton.tonalIcon(
-                  onPressed: _openPhotos,
-                  icon: const Icon(Icons.photo_library_outlined, size: 18),
-                  label: Text('${index + 1} / ${widget.images.length} photos'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
+              ),
+      ),
+      if (widget.height != null && widget.images.isNotEmpty)
+        const Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 120,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x8C000000), Color(0x00000000)],
                 ),
               ),
             ),
           ),
-      ],
-    ),
+        ),
+      if (widget.images.isNotEmpty)
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: 16,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: ValueListenableBuilder<int>(
+              valueListenable: _index,
+              builder: (_, index, _) => FilledButton.tonalIcon(
+                onPressed: _openPhotos,
+                icon: const Icon(Icons.photo_library_outlined, size: 18),
+                label: Text('${index + 1} / ${widget.images.length} photos'),
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+              ),
+            ),
+          ),
+        ),
+    ],
   );
 }
 

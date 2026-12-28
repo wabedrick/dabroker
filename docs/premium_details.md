@@ -4,7 +4,11 @@ This Flutter stage extends the browse redesign in [premium_browse.md](premium_br
 
 ## Changes
 
-- Shared 4:3 photo galleries with an accurate swipe counter, a working full-screen viewer, pinch-to-zoom, close controls and themed missing/error states. Image fades respect reduced motion.
+- Property and lodging pages share `ListingDetailScaffold`. The photo runs to the top of the screen under round back, save and menu buttons; once it scrolls away, an ordinary bar with the listing's title takes over. The clock is white over a photo and follows the theme otherwise.
+- The price appears once, in the bottom bar that is always on screen. Lodging hosts have no bottom bar, so their page shows it under the title.
+- Each page has one save heart, at the top right.
+- Section titles use DM Serif Display (`headlineSmall`) through `ListingDetailSection`, here and on the room, auction and booking pages.
+- Shared photo galleries (4:3, or slightly taller behind the clock on property and lodging pages) with an accurate swipe counter, a working full-screen viewer, pinch-to-zoom, close controls and themed missing/error states. Image fades respect reduced motion.
 - Consistent detail headings, clear currency/price periods, location and evidence-specific verification badges. Facts and long prices wrap instead of competing for horizontal space.
 - Owner actions move into a compact menu: property boosts, availability, edit/delete; lodging availability, room management and edit/delete. Existing delete confirmation and property reporting remain.
 - Property details distinguish bank-owned land from housing, hide backend presentation flags and inappropriate land facts/amenities, preserve fractional asking prices, and show meaningful pricing/history values without empty placeholders.
@@ -20,6 +24,7 @@ Under `mobile_app/broker_app/`:
 
 | Area | Files |
 | --- | --- |
+| Page frame with floating buttons | `lib/core/widgets/listing_detail_scaffold.dart` |
 | Shared gallery | `lib/core/widgets/listing_detail_gallery.dart` |
 | Headers, facts, sections and amenities | `lib/core/widgets/listing_detail_widgets.dart` |
 | Property details and management menu | `lib/features/properties/screens/property_detail_screen.dart` |
@@ -27,7 +32,7 @@ Under `mobile_app/broker_app/`:
 | Lodging details and booking sheet | `lib/features/lodgings/screens/lodging_detail_screen.dart` |
 | Rooms, reviews and estimate | `lib/features/lodgings/widgets/lodging_detail_sections.dart` |
 | Reservation bar | `lib/features/lodgings/widgets/lodging_reservation_bar.dart` |
-| Regression tests | `test/features/details/premium_detail_test.dart` |
+| Regression tests | `test/features/details/premium_detail_test.dart`, `listing_detail_frame_test.dart` |
 
 ## Local verification
 

@@ -21,38 +21,30 @@ class VirtualTourSection extends StatelessWidget {
 
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 32),
-        Text(
-          'Virtual Tour & Video',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            if (videoUrl != null)
-              _LinkButton(
-                icon: Icons.play_circle_outline,
-                label: 'Watch video',
-                url: videoUrl!,
-                backgroundColor: colorScheme.error,
-                foregroundColor: colorScheme.onError,
-              ),
-            if (virtualTourUrl != null)
-              _LinkButton(
-                icon: Icons.threed_rotation,
-                label: '3D tour',
-                url: virtualTourUrl!,
-                backgroundColor: colorScheme.primary,
-                foregroundColor: colorScheme.onPrimary,
-              ),
-          ],
-        ),
-      ],
+    return ListingDetailSection(
+      title: 'Virtual tour & video',
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          if (videoUrl != null)
+            _LinkButton(
+              icon: Icons.play_circle_outline,
+              label: 'Watch video',
+              url: videoUrl!,
+              backgroundColor: colorScheme.error,
+              foregroundColor: colorScheme.onError,
+            ),
+          if (virtualTourUrl != null)
+            _LinkButton(
+              icon: Icons.threed_rotation,
+              label: '3D tour',
+              url: virtualTourUrl!,
+              backgroundColor: colorScheme.primary,
+              foregroundColor: colorScheme.onPrimary,
+            ),
+        ],
+      ),
     );
   }
 }
