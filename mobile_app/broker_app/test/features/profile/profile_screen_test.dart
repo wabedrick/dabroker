@@ -96,6 +96,7 @@ void main() {
     expect(top('List my accommodation'), lessThan(top('Settings')));
     expect(top('Settings'), lessThan(top('Appearance')));
     expect(find.text('Property-owning organizations'), findsOneWidget);
+    expect(find.textContaining('service provider'), findsNothing);
     expect(find.text('Owner dashboard'), findsNothing);
     expect(find.text('Administration'), findsNothing);
     expect(find.textContaining('4821'), findsNothing);

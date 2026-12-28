@@ -17,10 +17,6 @@ class ProfileScreen extends ConsumerWidget {
   static const _capabilities = {
     'seller': (icon: Icons.home_work_outlined, label: 'List my own property'),
     'host': (icon: Icons.hotel_outlined, label: 'List my accommodation'),
-    'professional': (
-      icon: Icons.work_outline,
-      label: 'Add professional service provider role',
-    ),
   };
 
   Future<void> _addCapability(
