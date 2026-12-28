@@ -7,9 +7,13 @@ final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, ThemeMode>(
   (ref) => ThemeModeNotifier(ref.watch(sharedPreferencesProvider)),
 );
 
+/// Everyone starts on Light. Choices saved under the older 'theme_mode' name are
+/// ignored: they left many phones following a dark device.
+const themeModeKey = 'appearance_mode';
+
 class ThemeModeNotifier extends StateNotifier<ThemeMode> {
   ThemeModeNotifier(this._preferences)
-    : super(switch (_preferences.getString('theme_mode')) {
+    : super(switch (_preferences.getString(themeModeKey)) {
         'dark' => ThemeMode.dark,
         'system' => ThemeMode.system,
         _ => ThemeMode.light,
@@ -19,6 +23,6 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
 
   Future<void> setThemeMode(ThemeMode mode) async {
     state = mode;
-    await _preferences.setString('theme_mode', mode.name);
+    await _preferences.setString(themeModeKey, mode.name);
   }
 }

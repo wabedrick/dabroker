@@ -27,7 +27,8 @@ abstract class Property with _$Property {
     String? country,
     String? postalCode,
     @JsonKey(fromJson: _doubleFromJson, toJson: _doubleToJson) double? latitude,
-    @JsonKey(fromJson: _doubleFromJson, toJson: _doubleToJson) double? longitude,
+    @JsonKey(fromJson: _doubleFromJson, toJson: _doubleToJson)
+    double? longitude,
     List<String>? amenities,
     @JsonKey(fromJson: _metadataFromJson) Map<String, dynamic>? metadata,
     String? description,
@@ -89,21 +90,11 @@ abstract class PropertyUserSummary with _$PropertyUserSummary {
 
   @JsonSerializable(fieldRename: FieldRename.snake, explicitToJson: true)
   const factory PropertyUserSummary({
-    @JsonKey(fromJson: _requiredIntFromJson, toJson: _intToJson) required int id,
+    @JsonKey(fromJson: _requiredIntFromJson, toJson: _intToJson)
+    required int id,
     String? name,
     String? preferredRole,
   }) = _PropertyUserSummary;
-
-  String get formattedRole {
-    if (preferredRole == null) return '';
-    return preferredRole!
-        .split('_')
-        .map((word) {
-          if (word.isEmpty) return '';
-          return word[0].toUpperCase() + word.substring(1).toLowerCase();
-        })
-        .join(' ');
-  }
 
   factory PropertyUserSummary.fromJson(Map<String, dynamic> json) =>
       _$PropertyUserSummaryFromJson(json);

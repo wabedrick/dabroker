@@ -2,9 +2,40 @@ import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/data/models/property_price_history.dart';
 import 'package:broker_app/features/properties/models/property_detail_facts.dart';
 import 'package:broker_app/features/properties/widgets/property_inquiry_sheets.dart';
+import 'package:broker_app/features/properties/widgets/property_detail_sections.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  for (final (category, role) in [('sale', 'Seller'), ('rent', 'Host')]) {
+    testWidgets('someone who joined as a buyer shows as $role on a $category', (
+      tester,
+    ) async {
+      final property = Property(
+        id: '1',
+        title: 'Villa',
+        category: category,
+        owner: const PropertyUserSummary(
+          id: 2,
+          name: 'Listing owner',
+          preferredRole: 'buyer',
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PropertyOwnerCard(
+              owner: property.owner!,
+              role: PropertyDetailFacts.of(property).ownerRole,
+            ),
+          ),
+        ),
+      );
+      expect(find.text(role), findsOneWidget);
+      expect(find.text('Buyer'), findsNothing);
+    });
+  }
+
   test('house facts come from metadata and are not repeated as details', () {
     final facts = PropertyDetailFacts.of(
       const Property(

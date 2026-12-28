@@ -33,11 +33,13 @@ class PropertyOwnerCard extends StatelessWidget {
   const PropertyOwnerCard({
     super.key,
     required this.owner,
+    this.role,
     this.onContact,
     this.onWhatsApp,
   });
 
   final PropertyUserSummary owner;
+  final String? role;
   final VoidCallback? onContact;
   final VoidCallback? onWhatsApp;
 
@@ -75,9 +77,9 @@ class PropertyOwnerCard extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                if (owner.preferredRole != null)
+                if (role != null)
                   Text(
-                    owner.formattedRole,
+                    role!,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),

@@ -18,6 +18,7 @@ import { useAuthStore } from '@/store/authStore';
 import { formatArea, formatPrice, formatTimeAgo, extractApiError, capitalize } from '@/lib/utils';
 import type { Property } from '@/types';
 import toast from 'react-hot-toast';
+import { listerRole } from './listerRole';
 import { viewingRequestMessage } from './viewingRequest';
 
 
@@ -401,7 +402,7 @@ export default function PropertyDetailPage() {
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 700, fontSize: '1.1rem', marginBottom: 4 }}>{property.owner.name}</div>
-                {property.owner.preferred_role && <div style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>{titleCase(property.owner.preferred_role.replace('_', ' '))}</div>}
+                {listerRole(property.category) && <div style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>{listerRole(property.category)}</div>}
               </div>
               <button className="icon-btn" aria-label="Chat with owner" onClick={() => setShowInquiry(true)}>
                 <MessageSquare size={20} />

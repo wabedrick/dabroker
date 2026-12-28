@@ -166,6 +166,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                       if (property.owner != null)
                         PropertyOwnerCard(
                           owner: property.owner!,
+                          role: facts.ownerRole,
                           onContact: _contactOwner,
                           onWhatsApp: property.whatsAppNumber == null
                               ? null

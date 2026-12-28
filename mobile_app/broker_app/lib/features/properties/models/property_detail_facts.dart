@@ -27,6 +27,13 @@ class PropertyDetailFacts {
   final String? asset;
 
   bool get isRent => property.category == 'rent';
+
+  /// What the lister is for this listing, whatever role they signed up with.
+  String? get ownerRole => switch (property.category) {
+    'rent' => 'Host',
+    'sale' => 'Seller',
+    _ => null,
+  };
   bool get isLand => asset == 'land';
 
   static String? assetTypeOf(Property property) {

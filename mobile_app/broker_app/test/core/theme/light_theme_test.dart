@@ -8,6 +8,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test(
+    'a dark or system choice from an older version restarts on light',
+    () async {
+      for (final old in ['dark', 'system']) {
+        SharedPreferences.setMockInitialValues({'theme_mode': old});
+        final prefs = await SharedPreferences.getInstance();
+        expect(ThemeModeNotifier(prefs).state, ThemeMode.light);
+      }
+    },
+  );
+
+  test(
     'new installs default to light and saved dark choice survives a new container',
     () async {
       SharedPreferences.setMockInitialValues({});
@@ -20,7 +31,7 @@ void main() {
       await container
           .read(themeModeProvider.notifier)
           .setThemeMode(ThemeMode.dark);
-      expect(prefs.getString('theme_mode'), 'dark');
+      expect(prefs.getString(themeModeKey), 'dark');
       final restored = ProviderContainer(
         overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
       );
@@ -29,14 +40,14 @@ void main() {
       await restored
           .read(themeModeProvider.notifier)
           .setThemeMode(ThemeMode.light);
-      expect(prefs.getString('theme_mode'), 'light');
+      expect(prefs.getString(themeModeKey), 'light');
     },
   );
 
   testWidgets(
     'appearance control switches live brightness and saves the choice',
     (tester) async {
-      SharedPreferences.setMockInitialValues({'theme_mode': 'light'});
+      SharedPreferences.setMockInitialValues({themeModeKey: 'light'});
       final prefs = await SharedPreferences.getInstance();
       Brightness? brightness;
       await tester.pumpWidget(
@@ -64,18 +75,18 @@ void main() {
       await tester.tap(find.text('Dark'));
       await tester.pumpAndSettle();
       expect(brightness, Brightness.dark);
-      expect(prefs.getString('theme_mode'), 'dark');
+      expect(prefs.getString(themeModeKey), 'dark');
       await tester.tap(find.text('Appearance'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Light'));
       await tester.pumpAndSettle();
       expect(brightness, Brightness.light);
-      expect(prefs.getString('theme_mode'), 'light');
+      expect(prefs.getString(themeModeKey), 'light');
     },
   );
 
   testWidgets('system preference follows device brightness', (tester) async {
-    SharedPreferences.setMockInitialValues({'theme_mode': 'system'});
+    SharedPreferences.setMockInitialValues({themeModeKey: 'system'});
     final prefs = await SharedPreferences.getInstance();
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);

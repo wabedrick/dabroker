@@ -91,7 +91,7 @@ void main() {
     String? link,
     String? appearance,
   }) async {
-    SharedPreferences.setMockInitialValues({'theme_mode': ?appearance});
+    SharedPreferences.setMockInitialValues({'appearance_mode': ?appearance});
     FlutterSecureStorage.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     requests = [];
