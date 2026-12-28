@@ -30,7 +30,7 @@ jobs:
       - run: composer install --no-interaction --prefer-dist
       - run: cp .env.example .env
       - run: php artisan key:generate
-      - run: php artisan test
+      - run: php artisan test --log-junit=${{ runner.temp }}/tests.xml
       - name: Verify booking concurrency and marketplace rollout on MySQL
         env:
           APP_ENV: testing
@@ -42,7 +42,10 @@ jobs:
           DB_PASSWORD: test-password
         run: |
           php artisan migrate --force
-          php vendor/bin/phpunit --filter 'PropertySearchPriorityTest|InPersonOwnerVerificationTest|UgandaLandPlotTest|MySqlBookingConcurrencyTest|MarketplaceRolloutTest|HostLodgingEditTest|MarketplaceOrganizationTest|MarketplaceSubscriptionTest|ListingPromotionTest'
+          php vendor/bin/phpunit --log-junit=${{ runner.temp }}/mysql-tests.xml --filter 'PropertySearchPriorityTest|InPersonOwnerVerificationTest|UgandaLandPlotTest|MySqlBookingConcurrencyTest|MarketplaceRolloutTest|HostLodgingEditTest|MarketplaceOrganizationTest|MarketplaceSubscriptionTest|ListingPromotionTest'
+      - name: Name the failing tests
+        if: failure()
+        run: php ../../.github/scripts/report_failed_tests.php ${{ runner.temp }}/tests.xml ${{ runner.temp }}/mysql-tests.xml
 
   web:
     runs-on: ubuntu-latest
