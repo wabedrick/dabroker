@@ -14,7 +14,8 @@ The existing Flutter typography pairs DM Sans for body/UI text with DM Serif Dis
 - Headers are compact and float back into view. Search scrolls away; category chips stay pinned and scroll horizontally.
 - Properties use All, For rent and For sale, with asset types in Filters. Lodgings use accommodation categories and exclude hostels/apartments.
 - Both feeds use a floating Map button in the main action color. Owner creation tools remain in Profile’s management screens.
-- Main navigation includes Properties, Lodgings, Auctions and Profile. Auctions also remain reachable from Properties and each property’s detail screen. See [auctions_restoration.md](auctions_restoration.md) for behavior and deployment.
+- Main navigation is Home, Explore, Saved, Bookings and Profile. Explore holds Properties, Lodgings and Auctions side by side (`ExploreSwitcher`), each keeping its own filters and scroll position. Saved, Bookings and Profile ask guests to sign in and then open the tab they chose. Back from any other tab returns to Home. Auctions also remain reachable from each property’s detail screen.
+- Home (`marketplace_home_screen.dart`) shows the search card (Buy, Rent, Stay), the next step for a trip when there is one (an open payment, or a confirmed check-in within three days), sponsored properties, stays by rating, live auctions with a countdown, and the latest properties. Each section loads by itself, hides when empty and can be retried alone. Trips that are only saved on the phone never appear there, because they stay behind the screen lock. See [auctions_restoration.md](auctions_restoration.md) for behavior and deployment.
 
 ## Cards and controls
 

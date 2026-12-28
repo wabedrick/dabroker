@@ -37,6 +37,18 @@ String formatMoney(
   return code.isEmpty ? formatted : '$code $formatted';
 }
 
+/// A listing's exact price, such as "UGX 250,000 / night".
+String listingPrice(num? amount, String? currencyCode, {String? per}) {
+  if (amount == null) return 'Price on request';
+  final price = formatMoney(
+    amount,
+    currencyCode,
+    fractionDigits: amount.remainder(1) == 0 ? 0 : 2,
+    compact: false,
+  );
+  return per == null ? price : '$price / $per';
+}
+
 /// Formats a plain numeric value with grouping separators.
 ///
 /// Example: formatNumber(12000) -> "12,000"

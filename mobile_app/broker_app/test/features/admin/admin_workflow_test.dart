@@ -8,7 +8,7 @@ import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:broker_app/features/admin/screens/admin_property_list_screen.dart';
 import 'package:broker_app/features/admin/screens/admin_lodging_list_screen.dart';
 import 'package:broker_app/features/admin/screens/moderation_logs_screen.dart';
-import 'package:broker_app/features/properties/screens/home_screen.dart';
+import 'package:broker_app/features/properties/screens/property_list_screen.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/features/admin/screens/user_management_screen.dart';
 import 'package:broker_app/features/admin/widgets/request_deletion_dialog.dart';
@@ -712,7 +712,7 @@ void main() {
     (tester) async {
       await open(
         tester,
-        const HomeScreen(),
+        const PropertyListScreen(),
         accountOverride: _user(1, ['buyer']).copyWith(preferredRole: 'admin'),
       );
       expect(find.byTooltip('Admin dashboard'), findsNothing);

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
+import '../providers/searched_place_provider.dart';
 import '../maps/map_support.dart' show validMapCoordinates;
 
 /// The search draft is committed only when the user confirms the sheet.
@@ -24,8 +25,9 @@ class MarketplaceSearchSelection {
   final DateTime? checkOut;
   final int guests;
 
-  String labelForLocation(double? lat, double? lng) =>
-      latitude != null && latitude == lat && longitude == lng ? query : '';
+  /// What lists call the point searched for.
+  SearchedPlace get place =>
+      SearchedPlace(label: query, latitude: latitude, longitude: longitude);
 }
 
 class MarketplaceSearchBar extends StatelessWidget {

@@ -9,6 +9,8 @@ import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/lodgings/models/lodging_browse_filters.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
 import 'package:broker_app/features/lodgings/widgets/lodging_browse_widgets.dart';
+import 'package:broker_app/core/providers/searched_place_provider.dart';
+import 'package:broker_app/features/home/widgets/explore_switcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,7 +24,6 @@ class LodgingListScreen extends ConsumerStatefulWidget {
 
 class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
   final _scrollController = ScrollController();
-  MarketplaceSearchSelection _lastSearch = const MarketplaceSearchSelection();
 
   @override
   void initState() {
@@ -75,7 +76,9 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
 
   Widget _searchSummary(LodgingBrowseFilters state) => MarketplaceSearchBar(
     title: state.title(
-      _lastSearch.labelForLocation(state.latitude, state.longitude),
+      ref
+          .read(searchedPlaceProvider(SearchedKind.stays))
+          .at(state.latitude, state.longitude),
     ),
     summary: state.summary,
     onSearch: () => _showStaySearch(state),
@@ -104,10 +107,9 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
           query:
               state.searchQuery ??
               (state.latitude != null
-                  ? _lastSearch.labelForLocation(
-                      state.latitude,
-                      state.longitude,
-                    )
+                  ? ref
+                        .read(searchedPlaceProvider(SearchedKind.stays))
+                        .at(state.latitude, state.longitude)
                   : ''),
           latitude: state.latitude,
           longitude: state.longitude,
@@ -126,7 +128,8 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
       ),
     );
     if (!mounted || selection == null) return;
-    _lastSearch = selection;
+    ref.read(searchedPlaceProvider(SearchedKind.stays).notifier).state =
+        selection.place;
     ref
         .read(lodgingListProvider.notifier)
         .applyStaySearch(
@@ -195,7 +198,8 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
                 toolbarHeight: 64,
                 floating: true,
                 snap: true,
-                title: const Text('Lodgings'),
+                title: const Text('Explore'),
+                bottom: const ExploreSwitcher(current: AppRoutes.lodgingsTab),
                 actions: [
                   BrowseLocationButton(
                     destination: lodgingListProvider.select(
@@ -215,7 +219,14 @@ class _LodgingListScreenState extends ConsumerState<LodgingListScreen> {
                         .read(lodgingListProvider.notifier)
                         .clearLocationFilter(),
                     onLocated: (position) {
-                      _lastSearch = const MarketplaceSearchSelection();
+                      ref
+                              .read(
+                                searchedPlaceProvider(
+                                  SearchedKind.stays,
+                                ).notifier,
+                              )
+                              .state =
+                          null;
                       ref
                           .read(lodgingListProvider.notifier)
                           .searchNear(position.latitude, position.longitude);

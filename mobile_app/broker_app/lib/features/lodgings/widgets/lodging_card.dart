@@ -34,9 +34,11 @@ class LodgingCard extends StatelessWidget {
         lodging.city,
         lodging.country,
       ].whereType<String>().where((text) => text.trim().isNotEmpty).join(', '),
-      price: lodging.pricePerNight == null
-          ? 'Price on request'
-          : '${formatMoney(lodging.pricePerNight, lodging.currency, fractionDigits: lodging.pricePerNight!.remainder(1) == 0 ? 0 : 2, compact: false)} / night',
+      price: listingPrice(
+        lodging.pricePerNight,
+        lodging.currency,
+        per: 'night',
+      ),
       secondaryPrice: total == null
           ? 'Per room, per night · excluding taxes'
           : '${formatMoney(total, quote?['currency']?.toString(), fractionDigits: total.remainder(1) == 0 ? 0 : 2, compact: false)} for ${quote?['nights']} ${quote?['nights'] == 1 ? 'night' : 'nights'} · 1 room · excluding taxes. Room selection may change the total.',

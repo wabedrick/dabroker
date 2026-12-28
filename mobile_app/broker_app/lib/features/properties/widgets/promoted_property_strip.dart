@@ -1,9 +1,8 @@
-import 'package:go_router/go_router.dart';
-import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/features/properties/models/property_query_params.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/property_discovery_providers.dart';
+import 'featured_property_card.dart';
 
 class PromotedPropertyStrip extends ConsumerWidget {
   const PromotedPropertyStrip({super.key, required this.params});
@@ -16,42 +15,33 @@ class PromotedPropertyStrip extends ConsumerWidget {
       error: (_, _) => const SizedBox.shrink(),
       data: (items) {
         if (items.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Featured properties · sponsored placements'),
-              SizedBox(
-                height: 88,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final property = items[index];
-                    return SizedBox(
-                      width: 220,
-                      child: Card(
-                        child: ListTile(
-                          title: Text(
-                            property.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(property.city ?? ''),
-                          onTap: () => context.push(
-                            AppRoutes.property(property.id),
-                            extra: property,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
+        final width = (MediaQuery.sizeOf(context).width * .76).clamp(
+          0.0,
+          300.0,
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+              child: Text(
+                'Featured properties',
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
-            ],
-          ),
+            ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 12,
+                children: [
+                  for (final property in items)
+                    FeaturedPropertyCard(property: property, width: width),
+                ],
+              ),
+            ),
+          ],
         );
       },
     );

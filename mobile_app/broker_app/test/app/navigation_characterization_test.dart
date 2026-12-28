@@ -9,7 +9,10 @@ import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/auth/screens/login_screen.dart';
 import 'package:broker_app/features/auth/screens/welcome_screen.dart';
+import 'package:broker_app/features/bookings/screens/booking_list_screen.dart';
 import 'package:broker_app/features/home/screens/main_screen.dart';
+import 'package:broker_app/features/home/screens/marketplace_home_screen.dart';
+import 'package:broker_app/features/saved_listings/screens/saved_listings_screen.dart';
 import 'package:broker_app/features/notifications/providers/push_notifications_provider.dart';
 import 'package:broker_app/main.dart';
 import 'package:broker_app/app/router.dart';
@@ -21,6 +24,7 @@ import 'package:broker_app/features/profile/screens/profile_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mocktail/mocktail.dart';
@@ -86,6 +90,7 @@ void main() {
     String? link,
   }) async {
     SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     requests = [];
     auth = _Auth(signedIn: signedIn);
@@ -207,6 +212,8 @@ void main() {
     tester,
   ) async {
     await start(tester, signedIn: true);
+    await tester.tap(find.text('Explore'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Lodgings'));
     await tester.pumpAndSettle();
     final lodgingLoads = requests.where((p) => p == '/lodgings').length;
@@ -216,14 +223,83 @@ void main() {
     await tester.tap(find.text('Lodgings'));
     await tester.pumpAndSettle();
     expect(requests.where((p) => p == '/lodgings').length, lodgingLoads);
+
+    // Leaving Explore and returning keeps the list that was being browsed.
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.explore_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byType(LodgingListScreen), findsOneWidget);
+    expect(requests.where((p) => p == '/lodgings').length, lodgingLoads);
   });
+
+  testWidgets('back from another tab returns to Home before leaving', (
+    tester,
+  ) async {
+    await start(tester, signedIn: true);
+    expect(find.byType(MarketplaceHomeScreen), findsOneWidget);
+    await tester.tap(find.text('Explore'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MarketplaceHomeScreen), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(MarketplaceHomeScreen), findsOneWidget);
+  });
+
+  testWidgets('Saved and Bookings are tabs that keep themselves up to date', (
+    tester,
+  ) async {
+    await start(tester, signedIn: true);
+    int loads(String path) => requests.where((p) => p == path).length;
+    for (final (label, screen, path) in [
+      ('Saved', SavedListingsScreen, '/favorites/properties'),
+      ('Bookings', BookingListScreen, '/bookings'),
+    ]) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(find.byType(screen), findsOneWidget);
+      expect(find.byType(NavigationBar).hitTestable(), findsOneWidget);
+      final before = loads(path);
+      expect(before, greaterThan(0));
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(loads(path), before + 1);
+    }
+  });
+
+  for (final (label, screen) in [
+    ('Saved', SavedListingsScreen),
+    ('Bookings', BookingListScreen),
+  ]) {
+    testWidgets('a guest who signs in from $label lands on it', (tester) async {
+      await start(tester);
+      await tester.tap(find.text('Browse as Guest'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginScreen), findsOneWidget);
+      await tester.enterText(
+        find.byType(TextFormField).at(0),
+        'account@example.com',
+      );
+      await tester.enterText(find.byType(TextFormField).at(1), 'Password123!');
+      final submit = find.widgetWithText(ElevatedButton, 'Sign In');
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.byType(screen), findsOneWidget);
+    });
+  }
 
   // New in the router migration (previously the user stayed on the page).
   testWidgets('an expired session returns to Welcome with nothing behind', (
     tester,
   ) async {
     await start(tester, signedIn: true);
-    await tester.tap(find.text('Lodgings'));
+    await tester.tap(find.text('Explore'));
     await tester.pumpAndSettle();
     auth.handleSessionExpired();
     await tester.pumpAndSettle();

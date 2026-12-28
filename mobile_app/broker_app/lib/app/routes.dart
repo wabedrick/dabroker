@@ -31,7 +31,9 @@ abstract final class AppRoutes {
 
   static String _id(String id) => Uri.encodeComponent(id);
 
-  static String property(String id) => '/properties/${_id(id)}';
+  /// Explore: properties, lodgings and auctions side by side in one tab.
+  static const properties = '/properties';
+  static String property(String id) => '$properties/${_id(id)}';
   static String propertyAuctions(String id) => '${property(id)}/auctions';
   static const lodgingsTab = '/lodgings';
   static const profile = '/profile';

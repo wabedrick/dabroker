@@ -50,11 +50,15 @@ class SavedListingsController extends StateNotifier<SavedListingsState> {
   final SavedListingsRepository _repository;
   int _generation = 0;
 
-  Future<void> load({String? kind, int? page}) async {
+  /// Reloads the current page, keeping it on screen until the answer.
+  Future<void> refresh() => load(keep: true);
+
+  Future<void> load({String? kind, int? page, bool keep = false}) async {
     final generation = ++_generation;
     final nextKind = kind ?? state.kind;
     final nextPage = page ?? (nextKind != state.kind ? 1 : state.page);
-    state = SavedListingsState(kind: nextKind, page: nextPage);
+    final shown = keep ? state.result : const AsyncLoading<SavedListingsPage>();
+    state = SavedListingsState(kind: nextKind, page: nextPage, result: shown);
     try {
       final result = await _repository.fetchPage(
         kind: nextKind,
@@ -67,7 +71,7 @@ class SavedListingsController extends StateNotifier<SavedListingsState> {
         result: AsyncData(result),
       );
     } catch (error, stackTrace) {
-      if (!mounted || generation != _generation) return;
+      if (!mounted || generation != _generation || shown.hasValue) return;
       state = SavedListingsState(
         kind: nextKind,
         page: nextPage,

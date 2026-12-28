@@ -56,7 +56,7 @@ import 'package:broker_app/features/lodgings/screens/host_lodging_room_list_scre
 import 'package:broker_app/features/lodgings/screens/lodging_detail_screen.dart';
 import 'package:broker_app/features/lodgings/screens/lodging_list_screen.dart';
 import 'package:broker_app/features/lodgings/screens/room_detail_screen.dart';
-import 'package:broker_app/features/properties/screens/home_screen.dart';
+import 'package:broker_app/features/properties/screens/property_list_screen.dart';
 import 'package:broker_app/features/properties/screens/property_detail_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -1021,7 +1021,7 @@ class _Suite {
         dark: dark,
       );
     }
-    await measure('properties', const HomeScreen(), () => scroll());
+    await measure('properties', const PropertyListScreen(), () => scroll());
     await measure('lodgings', const LodgingListScreen(), () => scroll());
     await measure(
       'property_details',

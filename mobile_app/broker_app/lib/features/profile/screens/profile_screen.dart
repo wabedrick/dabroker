@@ -196,7 +196,7 @@ class ProfileScreen extends ConsumerWidget {
             leading: const Icon(Icons.favorite_border),
             title: const Text('Saved listings'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push(AppRoutes.saved),
+            onTap: () => context.go(AppRoutes.saved),
           ),
           ListTile(
             leading: const Icon(Icons.gavel_outlined),
@@ -278,7 +278,7 @@ class ProfileScreen extends ConsumerWidget {
             title: const Text('My Bookings'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
-              context.push(AppRoutes.bookings);
+              context.go(AppRoutes.bookings);
             },
           ),
 

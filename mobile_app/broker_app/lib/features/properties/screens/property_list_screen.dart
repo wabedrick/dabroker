@@ -13,6 +13,8 @@ import 'package:broker_app/features/properties/screens/property_map_screen.dart'
 import 'package:broker_app/features/properties/providers/property_discovery_providers.dart';
 import 'package:broker_app/features/properties/widgets/promoted_property_strip.dart';
 import 'package:broker_app/core/providers/location_provider.dart';
+import 'package:broker_app/core/providers/searched_place_provider.dart';
+import 'package:broker_app/features/home/widgets/explore_switcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:broker_app/features/notifications/widgets/notification_action.dart';
@@ -20,23 +22,20 @@ import 'package:broker_app/features/properties/models/property_browse_filters.da
 import 'package:broker_app/features/properties/widgets/property_browse_feed.dart';
 import 'package:broker_app/features/properties/widgets/property_filters_sheet.dart';
 
-class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key});
+class PropertyListScreen extends ConsumerStatefulWidget {
+  const PropertyListScreen({super.key});
 
   @override
-  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<PropertyListScreen> createState() => _PropertyListScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen>
-    with WidgetsBindingObserver {
+class _PropertyListScreenState extends ConsumerState<PropertyListScreen> {
   final _scrollController = ScrollController();
-  MarketplaceSearchSelection _lastSearch = const MarketplaceSearchSelection();
   bool _isMapView = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     Future.microtask(
       () => ref.read(propertyListProvider.notifier).initialize(),
     );
@@ -45,18 +44,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _scrollController
       ..removeListener(_handleScroll)
       ..dispose();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      ref.read(notificationCountersProvider.notifier).refresh();
-    }
   }
 
   @override
@@ -73,17 +64,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final canAdminister = ref.watch(
       authStateProvider.select((state) => canAccessAdministration(state.user)),
     );
-    final placeLabel = _lastSearch.labelForLocation(
-      params.latitude,
-      params.longitude,
-    );
+    final placeLabel = ref
+        .read(searchedPlaceProvider(SearchedKind.properties))
+        .at(params.latitude, params.longitude);
 
     final actions = <Widget>[
-      IconButton(
-        tooltip: 'Browse auctions',
-        icon: const Icon(Icons.gavel_outlined),
-        onPressed: () => context.go(AppRoutes.auctions),
-      ),
       BrowseLocationButton(
         destination: propertyListProvider.select(
           (state) => (
@@ -101,7 +86,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         },
         onLocated: (position) {
           final params = ref.read(propertyListProvider).params;
-          _lastSearch = const MarketplaceSearchSelection();
+          ref
+                  .read(searchedPlaceProvider(SearchedKind.properties).notifier)
+                  .state =
+              null;
           _applyFilters(params.near(position.latitude, position.longitude));
         },
       ),
@@ -132,7 +120,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               floating: true,
               snap: true,
               toolbarHeight: 64,
-              title: const Text('Properties'),
+              title: const Text('Explore'),
+              bottom: const ExploreSwitcher(current: AppRoutes.properties),
               actions: actions,
               backgroundColor: Theme.of(context).scaffoldBackgroundColor,
               surfaceTintColor: Colors.transparent,
@@ -233,7 +222,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         initial: MarketplaceSearchSelection(
           query:
               params.search ??
-              _lastSearch.labelForLocation(params.latitude, params.longitude),
+              ref
+                  .read(searchedPlaceProvider(SearchedKind.properties))
+                  .at(params.latitude, params.longitude),
           category: params.category,
           latitude: params.latitude,
           longitude: params.longitude,
@@ -249,7 +240,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       ),
     );
     if (!mounted || selection == null) return;
-    _lastSearch = selection;
+    ref.read(searchedPlaceProvider(SearchedKind.properties).notifier).state =
+        selection.place;
     _applyFilters(
       params.searched(
         query: selection.query,

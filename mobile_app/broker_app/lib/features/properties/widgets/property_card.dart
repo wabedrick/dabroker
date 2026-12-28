@@ -58,9 +58,11 @@ class PropertyCard extends StatelessWidget {
           property.identityChecks?.identityVerified == true)
         (icon: Icons.verified_rounded, label: 'Verified owner'),
     ];
-    final price = property.price == null
-        ? 'Price on request'
-        : '${formatMoney(property.price, property.currency, fractionDigits: property.price!.remainder(1) == 0 ? 0 : 2, compact: false)}${property.category == 'rent' ? ' / month' : ''}';
+    final price = listingPrice(
+      property.price,
+      property.currency,
+      per: property.category == 'rent' ? 'month' : null,
+    );
     return BrowseListingCard(
       title: property.title,
       kind: asset == null ? null : _label(asset),

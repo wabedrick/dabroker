@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:broker_app/app/routes.dart';
 import 'dart:async';
 import 'package:broker_app/core/widgets/browse_controls.dart';
+import 'package:broker_app/features/home/widgets/explore_switcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auction_providers.dart';
@@ -66,9 +67,13 @@ class _AuctionListScreenState extends ConsumerState<AuctionListScreen>
     final state = ref.watch(auctionFeedProvider(_query));
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: widget.propertyId == null ? 64 : null,
         title: Text(
-          widget.propertyId == null ? 'Auctions' : 'Property auctions',
+          widget.propertyId == null ? 'Explore' : 'Property auctions',
         ),
+        bottom: widget.propertyId == null
+            ? const ExploreSwitcher(current: AppRoutes.auctions)
+            : null,
         actions: [
           IconButton(
             tooltip: 'Refresh auctions',

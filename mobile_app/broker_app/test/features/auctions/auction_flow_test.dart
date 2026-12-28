@@ -259,11 +259,13 @@ void main() {
     },
   );
 
-  testWidgets('guests can reach Auctions directly from main navigation', (
+  testWidgets('guests can reach Auctions from the Explore tab', (
     tester,
   ) async {
     await open(tester, const SizedBox(), location: '/', scale: 2);
-    await tester.tap(find.byIcon(Icons.gavel_outlined).last);
+    await tester.tap(find.byIcon(Icons.explore_outlined));
+    await settle(tester);
+    await tester.tap(find.text('Auctions'));
     await settle(tester);
     expect(find.byType(AuctionListScreen), findsOneWidget);
     expect(find.text(_property.title), findsOneWidget);

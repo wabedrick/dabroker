@@ -17,7 +17,7 @@ import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
 import 'package:broker_app/features/lodgings/screens/lodging_list_screen.dart';
 import 'package:broker_app/features/lodgings/widgets/lodging_card.dart';
-import 'package:broker_app/features/properties/screens/home_screen.dart';
+import 'package:broker_app/features/properties/screens/property_list_screen.dart';
 import 'package:broker_app/features/properties/models/property_query_params.dart';
 import 'package:broker_app/features/properties/providers/property_list_provider.dart';
 import 'package:broker_app/features/saved_listings/screens/saved_listings_screen.dart';
@@ -160,9 +160,9 @@ void main() {
   testWidgets('property browsing starts with rent and reset returns to rent', (
     tester,
   ) async {
-    await open(tester, const HomeScreen());
+    await open(tester, const PropertyListScreen());
     final container = ProviderScope.containerOf(
-      tester.element(find.byType(HomeScreen)),
+      tester.element(find.byType(PropertyListScreen)),
     );
     expect(container.read(propertyListProvider).params.category, 'rent');
     expect(find.widgetWithText(BrowseFilterChip, 'All'), findsNothing);
@@ -199,9 +199,9 @@ void main() {
   testWidgets('Land tab filters results and clears when switching tabs', (
     tester,
   ) async {
-    await open(tester, const HomeScreen(), width: 600);
+    await open(tester, const PropertyListScreen(), width: 600);
     final container = ProviderScope.containerOf(
-      tester.element(find.byType(HomeScreen)),
+      tester.element(find.byType(PropertyListScreen)),
     );
     final notifier = container.read(propertyListProvider.notifier);
     final initial = const PropertyQueryParams(
@@ -274,9 +274,9 @@ void main() {
         },
       ),
     );
-    await open(tester, const HomeScreen());
+    await open(tester, const PropertyListScreen());
     final container = ProviderScope.containerOf(
-      tester.element(find.byType(HomeScreen)),
+      tester.element(find.byType(PropertyListScreen)),
     );
     final header = tester.widget(find.byType(MarketplaceSearchBar));
     container
@@ -366,7 +366,7 @@ void main() {
         },
       ),
     );
-    await open(tester, const HomeScreen(), width: 600);
+    await open(tester, const PropertyListScreen(), width: 600);
     final original = find.descendant(
       of: find.byKey(ValueKey(property.id)),
       matching: find.byType(BrowseImageCarousel),
@@ -378,7 +378,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final container = ProviderScope.containerOf(
-      tester.element(find.byType(HomeScreen)),
+      tester.element(find.byType(PropertyListScreen)),
     );
     reversed = true;
     final refreshed = container.read(propertyListProvider.notifier).refresh();
@@ -407,10 +407,10 @@ void main() {
       testWidgets('price filter draft $mode: stay=$isStay', (tester) async {
         await open(
           tester,
-          isStay ? const LodgingListScreen() : const HomeScreen(),
+          isStay ? const LodgingListScreen() : const PropertyListScreen(),
         );
         final container = ProviderScope.containerOf(
-          tester.element(find.byType(isStay ? LodgingListScreen : HomeScreen)),
+          tester.element(find.byType(isStay ? LodgingListScreen : PropertyListScreen)),
         );
         await tester.runAsync(
           () => isStay
@@ -523,10 +523,10 @@ void main() {
           location.locate = () => pending.future;
           await open(
             tester,
-            stay ? const LodgingListScreen() : const HomeScreen(),
+            stay ? const LodgingListScreen() : const PropertyListScreen(),
           );
           final container = ProviderScope.containerOf(
-            tester.element(find.byType(stay ? LodgingListScreen : HomeScreen)),
+            tester.element(find.byType(stay ? LodgingListScreen : PropertyListScreen)),
           );
           Future<void> destination(String name) => stay
               ? container.read(lodgingListProvider.notifier).load(search: name)
@@ -563,10 +563,10 @@ void main() {
         location.locate = () => pending.future;
         await open(
           tester,
-          stay ? const LodgingListScreen() : const HomeScreen(),
+          stay ? const LodgingListScreen() : const PropertyListScreen(),
         );
         final container = ProviderScope.containerOf(
-          tester.element(find.byType(stay ? LodgingListScreen : HomeScreen)),
+          tester.element(find.byType(stay ? LodgingListScreen : PropertyListScreen)),
         );
         await tester.runAsync(() async {
           if (stay) {
@@ -668,7 +668,7 @@ void main() {
           location.requestedPermission = LocationPermission.denied;
           await open(
             tester,
-            stay ? const LodgingListScreen() : const HomeScreen(),
+            stay ? const LodgingListScreen() : const PropertyListScreen(),
           );
           final before = requests.length;
           await tester.tap(find.byTooltip('Near me'));
@@ -823,12 +823,12 @@ void main() {
         (tester) async {
           await open(
             tester,
-            stay ? const LodgingListScreen() : const HomeScreen(),
+            stay ? const LodgingListScreen() : const PropertyListScreen(),
             brightness: brightness,
             scale: 2,
           );
           final container = ProviderScope.containerOf(
-            tester.element(find.byType(stay ? LodgingListScreen : HomeScreen)),
+            tester.element(find.byType(stay ? LodgingListScreen : PropertyListScreen)),
           );
           await tester.runAsync(() async {
             if (stay) {
@@ -953,7 +953,7 @@ void main() {
     },
   );
 
-  for (final screen in [const HomeScreen(), const LodgingListScreen()]) {
+  for (final screen in [const PropertyListScreen(), const LodgingListScreen()]) {
     testWidgets(
       '${screen.runtimeType} header and filter sheet fit large text',
       (tester) async {
@@ -985,9 +985,9 @@ void main() {
         );
         await open(tester, screen, scale: 2);
         expect(tester.takeException(), isNull);
-        if (screen is HomeScreen) {
+        if (screen is PropertyListScreen) {
           final state = ProviderScope.containerOf(
-            tester.element(find.byType(HomeScreen)),
+            tester.element(find.byType(PropertyListScreen)),
           ).read(propertyListProvider);
           expect(state.error, isNull);
           expect(state.items.single.id, _property.id);
@@ -1002,7 +1002,7 @@ void main() {
         expect(find.byType(BrowseMapButton), findsOneWidget);
         await tester.tap(
           find.byTooltip(
-            screen is HomeScreen ? 'Filter properties' : 'Filter lodgings',
+            screen is PropertyListScreen ? 'Filter properties' : 'Filter lodgings',
           ),
         );
         await tester.pumpAndSettle();

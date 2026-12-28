@@ -1,6 +1,6 @@
 import 'package:broker_app/features/lodgings/screens/lodging_list_screen.dart';
 import 'package:broker_app/features/profile/screens/profile_screen.dart';
-import 'package:broker_app/features/properties/screens/home_screen.dart';
+import 'package:broker_app/features/properties/screens/property_list_screen.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:broker_app/features/admin/screens/admin_lodging_list_screen.dart';
@@ -50,6 +50,7 @@ import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/auth/screens/login_screen.dart';
 import 'package:broker_app/features/auth/screens/welcome_screen.dart';
 import 'package:broker_app/features/home/screens/main_screen.dart';
+import 'package:broker_app/features/home/screens/marketplace_home_screen.dart';
 import 'package:broker_app/features/splash/screens/splash_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -102,53 +103,15 @@ GoRouter buildAppRouter(
         pageBuilder: (context, state) =>
             const NoTransitionPage(child: WelcomeScreen()),
       ),
-      StatefulShellRoute.indexedStack(
-        pageBuilder: (context, state, shell) =>
-            NoTransitionPage(child: MainScreen(navigationShell: shell)),
+      _tabs(
+        builder: (shell) => MainScreen(navigationShell: shell),
         branches: [
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: AppRoutes.home,
-                builder: (context, state) => const HomeScreen(),
+                builder: (context, state) => const MarketplaceHomeScreen(),
                 routes: _onRoot(rootKey, [
-                  GoRoute(
-                    path: 'properties/:id',
-                    builder: (context, state) => PropertyDetailScreen(
-                      propertyId: state.pathParameters['id']!,
-                      initialProperty: state.extra is Property
-                          ? state.extra! as Property
-                          : null,
-                    ),
-                    routes: [
-                      GoRoute(
-                        path: 'auctions',
-                        builder: (context, state) => AuctionListScreen(
-                          propertyId: state.pathParameters['id'],
-                        ),
-                      ),
-                    ],
-                  ),
-                  GoRoute(
-                    path: 'bookings/:id',
-                    builder: (context, state) => BookingDetailLoader(
-                      bookingId: state.pathParameters['id']!,
-                      initial: state.extra is Booking
-                          ? state.extra! as Booking
-                          : null,
-                    ),
-                    routes: [
-                      GoRoute(
-                        path: 'chat',
-                        builder: (context, state) => ChatScreen(
-                          bookingId: state.pathParameters['id']!,
-                          title:
-                              state.uri.queryParameters['title'] ??
-                              'Booking chat',
-                        ),
-                      ),
-                    ],
-                  ),
                   GoRoute(
                     path: 'chats/:id',
                     builder: (context, state) => ChatScreen(
@@ -156,10 +119,6 @@ GoRouter buildAppRouter(
                       title:
                           state.uri.queryParameters['title'] ?? 'Conversation',
                     ),
-                  ),
-                  GoRoute(
-                    path: 'bookings',
-                    builder: (context, state) => const BookingListScreen(),
                   ),
                   GoRoute(
                     path: 'compare',
@@ -189,46 +148,117 @@ GoRouter buildAppRouter(
                     path: 'notifications',
                     builder: (context, state) => const NotificationScreen(),
                   ),
-                  GoRoute(
-                    path: 'saved',
-                    builder: (context, state) => const SavedListingsScreen(),
-                  ),
                 ]),
               ),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: AppRoutes.lodgingsTab,
-                builder: (context, state) => const LodgingListScreen(),
-                routes: _onRoot(rootKey, [
-                  GoRoute(
-                    path: 'map',
-                    builder: (context, state) => const LodgingMapScreen(),
+              _tabs(
+                builder: (shell) => shell,
+                branches: [
+                  StatefulShellBranch(
+                    routes: [
+                      GoRoute(
+                        path: AppRoutes.properties,
+                        builder: (context, state) => const PropertyListScreen(),
+                        routes: _onRoot(rootKey, [
+                          GoRoute(
+                            path: ':id',
+                            builder: (context, state) => PropertyDetailScreen(
+                              propertyId: state.pathParameters['id']!,
+                              initialProperty: state.extra is Property
+                                  ? state.extra! as Property
+                                  : null,
+                            ),
+                            routes: [
+                              GoRoute(
+                                path: 'auctions',
+                                builder: (context, state) => AuctionListScreen(
+                                  propertyId: state.pathParameters['id'],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ]),
+                      ),
+                    ],
                   ),
-                  GoRoute(
-                    path: ':id',
-                    builder: (context, state) => LodgingDetailScreen(
-                      lodgingId: state.pathParameters['id']!,
-                      initialLodging: _lodging(state),
-                    ),
+                  StatefulShellBranch(
+                    routes: [
+                      GoRoute(
+                        path: AppRoutes.lodgingsTab,
+                        builder: (context, state) => const LodgingListScreen(),
+                        routes: _onRoot(rootKey, [
+                          GoRoute(
+                            path: 'map',
+                            builder: (context, state) =>
+                                const LodgingMapScreen(),
+                          ),
+                          GoRoute(
+                            path: ':id',
+                            builder: (context, state) => LodgingDetailScreen(
+                              lodgingId: state.pathParameters['id']!,
+                              initialLodging: _lodging(state),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ],
                   ),
-                ]),
+                  StatefulShellBranch(
+                    routes: [
+                      GoRoute(
+                        path: AppRoutes.auctions,
+                        builder: (context, state) => const AuctionListScreen(),
+                        routes: _onRoot(rootKey, [
+                          GoRoute(
+                            path: ':id',
+                            builder: (context, state) => AuctionDetailScreen(
+                              auctionPublicId: state.pathParameters['id']!,
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppRoutes.auctions,
-                builder: (context, state) => const AuctionListScreen(),
+                path: AppRoutes.saved,
+                builder: (context, state) => const SavedListingsScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.bookings,
+                builder: (context, state) => const BookingListScreen(),
                 routes: _onRoot(rootKey, [
                   GoRoute(
                     path: ':id',
-                    builder: (context, state) => AuctionDetailScreen(
-                      auctionPublicId: state.pathParameters['id']!,
+                    builder: (context, state) => BookingDetailLoader(
+                      bookingId: state.pathParameters['id']!,
+                      initial: state.extra is Booking
+                          ? state.extra! as Booking
+                          : null,
                     ),
+                    routes: [
+                      GoRoute(
+                        path: 'chat',
+                        builder: (context, state) => ChatScreen(
+                          bookingId: state.pathParameters['id']!,
+                          title:
+                              state.uri.queryParameters['title'] ??
+                              'Booking chat',
+                        ),
+                      ),
+                    ],
                   ),
                 ]),
               ),
@@ -323,6 +353,30 @@ class _SessionChanges extends ChangeNotifier {
     return value;
   }
 }
+
+/// Tabs that each keep their pages. Hidden tabs take no part in photo
+/// transitions: the same listing can be open in more than one of them.
+StatefulShellRoute _tabs({
+  required Widget Function(StatefulNavigationShell shell) builder,
+  required List<StatefulShellBranch> branches,
+}) => StatefulShellRoute(
+  pageBuilder: (context, state, shell) =>
+      NoTransitionPage(child: builder(shell)),
+  navigatorContainerBuilder: (context, shell, children) => IndexedStack(
+    index: shell.currentIndex,
+    children: [
+      for (final (index, child) in children.indexed)
+        Offstage(
+          offstage: index != shell.currentIndex,
+          child: TickerMode(
+            enabled: index == shell.currentIndex,
+            child: HeroMode(enabled: index == shell.currentIndex, child: child),
+          ),
+        ),
+    ],
+  ),
+  branches: branches,
+);
 
 Property? _property(GoRouterState state) =>
     state.extra is Property ? state.extra! as Property : null;

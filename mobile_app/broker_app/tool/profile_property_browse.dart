@@ -9,7 +9,7 @@ import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/properties/providers/property_list_provider.dart';
-import 'package:broker_app/features/properties/screens/home_screen.dart';
+import 'package:broker_app/features/properties/screens/property_list_screen.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_list_provider.dart';
 import 'package:broker_app/features/lodgings/screens/lodging_list_screen.dart';
 import 'package:dio/dio.dart';
@@ -140,7 +140,7 @@ Future<void> main() async {
               )
             : lodgings
             ? LodgingListScreen(key: homeKey)
-            : HomeScreen(key: homeKey),
+            : PropertyListScreen(key: homeKey),
       ),
     ),
   );

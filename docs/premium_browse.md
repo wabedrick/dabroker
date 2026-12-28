@@ -18,7 +18,7 @@ Flutter, under `mobile_app/broker_app/lib/`:
 | --- | --- |
 | Shared components | `core/widgets/browse_listing_card.dart`, `browse_controls.dart`, `saved_listing_button.dart`, `skeleton_box.dart` |
 | Price formatting | `core/utils/money_format.dart` (optional exact formatting; existing callers retain compact formatting) |
-| Properties | `features/properties/screens/home_screen.dart`, `property_detail_screen.dart`; `providers/property_list_provider.dart`; `widgets/property_card.dart`, `property_card_skeleton.dart` |
+| Properties | `features/properties/screens/property_list_screen.dart`, `property_detail_screen.dart`; `providers/property_list_provider.dart`; `widgets/property_card.dart`, `property_card_skeleton.dart` |
 | Lodgings | `features/lodgings/screens/lodging_list_screen.dart`; `providers/lodging_list_provider.dart`; `widgets/lodging_card.dart`; `data/models/lodging.dart` and its generated files |
 | Profile | `features/profile/screens/profile_screen.dart`, `saved_listings_screen.dart` |
 
