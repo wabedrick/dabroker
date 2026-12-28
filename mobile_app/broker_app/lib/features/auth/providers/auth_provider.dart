@@ -234,6 +234,24 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  Future<bool> updatePhoto(String path) =>
+      _changePhoto(() => _authRepository.updatePhoto(path));
+
+  Future<bool> removePhoto() => _changePhoto(_authRepository.removePhoto);
+
+  Future<bool> _changePhoto(Future<User> Function() change) async {
+    try {
+      final user = await change();
+      // Ignore an answer that arrives after signing out.
+      if (!mounted || state.user?.id != user.id) return false;
+      state = state.copyWith(user: user);
+      return true;
+    } catch (error) {
+      if (mounted) state = state.copyWith(error: error.toString());
+      return false;
+    }
+  }
+
   Future<bool> resendOtp({
     required String identifier,
     required String purpose,

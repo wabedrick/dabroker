@@ -4,6 +4,7 @@ namespace App\Http\Controllers\API;
 
 use App\Actions\User\AuthenticateUserAction;
 use App\Actions\User\RegisterUserAction;
+use App\Actions\User\ReplaceProfilePhotoAction;
 use App\Actions\User\ResetPasswordAction;
 use App\Actions\User\SendAccountCodeAction;
 use App\Actions\User\SignOutDeviceAction;
@@ -17,6 +18,7 @@ use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Requests\Auth\ResendVerificationEmailRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Http\Requests\Auth\UpdateProfileRequest;
+use App\Http\Requests\Auth\UploadProfilePhotoRequest;
 use App\Http\Requests\Auth\VerifyEmailRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
@@ -141,6 +143,26 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Profile updated successfully.',
             'data' => new UserResource($user->fresh()),
+        ]);
+    }
+
+    public function updatePhoto(UploadProfilePhotoRequest $request, ReplaceProfilePhotoAction $replaceProfilePhotoAction): JsonResponse
+    {
+        $user = $replaceProfilePhotoAction($request->user(), $request->file('file'));
+
+        return response()->json([
+            'message' => 'Profile photo updated.',
+            'data' => new UserResource($user->fresh()),
+        ]);
+    }
+
+    public function removePhoto(Request $request): JsonResponse
+    {
+        $request->user()->clearMediaCollection('avatar');
+
+        return response()->json([
+            'message' => 'Profile photo removed.',
+            'data' => new UserResource($request->user()->fresh()),
         ]);
     }
 }

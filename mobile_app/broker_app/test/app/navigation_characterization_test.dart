@@ -236,11 +236,13 @@ void main() {
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Logout'),
+      find.text('Log out'),
       300,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.tap(find.text('Logout'));
+    await tester.ensureVisible(find.text('Log out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
     expect(find.byType(WelcomeScreen), findsOneWidget);
     expect(canGoBack(tester, WelcomeScreen), isFalse);

@@ -1,52 +1,63 @@
-import 'package:go_router/go_router.dart';
-import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/app/routes.dart';
-import 'package:broker_app/core/auth/owner_access.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
+import 'package:broker_app/core/auth/owner_access.dart';
 import 'package:broker_app/core/theme/theme_mode_tile.dart';
+import 'package:broker_app/core/widgets/app_feedback.dart';
+import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
+import 'package:broker_app/features/profile/widgets/profile_photo_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
+  /// Roles anyone can add to their own account.
+  static const _capabilities = {
+    'seller': (icon: Icons.home_work_outlined, label: 'List my own property'),
+    'host': (icon: Icons.hotel_outlined, label: 'List my accommodation'),
+    'professional': (
+      icon: Icons.work_outline,
+      label: 'Add professional service provider role',
+    ),
+  };
+
+  Future<void> _addCapability(
+    BuildContext context,
+    WidgetRef ref,
+    String capability,
+  ) async {
+    final added = await ref
+        .read(authStateProvider.notifier)
+        .enableOwnerCapability(capability);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showAppSnackBar(
+      added
+          ? AppSnackBar.success(content: const Text('Account role added.'))
+          : AppSnackBar.error(
+              content: Text(
+                ref.read(authStateProvider).error ?? 'Please try again.',
+              ),
+            ),
+    );
+  }
+
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    await ref.read(authStateProvider.notifier).logout();
+    if (context.mounted) replaceStackWith(context, AppRoutes.welcome);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final authState = ref.watch(authStateProvider);
-    final user = authState.user;
+    final account = ref.watch(authStateProvider);
+    final user = account.user;
+    if (user == null) return const _SignedOut();
 
-    if (user == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Profile')),
-        body: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(
-                'Account settings',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            const ThemeModeTile(),
-            Expanded(
-              child: Center(
-                child: ElevatedButton(
-                  onPressed: () => context.push(AppRoutes.welcome),
-                  child: const Text('Sign In'),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final isAdmin = canAccessAdministration(user);
-    final isHost = canManageOwnerAccount(user);
-    final isOwner = isHost;
-
-    final colorScheme = Theme.of(context).colorScheme;
+    final manages = canManageOwnerAccount(user);
+    final isStaff =
+        user.roles.contains('admin') || user.roles.contains('super_admin');
+    final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -55,260 +66,299 @@ class ProfileScreen extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.edit_outlined),
             tooltip: 'Edit Profile',
-            onPressed: () {
-              context.push(AppRoutes.editProfile);
-            },
+            onPressed: () => context.push(AppRoutes.editProfile),
           ),
         ],
       ),
-      body: ListView(
-        children: [
-          // Custom Themed Profile Header
-          Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 700),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            children: [
+              _ProfileHeader(user: user),
+              if (canAccessAdministration(user))
+                _ProfileGroup(
+                  title: 'Administration',
+                  children: [
+                    _ProfileLink(
+                      icon: Icons.admin_panel_settings_outlined,
+                      title: 'Admin Dashboard',
+                      subtitle: 'Review owners, users and listings',
+                      onTap: () => context.push(AppRoutes.admin),
+                    ),
+                  ],
+                ),
+              _ProfileGroup(
+                title: 'Activity',
+                children: [
+                  _ProfileLink(
+                    icon: Icons.luggage_outlined,
+                    title: 'My bookings',
+                    onTap: () => context.go(AppRoutes.bookings),
+                  ),
+                  _ProfileLink(
+                    icon: Icons.favorite_border,
+                    title: 'Saved listings',
+                    onTap: () => context.go(AppRoutes.saved),
+                  ),
+                  _ProfileLink(
+                    icon: Icons.gavel_outlined,
+                    title: 'Auctions',
+                    onTap: () => context.go(AppRoutes.auctions),
+                  ),
+                ],
               ),
-            ),
-            child: Row(
+              _ProfileGroup(
+                title: 'Hosting',
+                children: [
+                  if (manages) ...[
+                    _ProfileLink(
+                      icon: Icons.space_dashboard_outlined,
+                      title: 'Owner dashboard',
+                      subtitle: 'Listings, verification and subscriptions',
+                      onTap: () => context.push(AppRoutes.ownerDashboard),
+                    ),
+                    _ProfileLink(
+                      icon: Icons.home_work_outlined,
+                      title: 'My properties',
+                      onTap: () => context.push(AppRoutes.ownerProperties),
+                    ),
+                    _ProfileLink(
+                      icon: Icons.hotel_outlined,
+                      title: 'My lodgings',
+                      onTap: () => context.push(AppRoutes.hostLodgings),
+                    ),
+                    _ProfileLink(
+                      icon: Icons.book_online_outlined,
+                      title: 'Guest reservations',
+                      onTap: () => context.push(AppRoutes.reservations()),
+                    ),
+                    _ProfileLink(
+                      icon: Icons.question_answer_outlined,
+                      title: 'Inquiries and messages',
+                      onTap: () => context.push(AppRoutes.ownerInquiries),
+                    ),
+                    _ProfileLink(
+                      icon: Icons.verified_user_outlined,
+                      title: 'My owner verification',
+                      subtitle: 'Send documents and check your review',
+                      onTap: () => context.push(AppRoutes.verification()),
+                    ),
+                    _ProfileLink(
+                      icon: Icons.workspace_premium_outlined,
+                      title: 'Owner plans and promotions',
+                      onTap: () => context.push(AppRoutes.catalog()),
+                    ),
+                  ],
+                  if (!isStaff)
+                    for (final MapEntry(key: capability, :value)
+                        in _capabilities.entries)
+                      if (!user.roles.contains(capability))
+                        _ProfileLink(
+                          icon: value.icon,
+                          title: value.label,
+                          trailing: Icons.add,
+                          onTap: account.isLoading
+                              ? null
+                              : () => _addCapability(context, ref, capability),
+                        ),
+                  _ProfileLink(
+                    icon: Icons.business_outlined,
+                    title: 'Property-owning organizations',
+                    onTap: () => context.push(AppRoutes.organizations),
+                  ),
+                ],
+              ),
+              _ProfileGroup(
+                title: 'Settings',
+                children: [
+                  const ThemeModeTile(),
+                  ListTile(
+                    leading: Icon(Icons.logout, color: colors.error),
+                    title: Text(
+                      'Log out',
+                      style: TextStyle(color: colors.error),
+                    ),
+                    onTap: () => _signOut(context, ref),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SignedOut extends StatelessWidget {
+  const _SignedOut();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Profile')),
+    body: ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      children: [
+        const SizedBox(height: 24),
+        Text(
+          'Sign in to see your bookings, saved listings and account.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: ElevatedButton(
+            onPressed: () => context.push(AppRoutes.welcome),
+            child: const Text('Sign In'),
+          ),
+        ),
+        const _ProfileGroup(title: 'Settings', children: [ThemeModeTile()]),
+      ],
+    ),
+  );
+}
+
+/// Photo, name, contact and the account's roles.
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({required this.user});
+
+  final User user;
+
+  static String _roleLabel(String role) {
+    final words = role.replaceAll('_', ' ');
+    return words.isEmpty ? '' : words[0].toUpperCase() + words.substring(1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final contact = user.email ?? user.phone ?? '';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          ProfilePhotoButton(user: user, radius: 40),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  radius: 36,
-                  backgroundColor: colorScheme.primary,
-                  foregroundColor: colorScheme.onPrimary,
-                  child: Text(
-                    user.name.isNotEmpty ? user.name[0].toUpperCase() : 'U',
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
+                Text(user.name, style: theme.textTheme.headlineMedium),
+                if (contact.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    contact,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
                     ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                ],
+                if (user.roles.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
                     children: [
-                      Text(
-                        user.name,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
+                      for (final role in user.roles)
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.secondaryContainer,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 3,
+                            ),
+                            child: Text(
+                              _roleLabel(role),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: colors.onSecondaryContainer,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        user.email ?? user.phone ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      if (user.roles.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 6,
-                          children: user.roles
-                              .map(
-                                (role) => Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.primary.withValues(
-                                      alpha: 0.15,
-                                    ),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    role.replaceAll('_', ' '),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: colorScheme.primary,
-                                    ),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                        ),
-                      ],
                     ],
                   ),
-                ),
+                ],
               ],
             ),
-          ),
-
-          if (isAdmin)
-            Card(
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: ListTile(
-                leading: const Icon(Icons.admin_panel_settings_outlined),
-                title: const Text('Admin Dashboard'),
-                subtitle: const Text('Review owners, users and listings'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push(AppRoutes.admin),
-              ),
-            ),
-          if (!user.roles.contains('admin') &&
-              !user.roles.contains('super_admin'))
-            for (final capability in ['seller', 'host', 'professional'])
-              if (!user.roles.contains(capability))
-                ListTile(
-                  leading: Icon(switch (capability) {
-                    'seller' => Icons.home_work_outlined,
-                    'host' => Icons.hotel_outlined,
-                    _ => Icons.work_outline,
-                  }),
-                  title: Text(switch (capability) {
-                    'seller' => 'List my own property',
-                    'host' => 'List my accommodation',
-                    _ => 'Add professional service provider role',
-                  }),
-                  enabled: !authState.isLoading,
-                  onTap: () async {
-                    final enabled = await ref
-                        .read(authStateProvider.notifier)
-                        .enableOwnerCapability(capability);
-                    if (!context.mounted) return;
-                    final message = enabled
-                        ? 'Account role added.'
-                        : ref.read(authStateProvider).error;
-                    ScaffoldMessenger.of(context).showAppSnackBar(
-                      AppSnackBar.error(
-                        content: Text(message ?? 'Please try again.'),
-                      ),
-                    );
-                  },
-                ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-            child: Text(
-              'Your marketplace',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.favorite_border),
-            title: const Text('Saved listings'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.go(AppRoutes.saved),
-          ),
-          ListTile(
-            leading: const Icon(Icons.gavel_outlined),
-            title: const Text('Auctions'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.go(AppRoutes.auctions),
-          ),
-          ListTile(
-            leading: const Icon(Icons.business_outlined),
-            title: const Text('Property-owning organizations'),
-            subtitle: Text('My account ID: ${user.id}'),
-            onTap: () => context.push(AppRoutes.organizations),
-          ),
-          if (isHost) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-              child: Text(
-                'Manage your business',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.space_dashboard_outlined),
-              title: const Text('Owner dashboard'),
-              subtitle: const Text('Listings, verification and subscriptions'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push(AppRoutes.ownerDashboard),
-            ),
-            ListTile(
-              leading: const Icon(Icons.list_alt_outlined),
-              title: const Text('Owner plans and promotions'),
-              onTap: () => context.push(AppRoutes.catalog()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.verified_user_outlined),
-              title: const Text('My owner verification'),
-              subtitle: const Text(
-                'Submit documents and check your review status',
-              ),
-              onTap: () => context.push(AppRoutes.verification()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.hotel_outlined),
-              title: const Text('My Lodgings'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                context.push(AppRoutes.hostLodgings);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.book_online_outlined),
-              title: const Text('Reservations (Host)'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                context.push(AppRoutes.reservations());
-              },
-            ),
-          ],
-          if (isOwner) ...[
-            ListTile(
-              leading: const Icon(Icons.home_work_outlined),
-              title: const Text('My Properties'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                context.push(AppRoutes.ownerProperties);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.question_answer_outlined),
-              title: const Text('Inquiries & Messages'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                context.push(AppRoutes.ownerInquiries);
-              },
-            ),
-          ],
-          ListTile(
-            leading: const Icon(Icons.history_outlined),
-            title: const Text('My Bookings'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              context.go(AppRoutes.bookings);
-            },
-          ),
-
-          const Divider(indent: 16, endIndent: 16),
-
-          const ThemeModeTile(),
-
-          const Divider(indent: 16, endIndent: 16),
-
-          ListTile(
-            leading: Icon(
-              Icons.power_settings_new_rounded,
-              color: colorScheme.error,
-            ),
-            title: Text(
-              'Logout',
-              style: TextStyle(
-                color: colorScheme.error,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            onTap: () async {
-              await ref.read(authStateProvider.notifier).logout();
-              if (context.mounted) {
-                replaceStackWith(context, AppRoutes.welcome);
-              }
-            },
           ),
         ],
       ),
     );
   }
+}
+
+/// A titled card holding related links.
+class _ProfileGroup extends StatelessWidget {
+  const _ProfileGroup({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(title, style: theme.textTheme.headlineSmall),
+          ),
+          const SizedBox(height: 10),
+          Material(
+            color: theme.colorScheme.surfaceContainerLowest,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: theme.colorScheme.outlineVariant),
+            ),
+            child: Column(
+              children: [
+                for (final (index, child) in children.indexed) ...[
+                  if (index > 0) const Divider(height: 1, indent: 56),
+                  child,
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileLink extends StatelessWidget {
+  const _ProfileLink({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.trailing = Icons.chevron_right,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final IconData trailing;
+
+  /// Null while the link cannot be used.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: Icon(icon),
+    title: Text(title),
+    subtitle: subtitle == null ? null : Text(subtitle!),
+    trailing: Icon(trailing),
+    enabled: onTap != null,
+    onTap: onTap,
+  );
 }

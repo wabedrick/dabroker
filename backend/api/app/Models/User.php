@@ -191,6 +191,7 @@ class User extends Authenticatable implements HasMedia
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection('avatar')
-            ->singleFile();
+            ->singleFile()
+            ->useDisk(config('photos.disk', 'public'));
     }
 }

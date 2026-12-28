@@ -1,6 +1,8 @@
 import 'package:broker_app/core/validation/field_scope.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
+import 'package:broker_app/features/profile/widgets/profile_photo_button.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
@@ -93,8 +95,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return Scaffold(
       appBar: AppBar(title: const Text('Edit Profile')),
       body: _isLoading
@@ -106,20 +106,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Avatar Placeholder
                     Center(
-                      child: CircleAvatar(
-                        radius: 50,
-                        backgroundColor: colorScheme.primaryContainer,
-                        child: Text(
-                          widget.user.name[0].toUpperCase(),
-                          style: TextStyle(
-                            fontSize: 36,
-                            color: colorScheme.onPrimaryContainer,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
+                      child: ProfilePhotoButton(user: widget.user, radius: 50),
                     ),
                     const SizedBox(height: 32),
 
@@ -187,7 +175,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         alignLabelWithHint: true,
                       ),
                     ),
-                    const SizedBox(height: 40),
+                    const SizedBox(height: 24),
+                    _AccountId(id: widget.user.id),
+                    const SizedBox(height: 32),
 
                     FilledButton(
                       onPressed: _submit,
@@ -211,6 +201,34 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ),
     );
   }
+}
+
+/// The number an organization needs to add this person as an employee.
+class _AccountId extends StatelessWidget {
+  const _AccountId({required this.id});
+
+  final int id;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: const Icon(Icons.badge_outlined),
+    title: Text('Account ID: $id'),
+    subtitle: const Text(
+      'Give this to an organization that is adding you as an employee.',
+    ),
+    trailing: IconButton(
+      tooltip: 'Copy account ID',
+      icon: const Icon(Icons.copy_outlined),
+      onPressed: () async {
+        await Clipboard.setData(ClipboardData(text: '$id'));
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showAppSnackBar(
+          AppSnackBar.success(content: const Text('Account ID copied.')),
+        );
+      },
+    ),
+  );
 }
 
 /// Edits the signed-in account (the `/profile/edit` route).

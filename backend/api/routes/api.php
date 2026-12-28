@@ -283,6 +283,8 @@ Route::prefix('v1')->group(function (): void {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::get('profile', [AuthController::class, 'me']);
         Route::put('profile', [AuthController::class, 'updateProfile'])->middleware('throttle:20,1');
+        Route::post('profile/photo', [AuthController::class, 'updatePhoto'])->middleware('throttle:20,1');
+        Route::delete('profile/photo', [AuthController::class, 'removePhoto'])->middleware('throttle:20,1');
 
         Route::prefix('notifications')->group(function (): void {
             Route::get('preferences', [NotificationPreferenceController::class, 'show']);

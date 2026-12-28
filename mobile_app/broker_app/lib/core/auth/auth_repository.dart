@@ -1,8 +1,10 @@
+import 'package:broker_app/core/api/api_endpoints.dart';
 import 'package:broker_app/core/errors/request_failure.dart';
 import 'package:broker_app/core/api/auth_api_client.dart';
 import 'package:broker_app/core/api/dio_client.dart';
 import 'package:broker_app/core/storage/storage_service.dart';
 import 'package:broker_app/data/models/user.dart';
+import 'package:dio/dio.dart';
 
 class AuthRepository {
   final DioClient _dioClient;
@@ -145,6 +147,32 @@ class AuthRepository {
       return user;
     } catch (e) {
       throw RequestFailure.from(e);
+    }
+  }
+
+  /// Replaces the account's photo with the picture at [path].
+  Future<User> updatePhoto(String path) => _changePhoto(() async {
+    final file = await MultipartFile.fromFile(path);
+    return _dioClient.dio.post<Object?>(
+      ApiEndpoints.profilePhoto,
+      data: FormData.fromMap({'file': file}),
+    );
+  });
+
+  Future<User> removePhoto() => _changePhoto(
+    () => _dioClient.dio.delete<Object?>(ApiEndpoints.profilePhoto),
+  );
+
+  Future<User> _changePhoto(
+    Future<Response<Object?>> Function() request,
+  ) async {
+    try {
+      final body = (await request()).data as Map<String, dynamic>;
+      final user = User.fromJson(body['data'] as Map<String, dynamic>);
+      await _storage.saveUser(user.toJson());
+      return user;
+    } catch (error) {
+      throw RequestFailure.from(error);
     }
   }
 

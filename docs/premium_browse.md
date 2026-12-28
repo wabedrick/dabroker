@@ -7,6 +7,7 @@
 - Property cards say **Verified owner** only for a current approved owner identity review; this does not claim a physical inspection. Paid placements remain labeled Sponsored.
 - Lodging titles appear first, with actual review counts or “Not yet reviewed.” Selected dates display the backend-calculated total for **one room at the listed rate**; room selection can change the total. This is not a reservation or availability guarantee.
 - Matching Map controls; creation remains available from Profile → My Properties / My Lodgings.
+- Profile groups its links into Activity, Hosting and Settings (plus Administration for staff). People can add, change or remove their own photo there and in Edit Profile (`ProfilePhotoButton`). The account ID, which an organization needs to add an employee, is in Edit Profile with a copy button.
 - Hearts save to the authenticated account. Profile → Saved listings provides separate Properties and Lodgings lists, pagination, retry and removal. A failed save keeps the previous state; guests sign in first.
 - Shared skeletons use theme colors and respect reduced motion. Feed cards have no index-dependent entrance delay. Refresh and pagination retain lodging dates/guests and ignore stale filter responses.
 

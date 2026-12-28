@@ -83,7 +83,7 @@ class ListingPhotoStorage
      *
      * @return array{path: string, bytes: int, width: int, height: int}
      */
-    public function reencode(string $input): array
+    public function reencode(string $input, ?int $maxEdge = null): array
     {
         abort_unless(extension_loaded('gd') && function_exists('imagewebp'), 503, 'Photo processing is temporarily unavailable. Please try again later.');
         $dimensions = @getimagesize($input);
@@ -94,7 +94,7 @@ class ListingPhotoStorage
         if ($width < 1 || $height < 1 || $width * $height > config('photos.max_input_pixels', 24000000)) {
             throw ValidationException::withMessages(['file' => 'This photo is too large to process. Choose a smaller photo.']);
         }
-        $edge = max(320, min(4096, (int) config('photos.max_edge', 1920)));
+        $edge = max(320, min(4096, $maxEdge ?? (int) config('photos.max_edge', 1920)));
         $quality = max(40, min(90, (int) config('photos.webp_quality', 78)));
         $inputBytes = filesize($input);
         $memoryLimit = ini_parse_quantity((string) ini_get('memory_limit'));

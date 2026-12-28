@@ -8,6 +8,7 @@ class ApiEndpoints {
   static const String forgotPassword = '/auth/password/forgot';
   static const String resetPassword = '/auth/password/reset';
   static const String profile = '/profile';
+  static const String profilePhoto = '/profile/photo';
 
   // Property Endpoints
   static const String properties = '/properties';

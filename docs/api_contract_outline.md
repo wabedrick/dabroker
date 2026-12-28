@@ -12,6 +12,7 @@ High-level endpoint map to guide backend-first development and unblock Flutter i
 | `/api/v1/auth/password/forgot` | POST | Send reset token/OTP | |
 | `/api/v1/auth/password/reset` | POST | Complete reset | |
 | `/api/v1/profile` | GET/PUT | View/update profile + KYC docs | File uploads handled via media library |
+| `/api/v1/profile/photo` | POST/DELETE | Replace or remove your own profile photo | Multipart `file` (JPEG, PNG or WebP, up to 10 MB); stored as one WebP of at most 640 px without hidden data; both return the updated user in `data` |
 
 ## 2. Properties (REQ-002, REQ-003, REQ-005)
 | Endpoint | Method | Description |
