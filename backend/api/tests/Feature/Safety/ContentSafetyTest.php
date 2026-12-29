@@ -56,8 +56,10 @@ class ContentSafetyTest extends TestCase
         $this->travel(2)->minutes();
         $this->postJson($path, ['message' => 'Is it still available?'])->assertCreated();
 
-        // New terms must be agreed to again.
+        // New terms are asked about once the owner approves them, and then must be agreed to again.
         config(['policies.version' => '2027-06-01']);
+        $this->postJson('/api/v1/ratings', [])->assertUnprocessable();
+        config(['policies.approved_version' => '2027-06-01']);
         $this->postJson('/api/v1/ratings', [])->assertStatus(428);
         $this->getJson('/api/v1/policies')->assertOk()->assertJsonPath('data.accepted', false);
     }
@@ -68,7 +70,7 @@ class ContentSafetyTest extends TestCase
         $this->postJson('/api/v1/auth/register', [...$account, 'accepted_policy_version' => 'old'])->assertJsonValidationErrors('accepted_policy_version');
         $this->postJson('/api/v1/auth/register', [...$account, 'accepted_policy_version' => config('policies.version')])->assertCreated();
         $this->assertDatabaseHas('policy_acceptances', ['user_id' => User::where('email', 'new@example.test')->value('id')]);
-        $this->getJson('/api/v1/policies')->assertOk()->assertJsonPath('data.accepted', false)->assertJsonPath('data.links.privacy', url('/privacy'));
+        $this->getJson('/api/v1/policies')->assertOk()->assertJsonPath('data.accepted', false)->assertJsonPath('data.links.privacy', url('/privacy-policy'));
     }
 
     public function test_every_kind_of_content_can_be_reported_once(): void

@@ -1,7 +1,9 @@
 import 'package:broker_app/app/routes.dart';
+import 'package:broker_app/core/config/legal_links.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/utils/device_time.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
+import 'package:broker_app/core/widgets/legal_links.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/data/models/booking.dart';
 import 'package:broker_app/features/bookings/models/booking_presentation.dart';
@@ -183,6 +185,10 @@ class _Rules extends StatelessWidget {
         style: Theme.of(context).textTheme.titleSmall,
       ),
       for (final rule in rules) Text('• $rule'),
+      TextButton(
+        onPressed: () => openLegalPage(context, LegalPage.refunds),
+        child: Text(LegalPage.refunds.title),
+      ),
     ],
   );
 }

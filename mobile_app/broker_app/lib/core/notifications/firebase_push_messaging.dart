@@ -35,13 +35,17 @@ class FirebasePushMessagingClient implements PushMessagingClient {
     await FirebaseBootstrapper.ensureInitialized();
     if (!FirebaseBootstrapper.available) return false;
     FirebaseMessaging.onBackgroundMessage(backgroundHandler);
+    return true;
+  }
+
+  @override
+  Future<void> requestPermission() async {
     await FirebaseMessaging.instance.requestPermission(
       alert: true,
       badge: true,
       sound: true,
       provisional: false,
     );
-    return true;
   }
 
   @override

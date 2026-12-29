@@ -7,11 +7,24 @@ return [
     */
     'version' => '2026-12-29',
 
+    /*
+    | The owner sets this to the version above after reading the finished pages.
+    | Until they match, and the details below are filled in, the policy pages say
+    | they are being finalised and nobody is asked to agree to them.
+    */
+    'approved_version' => env('POLICIES_APPROVED_VERSION'),
+
+    // Who runs DaBroker, as the pages name them. Never guess these.
+    'legal_name' => env('LEGAL_NAME'),
+    'legal_address' => env('LEGAL_ADDRESS'),
+    // The companies that host the server, store files and send email.
+    'service_providers' => env('LEGAL_SERVICE_PROVIDERS'),
+
     // Refuses posting (listings, photos, messages, reviews) until the terms are accepted.
     'enforce' => (bool) env('POLICIES_ENFORCE', true),
 
-    // Shown on the public legal pages and in the apps.
-    'support_email' => env('SUPPORT_EMAIL') ?: env('MAIL_FROM_ADDRESS'),
+    // Shown on the public pages and in the apps.
+    'support_email' => env('SUPPORT_EMAIL'),
 
     // How long payment, refund and payout records outlive a deleted account.
     'financial_retention_years' => (int) env('FINANCIAL_RETENTION_YEARS', 5),

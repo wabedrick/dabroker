@@ -29,7 +29,11 @@ export default function Footer() {
         <div className="footer-links">
           <h4 className="footer-title">Policies</h4>
           <PolicyLinks />
-          {policies && <a href={policies.links.delete_account} target="_blank" rel="noopener noreferrer">Delete your account</a>}
+          {policies && <>
+            <a href={policies.links.refunds} target="_blank" rel="noopener noreferrer">Refund Policy</a>
+            <a href={policies.links.delete_account} target="_blank" rel="noopener noreferrer">Delete your account</a>
+            <a href={policies.links.support} target="_blank" rel="noopener noreferrer">Help and support</a>
+          </>}
         </div>
 
         {policies?.support_email && <div className="footer-contact">

@@ -1,4 +1,5 @@
 @php($support = config('policies.support_email'))
+@php($pages = app(\App\Services\PolicyPages::class))
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -28,15 +29,19 @@
     </style>
 </head>
 <body>
-<header><div><a class="brand" href="{{ url('/terms') }}">DaBroker</a></div></header>
+<header><div><a class="brand" href="{{ url('/support') }}">DaBroker</a></div></header>
 <main>
+    @if (app()->isLocal() && ! $pages->published())
+        <p class="card error" role="note">Draft. This is not published.@if ($pages->missing()) Owner to confirm: {{ implode(', ', $pages->missing()) }}.@endif</p>
+    @endif
     <h1>@yield('title')</h1>
     @yield('content')
 </main>
 <footer><div>
     <nav>
-        <a href="{{ url('/terms') }}">Terms</a><a href="{{ url('/community-guidelines') }}">Community guidelines</a>
-        <a href="{{ url('/privacy') }}">Privacy</a><a href="{{ url('/delete-account') }}">Delete your account</a>
+        <a href="{{ url('/terms-and-conditions') }}">Terms</a><a href="{{ url('/community-guidelines') }}">Community guidelines</a>
+        <a href="{{ url('/privacy-policy') }}">Privacy</a><a href="{{ url('/delete-account') }}">Delete your account</a>
+        <a href="{{ url('/refund-policy') }}">Refunds</a><a href="{{ url('/support') }}">Help</a>
     </nav>
     @if ($support)<p class="muted">Questions? Email <a href="mailto:{{ $support }}">{{ $support }}</a>.</p>@endif
 </div></footer>

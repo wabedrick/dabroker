@@ -5,6 +5,7 @@ namespace App\Actions\User;
 use App\Actions\Safety\AcceptPoliciesAction;
 use App\Data\Registration;
 use App\Models\User;
+use App\Services\PolicyPages;
 use Database\Seeders\BasePermissionsSeeder;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
@@ -12,7 +13,7 @@ use Spatie\Permission\Models\Role;
 /** Creates a pending account with the buyer role plus the role it asked for. */
 class RegisterUserAction
 {
-    public function __construct(private readonly AcceptPoliciesAction $acceptPoliciesAction) {}
+    public function __construct(private readonly AcceptPoliciesAction $acceptPoliciesAction, private readonly PolicyPages $policyPages) {}
 
     public function __invoke(Registration $registration): User
     {
@@ -35,7 +36,8 @@ class RegisterUserAction
             if ($role !== 'buyer') {
                 $user->assignRole($role);
             }
-            if ($registration->acceptedPolicyVersion !== null) {
+            // Agreeing to pages that are not published yet means nothing, so it is not recorded.
+            if ($registration->acceptedPolicyVersion !== null && $this->policyPages->published()) {
                 ($this->acceptPoliciesAction)($user, $registration->acceptedPolicyVersion);
             }
 

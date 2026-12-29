@@ -3,7 +3,7 @@ import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Opens a policy page inside the app's browser view.
+/// Opens a policy or help page inside the app's browser view.
 Future<void> openLegalPage(BuildContext context, LegalPage page) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   var opened = false;
@@ -27,7 +27,7 @@ class LegalLinksRow extends StatelessWidget {
   Widget build(BuildContext context) => Wrap(
     spacing: 4,
     children: [
-      for (final page in LegalPage.values)
+      for (final page in LegalPage.agreedTo)
         TextButton(
           onPressed: () => openLegalPage(context, page),
           child: Text(page.title),

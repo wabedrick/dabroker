@@ -16,14 +16,14 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 | 4 | Report content and people | PARTIAL: properties only | PASS | Critical |
 | 5 | Block people | FAIL | PASS | Critical |
 | 6 | Moderation that works day to day | PARTIAL | PARTIAL: tools built, people needed | Critical |
-| 7 | Privacy policy, in the app and public | FAIL | PARTIAL: draft, not live | Critical |
+| 7 | Policy and help pages, in the app and public | FAIL | PARTIAL: built, held back until the owner approves | Critical |
 | 8 | Data safety form | FAIL | MANUAL VERIFICATION REQUIRED | Critical |
 | 9 | Production server address in the release | FAIL | FAIL: owner decision | Critical |
 | 10 | Release signing and app bundle | PARTIAL | MANUAL VERIFICATION REQUIRED | Critical |
 | 11 | Target API level | PASS | PASS | High |
 | 12 | 16 KB memory pages | not checked | PASS | High |
 | 13 | Location permission | PARTIAL | MANUAL VERIFICATION REQUIRED | High |
-| 14 | Other permissions | PASS | PASS | Medium |
+| 14 | Other permissions | PARTIAL | PASS | Medium |
 | 15 | Payments | PASS | PASS | High |
 | 16 | Honest content | FAIL on the website | PARTIAL | High |
 | 17 | Data on the phone | PARTIAL | PASS | Medium |
@@ -33,6 +33,9 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 | 21 | Administrator access | PASS | PASS | High |
 | 22 | Play Console tasks | FAIL | MANUAL VERIFICATION REQUIRED | Critical |
 | 23 | Packages | PARTIAL | PARTIAL | Low |
+| 24 | Android 16 layout and behaviour | FAIL | PARTIAL: fixed and tested, no Android 16 phone tried | High |
+| 25 | Security review | PARTIAL | PASS in code | Critical |
+| 26 | Production server | not checked | MANUAL VERIFICATION REQUIRED | Critical |
 
 ## 1. Delete an account in the app
 
@@ -88,14 +91,15 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 - **Gaps:** Named people must check the queue daily. The process is in [MODERATION.md](MODERATION.md).
 - **Verification:** `ContentSafetyTest`, `content_reports_test.dart`.
 
-## 7. Privacy policy
+## 7. Policy and help pages
 
 - **Policy:** [User data](https://support.google.com/googleplay/android-developer/answer/10144311): a public policy, linked in the app and in Play Console, that matches what the app does.
 - **Before:** The website had dead links.
-- **Now:** `/privacy`, `/terms` and `/community-guidelines` on the API server, linked from the app and website.
-- **Files:** `backend/api/resources/views/legal/`.
-- **Gaps:** The wording is a draft that needs the owner's and preferably a lawyer's review. `SUPPORT_EMAIL` must be a mailbox someone reads.
-- **Verification:** Open all three on the live server.
+- **Now:** `/privacy-policy`, `/terms-and-conditions`, `/community-guidelines`, `/refund-policy`, `/support` and `/delete-account` on the API server. They need no sign-in, fit phones, and are linked from registration, Profile (Help and policies), booking payment and the website. The refund page reads the same settings that calculate refunds. `/privacy` and `/terms` lead to the new addresses.
+- **Held back until approved:** The four policy pages show "being finalised" until the business name, address, service companies and support email are set, and the owner approves that exact version ([PRODUCTION.md](PRODUCTION.md)). Until then nobody is asked to agree to them.
+- **Files:** `backend/api/resources/views/legal/`, `backend/api/app/Services/PolicyPages.php`, `mobile_app/broker_app/lib/core/config/legal_links.dart`, `web_app/nginx.conf`.
+- **Owner to confirm:** business name and address; registration with the Personal Data Protection Office; companies that host, store and email; where data is kept; how long backups live. A lawyer should read the wording.
+- **Verification:** `PolicyPagesTest`, `policy_agreement_test.dart`, `profile_screen_test.dart`. Still to do: open all six on the live server.
 
 ## 8. Data safety form
 
@@ -108,6 +112,7 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 - **Policy:** the app must work for reviewers and users ([app functionality](https://support.google.com/googleplay/android-developer/answer/9898783)).
 - **Status:** FAIL. `mobile_app/broker_app/assets/config/production.json` is empty, and builds made so far point to `dabroker-staging.duckdns.org`.
 - **Proposed:** The owner chooses a domain they control. Build with `APP_ENV=production` and that address. The policy links follow it automatically.
+- **Now:** A release build without an address stops with an error. Before, it quietly used a developer's address.
 - **Also:** `local.json`, `development.json` and `local_override.json` ship inside the release. They hold no secrets, but do not need to be there.
 - **Verification:** Install the bundle from Play's internal test and sign in.
 
@@ -122,12 +127,14 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 ## 11. Target API level
 
 - **Policy:** [Target API level](https://support.google.com/googleplay/android-developer/answer/11926878): new apps and updates must target API 36.
-- **Status:** PASS. Target 36, minimum 24. Do not change the app ID, `com.dabroker.app`.
+- **Status:** PASS. Target and compile 36, minimum 24 (Android 7). Flutter 3.50.1, Gradle 9.5.0, Android Gradle Plugin 9.3.1 with its own Kotlin, Java 21 to build and 11 in code, NDK 28.2. This set built the release bundle. Do not change the app ID, `com.dabroker.app`.
+- **64-bit:** The bundle holds the whole app for 32-bit ARM, 64-bit ARM and 64-bit Intel. APKs built with `--target-platform android-arm`, such as the `DaBroker-staging-*.apk` files on this computer, hold it only for 32-bit ARM. Never share those: they contain some 64-bit files but not the app, so 64-bit phones may fail to open them.
 
 ## 12. 16 KB memory pages
 
 - **Policy:** [16 KB page sizes](https://developer.android.com/guide/practices/page-sizes). Google's pages gave different dates over time; the newest says updates without support are refused from 1 February 2027.
-- **Status:** PASS. All four native libraries in the release build, for both 64-bit processor types, are aligned to 16 KB or more. Android's own check on a 16 KB device or emulator has not been run.
+- **Status:** PASS. All four native libraries in the release build, for both 64-bit processor types, are aligned to 16 KB or more, and the bundle tells Google Play to package them at 16 KB (`PAGE_ALIGNMENT_16K`).
+- **Not checked:** running on a 16 KB device. The test phone and both emulator images on this computer use 4 KB. Before release, run the app once on an emulator image marked "16 KB Page Size", or see Play Console's own result after the first upload.
 
 ## 13. Location permission
 
@@ -140,13 +147,15 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 ## 14. Other permissions
 
 - **Policy:** [Sensitive permissions](https://support.google.com/googleplay/android-developer/answer/16558241).
-- **Status:** PASS. Internet, notifications, fingerprint, and small ones added by packages. Photos use Android's picker, so no storage permission is asked for. No contacts, SMS, calls, camera or background location.
-- **File:** `mobile_app/broker_app/android/app/src/main/AndroidManifest.xml`.
+- **Before:** The app asked to send notifications the first time it opened, before anyone had an account. The WhatsApp buttons first asked Android whether WhatsApp could open, which Android 11 and later may refuse to answer.
+- **Now:** It asks after sign-in. The WhatsApp buttons simply try, and say so if nothing opens. Nothing had to be removed. Every permission and its reason is in [PERMISSIONS.md](PERMISSIONS.md).
+- **Verification:** `notification_service_test.dart`; the merged manifest.
 
 ## 15. Payments
 
 - **Policy:** [Payments](https://support.google.com/googleplay/android-developer/answer/9858738): Play Billing is required for digital features, not for physical services. The policy does not name accommodation; we read a stay as a physical service.
 - **Status:** PASS. Stays are paid through Flutterwave on its own payment page. Owner plans and property boosts are digital features, and release builds cannot buy them (`allowSandboxCheckout: kDebugMode`).
+- **Details:** [PAYMENTS.md](PAYMENTS.md) lists every kind of payment.
 - **Rule to keep:** Never sell plans or boosts inside the Android app without Play Billing.
 - **Verification:** Real Flutterwave payments have not been tested; test keys are still needed.
 
@@ -193,3 +202,33 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 ## 23. Packages
 
 - **Status:** `hive`, `hive_flutter`, `flutter_svg`, `carousel_slider`, `cupertino_icons` and `riverpod_annotation` are not used by any app file, and `flutter_launcher_icons` belongs with the development tools. Harmless; remove them in a separate change.
+
+## 24. Android 16 layout and behaviour
+
+- **Policy:** [Behaviour changes for apps that target Android 16](https://developer.android.com/about/versions/16/behavior-changes-16).
+- **Before:** On Android 15 and later, apps draw behind the phone's navigation buttons. 26 pages did not allow for it, so their last button could sit under them. Your test phone runs Android 10, where this cannot be seen.
+- **Now:** One wrapper keeps every page above the buttons, with and without the keyboard. Older phones look the same.
+- **Also checked in code:** The back gesture uses Flutter's supported `PopScope`. No screen forces an orientation, so large screens are not affected.
+- **File:** `mobile_app/broker_app/lib/core/widgets/system_navigation_inset.dart`.
+- **Verification:** `system_navigation_inset_test.dart`. **Not done:** a run on a real Android 15 or 16 phone. This computer had too little free memory to run the emulator safely.
+
+## 25. Security review
+
+The full review, with a test for each fix, is in [the threat model](../security_threat_model.md). It was checked again for this release.
+
+| Area | Result |
+|---|---|
+| Access control, other people's records, listing edits | PASS: ownership checks on every route that takes an ID; tests in `tests/Feature/Security/` |
+| SQL injection, mass assignment, scripts in pages | PASS: bound values, validated fields, no raw output of what people type |
+| Uploads | PASS: type, content, size and ownership checked; photos are redrawn, documents private |
+| Tokens and secrets | PASS: tokens in protected storage; no private key in the repository or app. The Firebase key in the app is a public identifier |
+| Limits, administration, webhooks, allowed websites | PASS: limits on sign-in and writes; staff role on every admin request; signed webhooks; no wildcard |
+| Logs | Fixed: an unexpected sign-in error could write database details to the log |
+| Libraries | Fixed: four backend libraries had published weaknesses, two of them rated high. `npm audit` was clean. The app's package tool reported no advisories; two build-only packages are discontinued |
+| Debug and encryption | PASS from outside: no debug pages, HTTPS only |
+
+## 26. Production server
+
+- **Now:** `php artisan production:check` tests the server's setup without showing secrets. Update and rollback steps, and what is known so far, are in [PRODUCTION.md](PRODUCTION.md).
+- **Gaps:** No backup job or error monitoring was found in the project. Mode, workers, storage and email can only be checked on the server.
+- **Verification:** `ProductionCheckTest`; the owner runs the command on the server.

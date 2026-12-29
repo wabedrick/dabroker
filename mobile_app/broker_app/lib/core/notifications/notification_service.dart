@@ -14,6 +14,9 @@ PushTarget? pushTargetFrom(Map<String, Object?> data) {
 /// Platform-independent push capability; SDK details stay in its adapter.
 abstract interface class PushMessagingClient {
   Future<bool> initialize();
+
+  /// Asks the phone's owner once. Refusing leaves the in-app list working.
+  Future<void> requestPermission();
   Stream<bool> get foregroundRefreshes;
   Stream<bool> get openedRefreshes;
   Stream<String> get tokenChanges;
@@ -34,7 +37,11 @@ class NotificationService {
     required this.onToken,
     this.onOpen,
     this.onUnavailable,
+    this.isSignedIn = _always,
   });
+
+  static bool _always() => true;
+
   final PushMessagingClient client;
   final Future<void> Function() onRefresh;
   final Future<void> Function(String) onToken;
@@ -42,6 +49,9 @@ class NotificationService {
   /// Opens the screen a tapped push refers to.
   final void Function(PushTarget target)? onOpen;
   final void Function()? onUnavailable;
+
+  /// Guests get no notifications, so they are not asked to allow them.
+  final bool Function() isSignedIn;
   final _subscriptions = <StreamSubscription<dynamic>>[];
   Future<void>? _initializing;
   bool _initialized = false;
@@ -89,8 +99,9 @@ class NotificationService {
   }
 
   Future<void> registerDeviceToken() async {
-    if (_disposed) return;
+    if (_disposed || !isSignedIn()) return;
     try {
+      await client.requestPermission();
       final token = await client.token();
       if (token != null) await _sendToken(token);
     } catch (_) {

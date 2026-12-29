@@ -20,9 +20,11 @@ class GetPolicyStatusAction
             'accepted_at' => $accepted?->accepted_at?->toIso8601String(),
             'support_email' => config('policies.support_email'),
             'links' => [
-                'terms' => url('/terms'),
+                'terms' => url('/terms-and-conditions'),
                 'guidelines' => url('/community-guidelines'),
-                'privacy' => url('/privacy'),
+                'privacy' => url('/privacy-policy'),
+                'refunds' => url('/refund-policy'),
+                'support' => url('/support'),
                 'delete_account' => url('/delete-account'),
             ],
         ];

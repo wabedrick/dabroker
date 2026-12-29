@@ -1,8 +1,8 @@
 @extends('legal.layout')
-@section('title', 'Terms of use')
+@section('title', 'Terms and conditions')
 @section('content')
 <p class="muted">Version {{ config('policies.version') }}</p>
-<p>These terms are the agreement between you and DaBroker when you use the DaBroker app or website. By creating an account or posting anything you agree to them and to our <a href="{{ url('/community-guidelines') }}">community guidelines</a>.</p>
+<p>These terms are the agreement between you and {{ config('policies.legal_name') ?: '[owner to confirm: business name]' }} ("DaBroker") when you use the DaBroker app or website. By creating an account or posting anything you agree to them and to our <a href="{{ url('/community-guidelines') }}">community guidelines</a>.</p>
 
 <h2>What DaBroker does</h2>
 <p>DaBroker is a marketplace. Owners and hosts list property and accommodation, and other people contact them, book or bid. The agreement for a sale, rental or stay is between those people. We are not the owner, seller, landlord or host unless a listing says so.</p>
@@ -27,7 +27,7 @@
 <h2>Bookings and payments</h2>
 <ul>
     <li>The booking shows the price, the cancellation rules and, when online payment is available, when to pay.</li>
-    <li>Online payments are processed by Flutterwave. We pay the host after check-in, and refunds follow the rules shown on the booking.</li>
+    <li>Online payments are processed by Flutterwave. We pay the host after check-in, and refunds follow our <a href="{{ url('/refund-policy') }}">refund policy</a> and the rules shown on the booking.</li>
     <li>Pay for accommodation only in the ways shown on your booking. We cannot help recover money sent another way.</li>
 </ul>
 

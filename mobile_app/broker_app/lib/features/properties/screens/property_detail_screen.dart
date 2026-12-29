@@ -393,9 +393,8 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
       'https://wa.me/$phone?text=${Uri.encodeComponent(text)}',
     );
     try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
+      // Android 11 and later hide other apps from canLaunchUrl, so just try.
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
         _showSnack(
           AppSnackBar.warning(
             content: const Text('Unable to open WhatsApp on this device.'),

@@ -14,6 +14,7 @@ import 'features/notifications/providers/push_notifications_provider.dart';
 import 'core/providers/app_providers.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
+import 'core/widgets/system_navigation_inset.dart';
 import 'app/router.dart';
 
 void main() async {
@@ -84,9 +85,14 @@ class _BrokerAppState extends ConsumerState<BrokerApp> {
       routerConfig: ref.watch(appRouterProvider),
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: AppTheme.systemBars(Theme.of(context)),
-        child: PolicyAgreementHost(
-          navigatorKey: ref.read(appRouterProvider).routerDelegate.navigatorKey,
-          child: child!,
+        child: SystemNavigationInset(
+          child: PolicyAgreementHost(
+            navigatorKey: ref
+                .read(appRouterProvider)
+                .routerDelegate
+                .navigatorKey,
+            child: child!,
+          ),
         ),
       ),
     );

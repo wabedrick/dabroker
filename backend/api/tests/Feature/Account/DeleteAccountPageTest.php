@@ -30,9 +30,6 @@ class DeleteAccountPageTest extends TestCase
     {
         return [
             'deletion' => ['/delete-account', 'What we keep, and for how long'],
-            'terms' => ['/terms', 'What you post'],
-            'privacy' => ['/privacy', 'Who receives it'],
-            'guidelines' => ['/community-guidelines', 'Report and block'],
         ];
     }
 

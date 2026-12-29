@@ -42,6 +42,7 @@ final notificationServiceProvider = Provider<NotificationService>((ref) {
       final requests = ref.read(pushOpenRequestsProvider);
       if (location != null && !requests.isClosed) requests.add(location);
     },
+    isSignedIn: () => ref.read(authStateProvider).isAuthenticated,
     onUnavailable: () => debugPrint('Push notifications are unavailable.'),
   );
   ref.listen(

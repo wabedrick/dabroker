@@ -43,25 +43,29 @@ class AppConfig {
     AppEnvironment? environment,
     AssetBundle? bundle,
     bool? isDebugMode,
+    bool isReleaseMode = kReleaseMode,
     String? environmentOverride,
     String? apiBaseUrlOverride,
   }) async {
     final assetBundle = bundle ?? rootBundle;
     final debugMode = isDebugMode ?? kDebugMode;
-    final resolvedEnvironment = environment ??
+    final resolvedEnvironment =
+        environment ??
         _resolveEnvironment(
           environmentOverride ??
               const String.fromEnvironment('APP_ENV', defaultValue: ''),
         );
 
-    final overrideBaseUrl = (apiBaseUrlOverride ??
-            const String.fromEnvironment('API_BASE_URL', defaultValue: ''))
-        .trim();
+    final overrideBaseUrl =
+        (apiBaseUrlOverride ??
+                const String.fromEnvironment('API_BASE_URL', defaultValue: ''))
+            .trim();
     if (overrideBaseUrl.isNotEmpty) {
       final normalized = _validateAndNormalizeBaseUrl(
         overrideBaseUrl,
         resolvedEnvironment,
         source: 'API_BASE_URL',
+        isReleaseMode: isReleaseMode,
       );
       _instance = AppConfig(
         apiBaseUrl: normalized,
@@ -79,6 +83,7 @@ class AppConfig {
           localOverride,
           resolvedEnvironment,
           source: 'assets/config/local_override.json',
+          isReleaseMode: isReleaseMode,
         );
         _instance = AppConfig(
           apiBaseUrl: normalized,
@@ -107,6 +112,7 @@ class AppConfig {
       baseUrl,
       resolvedEnvironment,
       source: assetPath,
+      isReleaseMode: isReleaseMode,
     );
 
     _instance = AppConfig(
@@ -161,6 +167,7 @@ class AppConfig {
     String rawUrl,
     AppEnvironment environment, {
     required String source,
+    required bool isReleaseMode,
   }) {
     final trimmed = rawUrl.trim();
     final uri = Uri.tryParse(trimmed);
@@ -178,6 +185,14 @@ class AppConfig {
         uri.scheme != 'https') {
       throw StateError(
         'Environment ${environment.name} requires an HTTPS "apiBaseUrl" in $source.',
+      );
+    }
+
+    // A build for people to install must never fall back to a developer's computer.
+    if (isReleaseMode && uri.scheme != 'https') {
+      throw StateError(
+        'Release builds require an HTTPS "apiBaseUrl". Build with '
+        '--dart-define=APP_ENV=production or --dart-define=APP_ENV=staging.',
       );
     }
 

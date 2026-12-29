@@ -110,6 +110,8 @@ void main() {
         'Terms of Service',
         'Community Guidelines',
         'Privacy Policy',
+        'Refund Policy',
+        'Help and Support',
         'Blocked people',
         'Delete account',
       ]) {

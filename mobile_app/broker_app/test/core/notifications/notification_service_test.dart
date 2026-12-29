@@ -16,11 +16,15 @@ class _Client implements PushMessagingClient {
   bool initialRefresh = false;
   int initializes = 0;
   int tokenReads = 0;
+  int permissionRequests = 0;
   @override
   Future<bool> initialize() {
     initializes++;
     return ready;
   }
+
+  @override
+  Future<void> requestPermission() async => permissionRequests++;
 
   @override
   Stream<bool> get foregroundRefreshes => foreground.stream;
@@ -56,12 +60,14 @@ void main() {
   late List<String> tokens;
   late List<PushTarget> opens;
   int refreshes = 0, unavailable = 0;
+  bool signedIn = true;
   setUp(() {
     client = _Client();
     tokens = [];
     opens = [];
     refreshes = 0;
     unavailable = 0;
+    signedIn = true;
     service = NotificationService(
       client: client,
       onRefresh: () async {
@@ -74,11 +80,23 @@ void main() {
       onUnavailable: () {
         unavailable++;
       },
+      isSignedIn: () => signedIn,
     );
     addTearDown(() async {
       await service.dispose();
       await client.close();
     });
+  });
+  test('asks to send notifications only after sign-in', () async {
+    signedIn = false;
+    await service.init();
+    expect(client.permissionRequests, 0);
+    expect(tokens, isEmpty);
+
+    signedIn = true;
+    await service.registerDeviceToken();
+    expect(client.permissionRequests, 1);
+    expect(tokens, ['initial-test-token']);
   });
   test(
     'stream errors stay contained without removing healthy listeners',

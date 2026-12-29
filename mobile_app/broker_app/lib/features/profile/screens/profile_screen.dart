@@ -236,13 +236,13 @@ class _SignedOut extends StatelessWidget {
   );
 }
 
-/// The policies people agree to, readable signed in or out.
+/// Help and the policies, readable signed in or out.
 class _LegalGroup extends StatelessWidget {
   const _LegalGroup();
 
   @override
   Widget build(BuildContext context) => _ProfileGroup(
-    title: 'Policies',
+    title: 'Help and policies',
     children: [
       for (final page in LegalPage.values)
         _ProfileLink(
@@ -250,6 +250,8 @@ class _LegalGroup extends StatelessWidget {
             LegalPage.terms => Icons.description_outlined,
             LegalPage.guidelines => Icons.groups_outlined,
             LegalPage.privacy => Icons.privacy_tip_outlined,
+            LegalPage.refunds => Icons.currency_exchange_outlined,
+            LegalPage.support => Icons.help_outline,
           },
           title: page.title,
           trailing: Icons.open_in_new,

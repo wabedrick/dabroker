@@ -257,10 +257,23 @@ class SiteVisitCard extends StatelessWidget {
                             'Hello, regarding our site visit request for "${data.propertyTitle}" on ${data.dateString} (${data.timeSlot}):',
                           );
                           final url = Uri.parse('https://wa.me/?text=$msg');
-                          if (await canLaunchUrl(url)) {
-                            await launchUrl(
+                          final messenger = ScaffoldMessenger.of(context);
+                          var opened = false;
+                          try {
+                            opened = await launchUrl(
                               url,
                               mode: LaunchMode.externalApplication,
+                            );
+                          } catch (_) {
+                            // Reported below.
+                          }
+                          if (!opened) {
+                            messenger.showAppSnackBar(
+                              AppSnackBar.warning(
+                                content: const Text(
+                                  'Unable to open WhatsApp on this device.',
+                                ),
+                              ),
                             );
                           }
                         },

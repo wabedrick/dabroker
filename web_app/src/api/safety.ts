@@ -5,7 +5,7 @@ export interface PolicyStatus {
   version: string;
   accepted: boolean;
   support_email: string | null;
-  links: { terms: string; guidelines: string; privacy: string; delete_account: string };
+  links: { terms: string; guidelines: string; privacy: string; refunds: string; support: string; delete_account: string };
 }
 
 export interface BlockedPerson { user_id: number; name: string; avatar: string; blocked_at: string | null }

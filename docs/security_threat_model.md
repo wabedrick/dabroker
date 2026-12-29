@@ -342,3 +342,10 @@ Remaining: someone who knows the phone's PIN can read saved trips until they
 expire (or longer by setting the clock back), and a booking already loaded from the server stays on screen, or in the
 running app, as with any open page. Tests:
 `mobile_app/broker_app/test/features/bookings/booking_offline_test.dart`.
+
+## Release check (29 December 2026)
+
+- `egulias/email-validator` (two high-rated advisories), `league/commonmark`, `nesbot/carbon` and `nette/utils` were updated within their version ranges.
+- An unexpected sign-in error logged the database message, which can quote account details. It now logs only the kind of error and where it happened.
+- Unapproved policy pages are not shown, and agreement to them is neither asked for nor recorded.
+- `php artisan production:check` tests a server's setup without printing secrets.

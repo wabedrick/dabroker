@@ -109,7 +109,8 @@ class AuthController extends Controller
         } catch (ValidationException|HttpExceptionInterface $e) {
             throw $e;
         } catch (\Throwable $e) {
-            Log::error('Login error: '.$e->getMessage(), ['exception' => $e]);
+            // Database messages can quote the account's details, so only the kind of error is kept.
+            Log::error('Login failed unexpectedly', ['error_type' => $e::class, 'at' => basename($e->getFile()).':'.$e->getLine()]);
 
             return response()->json([
                 'message' => 'An unexpected error occurred during login. Please try again later.',

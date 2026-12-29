@@ -114,8 +114,10 @@ stays. A live key is refused unless `FLUTTERWAVE_LIVE_ENABLED=true`. See
 
 | Key | Description |
 |-----|-------------|
-| `SUPPORT_EMAIL` | Address shown on the public policy and deletion pages; falls back to `MAIL_FROM_ADDRESS`. Use a mailbox someone reads |
-| `POLICIES_ENFORCE` | Refuse posting until the current terms are accepted (default `true`) |
+| `SUPPORT_EMAIL` | Address shown on the public pages. Required before the policies are published. Use a mailbox someone reads |
+| `LEGAL_NAME`, `LEGAL_ADDRESS`, `LEGAL_SERVICE_PROVIDERS` | The business, and the companies that host the server, store files and send email. Required before the policies are published |
+| `POLICIES_APPROVED_VERSION` | Set to `version` in `config/policies.php` after reading the finished pages. Until then they show as being finalised and nobody is asked to agree |
+| `POLICIES_ENFORCE` | Refuse posting until the current published terms are accepted (default `true`) |
 | `FINANCIAL_RETENTION_YEARS` | How long the pages say payment records are kept (default 5) |
 | `CLOSED_REPORT_RETENTION_DAYS` | When quoted content in closed reports is erased (default 365) |
 

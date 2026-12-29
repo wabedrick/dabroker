@@ -113,6 +113,19 @@ void main() {
     expect(AppConfig.instance.apiBaseUrl, 'https://api.example.com/api/v1');
   });
 
+  test('a release build never falls back to a developer address', () async {
+    await expectLater(
+      AppConfig.load(isDebugMode: false, isReleaseMode: true),
+      throwsStateError,
+    );
+    await AppConfig.load(
+      environmentOverride: 'staging',
+      isDebugMode: false,
+      isReleaseMode: true,
+    );
+    expect(AppConfig.instance.apiBaseUrl, startsWith('https://'));
+  });
+
   test('rejects unsupported APP_ENV values', () async {
     await expectLater(
       AppConfig.load(environmentOverride: 'prodcution'),

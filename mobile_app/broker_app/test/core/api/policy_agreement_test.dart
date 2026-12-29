@@ -121,9 +121,11 @@ void main() {
     expect(
       [for (final page in LegalPage.values) '${page.uri}'],
       [
-        'https://example.invalid/terms',
+        'https://example.invalid/terms-and-conditions',
         'https://example.invalid/community-guidelines',
-        'https://example.invalid/privacy',
+        'https://example.invalid/privacy-policy',
+        'https://example.invalid/refund-policy',
+        'https://example.invalid/support',
       ],
     );
   });
