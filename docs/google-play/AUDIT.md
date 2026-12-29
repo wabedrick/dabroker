@@ -99,7 +99,7 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 - **Policy:** [User data](https://support.google.com/googleplay/android-developer/answer/10144311): a public policy, linked in the app and in Play Console, that matches what the app does.
 - **Before:** The website had dead links.
 - **Now:** `/privacy-policy`, `/terms-and-conditions`, `/community-guidelines`, `/refund-policy`, `/support` and `/delete-account` on the API server. They need no sign-in, fit phones, and are linked from registration, Profile (Help and policies), booking payment and the website. The refund page reads the same settings that calculate refunds. `/privacy` and `/terms` lead to the new addresses.
-- **Held back until approved:** The four policy pages show "being finalised" until the business name, address, service companies and support email are set, and the owner approves that exact version ([PRODUCTION.md](PRODUCTION.md)). Until then nobody is asked to agree to them.
+- **Held back until approved:** The four policy pages show "being finalised" until the business name, address, service companies and support email are set, and the owner approves that exact version ([DEPLOYMENT.md](DEPLOYMENT.md)). Until then nobody is asked to agree to them.
 - **Files:** `backend/api/resources/views/legal/`, `backend/api/app/Services/PolicyPages.php`, `mobile_app/broker_app/lib/core/config/legal_links.dart`, `web_app/nginx.conf`.
 - **Owner to confirm:** business name and address; registration with the Personal Data Protection Office; companies that host, store and email; where data is kept; how long backups live. A lawyer should read the wording.
 - **Verification:** `PolicyPagesTest`, `policy_agreement_test.dart`, `profile_screen_test.dart`. Still to do: open all six on the live server.
@@ -226,14 +226,14 @@ The full review, with a test for each fix, is in [the threat model](../security_
 | SQL injection, mass assignment, scripts in pages | PASS: bound values, validated fields, no raw output of what people type |
 | Uploads | PASS: type, content, size and ownership checked; photos are redrawn, documents private |
 | Tokens and secrets | PASS: tokens in protected storage; no private key in the repository or app. The Firebase key in the app is a public identifier |
-| Limits, administration, webhooks, allowed websites | PASS: limits on sign-in and writes; staff role on every admin request; signed webhooks; no wildcard |
+| Limits, administration, webhooks, allowed websites | Fixed: routes shared one request count, so a few wrong passwords also blocked the password reset, and a few chat messages blocked an enquiry. Each route now has its own count (`RouteLimitTest`); the sizes are the same. The rest PASS: staff role on every admin request; signed webhooks; no wildcard |
 | Logs | Fixed: an unexpected sign-in error could write database details to the log |
 | Libraries | Fixed: four backend libraries had published weaknesses, two of them rated high. `npm audit` was clean. The app's package tool reported no advisories; two build-only packages are discontinued |
 | Debug and encryption | PASS from outside: no debug pages, HTTPS only |
 
 ## 26. Production server
 
-- **Now:** `php artisan production:check` tests the server's setup without showing secrets. Update and rollback steps, and what is known so far, are in [PRODUCTION.md](PRODUCTION.md).
+- **Now:** `php artisan production:check` tests the server's setup without showing secrets. Update and rollback steps, and what is known so far, are in [DEPLOYMENT.md](DEPLOYMENT.md).
 - **Gaps:** No backup job or error monitoring was found in the project. Mode, workers, storage and email can only be checked on the server.
 - **Verification:** `ProductionCheckTest`; the owner runs the command on the server.
 

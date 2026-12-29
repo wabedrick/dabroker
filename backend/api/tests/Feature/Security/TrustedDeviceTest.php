@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Security;
 
+use App\Http\Middleware\ThrottleEachRoute;
 use App\Mail\OtpMail;
 use App\Models\TrustedDevice;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -23,7 +23,7 @@ class TrustedDeviceTest extends TestCase
     {
         parent::setUp();
         Mail::fake();
-        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->withoutMiddleware(ThrottleEachRoute::class);
     }
 
     private function administrator(): User

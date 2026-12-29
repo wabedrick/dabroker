@@ -85,7 +85,7 @@ Left out on purpose:
 | Contains ads | No |
 | Target age | 18 and over |
 
-Google rejects links that do not open. The privacy policy page shows its text only after the owner approves it ([PRODUCTION.md](PRODUCTION.md)).
+Google rejects links that do not open. The privacy policy page shows its text only after the owner approves it ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
 ## Graphics
 

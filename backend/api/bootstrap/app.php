@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\RequestId;
 use App\Http\Middleware\SecurityHeadersMiddleware;
+use App\Http\Middleware\ThrottleEachRoute;
 use App\Providers\AuthServiceProvider;
 use App\Providers\BroadcastServiceProvider;
 use App\Services\SecurityMonitor;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
+        $middleware->alias(['throttle' => ThrottleEachRoute::class]);
         $middleware->prepend(RequestId::class);
         $middleware->append(SecurityHeadersMiddleware::class);
     })

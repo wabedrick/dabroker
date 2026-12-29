@@ -1,0 +1,68 @@
+# Release checklist
+
+**DaBroker is not ready for release.** Every item under "Must be done" has to be ticked first. Ticked items were checked on 29 December 2026.
+
+## Must be done
+
+### Owner's decisions
+
+- [ ] Production domain. Builds so far point at the staging server
+- [ ] Business name and address, and the companies that host, store and send email
+- [ ] Support email address that someone reads
+- [ ] Policy pages read by the owner, and ideally a lawyer. Then set `POLICIES_APPROVED_VERSION`
+- [ ] Registration with Uganda's Personal Data Protection Office checked
+- [ ] At least two named moderators ([MODERATION.md](MODERATION.md))
+- [ ] Precise location: declare it to Google, or remove it
+
+### Server ([DEPLOYMENT.md](DEPLOYMENT.md))
+
+- [ ] Backup made, copied elsewhere, and restored once as a test
+- [ ] New version deployed
+- [ ] `php artisan production:check` shows no `FAIL`
+- [ ] All six public pages open on a phone that is not signed in
+- [ ] A real email arrives: sign-up, password reset and account deletion
+- [ ] "DEMO:" listings replaced
+- [ ] Website: made-up service fee and user counts removed
+
+### App ([RELEASE.md](RELEASE.md))
+
+- [ ] Signing key copied somewhere other than this computer
+- [ ] Bundle built with the production address, and signed
+- [ ] Installed from Play's internal test and tried on a real phone
+- [ ] Tried on an Android 15 or 16 phone
+
+### Play Console
+
+- [ ] Developer account open and identity confirmed
+- [ ] Reviewer accounts made on the live server ([REVIEWER_ACCESS.md](REVIEWER_ACCESS.md))
+- [ ] Data safety form ([DATA_SAFETY.md](DATA_SAFETY.md))
+- [ ] Privacy policy and account deletion links
+- [ ] Content rating, target audience 18 and over, no ads
+- [ ] Location declaration, if precise location stays
+- [ ] Store text, icon, banner and at least two real screenshots ([STORE_LISTING.md](STORE_LISTING.md))
+- [ ] Closed test finished, if the account needs one ([CLOSED_TESTING.md](CLOSED_TESTING.md))
+
+## Should be done
+
+- [ ] Alerts for server errors
+- [ ] Bundle tried on a phone with 16 KB memory pages
+- [ ] Flutterwave tested with test keys before payments are switched on
+- [ ] Automatic erasing of money records after 5 years. The first are due in 2031 at the earliest
+
+## Done
+
+- [x] Account deletion in the app and on the web
+- [x] Reporting, blocking and staff decisions
+- [x] Agreement to terms before posting
+- [x] Policy, support and refund pages written, and held back until approved
+- [x] Target Android 16 (API 36); 64-bit; libraries aligned for 16 KB
+- [x] Only needed permissions, and notifications asked for after sign-in
+- [x] No advertising or analytics; no paid digital goods
+- [x] Automatic tests pass
+- [x] Signed bundle builds, with the existing key
+
+## On release day
+
+1. Release to a small share of people first, such as 10%.
+2. Watch Android vitals, the reports queue and the server log for two days.
+3. Widen it if nothing serious appears. If something does, halt the release in Play Console and send a fixed version with a higher number. An older version cannot be put back.
