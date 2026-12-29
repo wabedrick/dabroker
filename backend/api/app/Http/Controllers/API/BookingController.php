@@ -10,6 +10,7 @@ use App\Models\Lodging;
 use App\Services\BookingInventory;
 use App\Services\BookingQuoteService;
 use App\Services\BookingStatusService;
+use App\Services\UserBlocks;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -42,13 +43,14 @@ class BookingController extends Controller
         return \App\Http\Resources\BookingResource::collection($bookings);
     }
 
-    public function store(StoreBookingRequest $request, BookingInventory $inventory, BookingQuoteService $quotes)
+    public function store(StoreBookingRequest $request, BookingInventory $inventory, BookingQuoteService $quotes, UserBlocks $userBlocks)
     {
         $validated = $request->validated();
 
         $lodging = Lodging::with('host')->where('public_id', $validated['lodging_id'])->firstOrFail();
         abort_if(in_array($lodging->type, Lodging::PROPERTY_ONLY_TYPES, true), 422, 'Apartments and hostels are listed under Properties.');
         abort_unless($lodging->acceptsGuests(), 422, 'This accommodation is not accepting bookings.');
+        $userBlocks->assertCanInteract(Auth::id(), $lodging->host_id);
         if ($lodging->property_organization_id) {
             abort_unless(\App\Models\PropertyOrganization::whereKey($lodging->property_organization_id)
                 ->authorizedFor($lodging->host_id)->exists(), 409, 'The accommodation currently has no authorized booking contact.');

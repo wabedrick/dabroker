@@ -14,6 +14,8 @@ Schedule::command('auction:close')->everyMinute()->withoutOverlapping(5)->onOneS
 
 Schedule::command('marketplace:maintain-evidence')->daily()->withoutOverlapping()->onOneServer();
 
+Schedule::command('privacy:maintain')->daily()->withoutOverlapping()->onOneServer();
+
 Schedule::command('security:digest')->dailyAt(config('security.digest_time'))
     ->timezone(config('security.digest_timezone'))->withoutOverlapping()->onOneServer();
 

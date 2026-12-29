@@ -25,6 +25,8 @@ class SecurityMonitor
         'auth.login_failed' => 'failed sign-ins',
         'auth.account_locked' => 'accounts locked after repeated failed sign-ins',
         'auth.password_reset' => 'passwords reset',
+        'account.deleted' => 'accounts deleted by their holders',
+        'account.deletion_refused' => 'account deletions refused for a wrong password or code',
         'rate_limit.exceeded' => 'requests refused for going over a rate limit',
         'access.denied' => 'requests refused as not allowed',
         'webhook.signature_rejected' => 'payment webhooks refused for a bad signature',

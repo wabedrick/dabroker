@@ -10,6 +10,7 @@ use App\Models\Property;
 use App\Services\ListingPromotionService;
 use App\Services\MarketplaceVerificationService;
 use App\Services\PropertySearchRanking;
+use App\Services\UserBlocks;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class PropertyBrowseController extends Controller
         private ListingPromotionService $promotions,
         private MarketplaceVerificationService $verification,
         private PropertySearchRanking $ranking,
+        private UserBlocks $userBlocks,
     ) {}
 
     public function promoted(PromotedPropertiesRequest $request): JsonResponse
@@ -123,7 +125,7 @@ class PropertyBrowseController extends Controller
         $canBypassStatus = $user && ($user->id === $property->owner_id || $user->hasAnyRole(['admin', 'super_admin']));
 
         if (! $canBypassStatus) {
-            abort_if($property->status !== PropertyStatus::Approved || ! $property->is_available, 404);
+            abort_if($property->status !== PropertyStatus::Approved || ! $property->is_available || $this->userBlocks->suspended($property->owner_id), 404);
         }
 
         if ($userId = $user?->id) {
@@ -138,6 +140,7 @@ class PropertyBrowseController extends Controller
             ->approved()
             ->where('is_available', true)
             ->with(['propertyOrganization', 'ownershipReview', 'media'])
+            ->tap(fn ($query) => $this->userBlocks->hideFrom($user, $query, 'properties.owner_id'))
             ->where('id', '!=', $property->id)
             ->where(function ($query) use ($property) {
                 $query->where('city', $property->city)
@@ -159,6 +162,7 @@ class PropertyBrowseController extends Controller
     private function applyFilters(Builder $builder, Request $request): Builder
     {
         $builder->approved()->where('is_available', true);
+        $this->userBlocks->hideFrom($request->user('sanctum'), $builder, 'properties.owner_id');
 
         foreach (['type', 'category', 'city', 'state', 'country'] as $field) {
             if ($request->filled($field)) {

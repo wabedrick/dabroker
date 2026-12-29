@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Property;
 
 use App\Enums\PropertyStatus;
+use App\Models\ContentReport;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class ReportPropertyRequest extends FormRequest
 {
@@ -21,7 +23,7 @@ class ReportPropertyRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'reason' => 'required|in:duplicate,ownership,misleading,other',
+            'reason' => ['required', Rule::in([...ContentReport::REASONS, 'ownership'])],
             'details' => 'nullable|string|max:1500',
         ];
     }

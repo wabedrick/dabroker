@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DeleteAccountPageController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,14 @@ Route::get('/ready', function () {
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,
 ]);
+
+// Public pages the app stores link to. They must open without an account.
+Route::view('/terms', 'legal.terms');
+Route::view('/privacy', 'legal.privacy');
+Route::view('/community-guidelines', 'legal.guidelines');
+Route::get('/delete-account', [DeleteAccountPageController::class, 'show']);
+Route::post('/delete-account/code', [DeleteAccountPageController::class, 'sendCode'])->middleware('throttle:5,10,delete-account-code');
+Route::post('/delete-account/confirm', [DeleteAccountPageController::class, 'confirm'])->middleware('throttle:10,10,delete-account-confirm');
 
 // Where Flutterwave sends a guest after its payment page. It claims nothing about the
 // outcome, because anyone can open this address.

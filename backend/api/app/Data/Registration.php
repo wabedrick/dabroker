@@ -15,6 +15,7 @@ final class Registration
         public readonly ?string $countryCode,
         public readonly ?string $bio,
         public readonly ?array $metadata,
+        public readonly ?string $acceptedPolicyVersion = null,
     ) {}
 
     /** @param  array<string, mixed>  $validated */
@@ -29,6 +30,7 @@ final class Registration
             countryCode: $validated['country_code'] ?? null,
             bio: $validated['bio'] ?? null,
             metadata: $validated['metadata'] ?? null,
+            acceptedPolicyVersion: $validated['accepted_policy_version'] ?? null,
         );
     }
 }

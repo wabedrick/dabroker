@@ -6,11 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Lodging\BrowseLodgingsRequest;
 use App\Models\Lodging;
 use App\Services\MarketplaceVerificationService;
+use App\Services\UserBlocks;
 use Illuminate\Http\JsonResponse;
 
 class LodgingBrowseController extends Controller
 {
-    public function index(BrowseLodgingsRequest $request): JsonResponse
+    public function index(BrowseLodgingsRequest $request, UserBlocks $userBlocks): JsonResponse
     {
         $query = Lodging::query()
             ->approved()
@@ -20,6 +21,7 @@ class LodgingBrowseController extends Controller
             ->withAvg('ratings as average_rating', 'rating')
             ->withCount('ratings');
 
+        $userBlocks->hideFrom($request->user('sanctum'), $query, 'lodgings.host_id');
         if ($userId = $request->user('sanctum')?->id) {
             $query->withExists(['favoritedBy as is_favorited' => fn ($q) => $q->where('users.id', $userId)]);
         }
@@ -146,7 +148,7 @@ class LodgingBrowseController extends Controller
         return \App\Http\Resources\LodgingResource::collection($lodgings)->response()->header('Cache-Control', 'private, no-store');
     }
 
-    public function show(Lodging $lodging, MarketplaceVerificationService $verification)
+    public function show(Lodging $lodging, MarketplaceVerificationService $verification, UserBlocks $userBlocks)
     {
         /** @var \App\Models\User|null $user */
         $user = auth('sanctum')->user();
@@ -154,7 +156,7 @@ class LodgingBrowseController extends Controller
         $isAdmin = $user && ($user->hasRole('admin') || $user->hasRole('super_admin'));
 
         if (! $isHost && ! $isAdmin) {
-            abort_unless($lodging->acceptsGuests(), 404);
+            abort_unless($lodging->acceptsGuests() && ! $userBlocks->suspended($lodging->host_id), 404);
         }
 
         if ($user) {

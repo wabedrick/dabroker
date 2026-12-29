@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers\API;
 
-use App\Actions\Moderation\ReportPropertyAction;
-use App\Actions\Moderation\ReviewPropertyReportAction;
+use App\Actions\Safety\FindReportSubjectAction;
+use App\Actions\Safety\ReportContentAction;
+use App\Actions\Safety\ReviewContentReportAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Property\ReportPropertyRequest;
 use App\Http\Requests\Property\ReviewPropertyReportRequest;
@@ -12,10 +13,11 @@ use Illuminate\Support\Facades\DB;
 
 class PropertyReportController extends Controller
 {
-    public function store(ReportPropertyRequest $request, Property $property, ReportPropertyAction $report)
+    public function store(ReportPropertyRequest $request, Property $property, FindReportSubjectAction $findReportSubjectAction, ReportContentAction $reportContentAction)
     {
         $data = $request->validated();
-        $saved = $report($request->user(), $property, $data);
+        $subject = $findReportSubjectAction($request->user(), 'property', $property->public_id);
+        $saved = $reportContentAction($request->user(), $subject, $data['reason'], $data['details'] ?? null);
 
         return response()->json(['message' => $saved ? 'Report submitted for review.' : 'A report already exists.'], $saved ? 201 : 200);
     }
@@ -29,11 +31,11 @@ class PropertyReportController extends Controller
             ]);
     }
 
-    public function review(ReviewPropertyReportRequest $request, string $id, ReviewPropertyReportAction $review)
+    public function review(ReviewPropertyReportRequest $request, string $id, ReviewContentReportAction $reviewContentReportAction)
     {
         $data = $request->validated();
 
-        $review($request->user(), $id, $data);
+        $reviewContentReportAction($request->user(), $id, $data['status'], $data['resolution'] ?? null);
 
         return response()->noContent();
     }

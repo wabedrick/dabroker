@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\AccountNotification;
 use App\Services\AuctionLifecycle;
 use App\Services\MarketplaceVerificationService;
+use App\Services\UserBlocks;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -24,11 +25,13 @@ class PlaceBidAction
     public function __construct(
         private readonly AuctionLifecycle $lifecycle,
         private readonly MarketplaceVerificationService $verification,
+        private readonly UserBlocks $userBlocks,
     ) {}
 
     public function __invoke(User $bidder, Auction $auction, string $amount, ?string $ipAddress, ?string $userAgent): Bid
     {
         throw_if($auction->seller_id === $bidder->id, AuctionException::ownAuction());
+        $this->userBlocks->assertCanInteract($bidder->id, $auction->seller_id);
 
         return DB::transaction(function () use ($bidder, $auction, $amount, $ipAddress, $userAgent): Bid {
             $locked = $this->lockLiveAuction($auction);

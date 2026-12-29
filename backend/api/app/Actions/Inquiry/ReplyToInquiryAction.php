@@ -7,6 +7,7 @@ use App\Models\PropertyInquiry;
 use App\Models\PropertyInquiryMessage;
 use App\Models\User;
 use App\Notifications\PropertyInquiryReplyNotification;
+use App\Services\UserBlocks;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -16,11 +17,14 @@ use Illuminate\Support\Facades\Log;
  */
 final class ReplyToInquiryAction
 {
+    public function __construct(private readonly UserBlocks $userBlocks) {}
+
     /** @param  array{message: string, metadata?: ?array}  $data */
     public function __invoke(User $author, PropertyInquiry $inquiry, array $data): PropertyInquiryMessage
     {
         abort_if($author->id !== $inquiry->owner_id && $author->id !== $inquiry->sender_id, 403, 'You do not have access to this inquiry.');
         $fromOwner = $author->id === $inquiry->owner_id;
+        $this->userBlocks->assertCanInteract($inquiry->owner_id, $inquiry->sender_id);
         abort_unless($inquiry->managerHasAccess(), $fromOwner ? 403 : 409, 'The listing currently has no authorized contact.');
 
         $message = DB::transaction(function () use ($inquiry, $author, $data, $fromOwner) {

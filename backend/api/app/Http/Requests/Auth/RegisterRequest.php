@@ -4,6 +4,7 @@ namespace App\Http\Requests\Auth;
 
 use App\Rules\MaxJsonSize;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class RegisterRequest extends FormRequest
 {
@@ -28,6 +29,8 @@ class RegisterRequest extends FormRequest
             'preferred_role' => ['nullable', 'in:buyer,seller,host,professional'],
             'bio' => ['nullable', 'string', 'max:500'],
             'metadata' => ['nullable', 'array', new MaxJsonSize],
+            // Older apps do not send this; those people agree before they first post.
+            'accepted_policy_version' => ['nullable', 'string', Rule::in([config('policies.version')])],
         ];
     }
 }

@@ -46,6 +46,12 @@ class AppServiceProvider extends ServiceProvider
             ? Limit::perMinute(config('marketplace.manage_reads_per_minute'))->by('manage:read:'.$request->user()?->id)
             : Limit::perMinute(config('marketplace.manage_writes_per_minute'))->by('manage:write:'.$request->user()?->id));
 
+        // The daily limit stops one account flooding staff with reports.
+        RateLimiter::for('reports', fn (Request $request) => [
+            Limit::perMinute(5)->by('reports:minute:'.$request->user()?->id),
+            Limit::perDay(30)->by('reports:day:'.$request->user()?->id),
+        ]);
+
         RateLimiter::for('browse', function (Request $request) {
             $user = $request->user('sanctum');
 

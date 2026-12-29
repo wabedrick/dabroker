@@ -13,14 +13,16 @@
     <div class="container">
         <div class="logo">DaBroker</div>
         <h2>Verification Code</h2>
-        <p>You requested a verification code to {{ match ($purpose) { 'registration' => 'verify your new account', 'admin_login' => 'sign in to your administrator account', default => 'reset your password' } }}.</p>
-        <p>Please enter the following 6-digit code in the app:</p>
+        <p>You requested a verification code to {{ match ($purpose) { 'registration' => 'verify your new account', 'admin_login' => 'sign in to your administrator account', 'account_deletion' => 'permanently delete your DaBroker account', default => 'reset your password' } }}.</p>
+        <p>Please enter the following 6-digit code {{ $purpose === 'account_deletion' ? 'on the account deletion page' : 'in the app' }}:</p>
         
         <div class="otp-code">{{ $code }}</div>
         
         <p>This code will expire in {{ ceil(config('otp.ttl', 300) / 60) }} minutes.</p>
         @if ($purpose === 'admin_login')
         <p>If you did not try to sign in, someone else knows your password. Do not share this code, and reset your password now.</p>
+        @elseif ($purpose === 'account_deletion')
+        <p>If you did not ask for this, do nothing and do not share the code. Your account stays as it is.</p>
         @else
         <p>If you did not request this code, please ignore this email.</p>
         @endif

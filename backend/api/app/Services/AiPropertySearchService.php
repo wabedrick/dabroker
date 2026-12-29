@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Resources\PropertyResource;
 use App\Models\Property;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -122,6 +123,7 @@ class AiPropertySearchService
         $builder = Property::query()
             ->approved()
             ->where('is_available', true)
+            ->tap(fn ($query) => resolve(UserBlocks::class)->hideFrom($userId ? User::find($userId) : null, $query, 'properties.owner_id'))
             ->with(['owner:id,name,preferred_role', 'media', 'ownershipReview', 'propertyOrganization'])
             ->latest('published_at')
             ->latest('created_at');

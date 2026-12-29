@@ -8,6 +8,7 @@ use App\Models\PropertyInquiry;
 use App\Models\User;
 use App\Notifications\NewPropertyInquiryNotification;
 use App\Services\ListingPromotionService;
+use App\Services\UserBlocks;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -20,6 +21,7 @@ final class SendPropertyInquiryAction
     public function __construct(
         private ListingPromotionService $promotions,
         private ReplyToInquiryAction $reply,
+        private UserBlocks $userBlocks,
     ) {}
 
     /** @param  array{message: string, metadata?: ?array, contact_method?: ?string, contact_value?: ?string}  $data */
@@ -27,6 +29,7 @@ final class SendPropertyInquiryAction
     {
         abort_if($property->status !== PropertyStatus::Approved, 422, 'Only approved properties can be contacted.');
         abort_if($property->owner_id === $sender->id, 422, 'You cannot contact your own listing.');
+        $this->userBlocks->assertCanInteract($sender->id, $property->owner_id);
 
         $contactMethod = $data['contact_method'] ?? 'app';
         $contactValue = $contactMethod === 'app' ? null : ($data['contact_value'] ?? $sender->{$contactMethod});

@@ -195,6 +195,7 @@ Route::prefix('v1')->group(function (): void {
         });
     }
 
+    Route::get('policies', [\App\Http\Controllers\API\PolicyController::class, 'show'])->middleware('throttle:browse');
     Route::get('ratings', [App\Http\Controllers\API\RatingController::class, 'index'])->middleware('throttle:browse');
 
     // Public auction routes
@@ -268,6 +269,10 @@ Route::prefix('v1')->group(function (): void {
                 Route::put('countries/{country}', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'updateCountry']);
                 Route::put('countries/{country}/offers/{code}', [\App\Http\Controllers\API\MarketplaceCatalogController::class, 'updateOffer']);
             });
+            Route::prefix('admin/moderation')->middleware(['can:admin.verify_users', 'throttle:60,1,moderation'])->group(function (): void {
+                Route::get('reports', [\App\Http\Controllers\API\Admin\ModerationReportController::class, 'index']);
+                Route::patch('reports/{id}', [\App\Http\Controllers\API\Admin\ModerationReportController::class, 'review'])->whereUuid('id');
+            });
             Route::prefix('admin/marketplace')->middleware('can:admin.verify_users')->group(function (): void {
                 Route::get('reports', [\App\Http\Controllers\API\PropertyReportController::class, 'index']);
                 Route::patch('reports/{id}', [\App\Http\Controllers\API\PropertyReportController::class, 'review']);
@@ -283,8 +288,16 @@ Route::prefix('v1')->group(function (): void {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::get('profile', [AuthController::class, 'me']);
         Route::put('profile', [AuthController::class, 'updateProfile'])->middleware('throttle:20,1');
-        Route::post('profile/photo', [AuthController::class, 'updatePhoto'])->middleware('throttle:20,1');
+        Route::post('profile/photo', [AuthController::class, 'updatePhoto'])->middleware([\App\Http\Middleware\RequirePolicyAcceptance::class, 'throttle:20,1']);
         Route::delete('profile/photo', [AuthController::class, 'removePhoto'])->middleware('throttle:20,1');
+
+        Route::get('account/deletion', [\App\Http\Controllers\API\AccountDeletionController::class, 'show'])->middleware('throttle:30,1,account-deletion-check');
+        Route::post('account/deletion', [\App\Http\Controllers\API\AccountDeletionController::class, 'destroy'])->middleware('throttle:5,10,account-deletion');
+        Route::post('policies/accept', [\App\Http\Controllers\API\PolicyController::class, 'accept'])->middleware('throttle:20,1,policies');
+        Route::get('blocks', [\App\Http\Controllers\API\UserBlockController::class, 'index']);
+        Route::post('blocks', [\App\Http\Controllers\API\UserBlockController::class, 'store'])->middleware('throttle:20,1,blocks');
+        Route::delete('blocks/{user}', [\App\Http\Controllers\API\UserBlockController::class, 'destroy'])->whereNumber('user')->middleware('throttle:20,1,blocks');
+        Route::post('reports', [\App\Http\Controllers\API\ContentReportController::class, 'store'])->middleware('throttle:reports');
 
         Route::prefix('notifications')->group(function (): void {
             Route::get('preferences', [NotificationPreferenceController::class, 'show']);
@@ -298,19 +311,19 @@ Route::prefix('v1')->group(function (): void {
         });
 
         Route::post('properties/{property:public_id}/reports', [\App\Http\Controllers\API\PropertyReportController::class, 'store'])
-            ->middleware('throttle:5,1');
+            ->middleware('throttle:reports');
 
         Route::post('properties/{property:public_id}/contact', [PropertyInquiryController::class, 'store'])
-            ->middleware('throttle:5,1');
+            ->middleware([\App\Http\Middleware\RequirePolicyAcceptance::class, 'throttle:5,1']);
 
-        Route::post('ratings', [App\Http\Controllers\API\RatingController::class, 'store'])->middleware('throttle:10,1');
+        Route::post('ratings', [App\Http\Controllers\API\RatingController::class, 'store'])->middleware([\App\Http\Middleware\RequirePolicyAcceptance::class, 'throttle:10,1']);
 
         Route::get('inquiries', [PropertyInquiryController::class, 'index']);
         Route::get('inquiries/{inquiry:public_id}', [PropertyInquiryController::class, 'show']);
-        Route::post('inquiries/{inquiry:public_id}/messages', [PropertyInquiryMessageController::class, 'store'])->middleware('throttle:30,1');
+        Route::post('inquiries/{inquiry:public_id}/messages', [PropertyInquiryMessageController::class, 'store'])->middleware([\App\Http\Middleware\RequirePolicyAcceptance::class, 'throttle:30,1']);
         Route::post('inquiries/{inquiry:public_id}/read', [PropertyInquiryMessageController::class, 'markRead']);
 
-        Route::prefix('host')->middleware(['throttle:manage-listings', \App\Http\Middleware\RequireOrganizationListingAuthorization::class])->group(function (): void {
+        Route::prefix('host')->middleware(['throttle:manage-listings', \App\Http\Middleware\RequirePolicyAcceptance::class, \App\Http\Middleware\RequireOrganizationListingAuthorization::class])->group(function (): void {
             Route::get('lodgings', [App\Http\Controllers\API\HostLodgingController::class, 'index']);
             Route::get('lodgings/{lodging:public_id}', [App\Http\Controllers\API\HostLodgingController::class, 'show']);
             Route::post('lodgings', [App\Http\Controllers\API\HostLodgingController::class, 'store']);
@@ -322,7 +335,7 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('lodgings/{lodging:public_id}/media/{media}', [App\Http\Controllers\API\HostLodgingMediaController::class, 'destroy']);
         });
 
-        Route::prefix('owner')->middleware(['throttle:manage-listings', \App\Http\Middleware\RequireOrganizationListingAuthorization::class, \App\Http\Middleware\LockListingDuringAuction::class])->group(function (): void {
+        Route::prefix('owner')->middleware(['throttle:manage-listings', \App\Http\Middleware\RequirePolicyAcceptance::class, \App\Http\Middleware\RequireOrganizationListingAuthorization::class, \App\Http\Middleware\LockListingDuringAuction::class])->group(function (): void {
             Route::get('dashboard', OwnerDashboardController::class);
             Route::get('statistics', \App\Http\Controllers\API\OwnerStatisticsController::class)->middleware('throttle:30,1');
 
@@ -397,7 +410,7 @@ Route::prefix('v1')->group(function (): void {
             });
 
         // Lodging routes (authenticated)
-        Route::prefix('host')->middleware(['throttle:manage-listings', \App\Http\Middleware\RequireOrganizationListingAuthorization::class])->group(function (): void {
+        Route::prefix('host')->middleware(['throttle:manage-listings', \App\Http\Middleware\RequirePolicyAcceptance::class, \App\Http\Middleware\RequireOrganizationListingAuthorization::class])->group(function (): void {
             Route::apiResource('lodgings.rooms', App\Http\Controllers\API\HostLodgingRoomController::class)
                 ->scoped(['lodging' => 'public_id', 'room' => 'public_id'])
                 ->except(['show', 'edit', 'create']);

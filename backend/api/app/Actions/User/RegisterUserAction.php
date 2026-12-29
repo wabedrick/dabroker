@@ -2,6 +2,7 @@
 
 namespace App\Actions\User;
 
+use App\Actions\Safety\AcceptPoliciesAction;
 use App\Data\Registration;
 use App\Models\User;
 use Database\Seeders\BasePermissionsSeeder;
@@ -11,6 +12,8 @@ use Spatie\Permission\Models\Role;
 /** Creates a pending account with the buyer role plus the role it asked for. */
 class RegisterUserAction
 {
+    public function __construct(private readonly AcceptPoliciesAction $acceptPoliciesAction) {}
+
     public function __invoke(Registration $registration): User
     {
         $role = $registration->preferredRole;
@@ -31,6 +34,9 @@ class RegisterUserAction
             $user->assignRole('buyer');
             if ($role !== 'buyer') {
                 $user->assignRole($role);
+            }
+            if ($registration->acceptedPolicyVersion !== null) {
+                ($this->acceptPoliciesAction)($user, $registration->acceptedPolicyVersion);
             }
 
             return $user;

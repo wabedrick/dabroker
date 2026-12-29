@@ -8,6 +8,7 @@ use App\Http\Resources\PropertyResource;
 use App\Models\Property;
 use App\Models\PropertyFavorite;
 use App\Services\MarketplaceVerificationService;
+use App\Services\UserBlocks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -29,9 +30,11 @@ class FavoritePropertyController extends Controller
         return PropertyResource::collection($favorites)->response()->header('Cache-Control', 'private, no-store');
     }
 
-    public function store(Request $request, Property $property): JsonResponse
+    public function store(Request $request, Property $property, UserBlocks $userBlocks): JsonResponse
     {
         $this->authorizeFavorite($property);
+        // Owners see who saved their listing, so a block must stop this too.
+        $userBlocks->assertCanInteract($request->user()->id, $property->owner_id);
 
         $favorite = PropertyFavorite::firstOrCreate(
             [
