@@ -73,6 +73,12 @@ void main() {
             return;
           }
           if (options.method == 'POST') {
+            if (options.path == '/blocks') {
+              handler.resolve(
+                Response(requestOptions: options, statusCode: 201, data: {}),
+              );
+              return;
+            }
             if (holdSend != null) await holdSend!.future;
             final receipt = message(
               'm${messages.length + 1}',
@@ -194,6 +200,36 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('the other person and their messages can be reported', (
+    tester,
+  ) async {
+    messages.add(message('m2', 'My own words', 1));
+    await open(
+      tester,
+      const ChatScreen(inquiryId: 'i1', title: 'Conversation'),
+    );
+    // Only the received message, not one's own.
+    expect(find.byTooltip('Report this message'), findsOneWidget);
+    await tester.tap(find.byTooltip('Report this message'));
+    await tester.pumpAndSettle();
+    expect(find.text('Report this message'), findsOneWidget);
+    await tester.ensureVisible(find.text('Cancel'));
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Conversation options'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Report A prospective'), findsOneWidget);
+    await tester.tap(find.textContaining('Block A prospective'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Block'));
+    await tester.pumpAndSettle();
+    final sent = requests.singleWhere(
+      (r) => r.path == '/blocks' && r.method == 'POST',
+    );
+    expect(sent.data, {'user_id': 2});
+  });
+
   testWidgets('unconfirmed delivery retains draft without automatic resend', (
     tester,
   ) async {

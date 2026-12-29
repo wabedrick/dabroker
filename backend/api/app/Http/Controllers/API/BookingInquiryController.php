@@ -46,7 +46,7 @@ class BookingInquiryController extends Controller
         $inquiry->makeHidden('messages_exists');
 
         // Load messages and related data
-        $inquiry->load(['messages.sender:id,name,preferred_role', 'booking.lodging', 'booking.user:id,name,preferred_role']);
+        $inquiry->load(['messages.sender:id,name,preferred_role', 'booking.lodging', 'booking.user:id,name,preferred_role', 'sender:id,name,preferred_role', 'owner:id,name,preferred_role']);
 
         // Name each booking and lodging field: the rows also hold commission and
         // staff review notes, which this chat must not send.
@@ -54,6 +54,8 @@ class BookingInquiryController extends Controller
 
         return response()->json(['data' => [
             ...$inquiry->withoutRelations()->toArray(),
+            'sender' => $inquiry->sender?->only(['id', 'name', 'preferred_role']),
+            'owner' => $inquiry->owner?->only(['id', 'name', 'preferred_role']),
             'messages' => $inquiry->messages,
             'booking' => [
                 ...$inquiry->booking->only(['id', 'public_id', 'status', 'guests_count', 'rooms_count', 'total_price', 'price_currency']),

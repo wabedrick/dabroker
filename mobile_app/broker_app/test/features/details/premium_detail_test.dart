@@ -544,6 +544,57 @@ void main() {
     },
   );
 
+  testWidgets('visitors can report a listing, its photos and its lister', (
+    tester,
+  ) async {
+    for (final (screen, menu) in const [
+      (
+        PropertyDetailScreen(
+          propertyId: 'property-1',
+          initialProperty: _property,
+        ),
+        'Property options',
+      ),
+      (
+        LodgingDetailScreen(lodgingId: 'stay-1', initialLodging: _lodging),
+        'Lodging options',
+      ),
+    ]) {
+      await open(tester, screen, user: _buyer);
+      await tester.tap(find.byTooltip(menu));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Block '), findsOneWidget);
+      expect(find.textContaining('Report '), findsNWidgets(2));
+      await tester.tap(find.textContaining('Report ').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Fraud or scam'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('Cancel'));
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('the photo viewer reports the photo on show', (tester) async {
+    final reported = <int>[];
+    await open(
+      tester,
+      Scaffold(
+        body: ListingDetailGallery(
+          images: const ['', '', ''],
+          heroTag: 'gallery',
+          onReport: (_, index) => reported.add(index),
+        ),
+      ),
+    );
+    await tester.tap(find.text('1 / 3 photos'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(PageView).last, const Offset(-320, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Report this photo'));
+    expect(reported, [1]);
+  });
+
   testWidgets(
     'owner management menus keep editing, availability, boosts and delete confirmation',
     (tester) async {

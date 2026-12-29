@@ -3,6 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Send } from 'lucide-react';
 import { inquiriesApi } from '@/api/inquiries';
+import BlockButton from '@/components/safety/BlockButton';
+import ReportButton from '@/components/safety/ReportButton';
+import { otherPerson } from '@/lib/reporting';
 import { useAuthStore } from '@/store/authStore';
 import { formatDateTime, getInitials } from '@/lib/utils';
 
@@ -22,6 +25,7 @@ export default function ChatPage() {
   });
 
   const messages = inquiry?.messages ?? [];
+  const other = otherPerson([inquiry?.sender, inquiry?.owner], user?.id);
 
   React.useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -54,12 +58,12 @@ export default function ChatPage() {
           <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {inquiry?.conversation_title ?? inquiry?.property?.title ?? 'Inquiry'}
           </div>
-          {inquiry?.buyer && (
-            <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-              with {user?.id === inquiry.buyer.id ? (inquiry.owner?.name ?? 'Owner') : inquiry.buyer.name}
-            </div>
-          )}
+          {other && <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>with {other.name}</div>}
         </div>
+        {other && <>
+          <ReportButton type="user" id={other.id} label={`Report ${other.name}`} iconOnly />
+          <BlockButton userId={other.id} name={other.name} />
+        </>}
       </div>
 
       {/* Messages */}
@@ -90,6 +94,7 @@ export default function ChatPage() {
                     {formatDateTime(msg.created_at)}
                   </div>
                 </div>
+                {!isMine && <ReportButton type="message" id={msg.id} iconOnly />}
               </div>
             );
           })

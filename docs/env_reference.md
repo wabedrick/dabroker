@@ -109,3 +109,14 @@ commands, signature format, migrations and remaining provider work.
 stays. A live key is refused unless `FLUTTERWAVE_LIVE_ENABLED=true`. See
 [booking_payments.md](booking_payments.md). `BOOKING_TIMEZONE` (default
 `Africa/Kampala`) is the local time used for check-in and refund deadlines.
+
+## Policies and account deletion
+
+| Key | Description |
+|-----|-------------|
+| `SUPPORT_EMAIL` | Address shown on the public policy and deletion pages; falls back to `MAIL_FROM_ADDRESS`. Use a mailbox someone reads |
+| `POLICIES_ENFORCE` | Refuse posting until the current terms are accepted (default `true`) |
+| `FINANCIAL_RETENTION_YEARS` | How long the pages say payment records are kept (default 5) |
+| `CLOSED_REPORT_RETENTION_DAYS` | When quoted content in closed reports is erased (default 365) |
+
+See [google-play/RETENTION.md](google-play/RETENTION.md). The daily `privacy:maintain` command and a queue worker must be running.

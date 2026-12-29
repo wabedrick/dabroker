@@ -111,7 +111,7 @@ export default function AdminVerifications() {
   return <main className="page-content container">
     <h1>Owner and marketplace verification</h1>
     <p>Review the owner's identity evidence and approve their account once. Their eligible pending properties are released automatically.</p>
-    <Link to="/admin/property-reports">Investigate property reports</Link>
+    <Link to="/admin/reports">Review reports</Link>
     <label>Review type <select value={kind} onChange={event => { setKind(event.target.value); setPage(1); }}>
       <option value="identity">Owner identity</option><option value="">All review types</option>
       {['ownership', 'organization', 'authorization'].map(value => <option key={value}>{value}</option>)}

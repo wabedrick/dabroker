@@ -12,10 +12,14 @@ class DioClient {
   final Future<String?> Function()? tokenGetter;
   final VoidCallback? onSessionExpired;
 
+  /// Asks for agreement to the terms; true once they are accepted.
+  final Future<bool> Function()? onPolicyRequired;
+
   DioClient({
     String? cacheDir,
     this.tokenGetter,
     this.onSessionExpired,
+    this.onPolicyRequired,
     String? baseUrl,
     HttpClientAdapter? httpClientAdapter,
   }) {
@@ -75,6 +79,18 @@ class DioClient {
               await _secureStorage.delete(key: 'auth_token');
             }
           }
+          if (_needsAgreement(error) && await onPolicyRequired!()) {
+            // The refused request did nothing, so sending it again is safe.
+            final request = error.requestOptions;
+            final body = request.data;
+            if (body is FormData) request.data = body.clone();
+            request.extra[_agreedKey] = true;
+            try {
+              return handler.resolve(await _dio.fetch<dynamic>(request));
+            } on DioException catch (second) {
+              return handler.next(second);
+            }
+          }
           return handler.next(error);
         },
       ),
@@ -122,6 +138,15 @@ class DioClient {
       );
     }
   }
+
+  static const _agreedKey = 'agreed_to_policies';
+
+  /// Whether the server refused a post until the terms are accepted, and has
+  /// not already been sent this request again.
+  bool _needsAgreement(DioException error) =>
+      onPolicyRequired != null &&
+      error.response?.statusCode == 428 &&
+      error.requestOptions.extra[_agreedKey] != true;
 
   Dio get dio => _dio;
 

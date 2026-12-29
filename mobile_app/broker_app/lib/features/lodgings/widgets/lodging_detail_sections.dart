@@ -4,6 +4,9 @@ import '../models/lodging_detail_facts.dart';
 import '../models/stay_price_estimate.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
 import 'package:broker_app/data/models/lodging_room.dart';
+import 'package:broker_app/features/auth/providers/auth_provider.dart';
+import 'package:broker_app/features/safety/models/report_subject.dart';
+import 'package:broker_app/features/safety/widgets/report_sheet.dart';
 import 'package:broker_app/features/lodgings/providers/lodging_reviews_provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -180,9 +183,33 @@ class LodgingReviewsSection extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            review.user?.name ?? 'Guest',
-                            style: Theme.of(context).textTheme.titleMedium,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  review.user?.name ?? 'Guest',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
+                              ),
+                              if (review.id != null &&
+                                  (review.user == null ||
+                                      review.user!.id !=
+                                          ref
+                                              .watch(authStateProvider)
+                                              .user
+                                              ?.id))
+                                IconButton(
+                                  tooltip: 'Report this review',
+                                  icon: const Icon(Icons.flag_outlined),
+                                  onPressed: () => reportContent(
+                                    context,
+                                    ref,
+                                    ReportSubject.review(review.id!),
+                                  ),
+                                ),
+                            ],
                           ),
                           const SizedBox(height: 6),
                           Wrap(

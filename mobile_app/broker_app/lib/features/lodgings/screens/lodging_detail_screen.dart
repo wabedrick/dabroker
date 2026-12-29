@@ -21,6 +21,8 @@ import 'package:broker_app/features/lodgings/widgets/lodging_booking_sheet.dart'
 import 'package:broker_app/features/lodgings/widgets/lodging_detail_sections.dart';
 import 'package:broker_app/features/lodgings/widgets/lodging_inventory_panel.dart';
 import 'package:broker_app/features/lodgings/widgets/lodging_reservation_bar.dart';
+import 'package:broker_app/features/safety/models/report_subject.dart';
+import 'package:broker_app/features/safety/widgets/report_sheet.dart';
 import 'package:broker_app/features/saved_listings/widgets/saved_listing_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -243,6 +245,29 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
     }
   }
 
+  Future<void> _guestAction(String action, Lodging lodging) async {
+    switch (action) {
+      case 'report':
+        await reportContent(context, ref, ReportSubject.lodging(lodging.id));
+      case 'report_host':
+        await reportContent(
+          context,
+          ref,
+          ReportSubject.person(lodging.host!.id),
+        );
+      case 'block_host':
+        final blocked = await blockPerson(
+          context,
+          ref,
+          userId: lodging.host!.id,
+          name: lodging.host!.name,
+        );
+        if (!blocked || !mounted) return;
+        ref.invalidate(lodgingListProvider);
+        Navigator.of(context).pop(); // The lodging is no longer available.
+    }
+  }
+
   void _openRoom(Lodging lodging, LodgingRoom room, bool isHost) {
     final state = _state;
     final available = state.inventory?.rooms[room.id];
@@ -284,10 +309,11 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
     final isHost = LodgingDetailFacts.hostedBy(lodging, userId);
     final facts = LodgingDetailFacts(lodging, isHost: isHost);
 
-    final images = [
-      for (final image in lodging.media ?? const [])
-        ImageHelper.fixUrl(image.url),
-    ].where((url) => url.isNotEmpty).toList();
+    final photos = [
+      for (final image in lodging.media ?? const <LodgingMedia>[])
+        (id: image.id, url: ImageHelper.fixUrl(image.url)),
+    ].where((photo) => photo.url.isNotEmpty).toList();
+    final images = [for (final photo in photos) photo.url];
 
     return ListingDetailScaffold(
       title: lodging.title,
@@ -300,13 +326,17 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
           id: lodging.id,
           initialValue: lodging.isFavorited,
         ),
-        if (isHost)
-          ListingBarButton(
-            child: _HostMenu(
-              lodging: lodging,
-              onSelected: (action) => _manageLodging(action, lodging),
-            ),
-          ),
+        ListingBarButton(
+          child: isHost
+              ? _HostMenu(
+                  lodging: lodging,
+                  onSelected: (action) => _manageLodging(action, lodging),
+                )
+              : _GuestMenu(
+                  host: lodging.host,
+                  onSelected: (action) => _guestAction(action, lodging),
+                ),
+        ),
       ],
       body: (photoHeight) => CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -316,6 +346,15 @@ class _LodgingDetailScreenState extends ConsumerState<LodgingDetailScreen>
               heroTag: 'lodging_image_${lodging.id}',
               height: photoHeight,
               images: images,
+              onReport: isHost
+                  ? null
+                  : (context, index) => reportContent(
+                      context,
+                      ref,
+                      photos[index].id == null
+                          ? ReportSubject.lodging(lodging.id)
+                          : ReportSubject.photo(photos[index].id!),
+                    ),
             ),
           ),
           SliverPadding(
@@ -450,6 +489,27 @@ class _HostMenu extends StatelessWidget {
       const PopupMenuItem(value: 'rooms', child: Text('Manage rooms')),
       const PopupMenuItem(value: 'edit', child: Text('Edit lodging')),
       const PopupMenuItem(value: 'delete', child: Text('Delete lodging')),
+    ],
+  );
+}
+
+/// Report and block options for guests.
+class _GuestMenu extends StatelessWidget {
+  const _GuestMenu({required this.host, required this.onSelected});
+
+  final LodgingHost? host;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<String>(
+    tooltip: 'Lodging options',
+    onSelected: onSelected,
+    itemBuilder: (_) => [
+      const PopupMenuItem(value: 'report', child: Text('Report lodging')),
+      if (host case final host?) ...[
+        PopupMenuItem(value: 'report_host', child: Text('Report ${host.name}')),
+        PopupMenuItem(value: 'block_host', child: Text('Block ${host.name}')),
+      ],
     ],
   );
 }

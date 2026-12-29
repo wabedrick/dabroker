@@ -1,5 +1,8 @@
 import 'package:broker_app/features/lodgings/screens/lodging_list_screen.dart';
+import 'package:broker_app/features/admin/screens/content_reports_screen.dart';
+import 'package:broker_app/features/profile/screens/delete_account_screen.dart';
 import 'package:broker_app/features/profile/screens/profile_screen.dart';
+import 'package:broker_app/features/safety/screens/blocked_people_screen.dart';
 import 'package:broker_app/features/properties/screens/property_list_screen.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/features/admin/screens/admin_dashboard_screen.dart';
@@ -274,6 +277,14 @@ GoRouter buildAppRouter(
                     path: 'edit',
                     builder: (context, state) =>
                         const CurrentAccountEditProfile(),
+                  ),
+                  GoRoute(
+                    path: 'delete',
+                    builder: (context, state) => const DeleteAccountScreen(),
+                  ),
+                  GoRoute(
+                    path: 'blocked',
+                    builder: (context, state) => const BlockedPeopleScreen(),
                   ),
                 ]),
               ),
@@ -569,6 +580,13 @@ final _adminRoutes = GoRoute(
     GoRoute(
       path: 'deletions',
       builder: (context, state) => const AdminReviewScreen(deletions: true),
+    ),
+    GoRoute(
+      path: 'reports',
+      builder: (context, state) {
+        final report = state.uri.queryParameters['report'];
+        return ContentReportsScreen(key: ValueKey(report), reportId: report);
+      },
     ),
     GoRoute(
       path: 'properties',

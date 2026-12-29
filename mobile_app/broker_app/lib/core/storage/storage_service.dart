@@ -37,7 +37,9 @@ class StorageService {
   Future<String?> getAuthToken() async {
     try {
       await _tokenMigration.timeout(const Duration(seconds: 3));
-      return await _secureStorage.read(key: 'auth_token').timeout(const Duration(seconds: 3));
+      return await _secureStorage
+          .read(key: 'auth_token')
+          .timeout(const Duration(seconds: 3));
     } catch (_) {
       return null;
     }
@@ -64,7 +66,17 @@ class StorageService {
     }
   }
 
-  Future<bool> get isLoggedIn async => (await getAuthToken())?.isNotEmpty ?? false;
+  /// Forgets everything about the person who used this phone. For an account
+  /// that no longer exists; signing out keeps the preferences.
+  Future<void> eraseEverything() async {
+    await clearAuthToken();
+    await clearUser();
+    await _secureStorage.delete(key: 'trusted_device_token');
+    await _prefs.clear();
+  }
+
+  Future<bool> get isLoggedIn async =>
+      (await getAuthToken())?.isNotEmpty ?? false;
 
   // User Data
   Future<void> saveUser(Map<String, dynamic> user) async {

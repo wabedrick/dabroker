@@ -14,6 +14,8 @@ import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
 import { propertiesApi } from '@/api/properties';
+import BlockButton from '@/components/safety/BlockButton';
+import ReportButton from '@/components/safety/ReportButton';
 import { useAuthStore } from '@/store/authStore';
 import { formatArea, formatPrice, formatTimeAgo, extractApiError, capitalize } from '@/lib/utils';
 import type { Property } from '@/types';
@@ -236,6 +238,7 @@ export default function PropertyDetailPage() {
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="icon-btn" onClick={() => navigator.share?.({ title: property.title, url: window.location.href })} title="Share"><Share2 size={20} /></button>
+          {!isOwner && <ReportButton type="property" id={property.id} iconOnly />}
           {isOwner && (
             <>
               <button className="icon-btn" onClick={() => navigate(`/properties/${property.id}/edit`)} title="Edit"><Edit size={20} /></button>
@@ -265,6 +268,11 @@ export default function PropertyDetailPage() {
               <div style={{ position: 'absolute', top: 16, right: 16, zIndex: 2, background: 'rgba(0,0,0,0.6)', color: '#fff', padding: '4px 10px', borderRadius: 20, fontSize: '0.8rem', fontWeight: 600 }}>
                 {currentSlide}/{media.length}
               </div>
+              {!isOwner && media[currentSlide - 1] && (
+                <div style={{ position: 'absolute', bottom: 16, right: 16, zIndex: 2, background: 'var(--color-surface)', borderRadius: 20 }}>
+                  <ReportButton type="photo" id={media[currentSlide - 1].id} />
+                </div>
+              )}
             </>
           ) : (
             <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '4rem', color: 'var(--color-text-faint)' }}>🏠</div>
@@ -407,6 +415,12 @@ export default function PropertyDetailPage() {
               <button className="icon-btn" aria-label="Chat with owner" onClick={() => setShowInquiry(true)}>
                 <MessageSquare size={20} />
               </button>
+            </div>
+          )}
+          {property.owner && !isOwner && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '-20px 0 32px' }}>
+              <ReportButton type="user" id={property.owner.id} label={`Report ${property.owner.name}`} />
+              <BlockButton userId={property.owner.id} name={property.owner.name} />
             </div>
           )}
 

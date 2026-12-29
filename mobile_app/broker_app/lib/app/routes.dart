@@ -53,6 +53,8 @@ abstract final class AppRoutes {
   static String compare(String leftId, String rightId) =>
       _q('/compare', {'left': leftId, 'right': rightId});
   static const editProfile = '$profile/edit';
+  static const deleteAccount = '$profile/delete';
+  static const blockedPeople = '$profile/blocked';
 
   // Owners and hosts.
   static const ownerDashboard = '/owner';
@@ -123,6 +125,8 @@ abstract final class AppRoutes {
   static String adminReview({String? propertyId, String? lodgingId}) =>
       _q('$admin/review', {'property': propertyId, 'lodging': lodgingId});
   static const adminDeletions = '$admin/deletions';
+  static String adminReports({String? report}) =>
+      _q('$admin/reports', {'report': report});
   static const adminProperties = '$admin/properties';
   static const adminLodgings = '$admin/lodgings';
   static const adminUsers = '$admin/users';

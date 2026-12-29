@@ -42,6 +42,7 @@ export interface RegisterRequest {
   password: string;
   password_confirmation: string;
   preferred_role: 'buyer' | 'seller' | 'host' | 'professional';
+  accepted_policy_version?: string;
 }
 
 export interface OtpVerifyRequest {
@@ -243,7 +244,7 @@ export interface Booking {
 
 // ─── Inquiries ────────────────────────────────────────────────────
 export interface InquiryMessage {
-  id: number;
+  id: string;
   sender_id: number;
   sender?: User;
   message: string;
@@ -256,8 +257,8 @@ export interface Inquiry {
   id: number;
   public_id: string;
   property?: Property;
-  buyer?: User;
-  owner?: User;
+  sender?: Pick<User, 'id' | 'name'>;
+  owner?: Pick<User, 'id' | 'name'>;
   subject?: string;
   status?: string;
   messages?: InquiryMessage[];

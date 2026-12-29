@@ -18,6 +18,7 @@ bool canOpenActivityTarget(ActivityTarget target) => const {
   'property_review',
   'lodging_review',
   'deletion_review',
+  'report',
 }.contains(target.kind);
 
 /// The route a notification target opens, or null if this version can't
@@ -39,6 +40,7 @@ String? activityTargetLocation(ActivityTarget target, {String? title}) {
     'property_review' => AppRoutes.adminReview(propertyId: target.id),
     'lodging_review' => AppRoutes.adminReview(lodgingId: target.id),
     'deletion_review' => AppRoutes.adminDeletions,
+    'report' => AppRoutes.adminReports(report: target.id),
     _ => null,
   };
 }

@@ -8,6 +8,7 @@ import 'package:broker_app/data/models/lodging.dart';
 
 import 'package:broker_app/features/admin/models/admin_analytics.dart';
 import 'package:broker_app/features/admin/models/admin_dashboard_stats.dart';
+import 'package:broker_app/features/admin/models/content_report.dart';
 import 'package:broker_app/features/admin/models/moderation_failure.dart';
 import 'package:broker_app/features/admin/models/moderation_log.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
@@ -56,6 +57,47 @@ class AdminRepository {
       response.data as Map<String, dynamic>,
     );
   }
+
+  /// Reported content, or only [reportId] when it is set.
+  Future<({List<ContentReport> reports, bool hasMore})> fetchContentReports({
+    bool closed = false,
+    int page = 1,
+    String? reportId,
+  }) async {
+    final response = await _dioClient.dio.get<Map<String, dynamic>>(
+      '/admin/moderation/reports',
+      queryParameters: {
+        'view': closed ? 'closed' : 'open',
+        'page': page,
+        'report': ?reportId,
+      },
+      options: CacheOptions(
+        store: null,
+        policy: CachePolicy.noCache,
+      ).toOptions(),
+    );
+    final body = response.data!;
+    return (
+      reports: [
+        for (final item in body['data'] as List)
+          ContentReport.fromJson(item as Map<String, dynamic>),
+      ],
+      hasMore: (body['current_page'] as num) < (body['last_page'] as num),
+    );
+  }
+
+  Future<void> reviewContentReport(
+    String reportId,
+    ReportDecision decision,
+    String resolution,
+  ) => _dioClient.dio.patch<Object?>(
+    '/admin/moderation/reports/$reportId',
+    data: {
+      'status': decision.status,
+      'action': decision.action,
+      if (resolution.isNotEmpty) 'resolution': resolution,
+    },
+  );
 
   Future<UserListResponse> fetchUsers({
     int page = 1,

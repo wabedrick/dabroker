@@ -102,6 +102,22 @@ void main() {
     expect(find.textContaining('4821'), findsNothing);
   });
 
+  testWidgets(
+    'policies, blocked people and account deletion are easy to find',
+    (tester) async {
+      await open(tester, guest);
+      for (final link in const [
+        'Terms of Service',
+        'Community Guidelines',
+        'Privacy Policy',
+        'Blocked people',
+        'Delete account',
+      ]) {
+        expect(find.text(link), findsOneWidget, reason: link);
+      }
+    },
+  );
+
   testWidgets('a host sees every hosting tool', (tester) async {
     await open(tester, guest.copyWith(roles: ['host', 'seller']));
     for (final tool in const [
@@ -242,12 +258,12 @@ void main() {
         theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
       );
       expect(tester.takeException(), isNull);
-      for (var i = 0; i < 6; i++) {
+      for (var i = 0; i < 8; i++) {
         await tester.drag(find.byType(ListView), const Offset(0, -500));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }
-      expect(find.text('Log out').hitTestable(), findsOneWidget);
+      expect(find.text('Delete account').hitTestable(), findsOneWidget);
     });
   }
 }

@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { User, Mail, Phone, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { authApi } from '@/api/auth';
+import PolicyLinks, { usePolicies } from '@/components/safety/PolicyLinks';
 import { extractApiError } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
@@ -20,6 +21,7 @@ const schema = z.object({
   password: z.string().min(10, 'Password must be at least 10 characters'),
   password_confirmation: z.string().min(1, 'Please confirm your password'),
   preferred_role: z.enum(registrationRoles),
+  agreed: z.boolean().refine((value) => value, 'Please agree to continue'),
 }).refine((d) => d.password === d.password_confirmation, {
   message: 'Passwords do not match',
   path: ['password_confirmation'],
@@ -29,15 +31,18 @@ type FormData = z.infer<typeof schema>;
 
 export default function RegisterPage() {
   const navigate = useNavigate();
+  const policies = usePolicies();
   const [showPwd, setShowPwd] = React.useState(false);
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { preferred_role: 'buyer', country_code: '+256' },
+    defaultValues: { preferred_role: 'buyer', country_code: '+256', agreed: false },
   });
 
   const { mutate: doRegister, isPending } = useMutation({
-    mutationFn: (data: FormData) => authApi.register(data).then((r) => r.data),
+    mutationFn: ({ agreed: _agreed, ...data }: FormData) =>
+      // Without the version, the server asks again before the first post.
+      authApi.register({ ...data, accepted_policy_version: policies.data?.version }).then((r) => r.data),
     onSuccess: (result, vars) => {
       if (result.data.status === 'active') {
         toast.success('Account created. You can now sign in.');
@@ -125,7 +130,7 @@ export default function RegisterPage() {
               <label className="form-label" htmlFor="reg-pwd">Password</label>
               <div className="input-wrapper">
                 <Lock className="input-icon" size={17} />
-                <input id="reg-pwd" type={showPwd ? 'text' : 'password'} className={`form-control${errors.password ? ' error' : ''}`} style={{ paddingRight: 44 }} placeholder="Min 8 characters" autoComplete="new-password" {...register('password')} />
+                <input id="reg-pwd" type={showPwd ? 'text' : 'password'} className={`form-control${errors.password ? ' error' : ''}`} style={{ paddingRight: 44 }} placeholder="Min 10 characters" autoComplete="new-password" {...register('password')} />
                 <button type="button" className="input-icon input-icon-right" onClick={() => setShowPwd((v) => !v)} tabIndex={-1} aria-label="Toggle">
                   {showPwd ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
@@ -141,6 +146,15 @@ export default function RegisterPage() {
                 <input id="reg-confirm" type="password" className={`form-control${errors.password_confirmation ? ' error' : ''}`} placeholder="Repeat password" autoComplete="new-password" {...register('password_confirmation')} />
               </div>
               {errors.password_confirmation && <span className="form-error">{errors.password_confirmation.message}</span>}
+            </div>
+
+            <div className="form-group" style={{ marginBottom: 20 }}>
+              <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                <input type="checkbox" style={{ marginTop: 4 }} {...register('agreed')} />
+                <span>I am 18 or older and I agree to the Terms of Service and Community Guidelines, and have read the Privacy Policy.</span>
+              </label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: '0.85rem' }}><PolicyLinks /></div>
+              {errors.agreed && <span className="form-error">{errors.agreed.message}</span>}
             </div>
 
             <button type="submit" className="btn btn-primary w-full btn-lg" disabled={isPending} id="register-submit">

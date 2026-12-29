@@ -66,8 +66,8 @@ export const lodgingsApi = {
     api.put(`/host/lodgings/${publicId}/availability`, data),
 
   // Ratings
-  listRatings: (params?: { page?: number }) =>
-    api.get<PaginatedResponse<Rating>>('/ratings', { params }),
+  ratings: (publicId: string) =>
+    api.get<PaginatedResponse<Rating>>('/ratings', { params: { rateable_type: 'lodging', rateable_id: publicId } }),
 
   submitRating: (data: { lodging_id: number; rating: number; review?: string }) =>
     api.post<Rating>('/ratings', data),

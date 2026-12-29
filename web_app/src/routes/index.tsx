@@ -4,6 +4,7 @@ import { useAuthStore } from '@/store/authStore';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import BottomNav from '@/components/layout/BottomNav';
+import PolicyAgreement from '@/components/safety/PolicyAgreement';
 import { Toaster } from 'react-hot-toast';
 
 // Lazy-loaded pages
@@ -29,6 +30,9 @@ const ChatPage            = React.lazy(() => import('@/features/inquiries/ChatPa
 const ProfilePage         = React.lazy(() => import('@/features/profile/ProfilePage'));
 const EditProfilePage     = React.lazy(() => import('@/features/profile/EditProfilePage'));
 
+const DeleteAccountPage   = React.lazy(() => import('@/features/profile/DeleteAccountPage'));
+const BlockedPeoplePage   = React.lazy(() => import('@/features/profile/BlockedPeoplePage'));
+
 const FavoritesPage       = React.lazy(() => import('@/features/favorites/FavoritesPage'));
 const NotificationListPage  = React.lazy(() => import('@/features/notifications/NotificationListPage'));
 const NotifPrefsPage      = React.lazy(() => import('@/features/notifications/NotifPrefsPage'));
@@ -47,7 +51,7 @@ const AdminBilling = React.lazy(() => import('@/features/admin/AdminBilling'));
 const AdminSettlements = React.lazy(() => import('@/features/admin/AdminSettlements'));
 const OwnerVerificationPage = React.lazy(() => import('@/features/profile/OwnerVerificationPage'));
 const AdminVerifications = React.lazy(() => import('@/features/admin/AdminVerifications'));
-const AdminPropertyReports = React.lazy(() => import('@/features/admin/AdminPropertyReports'));
+const AdminReports = React.lazy(() => import('@/features/admin/AdminReports'));
 const AdminLogs           = React.lazy(() => import('@/features/admin/AdminLogs'));
 
 const LoginPage           = React.lazy(() => import('@/features/auth/LoginPage'));
@@ -99,6 +103,7 @@ function RootLayout() {
           },
         }}
       />
+      <PolicyAgreement />
       <Footer />
       <BottomNav />
     </>
@@ -154,6 +159,8 @@ const router = createBrowserRouter([
           { path: 'profile',                  element: <ProfilePage /> },
           { path: 'profile/verification', element: <OwnerVerificationPage /> },
           { path: 'profile/edit',             element: <EditProfilePage /> },
+          { path: 'profile/delete',           element: <DeleteAccountPage /> },
+          { path: 'profile/blocked',          element: <BlockedPeoplePage /> },
           { path: 'favorites',               element: <FavoritesPage /> },
           { path: 'notifications',           element: <NotificationListPage /> },
           { path: 'notifications/preferences', element: <NotifPrefsPage /> },
@@ -192,7 +199,8 @@ const router = createBrowserRouter([
           { path: 'settlements', element: <AdminSettlements /> },
           { path: 'verifications', element: <AdminVerifications /> },
           { path: 'deletion-requests', element: <AdminDeletionRequests /> },
-          { path: 'property-reports', element: <AdminPropertyReports /> },
+          { path: 'reports', element: <AdminReports /> },
+          { path: 'property-reports', element: <Navigate to="/admin/reports" replace /> },
           { path: 'logs',                    element: <AdminLogs /> },
         ],
       },

@@ -112,6 +112,7 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
     required String password,
     required String passwordConfirmation,
     String? preferredRole,
+    bool agreedToPolicies = false,
   }) async {
     state = state.copyWith(isLoading: true, error: null);
 
@@ -124,6 +125,7 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
         password: password,
         passwordConfirmation: passwordConfirmation,
         preferredRole: preferredRole,
+        agreedToPolicies: agreedToPolicies,
       );
 
       state = state.copyWith(user: response.data, isLoading: false);
@@ -200,6 +202,12 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
     }
+  }
+
+  /// Deletes the account and signs out. Throws when the server refuses.
+  Future<void> deleteAccount(String password) async {
+    await _authRepository.deleteAccount(password);
+    if (mounted) state = AuthState();
   }
 
   Future<void> refreshProfile() async {

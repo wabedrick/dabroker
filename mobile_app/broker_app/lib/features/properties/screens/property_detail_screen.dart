@@ -18,6 +18,8 @@ import 'package:broker_app/features/properties/widgets/property_contact_bar.dart
 import 'package:broker_app/features/properties/widgets/property_detail_sections.dart';
 import 'package:broker_app/features/properties/widgets/property_detail_widgets.dart';
 import 'package:broker_app/features/properties/widgets/property_inquiry_sheets.dart';
+import 'package:broker_app/features/safety/models/report_subject.dart';
+import 'package:broker_app/features/safety/widgets/report_sheet.dart';
 import 'package:broker_app/features/saved_listings/widgets/saved_listing_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -75,10 +77,14 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     final details = facts.details;
     final textTheme = Theme.of(context).textTheme;
 
-    final images = [
-      for (final image in property.gallery ?? const [])
-        ImageHelper.fixUrl(image.url ?? image.previewUrl ?? ''),
-    ].where((url) => url.isNotEmpty).toList();
+    final photos = [
+      for (final image in property.gallery ?? const <PropertyMedia>[])
+        (
+          id: image.id,
+          url: ImageHelper.fixUrl(image.url ?? image.previewUrl ?? ''),
+        ),
+    ].where((photo) => photo.url.isNotEmpty).toList();
+    final images = [for (final photo in photos) photo.url];
 
     return ListingDetailScaffold(
       title: property.title,
@@ -105,6 +111,15 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
               heroTag: 'property_image_${property.id}',
               height: photoHeight,
               images: images,
+              onReport: isOwner
+                  ? null
+                  : (context, index) => reportContent(
+                      context,
+                      ref,
+                      photos[index].id == null
+                          ? ReportSubject.property(property.id)
+                          : ReportSubject.photo(photos[index].id!),
+                    ),
             ),
             Center(
               child: ConstrainedBox(
@@ -286,7 +301,15 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
       case 'delete':
         await _confirmDelete(property.id);
       case 'report':
-        await _report();
+        await reportContent(context, ref, ReportSubject.property(property.id));
+      case 'report_owner':
+        await reportContent(
+          context,
+          ref,
+          ReportSubject.person(property.owner!.id),
+        );
+      case 'block_owner':
+        await _blockOwner(property.owner!);
     }
   }
 
@@ -436,46 +459,16 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     }
   }
 
-  Future<void> _report() async {
-    if (ref.read(authStateProvider).user == null) {
-      _showSnack(
-        AppSnackBar.info(
-          content: const Text('Sign in to submit a free property report.'),
-        ),
-      );
-      return;
-    }
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Report property'),
-        children: [
-          for (final entry in const {
-            'ownership': 'Suspected ownership fraud',
-            'duplicate': 'Duplicate property',
-            'misleading': 'Misleading listing',
-            'other': 'Other concern',
-          }.entries)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(context).pop(entry.key),
-              child: Text(entry.value),
-            ),
-        ],
-      ),
+  Future<void> _blockOwner(PropertyUserSummary owner) async {
+    final blocked = await blockPerson(
+      context,
+      ref,
+      userId: owner.id,
+      name: owner.name ?? 'this person',
     );
-    if (!mounted || reason == null) return;
-    try {
-      await _controller.report(reason);
-      _showSnack(
-        AppSnackBar.success(content: const Text('Report received for review.')),
-      );
-    } catch (_) {
-      _showSnack(
-        AppSnackBar.error(
-          content: const Text('Could not submit the report. Please retry.'),
-        ),
-      );
-    }
+    if (!blocked || !mounted) return;
+    ref.invalidate(propertyListProvider);
+    Navigator.of(context).pop(); // The listing is no longer available.
   }
 }
 
@@ -547,8 +540,19 @@ class _PropertyMenu extends StatelessWidget {
           ),
           const PopupMenuItem(value: 'edit', child: Text('Edit property')),
           const PopupMenuItem(value: 'delete', child: Text('Delete property')),
-        ] else
+        ] else ...[
           const PopupMenuItem(value: 'report', child: Text('Report property')),
+          if (property.owner != null) ...[
+            PopupMenuItem(
+              value: 'report_owner',
+              child: Text('Report ${property.owner!.name ?? 'the lister'}'),
+            ),
+            PopupMenuItem(
+              value: 'block_owner',
+              child: Text('Block ${property.owner!.name ?? 'the lister'}'),
+            ),
+          ],
+        ],
       ],
     );
   }

@@ -92,6 +92,15 @@ class AdminDashboardScreen extends ConsumerWidget {
                         onTap: () => context.push(AppRoutes.adminReview()),
                       ),
                       ListTile(
+                        leading: const Icon(Icons.flag_outlined),
+                        title: const Text('Reports'),
+                        subtitle: const Text(
+                          'Listings, photos, people, messages and reviews',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push(AppRoutes.adminReports()),
+                      ),
+                      ListTile(
                         leading: const Icon(Icons.delete_outline),
                         title: const Text('Deletion requests'),
                         subtitle: const Text(

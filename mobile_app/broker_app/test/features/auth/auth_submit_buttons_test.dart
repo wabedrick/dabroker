@@ -56,6 +56,12 @@ void main() {
     expect(background == primary, ready);
   }
 
+  Future<void> agree(WidgetTester tester) async {
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+  }
+
   for (final entry in <String, Widget>{
     'Welcome Back': const LoginScreen(),
     'Create Account': const RegisterScreen(),
@@ -85,6 +91,8 @@ void main() {
       await enter(tester, 3, 'SecurePassword123!');
       expectReady(tester, false);
       await enter(tester, 4, 'SecurePassword123!');
+      expectReady(tester, false); // The terms are not agreed to yet.
+      await agree(tester);
       expectReady(tester, true); // Phone is optional.
       await enter(tester, 0, '   ');
       expectReady(tester, false);
@@ -151,6 +159,7 @@ void main() {
       await enter(tester, 1, 'alice@example.com');
       await enter(tester, 3, 'SecurePassword123!');
       await enter(tester, 4, 'SecurePassword123!');
+      await agree(tester);
       expectReady(tester, true);
 
       final pending = Completer<AuthResponse>();
@@ -163,6 +172,7 @@ void main() {
           password: 'SecurePassword123!',
           passwordConfirmation: 'SecurePassword123!',
           preferredRole: 'buyer',
+          agreedToPolicies: true,
         ),
       ).thenAnswer((_) => pending.future);
       await tester.ensureVisible(find.byType(ElevatedButton));
@@ -182,6 +192,7 @@ void main() {
           password: 'SecurePassword123!',
           passwordConfirmation: 'SecurePassword123!',
           preferredRole: 'buyer',
+          agreedToPolicies: true,
         ),
       ).called(1);
     },

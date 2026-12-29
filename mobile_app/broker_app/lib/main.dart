@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'core/config/app_config.dart';
 import 'core/diagnostics/startup_metrics.dart';
+import 'features/safety/widgets/policy_agreement.dart';
 import 'features/notifications/providers/push_notifications_provider.dart';
 import 'core/providers/app_providers.dart';
 import 'core/theme/app_theme.dart';
@@ -83,7 +84,10 @@ class _BrokerAppState extends ConsumerState<BrokerApp> {
       routerConfig: ref.watch(appRouterProvider),
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: AppTheme.systemBars(Theme.of(context)),
-        child: child!,
+        child: PolicyAgreementHost(
+          navigatorKey: ref.read(appRouterProvider).routerDelegate.navigatorKey,
+          child: child!,
+        ),
       ),
     );
   }

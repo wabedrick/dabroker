@@ -4,7 +4,6 @@ import 'package:broker_app/data/models/inquiry.dart';
 import 'package:broker_app/data/models/property.dart';
 import 'package:broker_app/features/inquiries/repositories/inquiry_repository.dart';
 import 'package:broker_app/features/properties/providers/property_detail_controller.dart';
-import 'package:broker_app/features/properties/repositories/listing_report_repository.dart';
 import 'package:broker_app/features/properties/repositories/property_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -13,28 +12,18 @@ class _Properties extends Mock implements PropertyRepository {}
 
 class _Inquiries extends Mock implements InquiryRepository {}
 
-class _Reports extends Mock implements ListingReportRepository {}
-
 void main() {
   late _Properties properties;
   late _Inquiries inquiries;
-  late _Reports reports;
 
   const listing = Property(id: 'p1', title: 'Villa');
 
   PropertyDetailController controller({Property? initial}) =>
-      PropertyDetailController(
-        'p1',
-        properties,
-        inquiries,
-        reports,
-        initial: initial,
-      );
+      PropertyDetailController('p1', properties, inquiries, initial: initial);
 
   setUp(() {
     properties = _Properties();
     inquiries = _Inquiries();
-    reports = _Reports();
   });
 
   test('keeps the listing it was given while a refresh fails', () async {

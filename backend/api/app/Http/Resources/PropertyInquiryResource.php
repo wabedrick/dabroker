@@ -41,6 +41,10 @@ class PropertyInquiryResource extends JsonResource
                     'preferred_role' => $this->sender?->preferred_role ?? 'user',
                 ];
             }),
+            // Each side needs the other's number to block or report them.
+            'owner' => $this->whenLoaded('owner', function (): ?array {
+                return $this->owner?->only(['id', 'name', 'preferred_role']);
+            }),
             'messages' => $this->whenLoaded('messages', function () {
                 return PropertyInquiryMessageResource::collection($this->messages);
             }),

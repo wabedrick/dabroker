@@ -3,6 +3,7 @@
 namespace Tests\Feature\Safety;
 
 use App\Actions\Safety\RemoveReportedContentAction;
+use App\Models\Booking;
 use App\Models\ContentReport;
 use App\Models\Lodging;
 use App\Models\Property;
@@ -252,5 +253,24 @@ class ContentSafetyTest extends TestCase
             ->postJson('/api/v1/reports', ['type' => $type, 'id' => $id, 'reason' => 'fraud', 'details' => 'Please check.'])->assertCreated();
 
         return ContentReport::latest('id')->first();
+    }
+
+    public function test_both_sides_of_a_conversation_know_whom_they_can_block(): void
+    {
+        $inquiry = PropertyInquiry::create([
+            'property_id' => $this->property->id, 'owner_id' => $this->author->id, 'sender_id' => $this->reporter->id,
+            'contact_method' => 'app', 'contact_value' => 'chat', 'message' => 'Hello', 'status' => 'open',
+        ]);
+        foreach ([$this->reporter, $this->author] as $side) {
+            $response = $this->actingAs($side, 'sanctum')->getJson("/api/v1/inquiries/{$inquiry->public_id}")->assertOk()
+                ->assertJsonPath('data.owner.id', $this->author->id)->assertJsonPath('data.sender.id', $this->reporter->id);
+            $this->assertStringNotContainsString($this->author->email, $response->getContent());
+        }
+
+        $lodging = Lodging::factory()->create(['host_id' => $this->author->id]);
+        $booking = Booking::factory()->create(['lodging_id' => $lodging->id, 'user_id' => $this->reporter->id, 'status' => 'confirmed']);
+        $response = $this->actingAs($this->reporter, 'sanctum')->getJson("/api/v1/bookings/{$booking->public_id}/inquiry")->assertOk()
+            ->assertJsonPath('data.owner.id', $this->author->id)->assertJsonPath('data.sender.id', $this->reporter->id);
+        $this->assertStringNotContainsString($this->author->email, $response->getContent());
     }
 }

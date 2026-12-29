@@ -35,6 +35,7 @@ void main() {
           password: 'SecurePassword123!',
           passwordConfirmation: 'SecurePassword123!',
           preferredRole: 'buyer',
+          agreedToPolicies: true,
         ),
       ).thenAnswer(
         (_) async => AuthResponse(
@@ -61,6 +62,8 @@ void main() {
       await tester.enterText(fields.at(0), 'Alice');
       await tester.enterText(fields.at(3), 'SecurePassword123!');
       await tester.enterText(fields.at(4), 'SecurePassword123!');
+      await tester.ensureVisible(find.byType(Checkbox));
+      await tester.tap(find.byType(Checkbox));
       final submit = find.widgetWithText(ElevatedButton, 'Create Account');
       await tester.ensureVisible(submit);
       await tester.pumpAndSettle();

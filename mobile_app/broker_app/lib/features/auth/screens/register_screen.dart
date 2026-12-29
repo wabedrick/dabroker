@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
 import 'package:broker_app/core/widgets/country_code_picker.dart';
+import 'package:broker_app/core/widgets/legal_links.dart';
 import 'email_verification_screen.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -32,6 +33,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   static final _emailFormat = RegExp(
     r'^[^\s@]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$',
   );
+  bool _agreed = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   String _selectedRole = 'buyer';
@@ -44,6 +46,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   bool get _isReady =>
+      _agreed &&
       _validateName(_nameController.text) == null &&
       _validateEmail(_emailController.text) == null &&
       _validatePhone(_phoneController.text) == null &&
@@ -112,7 +115,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Future<void> _handleRegister() async {
     if (ref.read(authStateProvider).isLoading) return;
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || !_agreed) return;
 
     // Unfocus keyboard
     FocusScope.of(context).unfocus();
@@ -129,6 +132,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           password: _passwordController.text,
           passwordConfirmation: _confirmPasswordController.text,
           preferredRole: _selectedRole,
+          agreedToPolicies: true,
         );
     if (!mounted) return;
     final state = ref.read(authStateProvider);
@@ -370,7 +374,21 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         onFieldSubmitted: (_) => _handleRegister(),
                         validator: _validateConfirmation,
                       ),
-                      const SizedBox(height: 32),
+                      const SizedBox(height: 16),
+                      CheckboxListTile(
+                        value: _agreed,
+                        onChanged: (value) =>
+                            setState(() => _agreed = value ?? false),
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: const Text(
+                          'I am 18 or older and I agree to the Terms of '
+                          'Service and Community Guidelines, and have read '
+                          'the Privacy Policy.',
+                        ),
+                      ),
+                      const LegalLinksRow(),
+                      const SizedBox(height: 16),
                       // Register Button
                       SizedBox(
                         width: double.infinity,

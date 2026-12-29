@@ -6,6 +6,13 @@ import 'package:broker_app/core/storage/storage_service.dart';
 import 'package:broker_app/data/models/user.dart';
 import 'package:dio/dio.dart';
 
+/// Whether the account can be deleted now, and what is in the way if not.
+typedef AccountDeletionStatus = ({
+  bool canDelete,
+  List<String> blockers,
+  int retentionYears,
+});
+
 class AuthRepository {
   final DioClient _dioClient;
   final StorageService _storage;
@@ -23,8 +30,10 @@ class AuthRepository {
     required String password,
     required String passwordConfirmation,
     String? preferredRole,
+    bool agreedToPolicies = false,
   }) async {
     try {
+      final policyVersion = agreedToPolicies ? await _policyVersion() : null;
       final trimmedEmail = email.trim();
       final authResponse = await _apiClient.register({
         'name': name.trim(),
@@ -35,11 +44,26 @@ class AuthRepository {
         'password': password,
         'password_confirmation': passwordConfirmation,
         'preferred_role': preferredRole ?? 'buyer',
+        'accepted_policy_version': ?policyVersion,
       });
 
       return authResponse;
     } catch (e) {
       throw RequestFailure.from(e);
+    }
+  }
+
+  /// The terms in force now. Null when the server can't say; it then asks for
+  /// agreement before the first post instead.
+  Future<String?> _policyVersion() async {
+    try {
+      final response = await _dioClient.dio.get<Map<String, dynamic>>(
+        '/policies',
+      );
+      final data = response.data?['data'];
+      return data is Map ? data['version'] as String? : null;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -122,6 +146,36 @@ class AuthRepository {
       await _storage.clearAuthToken();
       await _storage.clearUser();
     }
+  }
+
+  Future<AccountDeletionStatus> accountDeletionStatus() async {
+    try {
+      final response = await _dioClient.dio.get<Map<String, dynamic>>(
+        '/account/deletion',
+      );
+      final data = response.data!['data'] as Map<String, dynamic>;
+      return (
+        canDelete: data['can_delete'] == true,
+        blockers: [...(data['blockers'] as List).whereType<String>()],
+        retentionYears: (data['retention_years'] as num).toInt(),
+      );
+    } catch (error) {
+      throw RequestFailure.from(error);
+    }
+  }
+
+  /// Permanently deletes the account, then everything it left on this phone.
+  Future<void> deleteAccount(String password) async {
+    try {
+      await _dioClient.dio.post<Object?>(
+        '/account/deletion',
+        data: {'password': password, 'confirmed': true},
+      );
+    } catch (error) {
+      throw RequestFailure.from(error);
+    }
+    await _dioClient.clearCache();
+    await _storage.eraseEverything();
   }
 
   Future<User> getProfile() async {

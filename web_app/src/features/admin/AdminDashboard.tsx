@@ -43,6 +43,7 @@ export default function AdminDashboard() {
               { to: '/admin/billing', label: 'Billing records' },
               { to: '/admin/settlements', label: 'Payouts and refunds' },
               { to: '/admin/verifications', label: 'Owner verification' },
+              { to: '/admin/reports', label: 'Reports' },
               { to: '/admin/deletion-requests', label: 'Deletion requests' },
               { to: '/admin/logs', label: 'Moderation Logs' },
             ].map(({ to, label, end }) => (

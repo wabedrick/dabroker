@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'package:broker_app/core/widgets/app_feedback.dart';
+import 'package:broker_app/data/models/inquiry.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/inquiries/providers/conversation_provider.dart';
 import 'package:broker_app/features/inquiries/widgets/site_visit_card.dart';
+import 'package:broker_app/features/safety/models/report_subject.dart';
+import 'package:broker_app/features/safety/widgets/report_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -114,6 +117,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     _latest();
   }
 
+  Future<void> _personAction(String action, InquirySender person) async {
+    if (action == 'report') {
+      await reportContent(context, ref, ReportSubject.person(person.id));
+      return;
+    }
+    final blocked = await blockPerson(
+      context,
+      ref,
+      userId: person.id,
+      name: person.name,
+    );
+    if (blocked && mounted) Navigator.of(context).maybePop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = conversationProvider(_key);
@@ -133,6 +150,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       },
     );
     final colors = Theme.of(context).colorScheme;
+    // The person on the other side of the conversation.
+    final other = [
+      state.inquiry?.sender,
+      state.inquiry?.owner,
+    ].whereType<InquirySender>().where((p) => p.id != 0 && p.id != userId);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -144,6 +166,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 : ref.read(provider.notifier).refresh,
             icon: const Icon(Icons.refresh),
           ),
+          if (userId != null && other.isNotEmpty)
+            PopupMenuButton<String>(
+              tooltip: 'Conversation options',
+              onSelected: (action) => _personAction(action, other.first),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'report',
+                  child: Text('Report ${other.first.name}'),
+                ),
+                PopupMenuItem(
+                  value: 'block',
+                  child: Text('Block ${other.first.name}'),
+                ),
+              ],
+            ),
         ],
       ),
       body: Column(
@@ -202,6 +239,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                       key: ValueKey(state.entries[index].message.publicId),
                       entry: state.entries[index],
                       mine: state.entries[index].message.senderId == userId,
+                      onReport: () => reportContent(
+                        context,
+                        ref,
+                        ReportSubject.message(
+                          state.entries[index].message.publicId,
+                        ),
+                      ),
                     ),
                   ),
           ),
@@ -304,9 +348,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({super.key, required this.entry, required this.mine});
+  const _MessageBubble({
+    super.key,
+    required this.entry,
+    required this.mine,
+    required this.onReport,
+  });
   final ConversationEntry entry;
   final bool mine;
+  final VoidCallback onReport;
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -314,46 +364,61 @@ class _MessageBubble extends StatelessWidget {
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width * .82,
-          ),
-          child: entry.visit != null
-              ? SiteVisitCard(data: entry.visit!, isSender: mine)
-              : DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: mine
-                        ? colors.primaryContainer
-                        : colors.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          entry.message.message,
-                          style: TextStyle(
-                            color: mine
-                                ? colors.onPrimaryContainer
-                                : colors.onSurface,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * .82,
+                ),
+                child: entry.visit != null
+                    ? SiteVisitCard(data: entry.visit!, isSender: mine)
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: mine
+                              ? colors.primaryContainer
+                              : colors.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                entry.message.message,
+                                style: TextStyle(
+                                  color: mine
+                                      ? colors.onPrimaryContainer
+                                      : colors.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                entry.time,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: mine
+                                          ? colors.onPrimaryContainer
+                                          : colors.onSurfaceVariant,
+                                    ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          entry.time,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: mine
-                                    ? colors.onPrimaryContainer
-                                    : colors.onSurfaceVariant,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                      ),
+              ),
+            ),
+            if (!mine)
+              IconButton(
+                tooltip: 'Report this message',
+                iconSize: 18,
+                color: colors.onSurfaceVariant,
+                icon: const Icon(Icons.flag_outlined),
+                onPressed: onReport,
+              ),
+          ],
         ),
       ),
     );

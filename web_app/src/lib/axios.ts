@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { retryAfterAgreement } from '@/lib/policyPrompt';
 import { useAuthStore } from '@/store/authStore';
 
 const api = axios.create({
@@ -11,7 +12,9 @@ const api = axios.create({
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    const retried = await retryAfterAgreement(error, (config) => api.request(config));
+    if (retried) return retried.response;
     if (error.response?.status === 401 && useAuthStore.getState().isAuthenticated()) {
       useAuthStore.getState().logout();
       window.location.assign('/auth/login');

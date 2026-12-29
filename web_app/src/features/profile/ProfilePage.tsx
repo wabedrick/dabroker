@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Edit, LogOut, Home, Hotel, BookOpen, MessageSquare, Shield, Sun, Moon, ChevronRight, User } from 'lucide-react';
+import { Ban, Edit, LogOut, Trash2, Home, Hotel, BookOpen, MessageSquare, Shield, Sun, Moon, ChevronRight, User } from 'lucide-react';
 import { useThemeStore } from '@/store/themeStore';
 import { useAuthStore } from '@/store/authStore';
 import { authApi } from '@/api/auth';
@@ -44,6 +44,7 @@ export default function ProfilePage() {
     ...(isHost() ? [{ icon: <BookOpen size={18} />, label: 'Host Reservations', path: '/host/bookings' }] : []),
     { icon: <BookOpen size={18} />, label: 'My Bookings', path: '/bookings' },
     { icon: <MessageSquare size={18} />, label: 'Messages & Inquiries', path: '/inquiries' },
+    { icon: <Ban size={18} />, label: 'Blocked people', path: '/profile/blocked' },
     ...(isAdmin() ? [{ icon: <Shield size={18} />, label: 'Admin Panel', path: '/admin' }] : []),
   ];
 
@@ -140,6 +141,13 @@ export default function ProfilePage() {
             onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
           >
             <LogOut size={18} /> Sign Out
+          </button>
+          <button
+            onClick={() => navigate('/profile/delete')}
+            id="delete-account"
+            style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', width: '100%', border: 'none', borderTop: '1px solid var(--color-border-subtle)', background: 'none', cursor: 'pointer', color: 'var(--color-danger)', fontWeight: 600, fontSize: '0.95rem' }}
+          >
+            <Trash2 size={18} /> Delete account
           </button>
         </div>
       </div>

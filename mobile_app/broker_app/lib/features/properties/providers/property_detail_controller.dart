@@ -3,10 +3,8 @@ import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/inquiries/repositories/inquiry_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../repositories/listing_report_repository.dart';
 import '../repositories/property_repository.dart';
 import 'property_list_provider.dart';
-import 'property_discovery_providers.dart';
 
 class PropertyDetailState {
   const PropertyDetailState({
@@ -41,21 +39,19 @@ class PropertyDetailState {
 }
 
 /// Loads one property and runs the page's commands: availability, owner
-/// messages, viewing requests and reports. Navigation, dialogs and snack
+/// messages and viewing requests. Navigation, dialogs and snack
 /// bars stay in the screen; failures are rethrown for it to show.
 class PropertyDetailController extends StateNotifier<PropertyDetailState> {
   PropertyDetailController(
     this.propertyId,
     this._properties,
-    this._inquiries,
-    this._reports, {
+    this._inquiries, {
     Property? initial,
   }) : super(PropertyDetailState(property: initial, loading: true));
 
   final String propertyId;
   final PropertyRepository _properties;
   final InquiryRepository _inquiries;
-  final ListingReportRepository _reports;
   int _generation = 0;
 
   Future<void> load() async {
@@ -121,8 +117,6 @@ class PropertyDetailController extends StateNotifier<PropertyDetailState> {
     }
     return conversation;
   }
-
-  Future<void> report(String reason) => _reports.report(propertyId, reason);
 }
 
 /// Keyed by the property id and the listing the caller already had, which is
@@ -140,7 +134,6 @@ final propertyDetailProvider = StateNotifierProvider.autoDispose
         key.id,
         ref.watch(propertyRepositoryProvider),
         ref.watch(inquiryRepositoryProvider),
-        ref.watch(listingReportRepositoryProvider),
         initial: key.initial,
       );
       controller.load();

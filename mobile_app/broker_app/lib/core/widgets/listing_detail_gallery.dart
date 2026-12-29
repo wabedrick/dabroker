@@ -10,6 +10,7 @@ class ListingDetailGallery extends StatefulWidget {
     required this.images,
     required this.heroTag,
     this.height,
+    this.onReport,
   });
   final List<String> images;
   final String heroTag;
@@ -17,6 +18,9 @@ class ListingDetailGallery extends StatefulWidget {
   /// Set when the photo runs under the phone's clock: it then has this height
   /// and is darkened at the top so the clock can be read. Otherwise it is 4:3.
   final double? height;
+
+  /// Reports the photo at an index of [images], from the full-screen viewer.
+  final void Function(BuildContext context, int index)? onReport;
   @override
   State<ListingDetailGallery> createState() => _ListingDetailGalleryState();
 }
@@ -57,6 +61,7 @@ class _ListingDetailGalleryState extends State<ListingDetailGallery> {
           builder: (_) => _PhotoViewer(
             images: images,
             initialIndex: _index.value,
+            onReport: widget.onReport,
             onPageChanged: (value) {
               if (!mounted || revision != _revision) return;
               _index.value = value;
@@ -146,10 +151,12 @@ class _PhotoViewer extends StatefulWidget {
     required this.images,
     required this.initialIndex,
     required this.onPageChanged,
+    this.onReport,
   });
   final List<String> images;
   final int initialIndex;
   final ValueChanged<int> onPageChanged;
+  final void Function(BuildContext context, int index)? onReport;
   @override
   State<_PhotoViewer> createState() => _PhotoViewerState();
 }
@@ -179,6 +186,14 @@ class _PhotoViewerState extends State<_PhotoViewer> {
         icon: const Icon(Icons.close),
         onPressed: () => Navigator.pop(context),
       ),
+      actions: [
+        if (widget.onReport case final report?)
+          IconButton(
+            tooltip: 'Report this photo',
+            icon: const Icon(Icons.flag_outlined),
+            onPressed: () => report(context, _index.value),
+          ),
+      ],
     ),
     body: SafeArea(
       child: Column(

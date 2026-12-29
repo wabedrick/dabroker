@@ -112,6 +112,7 @@ class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
     required String password,
     required String passwordConfirmation,
     String? preferredRole,
+    bool agreedToPolicies = false,
   }) async {
     if (rejectRegistration) {
       return _response('This email is already registered.');
@@ -997,6 +998,8 @@ class _Suite {
           await type(3, 'FixtureOnly123!');
           await type(4, 'FixtureOnly123!');
           await scroll(steps: 4);
+          widgets<Checkbox>().single.onChanged!(true);
+          await Future<void>.delayed(const Duration(milliseconds: 250));
           await press('Create Account');
           auth.rejectRegistration = false;
           await press('Create Account');

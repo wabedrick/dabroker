@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { lodgingsApi } from '@/api/lodgings';
 import { bookingsApi } from '@/api/bookings';
+import BlockButton from '@/components/safety/BlockButton';
+import ReportButton from '@/components/safety/ReportButton';
 import { useAuthStore } from '@/store/authStore';
 import { formatPrice, formatLocation, getLodgingTypeLabel, formatDate, extractApiError } from '@/lib/utils';
 import toast from 'react-hot-toast';
@@ -87,7 +89,7 @@ function MiniCalendar({ checkIn, checkOut, onSelect, onClose }: { checkIn: strin
 }
 
 // ─── Photo Lightbox ───────────────────────────────────────────────
-function PhotoLightbox({ media, onClose }: { media: { id: number; url: string }[]; onClose: () => void }) {
+function PhotoLightbox({ media, canReport, onClose }: { media: { id: number; url: string }[]; canReport: boolean; onClose: () => void }) {
   React.useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', h);
@@ -100,29 +102,25 @@ function PhotoLightbox({ media, onClose }: { media: { id: number; url: string }[
         <button className="photo-lightbox-close" onClick={onClose}><X size={18} /></button>
       </div>
       <div className="photo-lightbox-grid">
-        {media.map(m => <img key={m.id} src={m.url} alt="" loading="lazy" />)}
+        {media.map(m => (
+          <figure key={m.id} style={{ position: 'relative', margin: 0 }}>
+            <img src={m.url} alt="" loading="lazy" />
+            {canReport && <span style={{ position: 'absolute', right: 8, bottom: 8, background: 'var(--color-surface)', borderRadius: 20 }}><ReportButton type="photo" id={m.id} iconOnly /></span>}
+          </figure>
+        ))}
       </div>
     </div>
   );
 }
 
 // ─── Reviews Section ──────────────────────────────────────────────
-function ReviewsSection({ rating, count }: { rating: number; count: number }) {
+function ReviewsSection({ lodgingId, rating, count, me }: { lodgingId: string; rating: number; count: number; me?: number }) {
+  const reviews = useQuery({
+    queryKey: ['lodging-reviews', lodgingId],
+    queryFn: () => lodgingsApi.ratings(lodgingId).then((r) => r.data.data),
+    enabled: count > 0,
+  });
   if (!rating || !count) return null;
-  // Generate synthetic histogram from rating
-  const star5 = Math.round(count * (rating - 3.5) / 1.5 * 0.6);
-  const star4 = Math.round(count * 0.25);
-  const star3 = Math.round(count * 0.10);
-  const star2 = Math.round(count * 0.03);
-  const star1 = count - star5 - star4 - star3 - star2;
-  const rows = [
-    { label: '5', count: Math.max(0, star5) },
-    { label: '4', count: Math.max(0, star4) },
-    { label: '3', count: Math.max(0, star3) },
-    { label: '2', count: Math.max(0, star2) },
-    { label: '1', count: Math.max(0, star1) },
-  ];
-  const maxCount = Math.max(...rows.map(r => r.count), 1);
 
   return (
     <div className="reviews-section">
@@ -130,48 +128,20 @@ function ReviewsSection({ rating, count }: { rating: number; count: number }) {
         <Star size={20} fill="currentColor" style={{ color: 'var(--color-accent)' }} />
         {rating.toFixed(2)} · {count} review{count !== 1 ? 's' : ''}
       </h3>
-
-      <div className="reviews-overview">
-        <div className="reviews-big-score">
-          <div className="reviews-big-num">{rating.toFixed(1)}</div>
-          <div className="reviews-big-stars">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <Star key={i} size={14} fill={i < Math.round(rating) ? 'currentColor' : 'none'} />
-            ))}
-          </div>
-          <div className="reviews-big-count">{count} review{count !== 1 ? 's' : ''}</div>
-        </div>
-        <div className="reviews-histogram">
-          {rows.map(row => (
-            <div key={row.label} className="histogram-row">
-              <span className="histogram-label">{row.label}</span>
-              <div className="histogram-bar-wrap">
-                <div className="histogram-bar-fill" style={{ width: `${(row.count / maxCount) * 100}%` }} />
-              </div>
-              <span className="histogram-count">{row.count}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Placeholder review cards — real data from API reviews endpoint */}
+      {reviews.isError && <button className="btn btn-ghost btn-sm" onClick={() => void reviews.refetch()}>Could not load reviews. Retry</button>}
       <div className="review-cards-grid">
-        {[
-          { name: 'Sarah M.', date: 'July 2025', text: 'Absolutely beautiful place! The host was very responsive and the location was perfect. Would definitely come back.', rating: 5 },
-          { name: 'James K.', date: 'June 2025', text: 'Great value for the price. Clean, comfortable, and exactly as described. The amenities were all working great.', rating: 4 },
-          { name: 'Amara N.', date: 'May 2025', text: 'Loved the place! Perfect for a weekend getaway. The views were stunning and the staff was very helpful.', rating: 5 },
-          { name: 'David O.', date: 'April 2025', text: 'Really enjoyed our stay. Very well-maintained and clean. The check-in process was seamless.', rating: 4 },
-        ].slice(0, Math.min(4, count)).map((r, i) => (
-          <div key={i} className="review-card">
+        {reviews.data?.map((review) => (
+          <div key={review.id} className="review-card">
             <div className="review-card-header">
-              <div className="review-avatar">{r.name[0]}</div>
+              <div className="review-avatar">{review.user?.name?.[0] ?? '?'}</div>
               <div className="review-author">
-                <strong>{r.name}</strong>
-                <span>{r.date}</span>
+                <strong>{review.user?.name ?? 'Guest'}</strong>
+                <span>{formatDate(review.created_at)}</span>
               </div>
+              {review.user?.id !== me && <ReportButton type="review" id={review.id} iconOnly />}
             </div>
-            <div className="review-stars">{Array.from({length: r.rating}).map((_, j) => <Star key={j} size={12} fill="currentColor" />)}</div>
-            <p className="review-body">{r.text}</p>
+            <div className="review-stars">{Array.from({ length: review.rating }).map((_, j) => <Star key={j} size={12} fill="currentColor" />)}</div>
+            <p className="review-body">{review.review || 'No written review.'}</p>
           </div>
         ))}
       </div>
@@ -283,6 +253,7 @@ export default function LodgingDetailPage() {
           </button>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn btn-ghost btn-sm"><Share2 size={14} /> Share</button>
+            {!isOwnerView && <ReportButton type="lodging" id={id!} />}
             {isOwnerView && (
               <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/host/lodgings/${id}/edit`)}>
                 <Edit size={14} /> Edit
@@ -437,7 +408,7 @@ export default function LodgingDetailPage() {
             {/* Reviews */}
             {lodging.average_rating != null && lodging.ratings_count != null && (
               <div style={{ marginBottom: 28, paddingBottom: 28, borderBottom: '1px solid var(--color-border)' }}>
-                <ReviewsSection rating={lodging.average_rating} count={lodging.ratings_count} />
+                <ReviewsSection lodgingId={id!} rating={lodging.average_rating} count={lodging.ratings_count} me={user?.id} />
               </div>
             )}
 
@@ -466,6 +437,10 @@ export default function LodgingDetailPage() {
                     >
                       <MessageCircle size={14} /> Contact Host
                     </button>
+                    {!isOwnerView && <>
+                      <ReportButton type="user" id={lodging.host.id} label={`Report ${lodging.host.name}`} />
+                      <BlockButton userId={lodging.host.id} name={lodging.host.name} />
+                    </>}
                   </div>
                 </div>
               </div>
@@ -595,7 +570,7 @@ export default function LodgingDetailPage() {
 
       {/* Photo Lightbox */}
       {showLightbox && media.length > 0 && (
-        <PhotoLightbox media={media.filter((photo): photo is typeof photo & { url: string } => Boolean(photo.url))} onClose={() => setShowLightbox(false)} />
+        <PhotoLightbox media={media.filter((photo): photo is typeof photo & { url: string } => Boolean(photo.url))} canReport={!isOwnerView} onClose={() => setShowLightbox(false)} />
       )}
 
       <style>{`

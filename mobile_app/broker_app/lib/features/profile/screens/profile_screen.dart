@@ -1,8 +1,10 @@
 import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/auth/owner_access.dart';
+import 'package:broker_app/core/config/legal_links.dart';
 import 'package:broker_app/core/theme/theme_mode_tile.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
+import 'package:broker_app/core/widgets/legal_links.dart';
 import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/profile/widgets/profile_photo_button.dart';
@@ -166,10 +168,16 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+              const _LegalGroup(),
               _ProfileGroup(
                 title: 'Settings',
                 children: [
                   const ThemeModeTile(),
+                  _ProfileLink(
+                    icon: Icons.block_outlined,
+                    title: 'Blocked people',
+                    onTap: () => context.push(AppRoutes.blockedPeople),
+                  ),
                   ListTile(
                     leading: Icon(Icons.logout, color: colors.error),
                     title: Text(
@@ -177,6 +185,17 @@ class ProfileScreen extends ConsumerWidget {
                       style: TextStyle(color: colors.error),
                     ),
                     onTap: () => _signOut(context, ref),
+                  ),
+                  ListTile(
+                    leading: Icon(
+                      Icons.delete_forever_outlined,
+                      color: colors.error,
+                    ),
+                    title: Text(
+                      'Delete account',
+                      style: TextStyle(color: colors.error),
+                    ),
+                    onTap: () => context.push(AppRoutes.deleteAccount),
                   ),
                 ],
               ),
@@ -210,9 +229,33 @@ class _SignedOut extends StatelessWidget {
             child: const Text('Sign In'),
           ),
         ),
+        const _LegalGroup(),
         const _ProfileGroup(title: 'Settings', children: [ThemeModeTile()]),
       ],
     ),
+  );
+}
+
+/// The policies people agree to, readable signed in or out.
+class _LegalGroup extends StatelessWidget {
+  const _LegalGroup();
+
+  @override
+  Widget build(BuildContext context) => _ProfileGroup(
+    title: 'Policies',
+    children: [
+      for (final page in LegalPage.values)
+        _ProfileLink(
+          icon: switch (page) {
+            LegalPage.terms => Icons.description_outlined,
+            LegalPage.guidelines => Icons.groups_outlined,
+            LegalPage.privacy => Icons.privacy_tip_outlined,
+          },
+          title: page.title,
+          trailing: Icons.open_in_new,
+          onTap: () => openLegalPage(context, page),
+        ),
+    ],
   );
 }
 
