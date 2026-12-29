@@ -1,6 +1,6 @@
 # What stays after an account is deleted
 
-**Needs the owner's approval.** The periods below are proposals in the code, not legal advice. Check them with an accountant or lawyer in Uganda before launch. The public deletion and privacy pages show the same periods.
+**Approved by the owner on 29 December 2026:** the periods below, the cases where deletion waits, cancelling unpaid bookings, and the minimum age of 18. They are business rules, not legal advice. Check them with an accountant or lawyer in Uganda before launch. The public deletion and privacy pages show the same periods.
 
 | Record | What happens | Kept for | Set with |
 |---|---|---|---|

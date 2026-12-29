@@ -40,7 +40,7 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 - **Before:** Nobody could delete their own account. Staff could only suspend and hide one.
 - **Now:** Profile, Delete account. The page explains what is deleted and kept, asks for a tick, the password and a final yes, sends one request at a time, then clears the phone and returns to the welcome screen. The server erases or blanks personal data in one transaction, ends every sign-in, and removes files in a queue that retries.
 - **Files:** `mobile_app/broker_app/lib/features/profile/screens/delete_account_screen.dart`, `backend/api/app/Actions/Account/`, `backend/api/app/Jobs/EraseDeletedAccountFiles.php`.
-- **Gaps:** Deletion waits while paid stays, refunds, bids or an organization with members are open; administrators cannot delete themselves. Retention periods need the owner's approval ([RETENTION.md](RETENTION.md)). Deletion requested by staff for someone else still only suspends and hides the account.
+- **Gaps:** Deletion waits while paid stays, refunds, bids or an organization with members are open; administrators cannot delete themselves. The owner approved the retention periods on 29 December 2026 ([RETENTION.md](RETENTION.md)); a legal check is still advised. Deletion requested by staff for someone else still only suspends and hides the account.
 - **Verification:** `AccountDeletionTest` (12), `delete_account_test.dart` (5). Still to do: delete a test account on a phone against the updated server.
 
 ## 2. Delete an account on the web
