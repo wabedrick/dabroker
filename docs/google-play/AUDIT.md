@@ -116,7 +116,8 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 - **Policy:** [App bundles and Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756) are required for new apps.
 - **Status:** Signing reads four environment variables (`mobile_app/broker_app/android/app/build.gradle.kts`). Without them the build is unsigned and Play refuses it.
 - **Gaps:** The key needs a backup away from this computer. Raise `version:` in `pubspec.yaml` for every upload.
-- **Verification:** see section 12 for the bundle built in this audit; upload it to internal testing.
+- **Checked on 29 December 2026:** `flutter build appbundle --release` produced a 69 MB bundle, unsigned and pointing at the staging server, so it proves the build works but is not the one to upload. Flutter ended with "failed to strip debug symbols"; the bundle's contents show every library stripped and its symbols packed alongside.
+- **Verification:** Build the signed bundle with the production address and upload it to internal testing.
 
 ## 11. Target API level
 
