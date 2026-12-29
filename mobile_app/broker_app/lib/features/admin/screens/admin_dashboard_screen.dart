@@ -64,6 +64,7 @@ class AdminDashboardScreen extends ConsumerWidget {
             },
           ),
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: statsAsync.isLoading ? null : () => refresh(),
           ),

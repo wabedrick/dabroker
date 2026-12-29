@@ -23,7 +23,11 @@ class _BillingHistoryState extends ConsumerState<BillingHistoryScreen> {
       appBar: AppBar(
         title: const Text('Billing history'),
         actions: [
-          IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh),
+          ),
         ],
       ),
       body: state.result.when(
@@ -140,6 +144,7 @@ class _ReceiptState extends ConsumerState<_ReceiptScreen> {
         title: const Text('Payment record'),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             onPressed: state.busy ? null : _refresh,
             icon: const Icon(Icons.refresh),
           ),

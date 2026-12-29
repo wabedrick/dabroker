@@ -89,6 +89,7 @@ class _HostLodgingRoomListScreenState
         title: Text('Rooms - ${widget.lodging.title}'),
         actions: [
           IconButton(
+            tooltip: 'Add room',
             icon: const Icon(Icons.add),
             onPressed: () => _showRoomDialog(),
           ),
@@ -147,6 +148,7 @@ class _HostLodgingRoomListScreenState
                                 Row(
                                   children: [
                                     IconButton(
+                                      tooltip: 'Edit room',
                                       icon: const Icon(
                                         Icons.edit,
                                         color: Colors.blue,
@@ -155,6 +157,7 @@ class _HostLodgingRoomListScreenState
                                           _showRoomDialog(room: room),
                                     ),
                                     IconButton(
+                                      tooltip: 'Delete room',
                                       icon: const Icon(
                                         Icons.delete,
                                         color: Colors.red,
@@ -402,6 +405,7 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                     IconButton(
+                      tooltip: 'Close',
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(context),
                     ),
@@ -420,16 +424,22 @@ class _RoomDialogState extends ConsumerState<_RoomDialog> {
                       borderRadius: BorderRadius.circular(12),
                       image: _selectedImage != null
                           ? DecorationImage(
-                              image: FileImage(_selectedImage!),
+                              image: ResizeImage(
+                                FileImage(_selectedImage!),
+                                width: 1080,
+                              ),
                               fit: BoxFit.cover,
                             )
                           : widget.room?.media != null &&
                                 widget.room!.media!.isNotEmpty
                           ? DecorationImage(
-                              image: NetworkImage(
-                                ImageHelper.fixUrl(
-                                  widget.room!.media!.first.url,
+                              image: ResizeImage(
+                                NetworkImage(
+                                  ImageHelper.fixUrl(
+                                    widget.room!.media!.first.url,
+                                  ),
                                 ),
+                                width: 1080,
                               ),
                               fit: BoxFit.cover,
                             )

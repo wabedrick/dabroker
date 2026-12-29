@@ -190,6 +190,7 @@ class _ViewingRequestSheetState extends State<ViewingRequestSheet> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Close',
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
                 ),

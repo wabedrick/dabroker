@@ -160,6 +160,7 @@ class _MarketplaceCatalogScreenState
                   trailing: _billingOrganization == null
                       ? null
                       : IconButton(
+                          tooltip: 'Clear chosen account',
                           onPressed: _startingTrial
                               ? null
                               : () => controller.chooseAccount(null),

@@ -247,6 +247,7 @@ class _EmailVerificationScreenState
               const SizedBox(height: 16),
               // Back Button
               IconButton(
+                tooltip: 'Back',
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.arrow_back),
                 padding: EdgeInsets.zero,

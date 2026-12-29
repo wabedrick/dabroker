@@ -280,6 +280,7 @@ class _CountryCodePickerSheetState extends State<_CountryCodePickerSheet> {
                       prefixIcon: const Icon(Icons.search),
                       suffixIcon: _searchController.text.isNotEmpty
                           ? IconButton(
+                                  tooltip: 'Clear search',
                               icon: const Icon(Icons.clear),
                               onPressed: () => _searchController.clear(),
                             )

@@ -88,7 +88,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(20),
                       child: Image.asset(
-                        'assets/dabroker_icon.png',
+                        'assets/images/dabroker_logo.webp',
                         width: 80,
                         height: 80,
                         cacheWidth:

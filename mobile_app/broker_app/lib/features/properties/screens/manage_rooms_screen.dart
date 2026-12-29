@@ -96,10 +96,12 @@ class _ManageRoomsScreenState extends ConsumerState<ManageRoomsScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
+                          tooltip: 'Edit room',
                           icon: const Icon(Icons.edit),
                           onPressed: () => _showRoomDialog(room: room),
                         ),
                         IconButton(
+                          tooltip: 'Delete room',
                           icon: const Icon(Icons.delete, color: Colors.red),
                           onPressed: () => _deleteRoom(room),
                         ),

@@ -358,6 +358,7 @@ class _LodgingPriceFiltersSheetState extends State<LodgingPriceFiltersSheet> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Close',
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.pop(context),
                 ),

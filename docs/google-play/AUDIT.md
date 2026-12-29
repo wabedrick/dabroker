@@ -36,6 +36,9 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 | 24 | Android 16 layout and behaviour | FAIL | PARTIAL: fixed and tested, no Android 16 phone tried | High |
 | 25 | Security review | PARTIAL | PASS in code | Critical |
 | 26 | Production server | not checked | MANUAL VERIFICATION REQUIRED | Critical |
+| 27 | Speed, errors and accessibility | PARTIAL | PASS where measured | Medium |
+| 28 | Access for Google's reviewers | FAIL | PARTIAL: written and tested, accounts not made | Critical |
+| 29 | Store listing and graphics | FAIL | PARTIAL: text, icon and banner ready, no screenshots | Critical |
 
 ## 1. Delete an account in the app
 
@@ -104,7 +107,7 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 ## 8. Data safety form
 
 - **Policy:** [Data safety](https://support.google.com/googleplay/android-developer/answer/10787469).
-- **Now:** Proposed answers are in [DATA_SAFETY.md](DATA_SAFETY.md).
+- **Now:** Proposed answers for all 16 data types, with the reason and the code behind each, are in [DATA_SAFETY.md](DATA_SAFETY.md).
 - **Verification:** The owner enters them in Play Console and checks them against the live server.
 
 ## 9. Production server address
@@ -120,8 +123,9 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 
 - **Policy:** [App bundles and Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756) are required for new apps.
 - **Status:** Signing reads four environment variables (`mobile_app/broker_app/android/app/build.gradle.kts`). Without them the build is unsigned and Play refuses it.
+- **Now:** The existing key is kept and used. Building, backup and checks are in [RELEASE.md](RELEASE.md). Git now also ignores `.p12` files, the kind this key is.
 - **Gaps:** The key needs a backup away from this computer. Raise `version:` in `pubspec.yaml` for every upload.
-- **Checked on 29 December 2026:** `flutter build appbundle --release` produced a 69 MB bundle, unsigned and pointing at the staging server, so it proves the build works but is not the one to upload. Flutter ended with "failed to strip debug symbols"; the bundle's contents show every library stripped and its symbols packed alongside.
+- **Checked on 29 December 2026:** A 67.6 MB bundle was built and signed with the existing key. Its signature, version, target, permissions and libraries were checked. It points at the staging server, so it is not the one to upload.
 - **Verification:** Build the signed bundle with the production address and upload it to internal testing.
 
 ## 11. Target API level
@@ -189,13 +193,13 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 ## 21. Administrator access
 
 - **Status:** PASS. The server checks a staff role on every admin request, and administrators need a second code to sign in.
-- **For Google's reviewers:** give a normal test account, not an administrator.
+- **For Google's reviewers:** give normal accounts, not an administrator (section 28).
 
 ## 22. Play Console tasks for the owner
 
-- Developer account, identity check, and store details with real screenshots.
+- Developer account, identity check, and store details with real screenshots (section 29).
 - A personal account created after 13 November 2023 must first run a [closed test with 12 testers for 14 days in a row](https://support.google.com/googleplay/android-developer/answer/14151465).
-- App access: a working test account for reviewers.
+- App access: working accounts for reviewers (section 28).
 - Privacy policy link, account deletion link, Data safety, content rating (users interact, share location in listings, content is moderated), target audience 18 and over, no adverts.
 - Location declaration (section 13).
 
@@ -232,3 +236,37 @@ The full review, with a test for each fix, is in [the threat model](../security_
 - **Now:** `php artisan production:check` tests the server's setup without showing secrets. Update and rollback steps, and what is known so far, are in [PRODUCTION.md](PRODUCTION.md).
 - **Gaps:** No backup job or error monitoring was found in the project. Mode, workers, storage and email can only be checked on the server.
 - **Verification:** `ProductionCheckTest`; the owner runs the command on the server.
+
+## 27. Speed, errors and accessibility
+
+Changes were made only where something was measured or visibly wrong.
+
+| Area | Found | Done |
+|---|---|---|
+| Server lists | With 20,000 properties and 5,000 accommodations, most lists took 0.05 to 0.2 seconds and 3 to 9 database queries on this computer. Word search took 0.2 to 1 second | Two database indexes were tried. They saved at most 0.03 seconds, less than the difference between repeat runs, so none was added |
+| Page sizes, repeated queries | Already limited, with a test that counts queries (`ListQueryCountTest`) | – |
+| Photos on the server | Already resized and sent as WebP | – |
+| Download size | A 1.77 MB logo picture was packed into the app to be shown at thumbnail size | Replaced by an 8 KB copy |
+| Memory | Two screens loaded photos at full size | They now load at screen width |
+| A part of a screen that fails | Released apps showed an empty grey box | It now says so in words |
+| Screen readers | 22 icon buttons had no name, including show password and delete room | All named. A test fails if a new one has none |
+| Start-up | About 1.1 seconds on the test phone, [measured earlier](../startup_performance.md) | Not measured again |
+| Loading, empty and failed states, retries, small screens | Already present, with tests | – |
+
+- **Files:** `mobile_app/broker_app/lib/core/widgets/failed_section.dart`, `mobile_app/broker_app/assets/images/dabroker_logo.webp`.
+- **Gaps:** Word search reads every listing, so revisit it if there are tens of thousands. Map images come from OpenStreetMap's free server, which may refuse heavy use; choose a paid map provider before growth. Neither affects launch.
+- **Verification:** `failed_section_test.dart`. The database used for timing was a temporary MariaDB, not the live MySQL server.
+
+## 28. Access for Google's reviewers
+
+- **Policy:** [Sign-in details for review](https://support.google.com/googleplay/android-developer/answer/15748846): always valid, reusable, with no one-time code.
+- **Now:** Ordinary accounts already meet this once their email is confirmed, so no bypass was built. The accounts to make and the text for Play Console are in [REVIEWER_ACCESS.md](REVIEWER_ACCESS.md). No password is in Git.
+- **Gaps:** The owner must create the accounts on the live server.
+- **Verification:** `ReviewerSignInTest`: guest, owner and host accounts sign in three times from three addresses, and no code is sent.
+
+## 29. Store listing and graphics
+
+- **Policy:** [Store listing](https://support.google.com/googleplay/android-developer/answer/9859152) and [graphics](https://support.google.com/googleplay/android-developer/answer/9866151).
+- **Now:** Text within the limits, a 512 × 512 icon and a 1024 × 500 banner are in [STORE_LISTING.md](STORE_LISTING.md). Features that are switched off or exist only on the website are left out.
+- **Gaps:** Support email, website and production address. Screenshots, because the only listings to photograph are marked "DEMO:".
+- **Verification:** The owner compares the text with the released app.

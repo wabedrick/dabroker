@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,12 +15,14 @@ import 'features/notifications/providers/push_notifications_provider.dart';
 import 'core/providers/app_providers.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
+import 'core/widgets/failed_section.dart';
 import 'core/widgets/system_navigation_inset.dart';
 import 'app/router.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   StartupMetrics.start();
+  if (kReleaseMode) ErrorWidget.builder = (_) => const FailedSection();
   // Only local prerequisites block the first screen. Start them together.
   final (_, sharedPreferences, appDocDir) = await (
     AppConfig.load(),

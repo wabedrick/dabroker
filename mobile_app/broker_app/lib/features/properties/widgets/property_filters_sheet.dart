@@ -102,6 +102,7 @@ class _PropertyFiltersSheetState extends State<PropertyFiltersSheet> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Close',
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.pop(context),
                 ),

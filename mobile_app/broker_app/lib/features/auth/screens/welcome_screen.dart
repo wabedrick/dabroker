@@ -209,7 +209,7 @@ class _WelcomeHero extends StatelessWidget {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: Image.asset(
-                        'assets/dabroker_icon.png',
+                        'assets/images/dabroker_logo.webp',
                         width: 44,
                         height: 44,
                         cacheWidth: 132,

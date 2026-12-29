@@ -188,6 +188,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       // Back Button
                       if (Navigator.canPop(context))
                         IconButton(
+                          tooltip: 'Back',
                           onPressed: () => Navigator.pop(context),
                           icon: const Icon(Icons.arrow_back),
                           padding: EdgeInsets.zero,
@@ -330,6 +331,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           hintText: 'Enter your password (min 10 characters)',
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
+                            tooltip: _obscurePassword
+                                ? 'Show password'
+                                : 'Hide password',
                             icon: Icon(
                               _obscurePassword
                                   ? Icons.visibility_outlined
@@ -356,6 +360,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           hintText: 'Re-enter your password',
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
+                            tooltip: _obscureConfirmPassword
+                                ? 'Show password'
+                                : 'Hide password',
                             icon: Icon(
                               _obscureConfirmPassword
                                   ? Icons.visibility_outlined

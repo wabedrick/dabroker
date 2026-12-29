@@ -143,6 +143,7 @@ class _ReportCard extends StatelessWidget {
                   height: 160,
                   child: CachedNetworkImage(
                     imageUrl: ImageHelper.fixUrl(url),
+                    memCacheWidth: 1080,
                     fit: BoxFit.contain,
                     errorWidget: (_, _, _) =>
                         const PhotoUnavailable(label: 'Photo unavailable'),

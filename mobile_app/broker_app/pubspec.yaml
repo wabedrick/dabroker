@@ -125,7 +125,7 @@ flutter:
     - assets/config/staging.json
     - assets/config/production.json
     - assets/config/local_override.json
-    - assets/dabroker_icon.png
+    - assets/images/dabroker_logo.webp
     - assets/images/welcome_property.webp
     - assets/fonts/
 

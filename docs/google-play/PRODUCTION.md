@@ -111,7 +111,7 @@ There is no error-monitoring service. Attacks alert super admins, but ordinary f
 
 ## Phone app
 
-Build only with a chosen address. A release build without one now stops with an error instead of quietly using a developer's address. The signing settings are in [deploy/README.md](../../deploy/README.md).
+Build only with a chosen address. A release build without one now stops with an error instead of quietly using a developer's address. Signing, building and checking the bundle are in [RELEASE.md](RELEASE.md).
 
 ```bash
 flutter build appbundle --release --dart-define=APP_ENV=production --dart-define=API_BASE_URL=https://YOUR-DOMAIN/api/v1
