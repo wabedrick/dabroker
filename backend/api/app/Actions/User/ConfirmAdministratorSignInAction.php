@@ -4,11 +4,13 @@ namespace App\Actions\User;
 
 use App\Models\User;
 use App\Services\SecurityMonitor;
+use App\Services\TrustedDevices;
 use Illuminate\Validation\ValidationException;
 
 /**
  * The second sign-in step for administrators. Once the password is right, they
- * must also enter a code emailed to them. Everyone else passes straight through.
+ * must also enter a code emailed to them, unless this is a device they trusted
+ * after entering one. Everyone else passes straight through.
  *
  * The code has its own purpose, which the public code endpoints do not accept,
  * so only someone who knows the password can request or use up these codes.
@@ -24,14 +26,24 @@ class ConfirmAdministratorSignInAction
         private readonly SendAccountCodeAction $sendAccountCodeAction,
         private readonly CheckAccountCodeAction $checkAccountCodeAction,
         private readonly SecurityMonitor $securityMonitor,
+        private readonly TrustedDevices $trustedDevices,
     ) {}
 
-    public function __invoke(User $user, ?string $code): void
+    /** Whether this account needs a code, so a sign-in with one proves the code was right. */
+    public function appliesTo(User $user): bool
     {
-        if (! config('otp.admin_login_code') || ! $user->hasAnyRole(['admin', 'super_admin'])) {
+        return config('otp.admin_login_code') && $user->hasAnyRole(['admin', 'super_admin']);
+    }
+
+    public function __invoke(User $user, ?string $code, ?string $trustedDevice = null): void
+    {
+        if (! $this->appliesTo($user)) {
             return;
         }
         if ($code === null) {
+            if ($this->trustedDevices->recognises($user, $trustedDevice)) {
+                return;
+            }
             abort_unless(($this->sendAccountCodeAction)($user, self::PURPOSE), 503,
                 'Could not send your sign-in code. Please try again later.');
             throw ValidationException::withMessages(['otp' => self::CODE_REQUIRED]);

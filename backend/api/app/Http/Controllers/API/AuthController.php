@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\API;
 
 use App\Actions\User\AuthenticateUserAction;
+use App\Actions\User\ConfirmAdministratorSignInAction;
 use App\Actions\User\RegisterUserAction;
 use App\Actions\User\ReplaceProfilePhotoAction;
 use App\Actions\User\ResetPasswordAction;
@@ -22,6 +23,7 @@ use App\Http\Requests\Auth\UploadProfilePhotoRequest;
 use App\Http\Requests\Auth\VerifyEmailRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\TrustedDevices;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -32,6 +34,9 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class AuthController extends Controller
 {
+    /** Browsers keep their trusted-device secret here, out of reach of page scripts. */
+    private const TRUSTED_DEVICE_COOKIE = 'dabroker_trusted_device';
+
     public function register(RegisterRequest $request, RegisterUserAction $registerUserAction, SendAccountCodeAction $sendAccountCodeAction): JsonResponse
     {
         $user = $registerUserAction(Registration::fromValidated($request->validated()));
@@ -69,10 +74,18 @@ class AuthController extends Controller
         ]);
     }
 
-    public function login(LoginRequest $request, AuthenticateUserAction $authenticateUserAction): JsonResponse
-    {
+    public function login(
+        LoginRequest $request,
+        AuthenticateUserAction $authenticateUserAction,
+        ConfirmAdministratorSignInAction $confirmAdministratorSignInAction,
+        TrustedDevices $trustedDevices,
+    ): JsonResponse {
         try {
-            $user = $authenticateUserAction((string) $request->identifier, (string) $request->password, $request->validated('otp'));
+            $code = $request->validated('otp');
+            $trusted = $request->hasSession() ? $request->cookie(self::TRUSTED_DEVICE_COOKIE) : $request->validated('trusted_device_token');
+            $user = $authenticateUserAction((string) $request->identifier, (string) $request->password, $code, is_string($trusted) ? $trusted : null);
+            $newlyTrusted = $code !== null && $request->boolean('trust_device') && $trustedDevices->days() > 0
+                && $confirmAdministratorSignInAction->appliesTo($user) ? $trustedDevices->trust($user) : null;
 
             $data = ['user' => new UserResource($user)];
             if ($request->hasSession()) {
@@ -84,7 +97,15 @@ class AuthController extends Controller
             }
             $user->update(['last_login_at' => now()]);
 
-            return response()->json(['message' => 'Login successful.', 'data' => $data]);
+            if ($newlyTrusted && ! $request->hasSession()) {
+                $data['trusted_device_token'] = $newlyTrusted;
+            }
+            $response = response()->json(['message' => 'Login successful.', 'data' => $data]);
+
+            return $newlyTrusted && $request->hasSession()
+                ? $response->withCookie(cookie(self::TRUSTED_DEVICE_COOKIE, $newlyTrusted, $trustedDevices->days() * 1440,
+                    '/api/v1/auth', secure: config('session.secure'), httpOnly: true, sameSite: 'strict'))
+                : $response;
         } catch (ValidationException|HttpExceptionInterface $e) {
             throw $e;
         } catch (\Throwable $e) {

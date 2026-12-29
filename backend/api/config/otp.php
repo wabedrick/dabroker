@@ -9,4 +9,7 @@ return [
     // Administrators also enter an emailed code to sign in. Turn off only to let
     // them in while email delivery is broken.
     'admin_login_code' => (bool) env('ADMIN_LOGIN_CODE', true),
+    // How long an administrator may skip that code on a device they chose to
+    // trust. 0 removes the choice and ignores devices trusted earlier.
+    'admin_trusted_device_days' => (int) env('ADMIN_TRUSTED_DEVICE_DAYS', 7),
 ];

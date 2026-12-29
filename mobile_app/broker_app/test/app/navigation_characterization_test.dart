@@ -59,6 +59,7 @@ class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
     required String identifier,
     required String password,
     String? code,
+    bool trustDevice = false,
   }) async {
     state = AuthState(user: _user(), isAuthenticated: true);
     return true;

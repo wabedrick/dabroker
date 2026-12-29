@@ -53,11 +53,16 @@ class AuthResponse {
   final String? tokenType;
   final User data;
 
+  /// Sent once, when an administrator chose to trust this device.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  final String? trustedDeviceToken;
+
   AuthResponse({
     required this.message,
     this.token,
     this.tokenType,
     required this.data,
+    this.trustedDeviceToken,
   });
 
   factory AuthResponse.fromJson(Map<String, dynamic> json) {
@@ -69,6 +74,7 @@ class AuthResponse {
         token: dataMap['token'] as String?,
         tokenType: dataMap['token_type'] as String?,
         data: User.fromJson(dataMap['user'] as Map<String, dynamic>),
+        trustedDeviceToken: dataMap['trusted_device_token'] as String?,
       );
     }
     return _$AuthResponseFromJson(json);

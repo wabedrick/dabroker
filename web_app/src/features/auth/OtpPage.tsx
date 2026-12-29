@@ -22,13 +22,14 @@ export default function OtpPage({ credentials, onBack }: OtpPageProps) {
   const { identifier = '', purpose = 'registration' } = credentials ?? location.state ?? {};
 
   const [otp, setOtp] = React.useState(['', '', '', '', '', '']);
+  const [trustDevice, setTrustDevice] = React.useState(false);
   const inputsRef = React.useRef<(HTMLInputElement | null)[]>([]);
 
   const code = otp.join('');
 
   const { mutate: verify, isPending } = useMutation({
     mutationFn: async () => {
-      if (credentials) return (await authApi.login({ ...credentials, otp: code })).data.data.user;
+      if (credentials) return (await authApi.login({ ...credentials, otp: code, trust_device: trustDevice })).data.data.user;
       await authApi.verifyOtp({ identifier, otp: code, purpose });
       return null;
     },
@@ -99,6 +100,20 @@ export default function OtpPage({ credentials, onBack }: OtpPageProps) {
           <p style={{ marginBottom: 36 }}>
             Enter the 6-digit code emailed to {identifier.includes('@') ? <strong style={{ color: 'var(--color-text)' }}>{identifier}</strong> : 'the email address associated with your account'}. Check your inbox and spam folder, or use Resend below to request a new code.
           </p>
+
+          {/* Above the boxes, because the sixth digit submits the code. */}
+          {credentials && (
+            <label htmlFor="trust-device" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', textAlign: 'left', marginBottom: 24, cursor: 'pointer' }}>
+              <input id="trust-device" type="checkbox" checked={trustDevice} disabled={isPending}
+                onChange={(e) => setTrustDevice(e.target.checked)} style={{ width: 18, height: 18, marginTop: 3 }} />
+              <span>
+                Trust this device for 7 days
+                <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
+                  You will only need your password here. Do not choose this on a shared computer.
+                </span>
+              </span>
+            </label>
+          )}
 
           {/* OTP boxes */}
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginBottom: 32 }}>

@@ -143,6 +143,7 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
     required String identifier,
     required String password,
     String? code,
+    bool trustDevice = false,
   }) async {
     state = state.copyWith(isLoading: true, error: null);
 
@@ -151,6 +152,7 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
         identifier: identifier,
         password: password,
         code: code,
+        trustDevice: trustDevice,
       );
 
       state = state.copyWith(

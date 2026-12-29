@@ -37,6 +37,8 @@ void main() {
     when(() => storage.getAuthToken()).thenAnswer((_) async => null);
     when(() => storage.saveAuthToken(any())).thenAnswer((_) async {});
     when(() => storage.saveUser(any())).thenAnswer((_) async {});
+    when(() => storage.getTrustedDeviceToken()).thenAnswer((_) async => null);
+    when(() => storage.saveTrustedDeviceToken(any())).thenAnswer((_) async {});
     when(() => storage.clearAuthToken()).thenAnswer((_) async {});
     when(() => storage.clearUser()).thenAnswer((_) async {});
     when(() => storage.isLoggedIn).thenAnswer((_) async => false);
@@ -65,6 +67,53 @@ void main() {
       },
     );
   }
+
+  test('a trusted device is saved and offered at the next sign-in', () async {
+    final sent = <Map<String, dynamic>>[];
+    final repo = AuthRepository(
+      makeClient((options) async {
+        sent.add(Map<String, dynamic>.from(options.data as Map));
+        return jsonResponse({
+          'message': 'Login successful.',
+          'data': {
+            'token': 'session',
+            if (sent.length == 1) 'trusted_device_token': 'device-secret',
+            'user': {
+              'id': 1,
+              'name': 'Ada Admin',
+              'email': 'admin@example.com',
+              'preferred_role': 'admin',
+              'status': 'active',
+              'roles': ['admin'],
+              'permissions': [],
+              'created_at': '2026-12-09T00:00:00Z',
+              'updated_at': '2026-12-09T00:00:00Z',
+            },
+          },
+        }, 200);
+      }),
+      storage,
+    );
+    Future<void> signIn({String? code, bool trust = false}) => repo.login(
+      identifier: 'admin@example.com',
+      password: 'secret-pass',
+      code: code,
+      trustDevice: trust,
+    );
+
+    await signIn(code: '123456', trust: true);
+    expect(sent.last['trust_device'], isTrue);
+    expect(sent.last.containsKey('trusted_device_token'), isFalse);
+    verify(() => storage.saveTrustedDeviceToken('device-secret')).called(1);
+
+    when(
+      () => storage.getTrustedDeviceToken(),
+    ).thenAnswer((_) async => 'device-secret');
+    await signIn();
+    expect(sent.last['trusted_device_token'], 'device-secret');
+    expect(sent.last.containsKey('trust_device'), isFalse);
+    verifyNever(() => storage.saveTrustedDeviceToken(any()));
+  });
 
   test(
     'register sends required email, trims fields, and parses pending user response',

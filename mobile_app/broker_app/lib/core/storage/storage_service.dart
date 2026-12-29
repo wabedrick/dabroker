@@ -49,6 +49,21 @@ class StorageService {
     await _secureStorage.delete(key: 'auth_token');
   }
 
+  /// Lets an administrator skip the emailed code here. Kept after signing out;
+  /// the server ends it after 7 days or when the account's password changes.
+  Future<void> saveTrustedDeviceToken(String token) =>
+      _secureStorage.write(key: 'trusted_device_token', value: token);
+
+  Future<String?> getTrustedDeviceToken() async {
+    try {
+      return await _secureStorage
+          .read(key: 'trusted_device_token')
+          .timeout(const Duration(seconds: 3));
+    } catch (_) {
+      return null; // Signing in then asks for a code.
+    }
+  }
+
   Future<bool> get isLoggedIn async => (await getAuthToken())?.isNotEmpty ?? false;
 
   // User Data

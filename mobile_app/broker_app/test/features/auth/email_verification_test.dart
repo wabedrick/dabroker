@@ -189,11 +189,13 @@ void main() {
     when(storage.getAuthToken).thenAnswer((_) async => null);
     notifier = AuthStateNotifier(repository, storage);
     await notifier.sessionReady;
-    Future<AuthResponse> signIn(String? code) => repository.login(
-      identifier: 'admin@example.com',
-      password: 'secret-pass',
-      code: code,
-    );
+    Future<AuthResponse> signIn(String? code, {bool trust = false}) =>
+        repository.login(
+          identifier: 'admin@example.com',
+          password: 'secret-pass',
+          code: code,
+          trustDevice: trust,
+        );
     when(() => signIn(null)).thenThrow('LOGIN_CODE_REQUIRED');
     await tester.pumpWidget(
       ProviderScope(
@@ -235,7 +237,12 @@ void main() {
     expect(find.text('Invalid or expired OTP code.'), findsOneWidget);
     expect(notifier.state.isAuthenticated, isFalse);
 
-    when(() => signIn('123456')).thenAnswer(
+    // Trust is only asked for once the administrator ticks the box.
+    final trust = find.text('Trust this device for 7 days');
+    await tester.ensureVisible(trust);
+    await tester.tap(trust);
+    await tester.pumpAndSettle();
+    when(() => signIn('123456', trust: true)).thenAnswer(
       (_) async => AuthResponse(
         message: 'Login successful.',
         token: 'token',

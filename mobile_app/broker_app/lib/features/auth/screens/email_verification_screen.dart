@@ -44,6 +44,7 @@ class _EmailVerificationScreenState
   final _codeControllers = List.generate(6, (_) => TextEditingController());
   final _focusNodes = List.generate(6, (_) => FocusNode());
   bool _isResending = false;
+  bool _trustDevice = false;
 
   @override
   void dispose() {
@@ -95,6 +96,7 @@ class _EmailVerificationScreenState
             identifier: widget.identifier,
             password: password,
             code: _verificationCode,
+            trustDevice: _trustDevice,
           );
       if (!mounted) return;
       if (signedIn) {
@@ -313,6 +315,23 @@ class _EmailVerificationScreenState
                                 ),
                               ),
                             ),
+                            if (widget.password != null) ...[
+                              const SizedBox(height: 16),
+                              CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                                title: const Text(
+                                  'Trust this device for 7 days',
+                                ),
+                                subtitle: const Text(
+                                  'You will only need your password here. Do not choose this on a shared phone.',
+                                ),
+                                value: _trustDevice,
+                                onChanged: (value) =>
+                                    setState(() => _trustDevice = value!),
+                              ),
+                            ],
                             const SizedBox(height: 32),
                             // Verify Button
                             SizedBox(

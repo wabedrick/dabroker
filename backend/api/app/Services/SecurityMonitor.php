@@ -29,6 +29,7 @@ class SecurityMonitor
         'access.denied' => 'requests refused as not allowed',
         'webhook.signature_rejected' => 'payment webhooks refused for a bad signature',
         'admin.sign_in_code_rejected' => 'wrong administrator sign-in codes',
+        'admin.device_trusted' => 'administrator devices trusted to skip the sign-in code',
         'admin.privilege_granted' => 'admin roles granted',
         'admin.privilege_removed' => 'admin roles removed',
         'admin.account_status_changed' => 'account status changes by admins',

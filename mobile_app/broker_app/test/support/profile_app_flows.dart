@@ -101,6 +101,7 @@ class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
     required String identifier,
     required String password,
     String? code,
+    bool trustDevice = false,
   }) => _response('OTP_VERIFICATION_REQUIRED');
   @override
   Future<bool> register({

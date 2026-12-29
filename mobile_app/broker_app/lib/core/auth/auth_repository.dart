@@ -44,17 +44,22 @@ class AuthRepository {
   }
 
   /// [code] is the emailed code administrators enter as their second step.
+  /// With [trustDevice], later sign-ins on this device need only the password.
   Future<AuthResponse> login({
     required String identifier,
     required String password,
     String? code,
+    bool trustDevice = false,
   }) async {
     try {
+      final trusted = await _storage.getTrustedDeviceToken();
       final authResponse = await _apiClient.login({
         'identifier': identifier.trim(),
         'password': password,
         'device_name': 'mobile',
         if (code != null) 'otp': code.trim(),
+        if (trustDevice) 'trust_device': true,
+        'trusted_device_token': ?trusted,
       });
 
       // Save token and user data
@@ -63,6 +68,9 @@ class AuthRepository {
         throw StateError('Sign-in did not return a session. Please try again.');
       }
       await _storage.saveAuthToken(token);
+      if (authResponse.trustedDeviceToken case final trusted?) {
+        await _storage.saveTrustedDeviceToken(trusted);
+      }
 
       await _storage.saveUser(authResponse.data.toJson());
 

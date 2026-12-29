@@ -17,6 +17,8 @@ class LoginRequest extends FormRequest
             'identifier' => ['required', 'string', 'max:255'], // email or phone
             'password' => ['required', 'string'],
             'otp' => ['nullable', 'digits:6'], // administrators' second step
+            'trust_device' => ['nullable', 'boolean'], // administrators may skip the next codes here
+            'trusted_device_token' => ['nullable', 'string', 'max:100'],
             'device_name' => ['nullable', 'string', 'max:120'],
         ];
     }

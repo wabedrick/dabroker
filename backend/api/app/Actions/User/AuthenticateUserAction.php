@@ -26,7 +26,7 @@ class AuthenticateUserAction
         private readonly SecurityMonitor $securityMonitor,
     ) {}
 
-    public function __invoke(string $identifier, string $password, ?string $code = null): User
+    public function __invoke(string $identifier, string $password, ?string $code = null, ?string $trustedDevice = null): User
     {
         $user = User::query()->identifiedBy($identifier)->first();
         // Count by account as well as by what was typed: an account's email, phone and
@@ -53,7 +53,7 @@ class AuthenticateUserAction
         array_map(RateLimiter::clear(...), $limiterKeys);
 
         $this->guardStatus($user);
-        ($this->confirmAdministratorSignInAction)($user, $code);
+        ($this->confirmAdministratorSignInAction)($user, $code, $trustedDevice);
 
         return $user;
     }

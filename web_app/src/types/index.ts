@@ -30,6 +30,8 @@ export interface LoginRequest {
   password: string;
   /** The emailed code administrators enter as their second step. */
   otp?: string;
+  /** Skip the code on this browser for the next 7 days. */
+  trust_device?: boolean;
 }
 
 export interface RegisterRequest {

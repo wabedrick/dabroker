@@ -298,6 +298,11 @@ environment was touched. Proof for each fix:
   up these codes, and wrong codes are logged and alert super admins. Trade-off:
   it depends on email, so whoever controls an administrator's mailbox passes this
   step. If email delivery breaks, set `ADMIN_LOGIN_CODE=false` until it works.
+  They may trust a device for 7 days after entering a correct code. It then
+  needs only the password. The server keeps a hash of the device's secret; phones
+  keep it in secure storage and browsers in a cookie scripts cannot read.
+  Changing the account's password, email or status cancels every trusted device,
+  which is the step to take when one is lost. Each new one is logged.
 - **Sign-in guesses were counted per spelling.** An account's email and phone now
   share one limit of 10 wrong passwords in 15 minutes.
 - **Approved listings could be rewritten unnoticed.** Staff are told when a

@@ -83,6 +83,16 @@ class User extends Authenticatable implements HasMedia
                 }
             }
         });
+        static::updated(function (User $user): void {
+            if ($user->wasChanged(['password', 'email', 'status'])) {
+                $user->trustedDevices()->delete();
+            }
+        });
+    }
+
+    public function trustedDevices()
+    {
+        return $this->hasMany(TrustedDevice::class);
     }
 
     public function notificationPreferences(): array
