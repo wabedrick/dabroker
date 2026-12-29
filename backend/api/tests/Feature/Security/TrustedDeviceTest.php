@@ -123,7 +123,8 @@ class TrustedDeviceTest extends TestCase
 
     public function test_a_browser_keeps_its_trust_in_a_cookie_scripts_cannot_read(): void
     {
-        $this->withHeaders(['Origin' => 'http://localhost', 'X-Broker-Client' => 'web']);
+        config(['sanctum.stateful' => ['localhost:5173']]);
+        $this->withHeaders(['Origin' => 'http://localhost:5173', 'X-Broker-Client' => 'web']);
         $admin = $this->administrator();
         $response = $this->signInWithCode($admin, ['trust_device' => true])->assertJsonMissingPath('data.trusted_device_token');
         $cookie = $response->getCookie('dabroker_trusted_device');
