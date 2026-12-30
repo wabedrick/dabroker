@@ -4,18 +4,20 @@ For the person who runs the server. **Nothing here has been run on a live server
 
 | | Staging, today | Production, new |
 |---|---|---|
-| Website | `dabroker-staging.duckdns.org` | `YOUR_DOMAIN`; `www` leads to it |
-| API | the same address, `/api/v1` | `api.YOUR_DOMAIN/api/v1` |
-| Policy, support and deletion pages | the same address | `YOUR_DOMAIN` |
+| Website | `dabroker-staging.duckdns.org` | `dabroker.app`; `www` leads to it |
+| API | the same address, `/api/v1` | `api.dabroker.app/api/v1` |
+| Policy, support and deletion pages | the same address | `dabroker.app` |
 | Folder | `/var/www/dabroker/dabroker` | `/var/www/dabroker-production` |
 | Database, files, `.env`, `APP_KEY` | its own | its own, never copied from staging |
 | Queue service | `dabroker-queue` | `dabroker-production-queue` |
 
-Both can share one server: the new Nginx files answer only for the new names. The domain is not written anywhere in the code.
+Both can share one server: the new Nginx files answer only for the new names.
+
+**Seen from outside on 30 December 2026:** `dabroker.app`, `www` and `api` already lead to the staging server's address, with a valid certificate for all three. The website there opens and calls `https://api.dabroker.app`. Every API address tried answers "403 Forbidden" from Nginx, so the site cannot load anything. `/privacy` shows the website's own page, not the policy, and `www` does not lead to the plain name. So the Nginx files below are not the ones in use. Find out what was set up before running the steps, and keep a copy of it.
 
 # Set up production
 
-Do this once. Replace `YOUR_DOMAIN` with the real one in small letters, such as `name.com`. Each step needs the owner's approval, because it changes a public server.
+Do this once. Each step needs the owner's approval, because it changes a public server.
 
 ## 1. DNS
 
@@ -27,7 +29,7 @@ At the company where the domain was bought, add:
 | A | `www` | the same |
 | A | `api` | the same |
 
-Add matching `AAAA` records only if the server has a working IPv6 address. The email provider gives its own records (SPF, DKIM, DMARC); without them, codes may land in spam. Changes can take some hours. Check with `dig +short api.YOUR_DOMAIN`.
+Add matching `AAAA` records only if the server has a working IPv6 address. The email provider gives its own records (SPF, DKIM, DMARC); without them, codes may land in spam. Changes can take some hours. Check with `dig +short api.dabroker.app`.
 
 ## 2. Code, database and settings
 
@@ -56,20 +58,20 @@ php artisan optimize
 ```bash
 cd /var/www/dabroker-production/web_app
 npm ci
-VITE_API_ORIGIN=https://api.YOUR_DOMAIN npm run build
+VITE_API_ORIGIN=https://api.dabroker.app npm run build
 ```
 
 ## 4. Nginx and HTTPS
 
 ```bash
 cd /var/www/dabroker-production
-mkdir -p ~/nginx && deploy/production/render-nginx.sh YOUR_DOMAIN ~/nginx
+mkdir -p ~/nginx && deploy/production/render-nginx.sh dabroker.app ~/nginx
 sudo mkdir -p /var/www/letsencrypt
 sudo cp ~/nginx/dabroker-production-http.conf /etc/nginx/conf.d/
 sudo nginx -t && sudo systemctl reload nginx
 
 sudo certbot certonly --webroot -w /var/www/letsencrypt --deploy-hook "systemctl reload nginx" \
-  -d YOUR_DOMAIN -d www.YOUR_DOMAIN -d api.YOUR_DOMAIN
+  -d dabroker.app -d www.dabroker.app -d api.dabroker.app
 
 sudo cp ~/nginx/dabroker-production-https.conf /etc/nginx/conf.d/
 sudo nginx -t && sudo systemctl reload nginx
@@ -99,7 +101,7 @@ cd /var/www/dabroker-production/backend/api
 sudo -u www-data php artisan production:check
 ```
 
-Read the policy pages on the website, set `POLICIES_APPROVED_VERSION`, and run `php artisan optimize` again.
+The owner approved policy version `2026-12-30`, and `POLICIES_APPROVED_VERSION` in the settings file says so. The pages open to the public once `SUPPORT_EMAIL` and `LEGAL_SERVICE_PROVIDERS` are filled in. Read them on the website then, because those two details were not in the text that was approved.
 
 For the first administrator, register in the app, confirm the email address, then give that account the role:
 
@@ -210,7 +212,7 @@ Restore the database copy only if data was damaged. Anything saved after the cop
 ## Hearing about errors
 
 - **Unexpected server errors** alert super admins inside DaBroker: the kind of error and the line of code, never its message or anyone's data. The same fault alerts once an hour, and there are at most five alerts an hour. Details are in `storage/logs`.
-- **A server that is down cannot alert anyone.** Use any outside uptime service to open `https://api.YOUR_DOMAIN/ready` every few minutes and email the owner. Choosing one is still to do.
+- **A server that is down cannot alert anyone.** Use any outside uptime service to open `https://api.dabroker.app/ready` every few minutes and email the owner. Choosing one is still to do.
 - Slack also works: `LOG_STACK=daily,slack` and `LOG_SLACK_WEBHOOK_URL`.
 
 ## Deleting an account for someone

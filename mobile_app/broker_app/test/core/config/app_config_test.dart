@@ -89,11 +89,14 @@ void main() {
     );
   });
 
-  test('real production.json placeholder fails validation', () async {
-    await expectLater(
-      AppConfig.load(environment: AppEnvironment.production, isDebugMode: false),
-      throwsStateError,
+  test('the real production.json holds the production API address', () async {
+    await AppConfig.load(
+      environment: AppEnvironment.production,
+      isDebugMode: false,
+      isReleaseMode: true,
     );
+    expect(AppConfig.instance.isProduction, isTrue);
+    expect(AppConfig.instance.apiBaseUrl, 'https://api.dabroker.app/api/v1');
   });
 
   test('production rejects non-HTTPS URLs and accepts valid HTTPS override', () async {

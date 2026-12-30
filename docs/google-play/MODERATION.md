@@ -4,12 +4,14 @@ For the people who moderate DaBroker. Google Play expects this to happen every d
 
 ## Who and how fast
 
-The owner names at least two administrators and fills in this table.
+The owner chooses at least two people. Keep their names and contact details in a private note, not here: this file is public.
 
-| Role | Name | Covers |
-|---|---|---|
-| Main moderator | *to be named* | |
-| Backup | *to be named* | |
+Each person registers in the app with their own email address, confirms it, and signs in once. The super admin then opens **Admin Dashboard → Manage Users → account menu → Promote to admin**. The person signs out and in again to see the Admin Dashboard. Nobody shares an account, so every decision shows who made it.
+
+| Role | Covers |
+|---|---|
+| Main moderator | Every day |
+| Backup | Days off, and appeals against the main moderator's decisions |
 
 Suggested targets, for the owner to confirm:
 

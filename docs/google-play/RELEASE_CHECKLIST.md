@@ -6,16 +6,19 @@
 
 ### Owner's decisions
 
-- [ ] Production domain: which one. A dedicated domain was decided on 30 December 2026
+- [x] Production domain: `dabroker.app`
 - [ ] The companies that host the server, store files and send email
 - [ ] Support email address that someone reads
-- [ ] Policy pages read by the owner, and ideally a lawyer. Then set `POLICIES_APPROVED_VERSION`
+- [x] Policy text, version `2026-12-30`, approved by the owner for now
+- [ ] Policy text read by a lawyer (advised)
 - [ ] Registration with Uganda's Personal Data Protection Office checked
-- [ ] At least two named moderators ([MODERATION.md](MODERATION.md))
+- [ ] At least two moderators chosen and made administrators ([MODERATION.md](MODERATION.md))
 
 ### Server ([DEPLOYMENT.md](DEPLOYMENT.md))
 
-- [ ] Production site set up beside staging: DNS, database, Nginx, HTTPS
+- [x] DNS and certificate for `dabroker.app`, `www` and `api`
+- [ ] `https://api.dabroker.app/ready` answers. On 30 December 2026 the whole API address gave "403 Forbidden"
+- [ ] Production site set up beside staging: its own database, settings and Nginx files
 - [ ] Nightly backup set up, copied elsewhere, and restored once as a test
 - [ ] An outside service watches `/ready`
 - [ ] `php artisan production:check` shows no `FAIL`
@@ -26,7 +29,7 @@
 ### App ([RELEASE.md](RELEASE.md))
 
 - [ ] Signing key copied somewhere other than this computer
-- [ ] Bundle built with the production address, and signed
+- [x] Bundle built with the production address, and signed
 - [ ] Installed from Play's internal test and tried on a real phone
 - [ ] Tried on an Android 15 or 16 phone
 

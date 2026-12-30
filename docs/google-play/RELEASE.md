@@ -34,7 +34,7 @@ keytool -genkeypair -v -storetype PKCS12 -keystore dabroker-release.p12 -alias d
    export BROKER_ANDROID_KEY_PASSWORD="$BROKER_ANDROID_STORE_PASSWORD"
 
    flutter pub get && flutter analyze && flutter test
-   flutter build appbundle --release --dart-define=APP_ENV=production --dart-define=API_BASE_URL=https://api.YOUR-DOMAIN/api/v1 --dart-define=WEB_BASE_URL=https://YOUR-DOMAIN
+   flutter build appbundle --release --dart-define=APP_ENV=production --dart-define=WEB_BASE_URL=https://dabroker.app
    ```
 
 3. The result is `build/app/outputs/bundle/release/app-release.aab`.
@@ -43,7 +43,7 @@ keytool -genkeypair -v -storetype PKCS12 -keystore dabroker-release.p12 -alias d
 
 The release holds only the address file of its own `APP_ENV`. The build removes the developers' files and the other server's.
 
-The address can instead go in `assets/config/production.json` as `{"apiBaseUrl": "https://api.YOUR-DOMAIN/api/v1"}`. Then only `APP_ENV` and `WEB_BASE_URL` are needed. That file is inside the app and readable by anyone, so never put a secret in it. It is empty today because the address has not been chosen. Do not pass it to `--dart-define-from-file`: that option needs the name `API_BASE_URL`, and the app would ignore it.
+The API address, `https://api.dabroker.app/api/v1`, is in `assets/config/production.json`. That file is inside the app and readable by anyone, so never put a secret in it. Do not pass it to `--dart-define-from-file`: that option needs the name `API_BASE_URL`, and the app would ignore it.
 
 "Release app bundle failed to strip debug symbols" at the end of the build is a false alarm here: the bundle's contents show that they were stripped.
 
@@ -59,7 +59,7 @@ The address can instead go in `assets/config/production.json` as `{"apiBaseUrl":
 
 ## Last build checked
 
-Built on 30 December 2026 with `APP_ENV=production` and the placeholder address `api.example.com`, to check what a production release contains. **Do not upload or share it:** it cannot reach any server.
+Built on 30 December 2026 with the real production address. **Do not upload it yet:** `https://api.dabroker.app` answers "403 Forbidden", so the app could not load anything.
 
 | | |
 |---|---|
@@ -67,7 +67,7 @@ Built on 30 December 2026 with `APP_ENV=production` and the placeholder address 
 | App | `com.dabroker.app`, version 1.0.0 (1), Android 7 (24) and later, target 36, not debuggable |
 | Signature | Valid. Same certificate as the existing key: SHA-256 `86:E0:27:1C:31:55:B5:9F:61:4A:61:AB:B6:51:DC:53:26:CD:82:8B:A3:5A:10:BE:F0:BC:37:8D:F8:9A:78:66`. This fingerprint is public, not a secret |
 | Permissions | As listed in [PERMISSIONS.md](PERMISSIONS.md). No precise or background location |
-| Address files | Only `production.json` |
+| Address files | Only `production.json`, with `https://api.dabroker.app/api/v1` |
 | Searched for and not found | The staging address, demo passwords, Flutterwave keys, test-checkout buttons |
 | Found and harmless | `10.0.2.2` and similar: the app replaces such addresses in photo links with its own server's. The words "PRIVATE KEY" in Flutter's own library: a label it can read, not a key |
 | Processors | 32-bit ARM, 64-bit ARM, 64-bit Intel |

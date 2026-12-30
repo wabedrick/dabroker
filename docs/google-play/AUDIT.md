@@ -18,7 +18,7 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 | 6 | Moderation that works day to day | PARTIAL | PARTIAL: tools built, people needed | Critical |
 | 7 | Policy and help pages, in the app and public | FAIL | PARTIAL: built, held back until the owner approves | Critical |
 | 8 | Data safety form | FAIL | MANUAL VERIFICATION REQUIRED | Critical |
-| 9 | Production server address in the release | FAIL | FAIL: ready for a domain, none named yet | Critical |
+| 9 | Production server address in the release | FAIL | FAIL: `dabroker.app` is set, but its API answers 403 | Critical |
 | 10 | Release signing and app bundle | PARTIAL | MANUAL VERIFICATION REQUIRED | Critical |
 | 11 | Target API level | PASS | PASS | High |
 | 12 | 16 KB memory pages | not checked | PASS | High |
@@ -100,7 +100,7 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 - **Policy:** [User data](https://support.google.com/googleplay/android-developer/answer/10144311): a public policy, linked in the app and in Play Console, that matches what the app does.
 - **Before:** The website had dead links.
 - **Now:** `/privacy-policy`, `/terms-and-conditions`, `/community-guidelines`, `/refund-policy`, `/support` and `/delete-account` on the API server. They need no sign-in, fit phones, and are linked from registration, Profile (Help and policies), booking payment and the website. The refund page reads the same settings that calculate refunds. `/privacy` and `/terms` lead to the new addresses.
-- **Held back until approved:** The four policy pages show "being finalised" until the service companies and support email are set, and the owner approves that exact version ([DEPLOYMENT.md](DEPLOYMENT.md)). Until then nobody is asked to agree to them.
+- **Held back until approved:** The four policy pages show "being finalised" until the service companies and support email are set and that exact version is approved ([DEPLOYMENT.md](DEPLOYMENT.md)). The owner approved version `2026-12-30` for now; the two details are still missing. Until then nobody is asked to agree to them.
 - **Files:** `backend/api/resources/views/legal/`, `backend/api/app/Services/PolicyPages.php`, `mobile_app/broker_app/lib/core/config/legal_links.dart`, `web_app/nginx.conf`.
 - **Operator:** named as Wabwiire Edrick, an independent developer and not a registered company. A postal address is optional and shown only if given.
 - **Owner to confirm:** registration with the Personal Data Protection Office; companies that host, store and email; where data is kept; how long backups live. A lawyer should read the wording.
@@ -115,10 +115,10 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 ## 9. Production server address
 
 - **Policy:** the app must work for reviewers and users ([app functionality](https://support.google.com/googleplay/android-developer/answer/9898783)).
-- **Status:** FAIL until the owner names the domain. `production.json` is empty on purpose, and no guessed domain is in the code.
+- **Status:** FAIL until `https://api.dabroker.app` works. The owner named the domain on 30 December 2026, and `production.json` holds the address. That day the API answered "403 Forbidden" to everything.
 - **Now:** The app, website, API, policy links, allowed websites and cookies all take the domain from settings. Nginx, DNS, HTTPS and separate production steps are in [DEPLOYMENT.md](DEPLOYMENT.md). Staging is unchanged.
 - **Safe builds:** a release without an HTTPS address stops with an error, and holds only the address file of its own environment.
-- **Verification:** `app_config_test.dart`, `ProductionCheckTest`. The layout was run locally with a self-signed certificate. Still to do: the real domain, then install from Play's internal test and sign in.
+- **Verification:** `app_config_test.dart`, `ProductionCheckTest`. The layout was run locally with a self-signed certificate. Still to do: fix the API on the real domain, then install from Play's internal test and sign in.
 
 ## 10. Release signing and app bundle
 
