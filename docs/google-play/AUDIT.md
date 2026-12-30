@@ -18,7 +18,7 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 | 6 | Moderation that works day to day | PARTIAL | PARTIAL: tools built, people needed | Critical |
 | 7 | Policy and help pages, in the app and public | FAIL | PARTIAL: built, held back until the owner approves | Critical |
 | 8 | Data safety form | FAIL | MANUAL VERIFICATION REQUIRED | Critical |
-| 9 | Production server address in the release | FAIL | FAIL: `dabroker.app` is set, but its API answers 403 | Critical |
+| 9 | Production server address in the release | FAIL | PARTIAL: the live API answers; not yet tried from a phone | Critical |
 | 10 | Release signing and app bundle | PARTIAL | MANUAL VERIFICATION REQUIRED | Critical |
 | 11 | Target API level | PASS | PASS | High |
 | 12 | 16 KB memory pages | not checked | PASS | High |
@@ -115,10 +115,10 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 ## 9. Production server address
 
 - **Policy:** the app must work for reviewers and users ([app functionality](https://support.google.com/googleplay/android-developer/answer/9898783)).
-- **Status:** FAIL until `https://api.dabroker.app` works. The owner named the domain on 30 December 2026, and `production.json` holds the address. That day the API answered "403 Forbidden" to everything.
+- **Status:** PARTIAL. The owner named the domain on 30 December 2026, `production.json` holds the address, and the live API answers there.
 - **Now:** The app, website, API, policy links, allowed websites and cookies all take the domain from settings. Nginx, DNS, HTTPS and separate production steps are in [DEPLOYMENT.md](DEPLOYMENT.md). Staging is unchanged.
 - **Safe builds:** a release without an HTTPS address stops with an error, and holds only the address file of its own environment.
-- **Verification:** `app_config_test.dart`, `ProductionCheckTest`. The layout was run locally with a self-signed certificate. Still to do: fix the API on the real domain, then install from Play's internal test and sign in.
+- **Verification:** `app_config_test.dart`, `ProductionCheckTest`. The layout was run locally with a self-signed certificate. Still to do: install from Play's internal test and sign in.
 
 ## 10. Release signing and app bundle
 

@@ -17,8 +17,8 @@
 ### Server ([DEPLOYMENT.md](DEPLOYMENT.md))
 
 - [x] DNS and certificate for `dabroker.app`, `www` and `api`
-- [ ] `https://api.dabroker.app/ready` answers. On 30 December 2026 the whole API address gave "403 Forbidden"
-- [ ] Production site set up beside staging: its own database, settings and Nginx files
+- [x] Production set up beside staging with its own folder, database and settings; `https://api.dabroker.app/ready` answers
+- [ ] Policy, support and deletion pages open on `dabroker.app`, not only on `api.dabroker.app`
 - [ ] Nightly backup set up, copied elsewhere, and restored once as a test
 - [ ] An outside service watches `/ready`
 - [ ] `php artisan production:check` shows no `FAIL`

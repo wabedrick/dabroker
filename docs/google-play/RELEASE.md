@@ -59,7 +59,7 @@ The API address, `https://api.dabroker.app/api/v1`, is in `assets/config/product
 
 ## Last build checked
 
-Built on 30 December 2026 with the real production address. **Do not upload it yet:** `https://api.dabroker.app` answers "403 Forbidden", so the app could not load anything.
+Built on 30 December 2026 with the real production address. Not yet tried on a phone, and the policy pages are not published, so do not release it yet.
 
 | | |
 |---|---|

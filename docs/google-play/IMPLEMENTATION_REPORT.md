@@ -8,9 +8,9 @@ For the owner, and for a developer taking over. State on 30 December 2026, branc
 
 The five things that block release:
 
-1. The production API, `https://api.dabroker.app`, answers "403 Forbidden", so the app has no server to work with.
+1. On `dabroker.app`, the policy, support and account deletion addresses show the website instead of those pages. They open on `api.dabroker.app`.
 2. The policy pages are held back until the owner supplies the support email and service companies. The owner has approved the text for now.
-3. No live server has the new version. Account deletion, blocking and most reporting do not work there yet.
+3. The production server has the new version, but `production:check`, real emails, account deletion and reporting have not been checked there.
 4. No reviewer accounts and no real screenshots.
 5. The new screens have not been used on a real phone.
 
@@ -499,7 +499,7 @@ cd web_app && npm test && npm run build
 
 ## 9. Build
 
-A signed bundle was built at `mobile_app/broker_app/build/app/outputs/bundle/release/app-release.aab` (67.6 MB; `com.dabroker.app`, 1.0.0 (1), target 36, minimum 24). It uses the existing key. It holds the real address, `api.dabroker.app`. **Do not upload it yet:** that API answers "403 Forbidden". Details are in [RELEASE.md](RELEASE.md).
+A signed bundle was built at `mobile_app/broker_app/build/app/outputs/bundle/release/app-release.aab` (67.6 MB; `com.dabroker.app`, 1.0.0 (1), target 36, minimum 24). It uses the existing key. It holds the real address, `api.dabroker.app`. It has not been tried on a phone yet. Details are in [RELEASE.md](RELEASE.md).
 
 ## 10. Remaining compliance issues
 
@@ -524,7 +524,7 @@ The five blockers above, and:
 
 ## 12. Deployment and going back
 
-[DEPLOYMENT.md](DEPLOYMENT.md) has the settings, commands, checks and rollback. Nothing has been deployed. Order: merge, back up, update the server, run the check, read the published policies, then release the app. The app needs the new server, so never the other way round.
+[DEPLOYMENT.md](DEPLOYMENT.md) has the settings, commands, checks and rollback. The owner's production server was set up on 30 December 2026. Order for later updates: merge, back up, update the server, run the check, read the published policies, then release the app. The app needs the new server, so never the other way round.
 
 ## 13. Only in Play Console
 

@@ -1,6 +1,6 @@
 # Servers: staging, production, updates and rollback
 
-For the person who runs the server. **Nothing here has been run on a live server.** The production files were tried on a Windows computer with Nginx, PHP and a self-signed certificate. The staging paths and service names come from earlier project documents, so check them first.
+For the person who runs the server. **These steps have not been run on a live server as written.** The production files were tried on a Windows computer with Nginx, PHP and a self-signed certificate. The staging paths and service names come from earlier project documents, so check them first.
 
 | | Staging, today | Production, new |
 |---|---|---|
@@ -13,7 +13,7 @@ For the person who runs the server. **Nothing here has been run on a live server
 
 Both can share one server: the new Nginx files answer only for the new names.
 
-**Seen from outside on 30 December 2026:** `dabroker.app`, `www` and `api` already lead to the staging server's address, with a valid certificate for all three. The website there opens and calls `https://api.dabroker.app`. Every API address tried answers "403 Forbidden" from Nginx, so the site cannot load anything. `/privacy` shows the website's own page, not the policy, and `www` does not lead to the plain name. So the Nginx files below are not the ones in use. Find out what was set up before running the steps, and keep a copy of it.
+**State on 30 December 2026, evening.** Production was set up that day in its own folder, with its own database and settings. `https://api.dabroker.app/ready` answers, and payments and paid plans are off. Its Nginx file, `/etc/nginx/sites-available/dabroker-production`, was not made with step 4 below. One part is missing from it: `dabroker.app/privacy-policy` and the other public pages show the website instead of the policy, support and deletion pages. They do open on `api.dabroker.app`. Do not repeat the steps below on that server; use them to compare. **Never run `key:generate` there again.**
 
 # Set up production
 
