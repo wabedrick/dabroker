@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use Closure;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\Cache;
@@ -35,6 +36,7 @@ class ProductionReadiness
             'Environment' => fn (): array => app()->isProduction() ? $this->ok('APP_ENV is production') : $this->fail('Set APP_ENV=production'),
             'Debug mode' => fn (): array => config('app.debug') ? $this->fail('Set APP_DEBUG=false') : $this->ok('Off'),
             'Web address' => $this->address(...),
+            'Website and API addresses' => $this->websiteAddress(...),
             'Database' => function (): array {
                 DB::select('SELECT 1');
 
@@ -51,10 +53,18 @@ class ProductionReadiness
             'Sessions' => fn (): array => config('session.secure') && config('session.http_only') ? $this->ok('Cookies are protected') : $this->fail('Set SESSION_SECURE_COOKIE=true and SESSION_HTTP_ONLY=true'),
             'Allowed websites' => fn (): array => in_array('*', config('cors.allowed_origins'), true) ? $this->fail('CORS_ALLOWED_ORIGINS must not be *') : $this->ok('No wildcard'),
             'Logs' => $this->logs(...),
-            'Error alerts' => fn (): array => in_array('slack', $this->logChannels(), true) && config('logging.channels.slack.url') ? $this->ok('Serious errors are sent to Slack') : $this->warn('Server errors are only written to a file, so nobody is told about them'),
+            'Backups' => $this->backups(...),
+            'Error alerts' => fn (): array => match (true) {
+                in_array('slack', $this->logChannels(), true) && (bool) config('logging.channels.slack.url') => $this->ok('Sent to Slack'),
+                (bool) config('security.server_error_alerts') => $this->ok('Super admins are told in the app. Also have an outside service watch /ready'),
+                default => $this->warn('Server errors are only written to a file, so nobody is told about them'),
+            },
             'Saved configuration' => fn (): array => app()->configurationIsCached() && app()->routesAreCached() ? $this->ok('Cached') : $this->warn('Run php artisan optimize after every change'),
+            'Demo accounts' => fn (): array => User::whereIn('email', ['admin@example.com', 'demo.host@example.com'])->exists() ? $this->fail('An account from the demo seeders exists. Its password is public, so suspend it') : $this->ok('None'),
             'Policy pages' => $this->policies(...),
             'Test payments' => fn (): array => config('marketplace.sandbox_billing') || config('marzpay.sandbox_enabled') ? $this->fail('Turn sandbox billing off') : $this->ok('Off'),
+            'Online payments' => $this->onlinePayments(...),
+            'Plans and promotions' => fn (): array => config('marketplace.digital_purchases_enabled') ? $this->fail('Set MARKETPLACE_DIGITAL_PURCHASES_ENABLED=false. Google Play Billing is not built') : $this->ok('Not sold'),
         ];
 
         $results = [];
@@ -87,6 +97,53 @@ class ProductionReadiness
         return Http::timeout(10)->get(rtrim($url, '/').'/up')->successful()
             ? $this->ok('Answers over HTTPS with a valid certificate')
             : $this->fail('APP_URL does not answer correctly');
+    }
+
+    /** A website on another address than the API needs all of these to agree, or signing in fails. */
+    private function websiteAddress(): array
+    {
+        $website = rtrim((string) config('app.frontend_url'), '/');
+        $host = strtolower((string) parse_url($website, PHP_URL_HOST));
+        if (! str_starts_with($website, 'https://') || $host === '') {
+            return $this->fail('Set FRONTEND_URL to the website, starting with https://');
+        }
+        $api = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
+        if ($host === $api) {
+            return $this->ok('The website and API share one address');
+        }
+        $problems = array_keys(array_filter([
+            'CORS_ALLOWED_ORIGINS must include the website' => ! in_array($website, config('cors.allowed_origins'), true),
+            'SANCTUM_STATEFUL_DOMAINS must include the website, without https://' => ! in_array($host, array_map('trim', config('sanctum.stateful')), true),
+            'SESSION_DOMAIN must cover both addresses' => ! $this->covers((string) config('session.domain'), $host) || ! $this->covers((string) config('session.domain'), $api),
+        ]));
+
+        return $problems === [] ? $this->ok('They work together') : $this->fail(implode('. ', $problems));
+    }
+
+    private function covers(string $domain, string $host): bool
+    {
+        $domain = strtolower(ltrim($domain, '.'));
+
+        return $domain !== '' && ($host === $domain || str_ends_with($host, '.'.$domain));
+    }
+
+    private function onlinePayments(): array
+    {
+        if (str_starts_with(trim((string) config('flutterwave.secret_key')), 'FLWSECK_TEST-')) {
+            return $this->fail('FLUTTERWAVE_SECRET_KEY is a test key. Remove it');
+        }
+
+        return config('flutterwave.live_enabled') ? $this->warn('ON. Guests can be charged real money') : $this->ok('Off');
+    }
+
+    private function backups(): array
+    {
+        $marker = (string) config('security.backup_marker');
+        if (! is_file($marker)) {
+            return $this->fail('No backup has been recorded. Set up deploy/backup.sh');
+        }
+
+        return filemtime($marker) > now()->subHours(26)->timestamp ? $this->ok('Made in the last 26 hours') : $this->fail('The last one is over 26 hours old');
     }
 
     private function migrations(): array

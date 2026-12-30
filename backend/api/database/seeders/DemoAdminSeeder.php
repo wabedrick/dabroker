@@ -5,11 +5,16 @@ namespace Database\Seeders;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
 class DemoAdminSeeder extends Seeder
 {
     public function run(): void
     {
+        // The passwords here are public, because the code is.
+        if (app()->isProduction() && ! env('ADMIN_PASSWORD')) {
+            throw new RuntimeException('Demo accounts are not allowed in production.');
+        }
         $email = env('ADMIN_EMAIL', 'admin@example.com');
         $admin = User::updateOrCreate(
             ['email' => $email],

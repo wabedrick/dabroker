@@ -195,6 +195,8 @@ Route::prefix('v1')->group(function (): void {
         });
     }
 
+    // What this server offers, so apps can hide what is switched off.
+    Route::get('features', \App\Http\Controllers\API\FeatureController::class)->middleware('throttle:browse');
     Route::get('policies', [\App\Http\Controllers\API\PolicyController::class, 'show'])->middleware('throttle:browse');
     Route::get('ratings', [App\Http\Controllers\API\RatingController::class, 'index'])->middleware('throttle:browse');
 

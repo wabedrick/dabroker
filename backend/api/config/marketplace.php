@@ -2,6 +2,10 @@
 
 return [
     'sandbox_billing' => env('MARKETPLACE_SANDBOX_BILLING', false),
+    // Plans, listing promotions and other things used inside the app. Google Play requires
+    // its own billing for these, which is not built, so nobody can buy or start one while
+    // this is off, whatever the feature flags in the database say.
+    'digital_purchases_enabled' => (bool) env('MARKETPLACE_DIGITAL_PURCHASES_ENABLED', false),
     'mock_webhook_secret' => env('MARKETPLACE_MOCK_WEBHOOK_SECRET'),
     'consent_version' => env('MARKETPLACE_EVIDENCE_CONSENT_VERSION', 'v1'),
     'enforce_verification' => env('MARKETPLACE_ENFORCE_VERIFICATION', true),

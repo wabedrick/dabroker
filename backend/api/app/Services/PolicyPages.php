@@ -8,7 +8,6 @@ class PolicyPages
     /** Details only the owner knows, by the setting that holds them. */
     private const REQUIRED = [
         'legal_name' => 'LEGAL_NAME',
-        'legal_address' => 'LEGAL_ADDRESS',
         'service_providers' => 'LEGAL_SERVICE_PROVIDERS',
         'support_email' => 'SUPPORT_EMAIL',
     ];

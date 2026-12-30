@@ -1,7 +1,7 @@
 <?php
 
 return [
-    // Test keys start with FLWSECK_TEST-. A live key (FLWSECK-) is refused
+    // Test keys start with FLWSECK_TEST- and are ignored in production. A live key (FLWSECK-) is refused
     // unless live_enabled is also set, so a pasted key alone cannot charge anyone.
     'secret_key' => env('FLUTTERWAVE_SECRET_KEY'),
     'live_enabled' => (bool) env('FLUTTERWAVE_LIVE_ENABLED', false),

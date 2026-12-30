@@ -2,12 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use App\Services\ProductionReadiness;
+use Database\Seeders\DemoAdminSeeder;
+use Database\Seeders\DemoPropertySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class ProductionCheckTest extends TestCase
@@ -26,8 +31,12 @@ class ProductionCheckTest extends TestCase
             'app.debug' => false, 'app.url' => 'https://api.example.test', 'cache.default' => 'database', 'queue.default' => 'database',
             'photos.disk' => 'public', 'marketplace.evidence_disk' => 'private', 'session.secure' => true, 'session.http_only' => true,
             'mail.default' => 'smtp', 'mail.mailers.smtp.host' => 'smtp.provider.test', 'mail.from.address' => 'hello@dabroker.test',
-            'cors.allowed_origins' => [], 'logging.default' => 'stack', 'logging.channels.stack.channels' => ['daily'],
+            'app.frontend_url' => 'https://example.test', 'cors.allowed_origins' => ['https://example.test'],
+            'sanctum.stateful' => ['example.test'], 'session.domain' => '.example.test',
+            'marketplace.digital_purchases_enabled' => false, 'flutterwave.secret_key' => null, 'security.backup_marker' => sys_get_temp_dir().'/dabroker-backup-marker',
+            'logging.default' => 'stack', 'logging.channels.stack.channels' => ['daily'],
         ]);
+        touch(sys_get_temp_dir().'/dabroker-backup-marker');
         Cache::store('database')->put('scheduler:last_success', now()->toIso8601String());
     }
 
@@ -51,6 +60,9 @@ class ProductionCheckTest extends TestCase
             'Photo storage' => ['photos.disk' => 'missing-disk'],
             'Policy pages' => ['policies.approved_version' => null],
             'Test payments' => ['marketplace.sandbox_billing' => true],
+            'Online payments' => ['flutterwave.secret_key' => 'FLWSECK_TEST-abc'],
+            'Plans and promotions' => ['marketplace.digital_purchases_enabled' => true],
+            'Backups' => ['security.backup_marker' => 'missing-file'],
         ];
         foreach ($settings as $name => $change) {
             $before = array_combine(array_keys($change), array_map(config(...), array_keys($change)));
@@ -60,6 +72,47 @@ class ProductionCheckTest extends TestCase
         }
         config(['app.debug' => true]);
         $this->artisan('production:check')->assertFailed();
+    }
+
+    public function test_demo_accounts_cannot_be_made_in_production_and_are_noticed(): void
+    {
+        $this->artisan('db:seed', ['--force' => true])->assertSuccessful();
+        $this->assertSame(0, User::count());
+        $this->assertSame(ProductionReadiness::OK, $this->results()['Demo accounts']);
+        foreach ([DemoAdminSeeder::class, DemoPropertySeeder::class] as $seeder) {
+            try {
+                (new $seeder)->run();
+                $this->fail($seeder.' ran in production');
+            } catch (RuntimeException) {
+                $this->assertSame(0, User::count());
+            }
+        }
+
+        // The documented way to make the first administrator.
+        $person = User::factory()->create(['email' => 'admin@example.com']);
+        $person->assignRole(Role::where('name', 'super_admin')->get());
+        $this->assertTrue($person->fresh()->hasRole('super_admin'));
+        $this->assertSame(ProductionReadiness::FAIL, $this->results()['Demo accounts']);
+    }
+
+    public function test_a_separate_website_needs_every_address_setting_to_agree(): void
+    {
+        $name = 'Website and API addresses';
+        foreach ([['app.frontend_url' => null], ['app.frontend_url' => 'http://example.test'], ['cors.allowed_origins' => ['https://other.test']],
+            ['sanctum.stateful' => ['other.test']], ['session.domain' => null], ['session.domain' => 'api.example.test'], ['session.domain' => 'ample.test']] as $change) {
+            $before = array_map(config(...), array_combine(array_keys($change), array_keys($change)));
+            config($change);
+            $this->assertSame(ProductionReadiness::FAIL, $this->results()[$name], json_encode($change));
+            config($before);
+        }
+        config(['app.frontend_url' => 'https://api.example.test', 'cors.allowed_origins' => [], 'session.domain' => null]);
+        $this->assertSame(ProductionReadiness::OK, $this->results()[$name]);
+    }
+
+    public function test_live_payments_are_pointed_out(): void
+    {
+        config(['flutterwave.live_enabled' => true]);
+        $this->assertSame(ProductionReadiness::WARN, $this->results()['Online payments']);
     }
 
     public function test_stopped_background_work_and_missing_migrations_fail(): void

@@ -1,28 +1,27 @@
 # Release checklist
 
-**DaBroker is not ready for release.** Every item under "Must be done" has to be ticked first. Ticked items were checked on 29 December 2026.
+**DaBroker is not ready for release.** Every item under "Must be done" has to be ticked first. Ticked items were checked by 30 December 2026.
 
 ## Must be done
 
 ### Owner's decisions
 
-- [ ] Production domain. Builds so far point at the staging server
-- [ ] Business name and address, and the companies that host, store and send email
+- [ ] Production domain: which one. A dedicated domain was decided on 30 December 2026
+- [ ] The companies that host the server, store files and send email
 - [ ] Support email address that someone reads
 - [ ] Policy pages read by the owner, and ideally a lawyer. Then set `POLICIES_APPROVED_VERSION`
 - [ ] Registration with Uganda's Personal Data Protection Office checked
 - [ ] At least two named moderators ([MODERATION.md](MODERATION.md))
-- [ ] Precise location: declare it to Google, or remove it
 
 ### Server ([DEPLOYMENT.md](DEPLOYMENT.md))
 
-- [ ] Backup made, copied elsewhere, and restored once as a test
-- [ ] New version deployed
+- [ ] Production site set up beside staging: DNS, database, Nginx, HTTPS
+- [ ] Nightly backup set up, copied elsewhere, and restored once as a test
+- [ ] An outside service watches `/ready`
 - [ ] `php artisan production:check` shows no `FAIL`
 - [ ] All six public pages open on a phone that is not signed in
 - [ ] A real email arrives: sign-up, password reset and account deletion
-- [ ] "DEMO:" listings replaced
-- [ ] Website: made-up service fee and user counts removed
+- [ ] Real listings, and none titled "DEMO:"
 
 ### App ([RELEASE.md](RELEASE.md))
 
@@ -38,13 +37,11 @@
 - [ ] Data safety form ([DATA_SAFETY.md](DATA_SAFETY.md))
 - [ ] Privacy policy and account deletion links
 - [ ] Content rating, target audience 18 and over, no ads
-- [ ] Location declaration, if precise location stays
 - [ ] Store text, icon, banner and at least two real screenshots ([STORE_LISTING.md](STORE_LISTING.md))
 - [ ] Closed test finished, if the account needs one ([CLOSED_TESTING.md](CLOSED_TESTING.md))
 
 ## Should be done
 
-- [ ] Alerts for server errors
 - [ ] Bundle tried on a phone with 16 KB memory pages
 - [ ] Flutterwave tested with test keys before payments are switched on
 - [ ] Automatic erasing of money records after 5 years. The first are due in 2031 at the earliest
@@ -58,6 +55,13 @@
 - [x] Target Android 16 (API 36); 64-bit; libraries aligned for 16 KB
 - [x] Only needed permissions, and notifications asked for after sign-in
 - [x] No advertising or analytics; no paid digital goods
+- [x] Approximate location only; exact pins placed by hand
+- [x] Payments, plans and promotions off, on the server and in the app and website
+- [x] The operator is named as an independent developer, not a company
+- [x] Website: made-up service fee and user counts removed
+- [x] Files and steps for a separate production site, HTTPS, backups and a restore test
+- [x] Super admins are told about unexpected server errors
+- [x] Release holds no developer addresses; demo accounts are refused in production
 - [x] Automatic tests pass
 - [x] Signed bundle builds, with the existing key
 

@@ -9,9 +9,13 @@ class AppConfig {
   AppConfig({
     required this.apiBaseUrl,
     this.environment = AppEnvironment.development,
+    this.webBaseUrl,
   });
 
   final String apiBaseUrl;
+
+  /// The public website, when it has its own address. Null uses the API's.
+  final String? webBaseUrl;
   final AppEnvironment environment;
 
   bool get isLocal => environment == AppEnvironment.local;
@@ -46,6 +50,7 @@ class AppConfig {
     bool isReleaseMode = kReleaseMode,
     String? environmentOverride,
     String? apiBaseUrlOverride,
+    String? webBaseUrlOverride,
   }) async {
     final assetBundle = bundle ?? rootBundle;
     final debugMode = isDebugMode ?? kDebugMode;
@@ -55,6 +60,19 @@ class AppConfig {
           environmentOverride ??
               const String.fromEnvironment('APP_ENV', defaultValue: ''),
         );
+
+    final website =
+        (webBaseUrlOverride ??
+                const String.fromEnvironment('WEB_BASE_URL', defaultValue: ''))
+            .trim();
+    final webBaseUrl = website.isEmpty
+        ? null
+        : _validateAndNormalizeBaseUrl(
+            website,
+            resolvedEnvironment,
+            source: 'WEB_BASE_URL',
+            isReleaseMode: isReleaseMode,
+          );
 
     final overrideBaseUrl =
         (apiBaseUrlOverride ??
@@ -70,6 +88,7 @@ class AppConfig {
       _instance = AppConfig(
         apiBaseUrl: normalized,
         environment: resolvedEnvironment,
+        webBaseUrl: webBaseUrl,
       );
       return;
     }
@@ -88,6 +107,7 @@ class AppConfig {
         _instance = AppConfig(
           apiBaseUrl: normalized,
           environment: resolvedEnvironment,
+          webBaseUrl: webBaseUrl,
         );
         return;
       }
@@ -118,6 +138,7 @@ class AppConfig {
     _instance = AppConfig(
       apiBaseUrl: normalized,
       environment: resolvedEnvironment,
+      webBaseUrl: webBaseUrl,
     );
   }
 
@@ -176,7 +197,7 @@ class AppConfig {
         (uri.scheme != 'http' && uri.scheme != 'https') ||
         uri.host.isEmpty) {
       throw StateError(
-        'Invalid "apiBaseUrl" ($rawUrl) in $source for ${environment.name}.',
+        'Invalid address ($rawUrl) in $source for ${environment.name}.',
       );
     }
 

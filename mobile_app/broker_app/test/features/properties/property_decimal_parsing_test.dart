@@ -130,7 +130,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(requests.single.path, '/properties/pending-property');
+      expect(
+        requests.map((request) => request.path).where((p) => p != '/features'),
+        ['/properties/pending-property'],
+      );
       expect(find.text('Pending Kampala house'), findsOneWidget);
       expect(find.text('Retry'), findsNothing);
       expect(tester.takeException(), isNull);

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:broker_app/core/auth/auth_repository.dart';
 import 'package:broker_app/core/errors/request_failure.dart';
+import 'package:broker_app/core/providers/app_features_provider.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/storage/storage_service.dart';
 import 'package:broker_app/core/theme/app_theme.dart';
@@ -45,6 +46,7 @@ void main() {
     Size size = const Size(360, 2400),
     double scale = 1,
     ThemeData? theme,
+    bool plans = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -60,6 +62,9 @@ void main() {
           authRepositoryProvider.overrideWithValue(repository),
           storageServiceProvider.overrideWithValue(storage),
           sharedPreferencesProvider.overrideWithValue(preferences),
+          appFeaturesProvider.overrideWith(
+            (ref) => AppFeatures(digitalPurchases: plans),
+          ),
         ],
         child: MaterialApp(
           theme: theme,
@@ -121,7 +126,7 @@ void main() {
   );
 
   testWidgets('a host sees every hosting tool', (tester) async {
-    await open(tester, guest.copyWith(roles: ['host', 'seller']));
+    await open(tester, guest.copyWith(roles: ['host', 'seller']), plans: true);
     for (final tool in const [
       'Owner dashboard',
       'My properties',
@@ -135,6 +140,16 @@ void main() {
       expect(find.text(tool), findsOneWidget, reason: tool);
     }
     expect(find.text('List my accommodation'), findsNothing);
+  });
+
+  testWidgets('plans are not offered while they are switched off', (
+    tester,
+  ) async {
+    await open(tester, guest.copyWith(roles: ['host', 'seller']));
+    expect(find.text('Owner dashboard'), findsOneWidget);
+    expect(find.textContaining('plans'), findsNothing);
+    expect(find.textContaining('subscription'), findsNothing);
+    expect(find.textContaining('romotion'), findsNothing);
   });
 
   testWidgets('adding a role reports success, and failure as an error', (

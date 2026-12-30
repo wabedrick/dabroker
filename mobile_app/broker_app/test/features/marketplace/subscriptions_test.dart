@@ -1,4 +1,5 @@
 import 'package:broker_app/core/api/dio_client.dart';
+import 'package:broker_app/core/providers/app_features_provider.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/marketplace/screens/subscriptions_screen.dart';
@@ -65,6 +66,9 @@ Future<void> _pump(
     ProviderScope(
       overrides: [
         dioClientProvider.overrideWithValue(client),
+        appFeaturesProvider.overrideWith(
+          (ref) => const AppFeatures(digitalPurchases: true),
+        ),
         authStateProvider.overrideWith((ref) => _Auth()),
       ],
       child: MaterialApp(home: screen),

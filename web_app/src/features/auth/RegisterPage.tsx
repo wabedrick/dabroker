@@ -65,7 +65,7 @@ export default function RegisterPage() {
           </Link>
 
           <h1 style={{ fontSize: '1.8rem', marginBottom: 6 }}>Create account</h1>
-          <p style={{ marginBottom: 32 }}>Join thousands of users on DaBroker</p>
+          <p style={{ marginBottom: 32 }}>Save places you like, message owners and book stays</p>
 
           <form onSubmit={handleSubmit((d) => doRegister(d))} noValidate>
             {/* Name */}

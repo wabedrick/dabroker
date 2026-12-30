@@ -121,7 +121,8 @@ mixin ListingWizardSteps<T extends StatefulWidget> on State<T> {
   }
 }
 
-/// Latitude and longitude fields with "Current Location" and "Pick on Map".
+/// Latitude and longitude fields with "Start near me" and "Pick on Map". Both
+/// open the map, where the person places the pin and confirms it.
 /// The two are validated as a pair, so editing one revalidates the other
 /// through [onEdited].
 class ListingCoordinateFields extends ConsumerStatefulWidget {
@@ -148,31 +149,14 @@ class ListingCoordinateFields extends ConsumerStatefulWidget {
 
 class _ListingCoordinateFieldsState
     extends ConsumerState<ListingCoordinateFields> {
-  bool _locating = false;
-
-  Future<void> _useCurrentLocation() async {
-    if (_locating) return;
-    final oldLat = widget.latitude.text, oldLng = widget.longitude.text;
-    setState(() => _locating = true);
-    final position = await requestMapLocation(context, ref);
-    if (!mounted) return;
-    setState(() => _locating = false);
-    // Coordinates typed while locating win over the device's position.
-    if (position != null &&
-        widget.latitude.text == oldLat &&
-        widget.longitude.text == oldLng) {
-      widget.latitude.text = position.latitude.toString();
-      widget.longitude.text = position.longitude.toString();
-    }
-  }
-
-  Future<void> _pickOnMap() async {
+  Future<void> _pickOnMap({bool nearMe = false}) async {
     final LatLng? result = await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => LocationPickerScreen(
           initialLatitude: double.tryParse(widget.latitude.text),
           initialLongitude: double.tryParse(widget.longitude.text),
+          startNearMe: nearMe,
         ),
       ),
     );
@@ -205,9 +189,8 @@ class _ListingCoordinateFieldsState
 
   @override
   Widget build(BuildContext context) {
-    final locate = _locating ? null : _useCurrentLocation;
-    final pick = _locating ? null : _pickOnMap;
-    final locateLabel = Text(_locating ? 'Locating…' : 'Current Location');
+    const locateLabel = Text('Start near me');
+    void locate() => _pickOnMap(nearMe: true);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -234,7 +217,7 @@ class _ListingCoordinateFieldsState
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.map),
                   label: const Text('Pick on Map'),
-                  onPressed: pick,
+                  onPressed: _pickOnMap,
                 ),
               ),
             ],
@@ -253,7 +236,7 @@ class _ListingCoordinateFieldsState
               ),
               ElevatedButton.icon(
                 icon: const Icon(Icons.map),
-                onPressed: pick,
+                onPressed: _pickOnMap,
                 label: const Text('Pick on Map'),
               ),
             ],

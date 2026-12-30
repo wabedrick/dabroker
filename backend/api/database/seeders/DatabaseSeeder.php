@@ -15,6 +15,9 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(BasePermissionsSeeder::class);
+        if (app()->isProduction()) {
+            return;
+        }
         $this->call(DemoAdminSeeder::class);
         $this->call(DemoPropertySeeder::class);
     }

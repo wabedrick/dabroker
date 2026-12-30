@@ -193,9 +193,8 @@ export default function LodgingDetailPage() {
   }, [checkIn, checkOut]);
 
   const pricePerNight = selectedRoom?.price_per_night ?? lodging?.price_per_night ?? 0;
-  const subtotal = pricePerNight * nights;
-  const serviceFee = Math.round(subtotal * 0.1);
-  const totalPrice = subtotal + serviceFee;
+  // The server charges the nightly price and nothing on top of it.
+  const totalPrice = pricePerNight * nights;
   const currency = selectedRoom?.currency ?? lodging?.currency ?? 'USD';
 
   const handleCalSelect = (date: string) => {
@@ -544,18 +543,14 @@ export default function LodgingDetailPage() {
                   Sign in to Reserve
                 </button>
               )}
-              <p className="reserve-subtext">You won't be charged yet</p>
+              <p className="reserve-subtext">No payment is taken now. The host confirms your request first.</p>
 
               {/* Price breakdown */}
               {nights > 0 && (
                 <div className="price-breakdown">
                   <div className="price-breakdown-row">
                     <span className="price-breakdown-label">{formatPrice(pricePerNight, currency)} × {nights} night{nights !== 1 ? 's' : ''}</span>
-                    <span className="price-breakdown-value">{formatPrice(subtotal, currency)}</span>
-                  </div>
-                  <div className="price-breakdown-row">
-                    <span className="price-breakdown-label" title="This helps us run our platform and offer 24/7 support">Service fee</span>
-                    <span className="price-breakdown-value">{formatPrice(serviceFee, currency)}</span>
+                    <span className="price-breakdown-value">{formatPrice(totalPrice, currency)}</span>
                   </div>
                   <div className="price-breakdown-row total">
                     <span>Total</span>

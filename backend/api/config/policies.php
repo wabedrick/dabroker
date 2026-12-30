@@ -5,7 +5,7 @@ return [
     | Change this whenever the Terms or Community Guidelines change in a way
     | people must agree to again. Everyone is then asked before they next post.
     */
-    'version' => '2026-12-29',
+    'version' => '2026-12-30',
 
     /*
     | The owner sets this to the version above after reading the finished pages.
@@ -14,8 +14,9 @@ return [
     */
     'approved_version' => env('POLICIES_APPROVED_VERSION'),
 
-    // Who runs DaBroker, as the pages name them. Never guess these.
-    'legal_name' => env('LEGAL_NAME'),
+    // Who runs DaBroker: a person, not a registered company. Confirmed by the owner on 30 December 2026.
+    'legal_name' => env('LEGAL_NAME') ?: 'Wabwiire Edrick',
+    // Shown when set. An independent operator may prefer not to publish a home address.
     'legal_address' => env('LEGAL_ADDRESS'),
     // The companies that host the server, store files and send email.
     'service_providers' => env('LEGAL_SERVICE_PROVIDERS'),

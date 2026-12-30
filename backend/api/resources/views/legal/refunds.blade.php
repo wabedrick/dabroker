@@ -4,6 +4,9 @@
 @php($terms = config('bookings.terms'))
 @php($period = fn (int $hours) => $hours % 24 === 0 ? ($hours / 24).' '.\Illuminate\Support\Str::plural('day', intdiv($hours, 24)) : $hours.' hours')
 <p class="muted">Last updated {{ config('policies.version') }}</p>
+@unless (app(\App\Services\FlutterwaveClient::class)->configured())
+<p class="card"><strong>Online payment is switched off at the moment.</strong> You pay the host directly, so ask the host about refunds. The rules below apply to stays that were paid through DaBroker.</p>
+@endunless
 <p>This policy covers accommodation that you pay for online through DaBroker. The rules that apply to you are the ones shown on your booking when the host confirmed it. Later changes do not affect it.</p>
 
 <h2>When you cancel</h2>

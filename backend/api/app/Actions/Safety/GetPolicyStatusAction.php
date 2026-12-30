@@ -14,18 +14,21 @@ class GetPolicyStatusAction
         $version = (string) config('policies.version');
         $accepted = $user ? PolicyAcceptance::where('user_id', $user->id)->where('version', $version)->first() : null;
 
+        $base = rtrim((string) config('app.public_pages_url'), '/');
+        $page = fn (string $path): string => $base === '' ? url($path) : $base.$path;
+
         return [
             'version' => $version,
             'accepted' => $accepted !== null,
             'accepted_at' => $accepted?->accepted_at?->toIso8601String(),
             'support_email' => config('policies.support_email'),
             'links' => [
-                'terms' => url('/terms-and-conditions'),
-                'guidelines' => url('/community-guidelines'),
-                'privacy' => url('/privacy-policy'),
-                'refunds' => url('/refund-policy'),
-                'support' => url('/support'),
-                'delete_account' => url('/delete-account'),
+                'terms' => $page('/terms-and-conditions'),
+                'guidelines' => $page('/community-guidelines'),
+                'privacy' => $page('/privacy-policy'),
+                'refunds' => $page('/refund-policy'),
+                'support' => $page('/support'),
+                'delete_account' => $page('/delete-account'),
             ],
         ];
     }

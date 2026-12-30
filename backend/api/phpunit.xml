@@ -26,10 +26,10 @@
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="MARKETPLACE_ENFORCE_VERIFICATION" value="false"/>
+        <env name="MARKETPLACE_DIGITAL_PURCHASES_ENABLED" value="true"/>
+        <env name="SERVER_ERROR_ALERTS" value="false"/>
         <env name="POLICIES_ENFORCE" value="false"/>
-        <env name="POLICIES_APPROVED_VERSION" value="2026-12-29"/>
-        <env name="LEGAL_NAME" value="Example Company"/>
-        <env name="LEGAL_ADDRESS" value="1 Example Road, Kampala"/>
+        <env name="POLICIES_APPROVED_VERSION" value="2026-12-30"/>
         <env name="LEGAL_SERVICE_PROVIDERS" value="Example Hosting"/>
         <env name="SUPPORT_EMAIL" value="help@example.test"/>
         <env name="MAIL_MAILER" value="array"/>

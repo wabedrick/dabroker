@@ -271,4 +271,31 @@ class AccountDeletionTest extends TestCase
 
         return $booking;
     }
+
+    public function test_support_erases_an_account_only_with_the_right_address_and_a_confirmation(): void
+    {
+        $command = ['id' => $this->user->id, '--email' => 'ASHA@example.test'];
+        $this->artisan('account:erase', [...$command, '--email' => 'other@example.test'])->assertFailed();
+        $this->artisan('account:erase', ['id' => $this->user->id])->assertFailed();
+        $question = 'This cannot be undone. Have you checked that the account holder is asking?';
+        $this->artisan('account:erase', $command)->expectsConfirmation($question)->assertFailed();
+        $this->assertSame('Asha Original', $this->user->fresh()->name);
+
+        // Staff may have hidden the account first. It is still erased.
+        $this->user->delete();
+        $this->artisan('account:erase', $command)->expectsConfirmation($question, 'yes')->assertSuccessful();
+        $this->assertDatabaseHas('account_deletions', ['user_id' => $this->user->id, 'channel' => 'support']);
+        $this->assertDatabaseMissing('users', ['email' => 'asha@example.test']);
+        $this->assertDatabaseMissing('users', ['name' => 'Asha Original']);
+        Mail::assertSent(AccountDeletedMail::class);
+    }
+
+    public function test_support_cannot_erase_an_account_that_still_has_a_role_or_commitments(): void
+    {
+        Role::findOrCreate('admin', 'web');
+        $this->user->assignRole('admin');
+        $this->artisan('account:erase', ['id' => $this->user->id, '--email' => $this->user->email])
+            ->expectsConfirmation('This cannot be undone. Have you checked that the account holder is asking?', 'yes')->assertFailed();
+        $this->assertDatabaseCount('account_deletions', 0);
+    }
 }

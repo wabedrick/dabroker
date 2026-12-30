@@ -21,6 +21,9 @@ final class SetMarketplaceFeatureFlagAction
         abort_unless($scope === MarketplaceRollout::GLOBAL
             || DB::table('marketplace_countries')->where('code', $scope)->exists(), 404);
 
+        abort_if($enabled === true && $feature->locked(), 409,
+            'Paid plans and promotions are switched off on this server until Google Play Billing is supported.');
+
         DB::transaction(function () use ($administrator, $scope, $feature, $enabled): void {
             $key = ['scope' => $scope, 'feature' => $feature->value];
             $flag = MarketplaceFeatureFlag::where($key)->lockForUpdate()->first();

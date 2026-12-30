@@ -44,7 +44,7 @@ Bidding needs an approved identity. Either a team member completes the identity 
 >
 > Reporting: the menu on a listing, person, message or review. Blocking: a person's page or a conversation. Blocked people are listed under Profile.
 > Bidding in an auction needs an identity check by our staff. The guest account's status: [approved / not approved].
-> Paying for stays: [not offered yet / opens Flutterwave's page. Please do not pay].
+> Paying for stays: not offered in this version.
 
 Enter one set of details for each account. Replace the text in square brackets.
 

@@ -277,6 +277,54 @@ class BookingPaymentTest extends TestCase
         $this->assertSame(2, FlutterwaveCheckout::count());
     }
 
+    public function test_switching_live_payments_off_stops_new_payments_but_records_money_already_sent(): void
+    {
+        config(['flutterwave.secret_key' => 'FLWSECK-live', 'flutterwave.live_enabled' => true]);
+        $this->booking->update(['payment_due_at' => now()->addHours(5)]);
+        $this->pay()->assertOk()->assertJsonPath('data.checkout_url', self::LINK);
+        config(['flutterwave.live_enabled' => false]);
+
+        $this->getJson("/api/v1/bookings/{$this->booking->public_id}")->assertJsonPath('data.payment.can_pay', false)
+            ->assertJsonPath('data.payment.due_at', null)->assertJsonPath('data.payment.rules', []);
+        $this->pay()->assertStatus(409);
+        $this->assertSame(1, FlutterwaveCheckout::count());
+        // The guest cannot lose a booking they are no longer able to pay for.
+        $this->booking->update(['payment_due_at' => now()->subHour()]);
+        $this->artisan('bookings:settle')->assertSuccessful();
+        $this->assertSame('confirmed', $this->booking->fresh()->status);
+
+        $this->check()->assertOk()->assertJsonPath('data.status', 'unpaid');
+        $this->webhook($this->transaction())->assertOk();
+        $this->assertSame('paid', $this->paymentStatus());
+        $this->getJson("/api/v1/bookings/{$this->booking->public_id}")->assertJsonPath('data.payment.status', 'paid');
+    }
+
+    public function test_a_test_key_does_nothing_in_production(): void
+    {
+        $this->pay()->assertOk();
+        $this->app->detectEnvironment(fn (): string => 'production');
+        config(['flutterwave.live_enabled' => true]);
+        $this->getJson('/api/v1/features')->assertOk()->assertJsonPath('data.online_payments', false);
+        $this->pay()->assertStatus(409);
+        $this->getJson("/api/v1/bookings/{$this->booking->public_id}")->assertJsonPath('data.payment.can_pay', false)->assertJsonPath('data.payment.test', false);
+        // Somebody finishing a test payment cannot make a real booking look paid.
+        $transaction = $this->transaction();
+        $this->webhook($transaction);
+        $this->check();
+        $this->artisan('bookings:check-payments')->expectsOutput('0 bookings became paid.');
+        $this->assertSame('pending', $this->paymentStatus());
+    }
+
+    public function test_a_client_cannot_mark_a_booking_as_paid(): void
+    {
+        $this->actingAs($this->guest, 'sanctum')->putJson("/api/v1/bookings/{$this->booking->public_id}", ['status' => 'paid', 'payment_status' => 'paid']);
+        $this->postJson("/api/v1/bookings/{$this->booking->public_id}/payment/verify", ['status' => 'paid', 'paid_at' => now()->toIso8601String()])
+            ->assertOk()->assertJsonPath('data.status', 'unpaid');
+        $this->get('/payments/return?status=successful&transaction_id=1');
+        $this->assertSame('none', $this->paymentStatus());
+        $this->assertDatabaseMissing('booking_settlements', ['booking_id' => $this->booking->id]);
+    }
+
     public function test_cancelling_a_paid_booking_asks_staff_to_review_the_refund(): void
     {
         $this->pay();

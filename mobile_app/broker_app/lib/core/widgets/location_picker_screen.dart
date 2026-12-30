@@ -15,8 +15,12 @@ class LocationPickerScreen extends ConsumerStatefulWidget {
     super.key,
     this.initialLatitude,
     this.initialLongitude,
+    this.startNearMe = false,
   });
   final double? initialLatitude, initialLongitude;
+
+  /// Moves the map to the phone's area once it opens.
+  final bool startNearMe;
   @override
   ConsumerState<LocationPickerScreen> createState() =>
       _LocationPickerScreenState();
@@ -57,6 +61,8 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
     if (_ready) _mapController.move(point, 16);
   }
 
+  /// Shows the phone's area. The phone only gives an approximate position, so
+  /// it is never the pin: the person still places that by hand.
   Future<void> _locate() async {
     if (_busy || !_ready) return;
     final version = _selectionVersion;
@@ -68,7 +74,16 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
     setState(() => _busy = false);
     if (_selectionVersion != version) return;
     if (position != null) {
-      _select(LatLng(position.latitude, position.longitude));
+      _selected.value = null;
+      _selectionVersion++;
+      _mapController.move(LatLng(position.latitude, position.longitude), 14);
+      ScaffoldMessenger.of(context).showAppSnackBar(
+        AppSnackBar.info(
+          content: const Text(
+            'This is your approximate area. Move the map to the exact place.',
+          ),
+        ),
+      );
       return;
     }
     final failure = ref.read(locationProvider);
@@ -132,7 +147,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
       title: const Text('Choose location'),
       actions: [
         IconButton(
-          tooltip: 'Use my location',
+          tooltip: 'Show my area',
           onPressed: _busy ? null : _locate,
           icon: const Icon(Icons.my_location),
         ),
@@ -152,7 +167,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
             ),
             onMapReady: () {
               _ready = true;
-              if (_selected.value == null) {
+              if (widget.startNearMe) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted) _locate();
                 });
@@ -237,7 +252,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
               children: [
                 Text(
                   selected == null
-                      ? 'Search, use your location, or move the map to place a pin.'
+                      ? 'Search for a place or move the map to place a pin.'
                       : 'Move the map to fine-tune your pin.',
                   textAlign: TextAlign.center,
                 ),

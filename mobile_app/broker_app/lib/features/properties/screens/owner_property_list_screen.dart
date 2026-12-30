@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:broker_app/app/routes.dart';
+import 'package:broker_app/core/providers/app_features_provider.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/features/properties/models/property_listing_form.dart';
@@ -119,6 +120,7 @@ class _OwnerPropertyTile extends ConsumerWidget {
         status,
       ).select((s) => s.busyIds.contains(property.id)),
     );
+    final promotions = ref.watch(digitalPurchasesProvider);
     final imageUrl = property.gallery?.isNotEmpty == true
         ? (property.gallery!.first.thumbnailUrl ?? property.gallery!.first.url)
         : null;
@@ -167,7 +169,9 @@ class _OwnerPropertyTile extends ConsumerWidget {
                     : 'Mark available',
               ),
             ),
-            if (property.status == 'approved' && property.isAvailable == true)
+            if (promotions &&
+                property.status == 'approved' &&
+                property.isAvailable == true)
               const PopupMenuItem(
                 value: 'promote',
                 child: Row(

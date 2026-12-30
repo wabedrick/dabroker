@@ -2,11 +2,12 @@
 @section('title', 'Privacy policy')
 @section('content')
 @php($email = config('policies.support_email'))
+@php($payments = app(\App\Services\FlutterwaveClient::class)->configured())
 <p class="muted">Last updated {{ config('policies.version') }}</p>
 <p>This policy explains what the DaBroker app and website collect, why, who receives it, and what you can do about it.</p>
 
 <h2>Who we are</h2>
-<p>DaBroker is run by {{ config('policies.legal_name') ?: '[owner to confirm: business name]' }}, {{ config('policies.legal_address') ?: '[owner to confirm: business address]' }}. We decide how your data is used.@if ($email) Contact us about it at <a href="mailto:{{ $email }}">{{ $email }}</a>.@endif</p>
+<p>DaBroker is run by {{ config('policies.legal_name') }}, an independent developer{{ config('policies.legal_address') ? ', '.config('policies.legal_address') : '' }}. DaBroker is not a registered company. "We" on this page means {{ config('policies.legal_name') }}, who decides how your data is used.@if ($email) Contact us about it at <a href="mailto:{{ $email }}">{{ $email }}</a>.@endif</p>
 
 <h2>What we collect, and why</h2>
 <table>
@@ -16,9 +17,10 @@
     <tr><td><strong>Listings:</strong> descriptions, prices, address, map position, links, and photos of the property</td><td>To show your property or accommodation. Hidden data in photos, such as where they were taken, is removed.</td></tr>
     <tr><td><strong>Documents:</strong> identity and ownership documents, if you ask to be verified or to bid</td><td>To prevent fraud</td></tr>
     <tr><td><strong>What you do here:</strong> messages, enquiries, reviews, reports, blocked people, saved listings and what you type into search</td><td>To provide those features and look into complaints</td></tr>
-    <tr><td><strong>Bookings and payments:</strong> stays, notes to the host, bids, amounts, payment status and references</td><td>To manage stays, auctions, refunds and payouts. You type card and mobile money details on the payment company's page. We never receive them.</td></tr>
+    <tr><td><strong>Bookings and payments:</strong> stays, notes to the host, bids, amounts, payment status and references</td><td>To manage stays, auctions, refunds and payouts. @if ($payments) You type card and mobile money details on the payment company's page. We never receive them.@else Online payment is switched off, so we do not take card or mobile money details.@endif</td></tr>
     <tr><td><strong>Payout details:</strong> account name and number, if you host</td><td>To pay you</td></tr>
-    <tr><td><strong>Location:</strong> your phone's position, only when you tap to use it and allow it</td><td>To show places near you and fill in a listing's position. We do not follow you in the background, and you can search by area or move the map pin instead.</td></tr>
+    <tr><td><strong>Approximate location:</strong> the general area your phone is in, only when you tap to use it and allow it</td><td>To show places near you and open the map in your area. The app does not ask for your exact position and never follows you in the background. You can search by area without allowing it.</td></tr>
+    <tr><td><strong>Exact position of a property:</strong> the map pin you place and confirm when you list it</td><td>To show people where the property is. It comes from the pin you place, not from your phone, and is public with the listing.</td></tr>
     <tr><td><strong>Device:</strong> network address, device or browser type, sign-in times, and a notification token</td><td>To keep you signed in, protect accounts and deliver notifications</td></tr>
 </table>
 <p>Fingerprint or face unlock happens on your phone. We never receive that data. On your phone, the app keeps your sign-in and an encrypted copy of your recent bookings, so that you can open them offline.</p>
@@ -37,7 +39,7 @@
 <h2>Companies that receive data</h2>
 <ul>
     <li><strong>{{ config('policies.service_providers') ?: '[owner to confirm: companies that host the server, store files and send email]' }}</strong>: these companies host our server, store files or send email for us.</li>
-    <li><strong>Flutterwave</strong> processes online payments for stays. It receives your name, email address, the amount and the name of the accommodation.</li>
+    @if ($payments)<li><strong>Flutterwave</strong> processes online payments for stays. It receives your name, email address, the amount and the name of the accommodation.</li>@endif
     <li><strong>Google Firebase</strong> delivers notifications to your phone. It receives the notification and its token.</li>
     <li><strong>OpenStreetMap</strong> supplies map images. It receives your network address and the area you look at. Your phone's own address service, usually Google's, may turn a map position into an address.</li>
     <li><strong>Google Fonts</strong> supplies lettering on our website, not in the app. It receives your network address.</li>

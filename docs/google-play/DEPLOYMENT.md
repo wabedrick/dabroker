@@ -1,19 +1,137 @@
-# Production server: checks, updates and rollback
+# Servers: staging, production, updates and rollback
 
-For the person who runs the server. Nothing here has been run on the live server. The addresses and service names come from earlier project documents, so check them first.
+For the person who runs the server. **Nothing here has been run on a live server.** The production files were tried on a Windows computer with Nginx, PHP and a self-signed certificate. The staging paths and service names come from earlier project documents, so check them first.
+
+| | Staging, today | Production, new |
+|---|---|---|
+| Website | `dabroker-staging.duckdns.org` | `YOUR_DOMAIN`; `www` leads to it |
+| API | the same address, `/api/v1` | `api.YOUR_DOMAIN/api/v1` |
+| Policy, support and deletion pages | the same address | `YOUR_DOMAIN` |
+| Folder | `/var/www/dabroker/dabroker` | `/var/www/dabroker-production` |
+| Database, files, `.env`, `APP_KEY` | its own | its own, never copied from staging |
+| Queue service | `dabroker-queue` | `dabroker-production-queue` |
+
+Both can share one server: the new Nginx files answer only for the new names. The domain is not written anywhere in the code.
+
+# Set up production
+
+Do this once. Replace `YOUR_DOMAIN` with the real one in small letters, such as `name.com`. Each step needs the owner's approval, because it changes a public server.
+
+## 1. DNS
+
+At the company where the domain was bought, add:
+
+| Type | Name | Value |
+|---|---|---|
+| A | `@` | the server's IPv4 address |
+| A | `www` | the same |
+| A | `api` | the same |
+
+Add matching `AAAA` records only if the server has a working IPv6 address. The email provider gives its own records (SPF, DKIM, DMARC); without them, codes may land in spam. Changes can take some hours. Check with `dig +short api.YOUR_DOMAIN`.
+
+## 2. Code, database and settings
+
+```bash
+sudo git clone https://github.com/wabedrick/dabroker.git /var/www/dabroker-production
+cd /var/www/dabroker-production/backend/api
+sudo cp ../../deploy/production/env.example .env
+sudo chown -R www-data:www-data storage bootstrap/cache .env && sudo chmod 600 .env
+composer install --no-dev --optimize-autoloader --no-interaction
+```
+
+Create an empty MySQL database and a user that can reach only that database. Fill in `.env`; every line is explained there. Then:
+
+```bash
+sudo -u www-data php artisan key:generate
+sudo -u www-data php artisan migrate --force
+sudo -u www-data php artisan db:seed --class=BasePermissionsSeeder --force
+sudo -u www-data php artisan storage:link
+php artisan optimize
+```
+
+`key:generate` is for the first setup only. Running it again makes saved payout accounts and documents unreadable. If `storage:link` is refused, run it once as the owner of `public`.
+
+## 3. Website
+
+```bash
+cd /var/www/dabroker-production/web_app
+npm ci
+VITE_API_ORIGIN=https://api.YOUR_DOMAIN npm run build
+```
+
+## 4. Nginx and HTTPS
+
+```bash
+cd /var/www/dabroker-production
+mkdir -p ~/nginx && deploy/production/render-nginx.sh YOUR_DOMAIN ~/nginx
+sudo mkdir -p /var/www/letsencrypt
+sudo cp ~/nginx/dabroker-production-http.conf /etc/nginx/conf.d/
+sudo nginx -t && sudo systemctl reload nginx
+
+sudo certbot certonly --webroot -w /var/www/letsencrypt --deploy-hook "systemctl reload nginx" \
+  -d YOUR_DOMAIN -d www.YOUR_DOMAIN -d api.YOUR_DOMAIN
+
+sudo cp ~/nginx/dabroker-production-https.conf /etc/nginx/conf.d/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot renew --dry-run
+```
+
+The last line proves that the certificate will renew by itself. If PHP is not 8.3, put `PHP_SOCKET=/run/php/phpX.Y-fpm.sock` in front of `render-nginx.sh`. Stop if `nginx -t` reports an error: the running sites are not affected until the reload.
+
+## 5. Background work and backups
+
+```bash
+sudo cp deploy/production/dabroker-production-queue.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now dabroker-production-queue
+sudo cp deploy/production/dabroker-production.cron /etc/cron.d/dabroker-production
+```
+
+The cron file also runs `deploy/backup.sh` every night. Its settings go in `/etc/dabroker-backup.conf`, and are listed at the top of the script. One encrypted file holds the database, uploaded files and `.env`. Each copy is opened again to check it, and copies older than 30 days are removed after a good run.
+
+- **Set `UPLOAD_COMMAND`**, so that copies leave the server. Otherwise losing the server loses both.
+- **Keep the passphrase somewhere else too.** Without it the backups cannot be opened.
+- **Prove it once** before launch: `deploy/restore-test.sh FILE NAME_restore_test LOGIN_FILE` loads a backup into an empty test database and counts what came back.
+
+## 6. Check and publish
+
+```bash
+cd /var/www/dabroker-production/backend/api
+sudo -u www-data php artisan production:check
+```
+
+Read the policy pages on the website, set `POLICIES_APPROVED_VERSION`, and run `php artisan optimize` again.
+
+For the first administrator, register in the app, confirm the email address, then give that account the role:
+
+```bash
+sudo -u www-data php artisan tinker --execute='App\Models\User::where("email", "ADDRESS")->firstOrFail()->assignRole(Spatie\Permission\Models\Role::where("name", "super_admin")->get());'
+```
+
+Never run the demo seeders here. Their passwords are in the public code; production refuses them, and `production:check` looks for their accounts.
+
+## Links that follow the domain
+
+| What | Setting |
+|---|---|
+| Policy, support and deletion links | `PUBLIC_PAGES_URL` on the server, `WEB_BASE_URL` in the app |
+| "View conversation" in emails | `FRONTEND_URL` |
+| Which website may call the API | `CORS_ALLOWED_ORIGINS`, `SANCTUM_STATEFUL_DOMAINS`, `SESSION_DOMAIN` |
+| Password reset and email confirmation | Nothing to set. Both send a code to type in, not a link |
+
+# Running it
 
 ## Check the server
 
 After updating, run this on the server. It never prints a secret. It saves and removes one small file in photo and document storage.
 
 ```bash
-cd /var/www/dabroker/dabroker/backend/api
+cd /var/www/dabroker-production/backend/api   # staging: /var/www/dabroker/dabroker/backend/api
 sudo -u www-data php artisan production:check
 ```
 
-`FAIL` must be fixed before launch. `WARNING` should be. It covers production mode, debug mode, HTTPS and the certificate, database and waiting migrations, cache, storage, background jobs, scheduled tasks, email, push notifications, session cookies, allowed websites, log rotation, error alerts, cached configuration, policy pages and test billing.
+`FAIL` must be fixed before launch. `WARNING` should be. It covers production mode, debug mode, HTTPS and the certificate, database and waiting migrations, cache, storage, background jobs, scheduled tasks, email, push notifications, session cookies, allowed websites, log rotation, error alerts, cached configuration, policy pages, website and API addresses, age of the last backup, online payments, plans and test billing.
 
-## Seen from outside on 29 December 2026
+## Staging, seen from outside on 29 December 2026
 
 Read-only requests to `dabroker-staging.duckdns.org`:
 
@@ -30,27 +148,9 @@ Read-only requests to `dabroker-staging.duckdns.org`:
 
 Not visible from outside, so still unknown: production mode, workers, backups, log rotation, email delivery and storage settings.
 
-## Settings this update needs
-
-Add to `backend/api/.env`. Keep the file private.
-
-```dotenv
-APP_ENV=production
-APP_DEBUG=false
-LOG_STACK=daily
-LOG_LEVEL=warning
-SUPPORT_EMAIL=
-LEGAL_NAME=
-LEGAL_ADDRESS=
-# The companies that host the server, store files and send email, in words.
-LEGAL_SERVICE_PROVIDERS=
-# Set last, after reading the finished pages. Copy the version from config/policies.php.
-POLICIES_APPROVED_VERSION=
-```
-
-Until the last five are set, the policy pages say that they are being finalised, and nobody is asked to agree to them.
-
 ## Update
+
+These are staging's paths. For production use its folder and `dabroker-production-queue`, and `deploy/backup.sh` for step 1.
 
 1. **Back up** the database, the uploaded files and `APP_KEY`. Without `APP_KEY`, saved payout accounts and documents cannot be read.
 
@@ -77,7 +177,11 @@ Until the last five are set, the policy pages say that they are being finalised,
    sudo -u www-data php artisan production:check
    ```
 
+   Staging's website is built without `VITE_API_ORIGIN`, as before.
+
 3. **Look** at the policy pages, sign in on a phone, open a photo, and reset a password.
+
+Staging needs no new settings for this update. Its Flutterwave test key keeps working only while its `APP_ENV` is not `production`; with `production`, a test key is ignored. To show plans and promotions there for testing, set `MARKETPLACE_DIGITAL_PURCHASES_ENABLED=true`.
 
 ## Go back
 
@@ -99,22 +203,26 @@ Restore the database copy only if data was damaged. Anything saved after the cop
 
 | What | How to tell |
 |---|---|
-| Queue worker (`dabroker-queue`) | `production:check`, "Background jobs". Sends notifications and removes deleted accounts' files |
-| Scheduler: `* * * * * php artisan schedule:run` in cron | `production:check`, "Scheduled tasks". Closes auctions, checks payments, erases old reports |
-| Daily backup, copied off the server | By hand. No backup job was found in the project |
+| Queue worker | `production:check`, "Background jobs". Sends notifications and removes deleted accounts' files |
+| Scheduler, in cron | `production:check`, "Scheduled tasks". Closes auctions, checks payments, erases old reports |
+| Nightly backup, copied off the server | `production:check`, "Backups", fails when the last good one is over 26 hours old |
 
-Try restoring a backup on another computer before launch, and choose how long to keep them. A 30-day limit is a common start; deleted accounts stay in backups until then.
+## Hearing about errors
 
-## Errors nobody hears about
+- **Unexpected server errors** alert super admins inside DaBroker: the kind of error and the line of code, never its message or anyone's data. The same fault alerts once an hour, and there are at most five alerts an hour. Details are in `storage/logs`.
+- **A server that is down cannot alert anyone.** Use any outside uptime service to open `https://api.YOUR_DOMAIN/ready` every few minutes and email the owner. Choosing one is still to do.
+- Slack also works: `LOG_STACK=daily,slack` and `LOG_SLACK_WEBHOOK_URL`.
 
-There is no error-monitoring service. Attacks alert super admins, but ordinary faults are only written to `storage/logs`. The simplest fix needs no new package: create a Slack webhook, then set `LOG_STACK=daily,slack` and `LOG_SLACK_WEBHOOK_URL`. `SENTRY_LARAVEL_DSN` in `.env.example` does nothing, because Sentry is not installed.
+## Deleting an account for someone
+
+When someone who cannot sign in asks support to delete their account, first confirm that the request comes from its email address. Then:
+
+```bash
+sudo -u www-data php artisan account:erase ACCOUNT_NUMBER --email=THEIR_ADDRESS
+```
+
+It follows the same rules as the button in the app, asks before erasing, and cannot be undone. "Delete" in the staff pages only suspends and hides an account.
 
 ## Phone app
 
-Build only with a chosen address. A release build without one now stops with an error instead of quietly using a developer's address. Signing, building and checking the bundle are in [RELEASE.md](RELEASE.md).
-
-```bash
-flutter build appbundle --release --dart-define=APP_ENV=production --dart-define=API_BASE_URL=https://YOUR-DOMAIN/api/v1
-```
-
-An APK to share must be built for every phone type, so do not add `--target-platform android-arm` to it. APKs built that way open only on older 32-bit phones.
+Signing, building and checking are in [RELEASE.md](RELEASE.md). An APK to share must be built for every phone type, so do not add `--target-platform android-arm` to it. APKs built that way open only on older 32-bit phones.

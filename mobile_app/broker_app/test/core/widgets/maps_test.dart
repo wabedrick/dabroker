@@ -3,6 +3,7 @@ import 'package:broker_app/core/maps/listing_map.dart';
 import 'package:broker_app/core/maps/listing_location_map.dart';
 import 'package:broker_app/core/maps/map_support.dart';
 import 'package:broker_app/core/providers/location_provider.dart';
+import 'package:broker_app/core/widgets/listing_wizard_steps.dart';
 import 'package:broker_app/core/widgets/location_picker_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -270,9 +271,8 @@ void main() {
     },
   );
   testWidgets(
-    'failed GPS cannot confirm a default pin; search returns the visible selected point',
+    'a place can be searched and confirmed without the phone\'s location',
     (tester) async {
-      location.enabled = false;
       LatLng? result;
       await open(
         tester,
@@ -304,6 +304,8 @@ void main() {
             .onPressed,
         isNull,
       );
+      expect(location.permissionRequests, 0);
+      expect(location.positionRequests, 0);
       await tester.enterText(find.byType(TextField), 'Kampala');
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await settle(tester);
@@ -311,9 +313,46 @@ void main() {
       await settle(tester);
       expect(result?.latitude, 0);
       expect(result?.longitude, 32.5);
+      expect(location.positionRequests, 0);
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('the phone\'s area moves the map but is never taken as the pin', (
+    tester,
+  ) async {
+    final latitude = TextEditingController();
+    final longitude = TextEditingController();
+    addTearDown(latitude.dispose);
+    addTearDown(longitude.dispose);
+    location.locate = () async => testPosition(latitude: 1, longitude: 33);
+    await open(
+      tester,
+      Scaffold(
+        body: ListingCoordinateFields(
+          latitude: latitude,
+          longitude: longitude,
+          onEdited: () {},
+        ),
+      ),
+    );
+    await tester.tap(find.text('Start near me'));
+    await settle(tester);
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(map.mapController!.camera.center.latitude, closeTo(1, .00001));
+    FilledButton confirm() => tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Confirm location'),
+    );
+    expect(confirm().onPressed, isNull);
+    expect(latitude.text, isEmpty);
+    map.mapController!.move(const LatLng(1.01, 33.02), 17);
+    map.options.onPositionChanged!(map.mapController!.camera, true);
+    await tester.pump();
+    confirm().onPressed!();
+    await settle(tester);
+    expect(double.parse(latitude.text), closeTo(1.01, .00001));
+    expect(double.parse(longitude.text), closeTo(33.02, .00001));
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('manual pin movement wins over a late GPS response', (
     tester,
   ) async {
@@ -331,6 +370,9 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.tap(find.byTooltip('Show my area'));
+    await tester.pump();
+    expect(location.positionRequests, 1);
     final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
     map.mapController!.move(const LatLng(.2, 32.6), 14);
     map.options.onPositionChanged!(map.mapController!.camera, true);

@@ -78,9 +78,7 @@ export default function BookingDetailPage() {
   const statusCfg = STATUS_CONFIG[status] ?? STATUS_CONFIG.pending;
   const thumb = booking.lodging?.media?.[0]?.thumb_url ?? booking.lodging?.media?.[0]?.url;
 
-  const subtotal = booking.total_price ?? 0;
-  const serviceFee = Math.round(subtotal * (1/11)); // reverse from 10% added
-  const nightlyTotal = subtotal - serviceFee;
+  const total = Number(booking.total_price ?? 0);
 
   return (
     <div className="page-content page-enter">
@@ -166,18 +164,14 @@ export default function BookingDetailPage() {
               <div className="booking-price-breakdown">
                 <div style={{ fontWeight: 700, marginBottom: 12 }}>Price details</div>
                 <div className="price-breakdown" style={{ borderTop: 'none', paddingTop: 0, marginTop: 0 }}>
-                  {nights > 0 && nightlyTotal > 0 && (
+                  {nights > 0 && total > 0 && (
                     <div className="price-breakdown-row">
-                      <span className="price-breakdown-label">{formatPrice(Math.round(nightlyTotal / Math.max(nights, 1)), booking.currency)} × {nights} night{nights !== 1 ? 's' : ''}</span>
-                      <span className="price-breakdown-value">{formatPrice(nightlyTotal, booking.currency)}</span>
+                      <span className="price-breakdown-label">{formatPrice(Math.round(total / nights), booking.currency)} × {nights} night{nights !== 1 ? 's' : ''}</span>
+                      <span className="price-breakdown-value">{formatPrice(total, booking.currency)}</span>
                     </div>
                   )}
-                  <div className="price-breakdown-row">
-                    <span className="price-breakdown-label" title="Helps us run our platform">Service fee</span>
-                    <span className="price-breakdown-value">{formatPrice(serviceFee, booking.currency)}</span>
-                  </div>
                   <div className="price-breakdown-row total">
-                    <span>Total (USD)</span>
+                    <span>Total</span>
                     <span>{formatPrice(booking.total_price, booking.currency)}</span>
                   </div>
                 </div>

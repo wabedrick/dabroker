@@ -4,6 +4,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { ArrowLeft, Rocket, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { promotionsApi } from '@/api/promotions';
+import { useFeatures } from '@/lib/features';
 import { extractApiError } from '@/lib/utils';
 import { latestBoostStart, localDateTime, validateBoostStart } from './promotionSchedule';
 
@@ -45,6 +46,7 @@ export default function PropertyPromotionPage() {
     },
     onError: error => toast.error(error instanceof Error && !('response' in error) ? error.message : extractApiError(error)),
   });
+  const enabled = useFeatures().digital_purchases;
   const data = catalog.data;
   const boost = data?.included_boost;
   const items = history.data?.pages.flatMap(page => page.data) ?? [];
@@ -55,7 +57,8 @@ export default function PropertyPromotionPage() {
       <p className="text-muted" style={{ marginTop: 12 }}>Search promotions appear first in matching default results, followed by subscribed owners. Category, location and budget filters always apply. Price and distance sorts keep their order.</p></div>
     {catalog.isPending && <div className="spinner spinner-md" />}
     {catalog.isError && <div className="card" style={{ padding: 24 }}><p>{extractApiError(catalog.error)}</p><button className="btn" onClick={() => catalog.refetch()}>Retry</button></div>}
-    {data && <>
+    {data && !enabled && <p className="card" role="status" style={{ padding: 24, marginBottom: 24 }}>Promotions are not available at the moment. Your earlier promotions are listed below.</p>}
+    {data && enabled && <>
       <h2 style={{ marginBottom: 16 }}>{data.property.title}</h2>
       <section className="card" style={{ padding: 24, marginBottom: 24 }}>
         <h3>Included search boost</h3>

@@ -1,6 +1,6 @@
 # Payments and Google Play Billing
 
-For the owner. Based on the code on 29 December 2026 and [Google's payments policy](https://support.google.com/googleplay/android-developer/answer/9858738): digital features sold in the app must use Play Billing; physical goods and services must not.
+For the owner. Based on the code on 30 December 2026 and [Google's payments policy](https://support.google.com/googleplay/android-developer/answer/9858738): digital features sold in the app must use Play Billing; physical goods and services must not.
 
 | What | In DaBroker today | Kind | Play Billing |
 |---|---|---|---|
@@ -10,15 +10,28 @@ For the owner. Based on the code on 29 December 2026 and [Google's payments poli
 | House rentals | No payment in the app | Real world | No |
 | Auction bids | An offer, not a payment | Real world | No |
 | Commission on stays | Taken from the host's payout. Off by default | Part of a real-world service | No |
-| Owner plans (subscriptions) | Shown, but cannot be bought. Checkout exists only in test builds | **Digital** | **Required before selling in the app** |
-| Extra boosts and featured listings | Shown, but cannot be bought. Boosts included in a plan can be used | **Digital** | **Required before selling in the app** |
+| Owner plans (subscriptions) | Hidden and refused | **Digital** | **Required before selling in the app** |
+| Extra boosts and featured listings | Hidden and refused | **Digital** | **Required before selling in the app** |
 | Credits, tips, paid features | None | – | – |
 
-## Result
+## The first release
 
-Nothing in the release app needs Play Billing today, so no payment code was changed.
+**The owner decided on 30 December 2026: no live payments.** The server controls this. The app and website ask it what is available and hide the rest, and the server also refuses direct requests.
 
-What keeps it so: release builds set `allowSandboxCheckout: kDebugMode`, and the server refuses test checkout outside development. `production:check` fails if test billing is on.
+| Setting on the server | First release | Off means |
+|---|---|---|
+| `FLUTTERWAVE_LIVE_ENABLED` | `false` (also the default) | No Pay button. A request to pay is refused. A test key is ignored in production. A confirmed booking has no payment deadline, so it is not cancelled for being unpaid |
+| `MARKETPLACE_DIGITAL_PURCHASES_ENABLED` | `false` (also the default) | Plans, trials, boosts and promotions are hidden and refused, even if a staff rollout switch says otherwise |
+| `MARKETPLACE_SANDBOX_BILLING`, `MARZPAY_SANDBOX_ENABLED` | `false` | No test checkout. Release builds of the app never show it anyway |
+
+- **Existing records stay.** Bookings, payments, refunds, receipts and earlier plans can still be read.
+- **Nothing becomes paid by itself.** A booking is marked paid only after Flutterwave's own server confirms the reference, currency and exact amount.
+- **If payments are switched off while someone is paying**, the server still checks that payment, so the money is recorded and not lost.
+- `production:check` fails if plans, test billing or a Flutterwave test key are set in production.
+
+Tests: `BookingPaymentTest`, `DigitalPurchasesTest`; in the app `property_boost_test`, `owner_management_test`, `profile_screen_test`.
+
+To start taking payments for stays later, follow [booking_payments.md](../booking_payments.md), then update the refund page, the Data safety form and the store text.
 
 ## If you decide to sell plans or boosts
 

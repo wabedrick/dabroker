@@ -2,6 +2,7 @@ import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/auth/administration_access.dart';
 import 'package:broker_app/core/auth/owner_access.dart';
 import 'package:broker_app/core/config/legal_links.dart';
+import 'package:broker_app/core/providers/app_features_provider.dart';
 import 'package:broker_app/core/theme/theme_mode_tile.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
 import 'package:broker_app/core/widgets/legal_links.dart';
@@ -53,6 +54,7 @@ class ProfileScreen extends ConsumerWidget {
     if (user == null) return const _SignedOut();
 
     final manages = canManageOwnerAccount(user);
+    final plans = manages && ref.watch(digitalPurchasesProvider);
     final isStaff =
         user.roles.contains('admin') || user.roles.contains('super_admin');
     final colors = Theme.of(context).colorScheme;
@@ -114,7 +116,9 @@ class ProfileScreen extends ConsumerWidget {
                     _ProfileLink(
                       icon: Icons.space_dashboard_outlined,
                       title: 'Owner dashboard',
-                      subtitle: 'Listings, verification and subscriptions',
+                      subtitle: plans
+                          ? 'Listings, verification and subscriptions'
+                          : 'Listings and verification',
                       onTap: () => context.push(AppRoutes.ownerDashboard),
                     ),
                     _ProfileLink(
@@ -143,11 +147,12 @@ class ProfileScreen extends ConsumerWidget {
                       subtitle: 'Send documents and check your review',
                       onTap: () => context.push(AppRoutes.verification()),
                     ),
-                    _ProfileLink(
-                      icon: Icons.workspace_premium_outlined,
-                      title: 'Owner plans and promotions',
-                      onTap: () => context.push(AppRoutes.catalog()),
-                    ),
+                    if (plans)
+                      _ProfileLink(
+                        icon: Icons.workspace_premium_outlined,
+                        title: 'Owner plans and promotions',
+                        onTap: () => context.push(AppRoutes.catalog()),
+                      ),
                   ],
                   if (!isStaff)
                     for (final MapEntry(key: capability, :value)

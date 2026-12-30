@@ -33,7 +33,7 @@ class ListingPromotionController extends Controller
         return response()->json(['data' => ['country' => $market,
             'property' => $property->only(['public_id', 'title', 'status', 'is_available']),
             'included_boost' => $this->promotions->allowance($request->user(), $property, $market->code),
-            'offers' => \App\Models\MarketplaceOffer::where('country_code', $market->code)->where('kind', 'property_promotion')->where('active', true)->orderBy('price_minor')->get(),
+            'offers' => ! config('marketplace.digital_purchases_enabled') ? [] : \App\Models\MarketplaceOffer::where('country_code', $market->code)->where('kind', 'property_promotion')->where('active', true)->orderBy('price_minor')->get(),
             'sandbox_checkout_available' => app()->environment('local', 'testing') && config('marketplace.sandbox_billing') &&
                 $this->rollout->enabled(\App\Enums\MarketplaceFeature::PaidPropertyPromotions, $market->code),
         ]])->header('Cache-Control', 'private, no-store');

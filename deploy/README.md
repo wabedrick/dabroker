@@ -1,5 +1,10 @@
 # DaBroker staging and production releases
 
+The first public release uses a separate website and API on one server, without
+containers. Its files are in [production](production) and its steps in
+[DEPLOYMENT.md](../docs/google-play/DEPLOYMENT.md). `backup.sh` and
+`restore-test.sh` serve either setup. The rest of this page describes containers.
+
 Use isolated MySQL, cache, and object storage for each environment. Store runtime
 configuration outside the image. Set `APP_ENV` to `staging` or `production`,
 `APP_DEBUG=false`, and `APP_URL` to the public HTTPS origin. Set

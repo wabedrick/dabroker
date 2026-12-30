@@ -1,4 +1,7 @@
+import 'package:broker_app/app/routes.dart';
+import 'package:go_router/go_router.dart';
 import 'package:broker_app/core/api/dio_client.dart';
+import 'package:broker_app/core/providers/app_features_provider.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
@@ -40,6 +43,8 @@ Future<List<RequestOptions>> _open(
   bool eligible = true,
   bool ownerMenu = false,
   bool watchSearch = false,
+  Widget? start,
+  AppFeatures? features = const AppFeatures(digitalPurchases: true),
   Brightness brightness = Brightness.light,
   double scale = 1,
 }) async {
@@ -147,6 +152,7 @@ Future<List<RequestOptions>> _open(
           Consumer(
             builder: (context, ref, _) {
               if (watchSearch) ref.watch(propertyListProvider);
+              if (start != null) return start;
               return ownerMenu
                   ? const OwnerPropertyListScreen()
                   : const PropertyBoostScreen(propertyId: 'property-id');
@@ -155,6 +161,9 @@ Future<List<RequestOptions>> _open(
         ),
         dioClientProvider.overrideWithValue(client),
         authStateProvider.overrideWith((_) => _OwnerAuth()),
+        appFeaturesProvider.overrideWith(
+          (ref) => features ?? (throw Exception('offline')),
+        ),
       ],
       child: RoutedTestApp(
         theme: ThemeData(brightness: brightness),
@@ -290,6 +299,41 @@ void main() {
     expect(requests.where((request) => request.method == 'POST'), isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  for (final features in [const AppFeatures(), null]) {
+    testWidgets('saved links open no plan or promotion page when the server says '
+        '${features == null ? 'nothing' : 'they are off'}', (tester) async {
+      for (final path in [
+        AppRoutes.catalog(),
+        AppRoutes.propertyBoost('property-id'),
+        AppRoutes.propertyPromotions('property-id'),
+      ]) {
+        final requests = await _open(
+          tester,
+          features: features,
+          start: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => context.push(path),
+              child: const Text('Follow link'),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Follow link'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            features == null
+                ? 'Could not check whether this is available.'
+                : 'Plans and promotions are not available. Listing your property and contacting people stay free.',
+          ),
+          findsOneWidget,
+          reason: path,
+        );
+        expect(requests, isEmpty, reason: path);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+  }
 
   testWidgets('owner can open promotions from an eligible property menu', (
     tester,

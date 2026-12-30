@@ -26,11 +26,21 @@ class FlutterwaveClient
         return $this->isTest() ? self::TEST : self::LIVE;
     }
 
+    /** Whether a new payment may start. */
     public function configured(): bool
     {
-        $live = str_starts_with($this->key(), 'FLWSECK-') && config('flutterwave.live_enabled');
+        return $this->connected() && ($this->isTest() || config('flutterwave.live_enabled'));
+    }
 
-        return ($this->isTest() || $live) && filled(config('flutterwave.webhook_hash'));
+    /**
+     * Whether Flutterwave can be asked about payments that already started. This stays
+     * true when live payments are switched off, so money already sent is still recorded.
+     * A test key never works in production, where a test payment would look like a real one.
+     */
+    public function connected(): bool
+    {
+        return (str_starts_with($this->key(), 'FLWSECK-') || ($this->isTest() && ! app()->isProduction()))
+            && filled(config('flutterwave.webhook_hash'));
     }
 
     /**
@@ -40,6 +50,7 @@ class FlutterwaveClient
      */
     public function createLink(FlutterwaveCheckout $checkout, MarketplacePaymentIntent $payment, string $amount, User $payer, string $description): string
     {
+        abort_unless($this->configured(), 503, 'Online payment is not available right now.');
         $response = $this->send(fn (PendingRequest $http) => $http->post(self::BASE.'/payments', [
             'tx_ref' => $checkout->tx_ref,
             'amount' => $amount,
@@ -99,7 +110,7 @@ class FlutterwaveClient
     /** @param  callable(PendingRequest): Response  $request */
     private function send(callable $request): Response
     {
-        abort_unless($this->configured(), 503, 'Online payment is not available right now.');
+        abort_unless($this->connected(), 503, 'Online payment is not available right now.');
         try {
             return $request(Http::withToken($this->key())->acceptJson()->asJson()
                 ->connectTimeout(5)->timeout(15)->withoutRedirecting());

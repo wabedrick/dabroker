@@ -1,0 +1,15 @@
+# Copy to /etc/systemd/system/. Separate from staging's dabroker-queue service.
+[Unit]
+Description=DaBroker production queue worker
+After=network.target mysql.service
+
+[Service]
+User=www-data
+WorkingDirectory=/var/www/dabroker-production/backend/api
+ExecStart=/usr/bin/php artisan queue:work --sleep=3 --tries=3 --timeout=90 --max-time=3600
+Restart=always
+RestartSec=5
+TimeoutStopSec=100
+
+[Install]
+WantedBy=multi-user.target

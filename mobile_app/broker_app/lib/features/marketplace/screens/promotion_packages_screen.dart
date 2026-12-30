@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/promotion.dart';
@@ -93,14 +94,15 @@ class _PromotionPackagesState extends ConsumerState<PromotionPackagesScreen> {
         ),
         data: (data) {
           final offers = data.packages;
-          final sandbox = controller.checkoutAvailable;
+          // The constant drops the test checkout from release builds.
+          final sandbox = kDebugMode && controller.checkoutAvailable;
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
               const Text(
                 'Optional visibility for approved, available properties. Promotions do not guarantee enquiries, rentals or sales.',
               ),
-              if (sandbox)
+              if (kDebugMode && sandbox)
                 const Text(
                   'DEVELOPMENT TEST — no real payment is collected. Activation requires server verification.',
                 )
@@ -145,7 +147,7 @@ class _PromotionPackagesState extends ConsumerState<PromotionPackagesScreen> {
                         Text(
                           'Placement: ${offer.placement} · labelled Sponsored or Featured',
                         ),
-                        if (sandbox)
+                        if (kDebugMode && sandbox)
                           FilledButton(
                             onPressed: _busy
                                 ? null

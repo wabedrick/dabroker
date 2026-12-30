@@ -4,6 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Gavel, Clock, Users, TrendingUp, Loader2 } from 'lucide-react';
 import { auctionsApi } from '@/api/auctions';
+import ReportButton from '@/components/safety/ReportButton';
 import { useAuthStore } from '@/store/authStore';
 import { formatPrice, formatDateTime, formatTimeAgo, extractApiError } from '@/lib/utils';
 import toast from 'react-hot-toast';
@@ -49,7 +50,10 @@ export default function AuctionDetailPage() {
   return (
     <div className="page-content page-enter">
       <div className="container">
-        <button className="btn btn-ghost btn-sm" style={{ marginBottom: 16 }} onClick={() => navigate(-1)}><ArrowLeft size={16} /> Back</button>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
+          <button className="btn btn-ghost btn-sm" onClick={() => navigate(-1)}><ArrowLeft size={16} /> Back</button>
+          {!isOwner && auction.property?.id && <ReportButton type="property" id={auction.property.id} label="Report this auction" />}
+        </div>
 
         <div className="auction-detail-layout">
           {/* Left */}

@@ -25,7 +25,8 @@ class MarketplaceCatalogController extends Controller
             ->first(['code', 'name', 'currency', 'currency_symbol', 'currency_decimals']);
         abort_unless($market, 404);
 
-        $offers = MarketplaceOffer::query()->where('country_code', $market->code)->where('active', true)
+        // Nothing is offered that nobody can buy.
+        $offers = ! config('marketplace.digital_purchases_enabled') ? [] : MarketplaceOffer::query()->where('country_code', $market->code)->where('active', true)
             ->whereIn('kind', ['owner_plan', 'property_promotion', 'professional_plan'])->orderBy('price_minor')->get();
 
         return response()->json(['data' => ['country' => $market, 'offers' => $offers, 'configured_features' => $rollout->forCountry($market->code), 'checkout_available' => false,

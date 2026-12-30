@@ -1,8 +1,9 @@
 import api from '@/lib/axios';
+import { apiOrigin } from '@/lib/apiAddress';
 import type { User, LoginRequest, RegisterRequest, OtpVerifyRequest, ProfileUpdate } from '@/types';
 
 async function authPost<T>(path: string, data?: unknown) {
-  await api.get('/sanctum/csrf-cookie', { baseURL: '/' });
+  await api.get('/sanctum/csrf-cookie', { baseURL: `${apiOrigin}/` });
   return api.post<T>(path, data, { headers: { 'X-Broker-Client': 'web' } });
 }
 

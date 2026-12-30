@@ -67,8 +67,8 @@ First release of DaBroker on Google Play.
 
 Left out on purpose:
 
-- **Paying for stays in the app** is built but off, and untested with real Flutterwave payments. Once it works, add "Pay for confirmed stays with mobile money or card".
-- **Owner plans and paid boosts** cannot be bought.
+- **Paying for stays in the app** is off for the first release, and untested with real Flutterwave payments. Once it works, add "Pay for confirmed stays with mobile money or card".
+- **Owner plans and paid boosts** are hidden.
 - **Smart search** exists only on the website.
 
 ## Details
@@ -77,6 +77,7 @@ Left out on purpose:
 |---|---|
 | Category | House and Home. Google's description of it includes apartment search and real estate. Travel and Local is the alternative if accommodation becomes the main business |
 | Tags, up to five | Choose from Play Console's list. Look for real estate, property rental, accommodation and hotel booking. The list was not visible to us, so the exact names may differ |
+| Developer name | Wabwiire Edrick, an independent developer. Do not name a company |
 | Contact email | **Owner to supply.** The same as `SUPPORT_EMAIL` on the server |
 | Website | **Owner to supply** |
 | Privacy policy | `https://<production address>/privacy-policy` |

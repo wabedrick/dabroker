@@ -84,6 +84,8 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 10));
       }
+      await tester.tap(find.byTooltip('Show my area'));
+      await tester.pump();
       final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
       map.mapController!.move(const LatLng(.4, 32.6), 16);
       map.options.onPositionChanged!(map.mapController!.camera, true);

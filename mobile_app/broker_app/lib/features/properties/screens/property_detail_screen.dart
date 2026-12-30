@@ -1,6 +1,7 @@
 import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/maps/listing_location_map.dart';
 import 'package:broker_app/core/maps/map_support.dart';
+import 'package:broker_app/core/providers/app_features_provider.dart';
 import 'package:broker_app/core/utils/api_error_handler.dart';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/utils/money_format.dart';
@@ -506,15 +507,16 @@ class _LoadFailure extends StatelessWidget {
 }
 
 /// Owner management actions, or a report option for everyone else.
-class _PropertyMenu extends StatelessWidget {
+class _PropertyMenu extends ConsumerWidget {
   const _PropertyMenu({required this.facts, required this.onSelected});
 
   final PropertyDetailFacts facts;
   final ValueChanged<String> onSelected;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final property = facts.property;
+    final promotions = facts.isOwner && ref.watch(digitalPurchasesProvider);
     return PopupMenuButton<String>(
       tooltip: facts.isOwner ? 'Manage property' : 'Property options',
       onSelected: onSelected,
@@ -525,10 +527,11 @@ class _PropertyMenu extends StatelessWidget {
             enabled: facts.canScheduleAuction,
             child: const Text('Schedule auction'),
           ),
-          const PopupMenuItem(
-            value: 'boost',
-            child: Text('Included property boost'),
-          ),
+          if (promotions)
+            const PopupMenuItem(
+              value: 'boost',
+              child: Text('Included property boost'),
+            ),
           PopupMenuItem(
             value: 'availability',
             child: Text(

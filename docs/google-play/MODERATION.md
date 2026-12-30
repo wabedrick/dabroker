@@ -42,6 +42,10 @@ Suspending needs the permission to manage users. Every decision is in **Moderati
 - **Danger to someone's life:** contact the police first.
 - **Fraud with a payment:** also check the payment in **Payouts and refunds** before money is sent.
 
+## Deleting an account for someone
+
+"Delete" in the staff pages only suspends and hides an account. When someone who cannot sign in asks for real deletion, the person running the server uses `account:erase` ([DEPLOYMENT.md](DEPLOYMENT.md)).
+
 ## Appeals
 
 People write to the support email. Someone other than the first moderator answers within 7 days. To reverse a suspension, use **Manage Users**.

@@ -56,9 +56,11 @@ class BookingPaymentService
         return [
             'status' => $paid ? $payment->status : 'unpaid',
             'can_pay' => ! $paid && $guest && $this->payable($booking),
-            'test' => $paid ? $payment->provider === FlutterwaveClient::TEST : $this->flutterwave->provider() === FlutterwaveClient::TEST,
+            'test' => $paid ? $payment->provider === FlutterwaveClient::TEST
+                : $this->flutterwave->configured() && $this->flutterwave->provider() === FlutterwaveClient::TEST,
             'paid_at' => $paid ? $payment->verified_at?->toIso8601String() : null,
-            'due_at' => $paid || $booking->status !== 'confirmed' ? null : $booking->payment_due_at?->toIso8601String(),
+            // No deadline is shown for a payment that nobody can make.
+            'due_at' => $paid || $booking->status !== 'confirmed' || ! $this->online($booking) ? null : $booking->payment_due_at?->toIso8601String(),
             'rules' => $guest && $booking->status === 'confirmed' && ($paid || $this->payable($booking)) ? BookingTerms::of($booking)->rules() : [],
             'cancel_note' => $settlement && $booking->status === 'confirmed' ? $this->cancelNote($booking, $settlement, $guest) : null,
             'message' => $settlement ? $this->message($booking, $settlement, $guest) : null,
@@ -178,7 +180,7 @@ class BookingPaymentService
     /** Finds payments whose webhook never arrived. Returns how many became paid. */
     public function reconcileOpenCheckouts(): int
     {
-        if (! $this->flutterwave->configured()) {
+        if (! $this->flutterwave->connected()) {
             return 0;
         }
         $paid = 0;

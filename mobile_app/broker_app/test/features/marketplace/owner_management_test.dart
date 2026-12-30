@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:broker_app/core/api/dio_client.dart';
+import 'package:broker_app/core/providers/app_features_provider.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/data/models/user.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
@@ -50,6 +51,7 @@ void main() {
   var failNext = false;
   var failAvailability = false;
   var available = true;
+  var plans = true;
   setUp(() {
     client = _Client();
     auth = _Auth(_user());
@@ -59,6 +61,7 @@ void main() {
     failNext = false;
     failAvailability = false;
     available = true;
+    plans = true;
     client.dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
@@ -135,6 +138,9 @@ void main() {
         overrides: [
           authStateProvider.overrideWith((_) => auth),
           dioClientProvider.overrideWithValue(client),
+          appFeaturesProvider.overrideWith(
+            (ref) => AppFeatures(digitalPurchases: plans),
+          ),
         ],
         child: MaterialApp(
           theme: ThemeData.light(),
@@ -309,6 +315,21 @@ void main() {
       expect(find.text('Delete'), findsOneWidget);
     },
   );
+  testWidgets('plans and promotions disappear while they are switched off', (
+    tester,
+  ) async {
+    plans = false;
+    await pump(tester, const OwnerDashboardScreen());
+    expect(find.text('Verification awaiting review'), findsOneWidget);
+    expect(find.text('Plan and subscription'), findsNothing);
+    expect(find.textContaining('promote'), findsNothing);
+    expect(requests.where((r) => r.path.endsWith('/overview')), isEmpty);
+    await pump(tester, const OwnerPropertyListScreen());
+    await tester.tap(find.byTooltip('Property actions').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Promote property'), findsNothing);
+    expect(find.text('Delete'), findsOneWidget);
+  });
   testWidgets('failed availability request preserves label and allows retry', (
     tester,
   ) async {

@@ -1,0 +1,16 @@
+# Step 1 of 2: port 80 only. It lets Let's Encrypt check the domain, and sends
+# everybody else to HTTPS. Made by render-nginx.sh; __DOMAIN__ is the domain.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name __DOMAIN__ www.__DOMAIN__ api.__DOMAIN__;
+    server_tokens off;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        default_type text/plain;
+    }
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}

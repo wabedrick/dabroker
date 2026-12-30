@@ -12,6 +12,9 @@ class MarketplaceRollout
     /** Caller supplies an active, configured market code. */
     public function enabled(MarketplaceFeature $feature, string $country): bool
     {
+        if ($feature->locked()) {
+            return false;
+        }
         $values = MarketplaceFeatureFlag::where('feature', $feature->value)
             ->whereIn('scope', [self::GLOBAL, $country])->pluck('enabled', 'scope');
 
@@ -26,7 +29,7 @@ class MarketplaceRollout
         $local = $flags->get($country, collect())->pluck('enabled', 'feature');
         $result = [];
         foreach (MarketplaceFeature::cases() as $feature) {
-            $result[$feature->value] = (bool) ($local[$feature->value] ?? $global[$feature->value] ?? $feature->defaultEnabled());
+            $result[$feature->value] = ! $feature->locked() && (bool) ($local[$feature->value] ?? $global[$feature->value] ?? $feature->defaultEnabled());
         }
 
         return $result;

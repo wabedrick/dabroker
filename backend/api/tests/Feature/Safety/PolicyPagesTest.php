@@ -35,13 +35,48 @@ class PolicyPagesTest extends TestCase
         $this->get('/terms')->assertRedirect('/terms-and-conditions');
     }
 
-    public function test_the_privacy_policy_names_the_business_and_only_the_services_in_use(): void
+    public function test_the_privacy_policy_names_the_operator_and_only_the_services_in_use(): void
     {
-        config(['services.openai.api_key' => null]);
-        $this->get('/privacy-policy')->assertSee('Example Company')->assertSee('1 Example Road, Kampala')->assertSee('Example Hosting')
-            ->assertDontSee('OpenAI')->assertSee('5 years')->assertSee('365 days');
+        config(['services.openai.api_key' => null, 'flutterwave.secret_key' => null]);
+        $this->get('/privacy-policy')->assertSee('Wabwiire Edrick')->assertSee('an independent developer')->assertSee('not a registered company')
+            ->assertSee('Example Hosting')->assertDontSee('OpenAI')->assertDontSee('Flutterwave')->assertSee('5 years')->assertSee('365 days');
         config(['services.openai.api_key' => 'set']);
         $this->get('/privacy-policy')->assertSee('OpenAI');
+        config(['policies.legal_address' => '1 Example Road, Kampala']);
+        $this->get('/privacy-policy')->assertSee('1 Example Road, Kampala');
+    }
+
+    public function test_the_pages_say_who_runs_dabroker_and_claim_no_company(): void
+    {
+        $this->get('/terms-and-conditions')->assertSee('Wabwiire Edrick')->assertSee('not a registered company');
+        foreach (['/privacy-policy', '/terms-and-conditions', '/community-guidelines', '/refund-policy', '/support', '/delete-account'] as $path) {
+            $this->assertDoesNotMatchRegularExpression('/\b(Ltd|Limited|LLC|Inc|incorporated)\b/i', strip_tags($this->get($path)->getContent()), $path);
+        }
+    }
+
+    public function test_the_privacy_policy_separates_the_phones_area_from_a_propertys_pin(): void
+    {
+        $this->get('/privacy-policy')->assertSee('Approximate location')->assertSee('Exact position of a property')
+            ->assertSee('not from your phone');
+    }
+
+    public function test_the_pages_describe_online_payment_only_while_it_is_on(): void
+    {
+        config(['flutterwave.secret_key' => null]);
+        $this->get('/terms-and-conditions')->assertSee('does not take payments at the moment')->assertDontSee('Flutterwave');
+        $this->get('/refund-policy')->assertSee('Online payment is switched off');
+        config(['flutterwave.secret_key' => 'FLWSECK-live', 'flutterwave.live_enabled' => true, 'flutterwave.webhook_hash' => 'x']);
+        $this->get('/terms-and-conditions')->assertSee('Flutterwave')->assertDontSee('does not take payments at the moment');
+        $this->get('/privacy-policy')->assertSee('Flutterwave');
+        $this->get('/refund-policy')->assertDontSee('Online payment is switched off');
+    }
+
+    public function test_links_to_the_pages_use_the_website_when_it_is_set(): void
+    {
+        $this->getJson('/api/v1/policies')->assertJsonPath('data.links.privacy', url('/privacy-policy'));
+        config(['app.public_pages_url' => 'https://www.example.test/']);
+        $this->getJson('/api/v1/policies')->assertJsonPath('data.links.privacy', 'https://www.example.test/privacy-policy')
+            ->assertJsonPath('data.links.delete_account', 'https://www.example.test/delete-account');
     }
 
     public function test_the_refund_policy_follows_the_booking_rules(): void
@@ -75,7 +110,7 @@ class PolicyPagesTest extends TestCase
         return [
             'never approved' => [['policies.approved_version' => null]],
             'an older version was approved' => [['policies.approved_version' => '2026-01-01']],
-            'business name unknown' => [['policies.legal_name' => null]],
+            'service companies unknown' => [['policies.service_providers' => null]],
             'support email unknown' => [['policies.support_email' => '']],
         ];
     }

@@ -9,7 +9,9 @@ Use this guide to populate `.env` files (local, staging, production) securely. N
 | `APP_ENV` | `local`, `staging`, `production` | `production`
 | `APP_DEBUG` | Disable in prod | `false`
 | `APP_URL` | Base API URL | `https://api.broker.com`
-| `FRONTEND_URL` | Flutter deep-link origin / admin SPA | `https://app.broker.com`
+| `FRONTEND_URL` | Website address, used in the "View conversation" email | `https://broker.com`
+| `PUBLIC_PAGES_URL` | Where the policy, support and account deletion pages are read. Empty uses `APP_URL` | `https://broker.com`
+| `CORS_ALLOWED_ORIGINS` | Websites on another address that may call the API, separated by commas. Never `*` | `https://broker.com`
 | `APP_FORCE_HTTPS` | Force HTTPS redirects when behind load balancer | `true`
 | `ASSET_URL` | CDN for media | `https://cdn.broker.com`
 
@@ -65,7 +67,8 @@ Use this guide to populate `.env` files (local, staging, production) securely. N
 ## Observability & Security
 | Key | Description |
 |-----|-------------|
-| `SENTRY_LARAVEL_DSN` | Error tracking |
+| `SERVER_ERROR_ALERTS` | Tell super admins in the app about unexpected server errors: the kind of error and the line of code, never its message (default `true`) |
+| `BACKUP_MARKER` | File that `deploy/backup.sh` touches after a good backup. `production:check` reads its age |
 | `LOG_SLACK_WEBHOOK_URL` | Critical alert channel |
 | `APP_LOG_LEVEL` | Raise to `warning`/`error` in prod |
 
@@ -98,6 +101,10 @@ Clients must submit the current version after an increment; missing or stale
 versions receive validation errors. Deploy the mobile disclosure before
 changing the version, since older clients need updating to accept new terms.
 
+`MARKETPLACE_DIGITAL_PURCHASES_ENABLED` defaults to false. While it is off, no plan,
+trial or promotion can be offered or bought, whatever the rollout flags say, and the
+app and website hide them. Keep it off until Google Play Billing is built.
+
 `MARKETPLACE_SANDBOX_BILLING` defaults to false. Only local/testing environments
 can enable the synthetic subscription and promotion checkout flow. Set a random
 `MARKETPLACE_MOCK_WEBHOOK_SECRET` of at least 32 characters locally to test signed
@@ -107,7 +114,8 @@ commands, signature format, migrations and remaining provider work.
 
 `FLUTTERWAVE_SECRET_KEY` and `FLUTTERWAVE_WEBHOOK_HASH` enable online payment for
 stays. A live key is refused unless `FLUTTERWAVE_LIVE_ENABLED=true`. See
-[booking_payments.md](booking_payments.md). `BOOKING_TIMEZONE` (default
+[booking_payments.md](booking_payments.md). A test key is ignored when
+`APP_ENV=production`. `BOOKING_TIMEZONE` (default
 `Africa/Kampala`) is the local time used for check-in and refund deadlines.
 
 ## Policies and account deletion
@@ -115,7 +123,8 @@ stays. A live key is refused unless `FLUTTERWAVE_LIVE_ENABLED=true`. See
 | Key | Description |
 |-----|-------------|
 | `SUPPORT_EMAIL` | Address shown on the public pages. Required before the policies are published. Use a mailbox someone reads |
-| `LEGAL_NAME`, `LEGAL_ADDRESS`, `LEGAL_SERVICE_PROVIDERS` | The business, and the companies that host the server, store files and send email. Required before the policies are published |
+| `LEGAL_SERVICE_PROVIDERS` | The companies that host the server, store files and send email. Required before the policies are published |
+| `LEGAL_NAME`, `LEGAL_ADDRESS` | The operator. The name defaults to the one in `config/policies.php`; the address is optional |
 | `POLICIES_APPROVED_VERSION` | Set to `version` in `config/policies.php` after reading the finished pages. Until then they show as being finalised and nobody is asked to agree |
 | `POLICIES_ENFORCE` | Refuse posting until the current published terms are accepted (default `true`) |
 | `FINANCIAL_RETENTION_YEARS` | How long the pages say payment records are kept (default 5) |

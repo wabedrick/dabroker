@@ -304,4 +304,21 @@ void main() {
     expect(find.textContaining('currency changed'), findsWidgets);
     expect(requests.where((r) => r.path.endsWith('/bid')), isEmpty);
   });
+
+  testWidgets('a seller has no report button on their own auction', (
+    tester,
+  ) async {
+    auth.change(99);
+    await open(tester);
+    expect(find.text('Owners cannot bid'), findsOneWidget);
+    expect(find.byTooltip('Report this auction'), findsNothing);
+  });
+
+  testWidgets('other people can report an auction', (tester) async {
+    await open(tester);
+    await tester.tap(find.byTooltip('Report this auction'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Fraud or scam'), findsOneWidget);
+  });
 }

@@ -151,16 +151,8 @@ export default function LoginPage() {
             Find Your Perfect Space
           </h2>
           <p style={{ fontSize: '1.1rem', opacity: 0.8, maxWidth: 360, margin: '0 auto', lineHeight: 1.7, color: '#fff' }}>
-            Browse thousands of properties for sale & rent, and premium lodgings — all in one place.
+            Browse property for sale and rent, and places to stay, all in one place.
           </p>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 24, marginTop: 48, flexWrap: 'wrap' }}>
-            {[['10K+', 'Properties'], ['5K+', 'Lodgings'], ['50K+', 'Users']].map(([v, l]) => (
-              <div key={l} style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>{v}</div>
-                <div style={{ fontSize: '0.85rem', opacity: 0.7, color: '#fff' }}>{l}</div>
-              </div>
-            ))}
-          </div>
         </div>
       </div>
     </div>

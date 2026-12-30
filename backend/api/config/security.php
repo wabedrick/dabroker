@@ -28,4 +28,10 @@ return [
     'digest_time' => env('SECURITY_DIGEST_TIME', '07:00'),
     'digest_timezone' => env('SECURITY_DIGEST_TIMEZONE', 'Africa/Kampala'),
 
+    // Tells super admins, in the app, about unexpected server errors.
+    'server_error_alerts' => (bool) env('SERVER_ERROR_ALERTS', true),
+
+    // deploy/backup.sh updates this file after each backup that worked.
+    'backup_marker' => env('BACKUP_MARKER') ?: storage_path('framework/last-backup'),
+
 ];

@@ -24,8 +24,8 @@
 
 ## Not automatic yet
 
-- Money records are not erased after the 5 years. Add this before the first ones reach that age.
-- Server backups may hold deleted data until they expire. Choose and document an expiry.
+- Money records are not erased after the 5 years. The first are due in 2031, so add this before then.
+- Server backups hold deleted data until they expire. `deploy/backup.sh` keeps them for 30 days unless `BACKUP_DAYS` says otherwise. The upload place must delete old copies too.
 - Emails and notifications already delivered to others cannot be recalled.
 
 Files are removed by the queue. Failed removals are retried daily by `privacy:maintain`, so the scheduler and queue must run.

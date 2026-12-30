@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:broker_app/core/api/dio_client.dart';
+import 'package:broker_app/core/providers/app_features_provider.dart';
 import 'package:broker_app/core/providers/app_providers.dart';
 import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
 import 'package:broker_app/data/models/property.dart';
@@ -146,6 +147,7 @@ void main() {
     double scale = 1,
     Brightness brightness = Brightness.light,
     bool settle = true,
+    bool plans = true,
   }) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
@@ -155,6 +157,9 @@ void main() {
       ProviderScope(
         overrides: [
           dioClientProvider.overrideWithValue(client),
+          appFeaturesProvider.overrideWith(
+            (ref) => AppFeatures(digitalPurchases: plans),
+          ),
           authStateProvider.overrideWith((ref) => _Auth(user)),
         ],
         child: MaterialApp(
@@ -593,6 +598,24 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Report this photo'));
     expect(reported, [1]);
+  });
+
+  testWidgets('an owner is not offered a boost while promotions are off', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      const PropertyDetailScreen(
+        propertyId: 'property-1',
+        initialProperty: _property,
+      ),
+      user: _buyer.copyWith(id: 2, preferredRole: 'seller'),
+      plans: false,
+    );
+    await tester.tap(find.byTooltip('Manage property'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit property'), findsOneWidget);
+    expect(find.text('Included property boost'), findsNothing);
   });
 
   testWidgets(

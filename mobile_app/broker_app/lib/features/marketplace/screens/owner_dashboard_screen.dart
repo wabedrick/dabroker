@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/auth/owner_access.dart';
+import 'package:broker_app/core/providers/app_features_provider.dart';
 import 'package:broker_app/features/marketplace/providers/owner_dashboard_provider.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
@@ -22,21 +23,22 @@ class OwnerDashboardScreen extends ConsumerWidget {
       );
     }
     final verification = ref.watch(ownerVerificationSummaryProvider);
-    final plan = ref.watch(ownerPlanSummaryProvider);
+    final plans = ref.watch(digitalPurchasesProvider);
     Future<void> open(String location) => context.push(location);
     return Scaffold(
       appBar: AppBar(title: const Text('Owner dashboard')),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(ownerVerificationSummaryProvider);
-          ref.invalidate(ownerPlanSummaryProvider);
+          if (plans) ref.invalidate(ownerPlanSummaryProvider);
           await Future.wait([
             ref
                 .read(ownerVerificationSummaryProvider.future)
                 .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
-            ref
-                .read(ownerPlanSummaryProvider.future)
-                .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
+            if (plans)
+              ref
+                  .read(ownerPlanSummaryProvider.future)
+                  .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
           ]);
         },
         child: ListView(
@@ -65,19 +67,21 @@ class OwnerDashboardScreen extends ConsumerWidget {
                 }
               },
             ),
-            const SizedBox(height: 12),
-            _AccountCard(
-              title: 'Plan and subscription',
-              subtitle: 'Personal account · Uganda',
-              icon: Icons.workspace_premium_outlined,
-              result: plan,
-              onRetry: () => ref.invalidate(ownerPlanSummaryProvider),
-              action: 'Manage subscription',
-              onOpen: () async {
-                await open(AppRoutes.subscriptions());
-                if (context.mounted) ref.invalidate(ownerPlanSummaryProvider);
-              },
-            ),
+            if (plans) ...[
+              const SizedBox(height: 12),
+              _AccountCard(
+                title: 'Plan and subscription',
+                subtitle: 'Personal account · Uganda',
+                icon: Icons.workspace_premium_outlined,
+                result: ref.watch(ownerPlanSummaryProvider),
+                onRetry: () => ref.invalidate(ownerPlanSummaryProvider),
+                action: 'Manage subscription',
+                onOpen: () async {
+                  await open(AppRoutes.subscriptions());
+                  if (context.mounted) ref.invalidate(ownerPlanSummaryProvider);
+                },
+              ),
+            ],
             const SizedBox(height: 24),
             Text(
               'Manage your business',
@@ -86,8 +90,9 @@ class OwnerDashboardScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             _Shortcut(
               title: 'My Properties',
-              subtitle:
-                  'Edit listings, manage rooms and promote eligible properties',
+              subtitle: plans
+                  ? 'Edit listings, manage rooms and promote eligible properties'
+                  : 'Edit listings and manage rooms',
               icon: Icons.home_work_outlined,
               onTap: () => open(AppRoutes.ownerProperties),
             ),

@@ -4,6 +4,8 @@ import 'dart:async';
 import 'package:broker_app/core/utils/image_helper.dart';
 import 'package:broker_app/core/widgets/listing_detail_gallery.dart';
 import 'package:broker_app/core/widgets/listing_detail_widgets.dart';
+import 'package:broker_app/features/safety/models/report_subject.dart';
+import 'package:broker_app/features/safety/widgets/report_sheet.dart';
 import 'package:broker_app/features/saved_listings/widgets/saved_listing_button.dart';
 import 'package:broker_app/features/auth/providers/auth_provider.dart';
 import 'package:broker_app/features/auth/screens/login_screen.dart';
@@ -129,6 +131,18 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen>
               kind: 'properties',
               id: property.id,
               initialValue: property.isFavorited == true,
+            ),
+          if (property != null &&
+              ref.watch(authStateProvider.select((s) => s.user?.id)) !=
+                  auction.sellerId)
+            IconButton(
+              tooltip: 'Report this auction',
+              onPressed: () => reportContent(
+                context,
+                ref,
+                ReportSubject.property(property.id),
+              ),
+              icon: const Icon(Icons.flag_outlined),
             ),
           IconButton(
             tooltip: 'Refresh auction',

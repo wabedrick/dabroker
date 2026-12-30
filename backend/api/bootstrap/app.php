@@ -5,6 +5,7 @@ use App\Http\Middleware\SecurityHeadersMiddleware;
 use App\Http\Middleware\ThrottleEachRoute;
 use App\Providers\AuthServiceProvider;
 use App\Providers\BroadcastServiceProvider;
+use App\Services\ErrorMonitor;
 use App\Services\SecurityMonitor;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -26,6 +27,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(SecurityHeadersMiddleware::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Tell super admins about unexpected faults. Laravel still logs them as usual.
+        $exceptions->report(fn (Throwable $e) => resolve(ErrorMonitor::class)->notice($e));
+
         // Record refused requests as security events, then render them as usual.
         $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
             $event = match ($e->getStatusCode()) {

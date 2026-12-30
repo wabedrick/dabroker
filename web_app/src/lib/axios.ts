@@ -1,9 +1,10 @@
 import axios from 'axios';
+import { apiOrigin } from '@/lib/apiAddress';
 import { retryAfterAgreement } from '@/lib/policyPrompt';
 import { useAuthStore } from '@/store/authStore';
 
 const api = axios.create({
-  baseURL: '/api/v1',
+  baseURL: `${apiOrigin}/api/v1`,
   headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
   timeout: 30000,
   withCredentials: true,

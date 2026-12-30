@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // AGP 9 supplies built-in Kotlin; no separate Kotlin Android plugin is needed.
@@ -60,4 +62,28 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// A build people install carries only the address file of its own environment
+// (--dart-define=APP_ENV=...), never a developer's or another server's.
+val appEnvironment = ((findProperty("dart-defines") as String?) ?: "")
+    .split(",")
+    .filter { it.isNotEmpty() }
+    .map { String(Base64.getDecoder().decode(it)) }
+    .firstOrNull { it.startsWith("APP_ENV=") }
+    ?.substringAfter("=")
+    ?.trim()
+    ?.lowercase()
+    .let { mapOf("prod" to "production", "stage" to "staging")[it] ?: it ?: "" }
+tasks.matching { it.name == "copyFlutterAssetsRelease" }.configureEach {
+    val environment = appEnvironment
+    inputs.property("appEnvironment", environment)
+    doLast {
+        outputs.files.asFileTree
+            .matching {
+                include("flutter_assets/assets/config/*.json")
+                exclude("flutter_assets/assets/config/$environment.json")
+            }
+            .forEach { it.delete() }
+    }
 }

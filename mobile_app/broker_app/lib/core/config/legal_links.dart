@@ -1,6 +1,7 @@
 import 'app_config.dart';
 
-/// The public policy and help pages, served by the same host as the API.
+/// The public policy and help pages, served by the website, or by
+/// the API's host when no website address is set.
 enum LegalPage {
   terms('terms-and-conditions', 'Terms of Service'),
   guidelines('community-guidelines', 'Community Guidelines'),
@@ -17,10 +18,10 @@ enum LegalPage {
   final String title;
 
   Uri get uri {
-    final host = AppConfig.instance.apiBaseUrl.replaceFirst(
-      RegExp(r'/api(/v\d+)?/*$'),
-      '',
-    );
+    final config = AppConfig.instance;
+    final host =
+        config.webBaseUrl ??
+        config.apiBaseUrl.replaceFirst(RegExp(r'/api(/v\d+)?/*$'), '');
     return Uri.parse('$host/$path');
   }
 }

@@ -1,0 +1,90 @@
+# Step 2 of 2: the website and the API over HTTPS. Install it after the certificate exists.
+# It answers only for the names below, so other sites on the server are not affected.
+
+# www goes to the plain domain.
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name www.__DOMAIN__;
+    server_tokens off;
+    ssl_certificate /etc/letsencrypt/live/__DOMAIN__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__DOMAIN__/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    return 301 https://__DOMAIN__$request_uri;
+}
+
+# The website: built files, plus the public pages that Laravel writes.
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name __DOMAIN__;
+    server_tokens off;
+    ssl_certificate /etc/letsencrypt/live/__DOMAIN__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__DOMAIN__/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    root __APP__/web_app/dist;
+    index index.html;
+
+    location ~ /\.(?!well-known/) {
+        return 404;
+    }
+
+    location ~ ^/(privacy|privacy-policy|terms|terms-and-conditions|community-guidelines|refund-policy|support|delete-account(/code|/confirm)?|payments/return)$ {
+        include fastcgi_params;
+        fastcgi_pass unix:__PHP_SOCKET__;
+        fastcgi_param SCRIPT_FILENAME __APP__/backend/api/public/index.php;
+        fastcgi_param SCRIPT_NAME /index.php;
+        fastcgi_param DOCUMENT_ROOT __APP__/backend/api/public;
+        fastcgi_hide_header X-Powered-By;
+    }
+
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache" always;
+        # connect-src lets the pages call the API, and nothing else.
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.__DOMAIN__; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    }
+}
+
+# The API. Laravel sends its own security headers.
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name api.__DOMAIN__;
+    server_tokens off;
+    ssl_certificate /etc/letsencrypt/live/__DOMAIN__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__DOMAIN__/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    root __APP__/backend/api/public;
+    index index.php;
+    client_max_body_size 32m;
+
+    location ~ /\.(?!well-known/) {
+        return 404;
+    }
+    location / {
+        try_files $uri /index.php?$query_string;
+    }
+    location = /index.php {
+        include fastcgi_params;
+        fastcgi_pass unix:__PHP_SOCKET__;
+        fastcgi_param SCRIPT_FILENAME $document_root/index.php;
+        fastcgi_hide_header X-Powered-By;
+        fastcgi_read_timeout 60s;
+    }
+    # No other PHP file may run, including anything uploaded.
+    location ~ \.php$ {
+        return 404;
+    }
+}

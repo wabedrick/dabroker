@@ -8,11 +8,15 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
 class DemoPropertySeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new RuntimeException('Demo accounts are not allowed in production.');
+        }
         $host = User::firstOrCreate(
             ['email' => 'demo.host@example.com'],
             [

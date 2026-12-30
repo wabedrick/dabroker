@@ -1,6 +1,6 @@
 # Google Play readiness audit
 
-Audited 29 December 2026, on branch `google-play-readiness`, for app `com.dabroker.app` 1.0.0 (1).
+Audited 29 December 2026 and updated 30 December 2026 after the owner's decisions, on branch `google-play-readiness`, for app `com.dabroker.app` 1.0.0 (1).
 
 Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FAIL**, **NOT APPLICABLE**, **MANUAL VERIFICATION REQUIRED** (only the owner, Play Console, a real phone or the live server can settle it).
 
@@ -18,21 +18,21 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 | 6 | Moderation that works day to day | PARTIAL | PARTIAL: tools built, people needed | Critical |
 | 7 | Policy and help pages, in the app and public | FAIL | PARTIAL: built, held back until the owner approves | Critical |
 | 8 | Data safety form | FAIL | MANUAL VERIFICATION REQUIRED | Critical |
-| 9 | Production server address in the release | FAIL | FAIL: owner decision | Critical |
+| 9 | Production server address in the release | FAIL | FAIL: ready for a domain, none named yet | Critical |
 | 10 | Release signing and app bundle | PARTIAL | MANUAL VERIFICATION REQUIRED | Critical |
 | 11 | Target API level | PASS | PASS | High |
 | 12 | 16 KB memory pages | not checked | PASS | High |
-| 13 | Location permission | PARTIAL | MANUAL VERIFICATION REQUIRED | High |
+| 13 | Location permission | PARTIAL | PASS | High |
 | 14 | Other permissions | PARTIAL | PASS | Medium |
 | 15 | Payments | PASS | PASS | High |
-| 16 | Honest content | FAIL on the website | PARTIAL | High |
+| 16 | Honest content | FAIL on the website | PARTIAL: "DEMO:" listings remain | High |
 | 17 | Data on the phone | PARTIAL | PASS | Medium |
 | 18 | Encrypted traffic | PASS | PASS | High |
 | 19 | Photo and document storage | PASS | MANUAL VERIFICATION REQUIRED | High |
 | 20 | Notifications, analytics, adverts | PASS | PASS | Medium |
 | 21 | Administrator access | PASS | PASS | High |
 | 22 | Play Console tasks | FAIL | MANUAL VERIFICATION REQUIRED | Critical |
-| 23 | Packages | PARTIAL | PARTIAL | Low |
+| 23 | Packages | PARTIAL | PASS | Low |
 | 24 | Android 16 layout and behaviour | FAIL | PARTIAL: fixed and tested, no Android 16 phone tried | High |
 | 25 | Security review | PARTIAL | PASS in code | Critical |
 | 26 | Production server | not checked | MANUAL VERIFICATION REQUIRED | Critical |
@@ -46,8 +46,9 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 - **Before:** Nobody could delete their own account. Staff could only suspend and hide one.
 - **Now:** Profile, Delete account. The page explains what is deleted and kept, asks for a tick, the password and a final yes, sends one request at a time, then clears the phone and returns to the welcome screen. The server erases or blanks personal data in one transaction, ends every sign-in, and removes files in a queue that retries.
 - **Files:** `mobile_app/broker_app/lib/features/profile/screens/delete_account_screen.dart`, `backend/api/app/Actions/Account/`, `backend/api/app/Jobs/EraseDeletedAccountFiles.php`.
-- **Gaps:** Deletion waits while paid stays, refunds, bids or an organization with members are open; administrators cannot delete themselves. The owner approved the retention periods on 29 December 2026 ([RETENTION.md](RETENTION.md)); a legal check is still advised. Deletion requested by staff for someone else still only suspends and hides the account.
-- **Verification:** `AccountDeletionTest` (12), `delete_account_test.dart` (5). Still to do: delete a test account on a phone against the updated server.
+- **For people who cannot sign in:** support uses `php artisan account:erase`, with the same rules. "Delete" in the staff pages still only suspends and hides.
+- **Gaps:** Deletion waits while paid stays, refunds, bids or an organization with members are open; administrators cannot delete themselves. The owner approved the retention periods on 29 December 2026 ([RETENTION.md](RETENTION.md)); a legal check is still advised.
+- **Verification:** `AccountDeletionTest` (14), `delete_account_test.dart` (5). Still to do: delete a test account on a phone against the updated server.
 
 ## 2. Delete an account on the web
 
@@ -73,7 +74,7 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 - **Before:** Only properties, with four reasons.
 - **Now:** Properties, lodgings, photos, people, messages and reviews, with seven reasons. Limits: 5 a minute and 30 a day per person. Reporting the same thing twice does not add a second report.
 - **Files:** `backend/api/app/Actions/Safety/ReportContentAction.php`, `mobile_app/broker_app/lib/features/safety/`, `web_app/src/components/safety/`.
-- **Gaps:** Auctions have no report button of their own; the property behind one does.
+- **Auctions:** the button on an auction reports the property behind it.
 - **Verification:** `ContentSafetyTest`, `safety_test.dart`, `premium_detail_test.dart`, `messaging_screen_test.dart`, `reporting.test.mjs`.
 
 ## 5. Block people
@@ -99,9 +100,10 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 - **Policy:** [User data](https://support.google.com/googleplay/android-developer/answer/10144311): a public policy, linked in the app and in Play Console, that matches what the app does.
 - **Before:** The website had dead links.
 - **Now:** `/privacy-policy`, `/terms-and-conditions`, `/community-guidelines`, `/refund-policy`, `/support` and `/delete-account` on the API server. They need no sign-in, fit phones, and are linked from registration, Profile (Help and policies), booking payment and the website. The refund page reads the same settings that calculate refunds. `/privacy` and `/terms` lead to the new addresses.
-- **Held back until approved:** The four policy pages show "being finalised" until the business name, address, service companies and support email are set, and the owner approves that exact version ([DEPLOYMENT.md](DEPLOYMENT.md)). Until then nobody is asked to agree to them.
+- **Held back until approved:** The four policy pages show "being finalised" until the service companies and support email are set, and the owner approves that exact version ([DEPLOYMENT.md](DEPLOYMENT.md)). Until then nobody is asked to agree to them.
 - **Files:** `backend/api/resources/views/legal/`, `backend/api/app/Services/PolicyPages.php`, `mobile_app/broker_app/lib/core/config/legal_links.dart`, `web_app/nginx.conf`.
-- **Owner to confirm:** business name and address; registration with the Personal Data Protection Office; companies that host, store and email; where data is kept; how long backups live. A lawyer should read the wording.
+- **Operator:** named as Wabwiire Edrick, an independent developer and not a registered company. A postal address is optional and shown only if given.
+- **Owner to confirm:** registration with the Personal Data Protection Office; companies that host, store and email; where data is kept; how long backups live. A lawyer should read the wording.
 - **Verification:** `PolicyPagesTest`, `policy_agreement_test.dart`, `profile_screen_test.dart`. Still to do: open all six on the live server.
 
 ## 8. Data safety form
@@ -113,11 +115,10 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 ## 9. Production server address
 
 - **Policy:** the app must work for reviewers and users ([app functionality](https://support.google.com/googleplay/android-developer/answer/9898783)).
-- **Status:** FAIL. `mobile_app/broker_app/assets/config/production.json` is empty, and builds made so far point to `dabroker-staging.duckdns.org`.
-- **Proposed:** The owner chooses a domain they control. Build with `APP_ENV=production` and that address. The policy links follow it automatically.
-- **Now:** A release build without an address stops with an error. Before, it quietly used a developer's address.
-- **Also:** `local.json`, `development.json` and `local_override.json` ship inside the release. They hold no secrets, but do not need to be there.
-- **Verification:** Install the bundle from Play's internal test and sign in.
+- **Status:** FAIL until the owner names the domain. `production.json` is empty on purpose, and no guessed domain is in the code.
+- **Now:** The app, website, API, policy links, allowed websites and cookies all take the domain from settings. Nginx, DNS, HTTPS and separate production steps are in [DEPLOYMENT.md](DEPLOYMENT.md). Staging is unchanged.
+- **Safe builds:** a release without an HTTPS address stops with an error, and holds only the address file of its own environment.
+- **Verification:** `app_config_test.dart`, `ProductionCheckTest`. The layout was run locally with a self-signed certificate. Still to do: the real domain, then install from Play's internal test and sign in.
 
 ## 10. Release signing and app bundle
 
@@ -125,7 +126,7 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 - **Status:** Signing reads four environment variables (`mobile_app/broker_app/android/app/build.gradle.kts`). Without them the build is unsigned and Play refuses it.
 - **Now:** The existing key is kept and used. Building, backup and checks are in [RELEASE.md](RELEASE.md). Git now also ignores `.p12` files, the kind this key is.
 - **Gaps:** The key needs a backup away from this computer. Raise `version:` in `pubspec.yaml` for every upload.
-- **Checked on 29 December 2026:** A 67.6 MB bundle was built and signed with the existing key. Its signature, version, target, permissions and libraries were checked. It points at the staging server, so it is not the one to upload.
+- **Checked on 30 December 2026:** A 67.6 MB bundle was built with production settings and signed with the existing key. Its signature, version, target, permissions and contents were checked. It holds a placeholder address, so it is not the one to upload.
 - **Verification:** Build the signed bundle with the production address and upload it to internal testing.
 
 ## 11. Target API level
@@ -142,11 +143,11 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 
 ## 13. Location permission
 
-- **Policy:** [Precise location](https://support.google.com/googleplay/android-developer/answer/17033915): every app that asks for `ACCESS_FINE_LOCATION` must complete a declaration in Play Console. The page makes this mandatory from 27 January 2027.
-- **Before and now:** The app asks only when someone taps to use their location, never in the background. Uses: nearby stays, and filling in a listing's map position (`mobile_app/broker_app/lib/core/providers/location_provider.dart`).
-- **Gaps:** The declaration. Nearby search would work with approximate location; only the listing position benefits from precise.
-- **Proposed:** Declare "set the exact map position of a property being listed". If Google refuses, remove `ACCESS_FINE_LOCATION`; owners can still move the pin by hand. Apps targeting API 37 must use Android's location button, so plan for that with the next target change.
-- **Verification:** Play Console accepts the declaration.
+- **Policy:** [Precise location](https://support.google.com/googleplay/android-developer/answer/17033915): apps that ask for `ACCESS_FINE_LOCATION` must complete a declaration.
+- **Before:** The app asked for precise location, and could save the phone's position as a listing's position.
+- **Now:** Only `ACCESS_COARSE_LOCATION`. The manifest removes precise and background location even if a package adds them, so no declaration is needed. The map no longer asks when it opens. "Show my area" only moves the map; the person places the pin and confirms it. Searching by name works without any permission.
+- **Files:** `AndroidManifest.xml`, `lib/core/widgets/location_picker_screen.dart`, `lib/core/widgets/listing_wizard_steps.dart`.
+- **Verification:** `maps_test.dart`, `map_refinement_test.dart`, `location_provider_test.dart`, `android_release_test.dart`, and the merged manifest of the release bundle. Still to do: try it on a phone.
 
 ## 14. Other permissions
 
@@ -158,17 +159,18 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 ## 15. Payments
 
 - **Policy:** [Payments](https://support.google.com/googleplay/android-developer/answer/9858738): Play Billing is required for digital features, not for physical services. The policy does not name accommodation; we read a stay as a physical service.
-- **Status:** PASS. Stays are paid through Flutterwave on its own payment page. Owner plans and property boosts are digital features, and release builds cannot buy them (`allowSandboxCheckout: kDebugMode`).
-- **Details:** [PAYMENTS.md](PAYMENTS.md) lists every kind of payment.
+- **Status:** PASS. By the owner's decision, the first release takes no payments. Server settings switch off paying for stays, plans and promotions, and direct requests are refused.
+- **Details:** [PAYMENTS.md](PAYMENTS.md).
 - **Rule to keep:** Never sell plans or boosts inside the Android app without Play Billing.
-- **Verification:** Real Flutterwave payments have not been tested; test keys are still needed.
+- **Verification:** `BookingPaymentTest`, `DigitalPurchasesTest`, `property_boost_test.dart`, `owner_management_test.dart`. Real Flutterwave payments have not been tested; test keys are still needed.
 
 ## 16. Honest content
 
 - **Policy:** [Misleading claims](https://support.google.com/googleplay/android-developer/answer/9888077).
 - **Before:** The website showed invented guest reviews, a made-up rating chart and invented contact details.
 - **Now:** Those are replaced by real reviews, policy links and the support email.
-- **Gaps:** Replace the listings whose title starts with "DEMO:" before launch. The website still has a made-up service fee on its booking page and invented user counts on its sign-in page. The app has neither.
+- **Also removed:** a made-up 10% service fee on the website's booking pages and invented user counts on its sign-in pages. `releaseClaims.test.mjs` keeps them out.
+- **Gaps:** Replace the listings whose title starts with "DEMO:" before launch.
 
 ## 17. Data on the phone
 
@@ -201,11 +203,11 @@ Statuses: **PASS** (checked in code or by a test named below), **PARTIAL**, **FA
 - A personal account created after 13 November 2023 must first run a [closed test with 12 testers for 14 days in a row](https://support.google.com/googleplay/android-developer/answer/14151465).
 - App access: working accounts for reviewers (section 28).
 - Privacy policy link, account deletion link, Data safety, content rating (users interact, share location in listings, content is moderated), target audience 18 and over, no adverts.
-- Location declaration (section 13).
 
 ## 23. Packages
 
-- **Status:** `hive`, `hive_flutter`, `flutter_svg`, `carousel_slider`, `cupertino_icons` and `riverpod_annotation` are not used by any app file, and `flutter_launcher_icons` belongs with the development tools. Harmless; remove them in a separate change.
+- **Now:** `hive`, `hive_flutter`, `flutter_svg` and `carousel_slider` are removed, because no file used them. `flutter_launcher_icons` is a development tool now. No other version changed.
+- **Left:** `cupertino_icons`, which Flutter's own iPhone controls can use, and `riverpod_annotation`, which belongs to a code generator. Both are harmless.
 
 ## 24. Android 16 layout and behaviour
 
@@ -233,9 +235,12 @@ The full review, with a test for each fix, is in [the threat model](../security_
 
 ## 26. Production server
 
-- **Now:** `php artisan production:check` tests the server's setup without showing secrets. Update and rollback steps, and what is known so far, are in [DEPLOYMENT.md](DEPLOYMENT.md).
-- **Gaps:** No backup job or error monitoring was found in the project. Mode, workers, storage and email can only be checked on the server.
-- **Verification:** `ProductionCheckTest`; the owner runs the command on the server.
+- **Now:** `php artisan production:check` tests the server's setup without showing secrets. Setup, update and rollback steps are in [DEPLOYMENT.md](DEPLOYMENT.md).
+- **Backups:** `deploy/backup.sh` makes one encrypted copy a night, checks it, and can send it elsewhere. `deploy/restore-test.sh` proves that it can be restored. Both were tried here on a throwaway database.
+- **Errors:** super admins are told in the app about unexpected errors. An outside service must still watch for a server that is down.
+- **Demo accounts:** the demo seeders had public passwords and could have made an administrator in production. They are now refused there, and the check looks for their accounts.
+- **Gaps:** None of this is installed yet. Mode, workers, storage and email can only be checked on the server.
+- **Verification:** `ProductionCheckTest`, `ErrorMonitorTest`; the owner runs the command on the server.
 
 ## 27. Speed, errors and accessibility
 

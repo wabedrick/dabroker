@@ -32,6 +32,7 @@ import 'package:broker_app/features/marketplace/screens/owner_statistics_screen.
 import 'package:broker_app/features/marketplace/screens/promotion_packages_screen.dart';
 import 'package:broker_app/features/marketplace/screens/property_boost_screen.dart';
 import 'package:broker_app/features/marketplace/screens/subscriptions_screen.dart';
+import 'package:broker_app/features/marketplace/widgets/digital_purchases_gate.dart';
 import 'package:broker_app/features/profile/screens/edit_profile_screen.dart';
 import 'package:broker_app/features/properties/screens/add_property_screen.dart';
 import 'package:broker_app/features/properties/screens/compare_properties_screen.dart';
@@ -439,13 +440,15 @@ final _ownerRoutes = <RouteBase>[
           ),
           GoRoute(
             path: ':id/boost',
-            builder: (context, state) =>
-                PropertyBoostScreen(propertyId: _id(state)),
+            builder: (context, state) => DigitalPurchasesGate(
+              child: PropertyBoostScreen(propertyId: _id(state)),
+            ),
           ),
           GoRoute(
             path: ':id/promotions',
-            builder: (context, state) =>
-                PromotionPackagesScreen(propertyId: _id(state)),
+            builder: (context, state) => DigitalPurchasesGate(
+              child: PromotionPackagesScreen(propertyId: _id(state)),
+            ),
           ),
           GoRoute(
             path: ':id/auction/new',
@@ -515,9 +518,11 @@ final _marketplaceRoutes = <RouteBase>[
   ),
   GoRoute(
     path: 'marketplace/catalog',
-    builder: (context, state) => MarketplaceCatalogScreen(
-      initialCountry: state.uri.queryParameters['country'],
-      initialOrganization: _organization(state.uri.queryParameters),
+    builder: (context, state) => DigitalPurchasesGate(
+      child: MarketplaceCatalogScreen(
+        initialCountry: state.uri.queryParameters['country'],
+        initialOrganization: _organization(state.uri.queryParameters),
+      ),
     ),
   ),
   GoRoute(

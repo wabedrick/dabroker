@@ -53,6 +53,10 @@ return [
     */
 
     'frontend_url' => env('FRONTEND_URL'),
+
+    // The address of the policy, help and account deletion pages. Both the website and
+    // the API can serve them. Unset, links use the address of the API.
+    'public_pages_url' => env('PUBLIC_PAGES_URL'),
     'url' => env('APP_URL', 'http://localhost'),
 
     /*

@@ -5,8 +5,6 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:geolocator/geolocator.dart';
-import '../providers/location_provider.dart';
 
 const kampalaMapCenter = LatLng(0.3476, 32.5825);
 
@@ -23,28 +21,6 @@ String? mapCoordinateError(
   if (number == null || !number.isFinite || number.abs() > limit) {
     return 'Use a value from -$limit to $limit';
   }
-  return null;
-}
-
-Future<Position?> requestMapLocation(
-  BuildContext context,
-  WidgetRef ref,
-) async {
-  final notifier = ref.read(locationProvider.notifier);
-  final position = await notifier.getCurrentLocation();
-  if (!context.mounted || position != null) return position;
-  final failure = ref.read(locationProvider);
-  ScaffoldMessenger.of(context).showAppSnackBar(
-    AppSnackBar.warning(
-      content: Text(failure.error ?? 'Could not get your location.'),
-      action: failure.isServiceDisabled || failure.isPermissionPermanentlyDenied
-          ? SnackBarAction(
-              label: 'Settings',
-              onPressed: () => notifier.openSettings(),
-            )
-          : null,
-    ),
-  );
   return null;
 }
 

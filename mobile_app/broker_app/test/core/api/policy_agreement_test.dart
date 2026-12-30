@@ -105,12 +105,37 @@ void main() {
       dio.post<Object?>('/one'),
       dio.post<Object?>('/two'),
     ]);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // Both must have been refused before the question is answered.
+    while (server.paths.length < 2) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 250));
     server.agreed = true;
     answer.complete(true);
     await both;
     expect(asked, 1);
     expect(server.paths, hasLength(4));
+  });
+
+  test('policy pages are on the website when it has its own address', () async {
+    addTearDown(AppConfig.resetForTest);
+    await AppConfig.load(
+      environmentOverride: 'production',
+      apiBaseUrlOverride: 'https://api.example.invalid/api/v1',
+      webBaseUrlOverride: 'https://example.invalid/',
+    );
+    expect(
+      '${LegalPage.privacy.uri}',
+      'https://example.invalid/privacy-policy',
+    );
+    await expectLater(
+      AppConfig.load(
+        environmentOverride: 'production',
+        apiBaseUrlOverride: 'https://api.example.invalid/api/v1',
+        webBaseUrlOverride: 'http://example.invalid',
+      ),
+      throwsStateError,
+    );
   });
 
   test('policy pages are on the API host', () {

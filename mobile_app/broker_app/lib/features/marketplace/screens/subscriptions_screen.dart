@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:broker_app/app/routes.dart';
 import 'package:broker_app/core/widgets/app_feedback.dart';
+import 'package:broker_app/core/providers/app_features_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -180,11 +181,13 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                 ),
               if (next != null)
                 Text('${next.name} starts ${_date(next.startsAt)}'),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: _busy ? null : _viewPlans,
-                child: const Text('Compare owner plans'),
-              ),
+              if (ref.watch(digitalPurchasesProvider)) ...[
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: _busy ? null : _viewPlans,
+                  child: const Text('Compare owner plans'),
+                ),
+              ],
             ],
           ),
         ),

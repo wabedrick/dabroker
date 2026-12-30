@@ -1,6 +1,6 @@
 # Google Play implementation report
 
-For the owner, and for a developer taking over. State on 29 December 2026, branch `google-play-readiness`.
+For the owner, and for a developer taking over. State on 30 December 2026, branch `google-play-readiness`.
 
 ## Result
 
@@ -8,9 +8,9 @@ For the owner, and for a developer taking over. State on 29 December 2026, branc
 
 The five things that block release:
 
-1. No production address, so no uploadable bundle.
-2. The policy pages are held back until the owner supplies the business details and approves them.
-3. The live server does not have the new version. Account deletion, blocking and most reporting do not work there yet.
+1. The production domain has not been named, so there is no uploadable bundle.
+2. The policy pages are held back until the owner supplies the support email and service companies, and approves the text.
+3. No live server has the new version. Account deletion, blocking and most reporting do not work there yet.
 4. No reviewer accounts and no real screenshots.
 5. The new screens have not been used on a real phone.
 
@@ -20,9 +20,9 @@ The five things that block release:
 
 | State | Requirements |
 |---|---|
-| Pass | Deletion in the app, terms before posting, reporting, blocking, target Android version, 16 KB libraries, other permissions, payments, data on the phone, encrypted traffic, notifications and adverts, administrator access, security in code, speed where measured |
-| Built, waiting for something | Deletion on the web, moderation, policy pages, reviewer access, store listing, honest content, Android 15 and 16 layout, unused packages |
-| Only the owner, the server or Google can settle | Data safety form, signing and upload, location declaration, live file storage, production server, Play Console tasks |
+| Pass | Deletion in the app, terms before posting, reporting, blocking, target Android version, 16 KB libraries, permissions including location, payments, data on the phone, encrypted traffic, notifications and adverts, administrator access, security in code, speed where measured |
+| Built, waiting for something | Deletion on the web, moderation, policy pages, reviewer access, store listing, honest content, Android 15 and 16 layout |
+| Only the owner, the server or Google can settle | Data safety form, signing and upload, live file storage, production server, Play Console tasks |
 | Fail | Production address |
 
 ## 2. What already existed
@@ -43,15 +43,22 @@ Sign-up with email confirmation, password reset, administrator codes, property a
 | Android 15 and 16 | Pages stay above the navigation buttons |
 | Permissions | Notifications asked for after sign-in, not at first opening |
 | Safe builds | A release build without an HTTPS address stops |
+| Location | Approximate only. A listing's exact pin is placed and confirmed by hand |
+| No live payments | Server settings, off by default, for paying for stays and for plans and promotions. Direct requests are refused, and the app and website hide the actions |
+| Production beside staging | Settings, Nginx, HTTPS, DNS steps and a website build for separate addresses. No domain is written in the code |
+| Backups | Nightly encrypted copy, checked, with a restore test |
+| Errors | Super admins are told in the app about unexpected server errors |
+| Operator | Named as an independent developer, not a company |
+| Demo accounts | Their public passwords can no longer reach a production server |
 | Release material | Store text, icon, banner, reviewer guide, data answers, test plan |
 
 ## 4. Files
 
-215 files differ from `main`.
+276 files changed since the version before this work.
 
 ### Server (`backend/api/`)
 
-<details><summary>New: 56</summary>
+<details><summary>New: 61</summary>
 
 - `app/Actions/Account/CloseAccountCommitmentsAction.php`
 - `app/Actions/Account/DeleteAccountAction.php`
@@ -66,11 +73,13 @@ Sign-up with email confirmation, password reset, administrator codes, property a
 - `app/Actions/Safety/ReportContentAction.php`
 - `app/Actions/Safety/ReviewContentReportAction.php`
 - `app/Console/Commands/CheckProduction.php`
+- `app/Console/Commands/EraseAccount.php`
 - `app/Console/Commands/MaintainPrivacy.php`
 - `app/Data/ReportSubject.php`
 - `app/Http/Controllers/API/AccountDeletionController.php`
 - `app/Http/Controllers/API/Admin/ModerationReportController.php`
 - `app/Http/Controllers/API/ContentReportController.php`
+- `app/Http/Controllers/API/FeatureController.php`
 - `app/Http/Controllers/API/PolicyController.php`
 - `app/Http/Controllers/API/UserBlockController.php`
 - `app/Http/Controllers/DeleteAccountPageController.php`
@@ -87,6 +96,7 @@ Sign-up with email confirmation, password reset, administrator codes, property a
 - `app/Models/ContentReport.php`
 - `app/Models/PolicyAcceptance.php`
 - `app/Models/UserBlock.php`
+- `app/Services/ErrorMonitor.php`
 - `app/Services/PolicyPages.php`
 - `app/Services/ProductionReadiness.php`
 - `app/Services/UserBlocks.php`
@@ -105,26 +115,32 @@ Sign-up with email confirmation, password reset, administrator codes, property a
 - `tests/Feature/Account/AccountDeletionTest.php`
 - `tests/Feature/Account/DeleteAccountPageTest.php`
 - `tests/Feature/Auth/ReviewerSignInTest.php`
+- `tests/Feature/DigitalPurchasesTest.php`
 - `tests/Feature/ProductionCheckTest.php`
 - `tests/Feature/Safety/ContentSafetyTest.php`
 - `tests/Feature/Safety/PolicyPagesTest.php`
+- `tests/Feature/Security/ErrorMonitorTest.php`
 - `tests/Feature/Security/RouteLimitTest.php`
 
 </details>
 
-<details><summary>Changed: 32</summary>
+<details><summary>Changed: 47</summary>
 
 - `.env.example`
 - `app/Actions/Auction/PlaceBidAction.php`
 - `app/Actions/Inquiry/ReplyToInquiryAction.php`
 - `app/Actions/Inquiry/SendPropertyInquiryAction.php`
+- `app/Actions/Marketplace/SetMarketplaceFeatureFlagAction.php`
 - `app/Actions/User/RegisterUserAction.php`
 - `app/Data/Registration.php`
+- `app/Enums/MarketplaceFeature.php`
 - `app/Http/Controllers/API/AuthController.php`
 - `app/Http/Controllers/API/BookingController.php`
 - `app/Http/Controllers/API/BookingInquiryController.php`
 - `app/Http/Controllers/API/FavoritePropertyController.php`
+- `app/Http/Controllers/API/ListingPromotionController.php`
 - `app/Http/Controllers/API/LodgingBrowseController.php`
+- `app/Http/Controllers/API/MarketplaceCatalogController.php`
 - `app/Http/Controllers/API/PropertyBrowseController.php`
 - `app/Http/Controllers/API/PropertyReportController.php`
 - `app/Http/Controllers/API/RatingController.php`
@@ -137,14 +153,25 @@ Sign-up with email confirmation, password reset, administrator codes, property a
 - `app/Models/Rating.php`
 - `app/Providers/AppServiceProvider.php`
 - `app/Services/AiPropertySearchService.php`
+- `app/Services/BookingPaymentService.php`
+- `app/Services/FlutterwaveClient.php`
+- `app/Services/MarketplaceRollout.php`
 - `app/Services/SecurityMonitor.php`
 - `bootstrap/app.php`
 - `composer.lock`
+- `config/app.php`
+- `config/flutterwave.php`
+- `config/marketplace.php`
+- `config/security.php`
+- `database/seeders/DatabaseSeeder.php`
+- `database/seeders/DemoAdminSeeder.php`
+- `database/seeders/DemoPropertySeeder.php`
 - `phpunit.xml`
 - `resources/views/emails/otp.blade.php`
 - `routes/api.php`
 - `routes/console.php`
 - `routes/web.php`
+- `tests/Feature/BookingPaymentTest.php`
 - `tests/Feature/Security/TrustedDeviceTest.php`
 
 </details>
@@ -158,18 +185,20 @@ Sign-up with email confirmation, password reset, administrator codes, property a
 
 ### Phone app (`mobile_app/broker_app/`)
 
-<details><summary>New: 28</summary>
+<details><summary>New: 32</summary>
 
 - `android/app/src/main/res/xml/data_extraction_rules.xml`
 - `assets/images/dabroker_logo.webp`
 - `lib/core/api/policy_prompt.dart`
 - `lib/core/config/legal_links.dart`
+- `lib/core/providers/app_features_provider.dart`
 - `lib/core/widgets/failed_section.dart`
 - `lib/core/widgets/legal_links.dart`
 - `lib/core/widgets/system_navigation_inset.dart`
 - `lib/features/admin/models/content_report.dart`
 - `lib/features/admin/providers/content_reports_provider.dart`
 - `lib/features/admin/screens/content_reports_screen.dart`
+- `lib/features/marketplace/widgets/digital_purchases_gate.dart`
 - `lib/features/profile/providers/account_deletion_provider.dart`
 - `lib/features/profile/screens/delete_account_screen.dart`
 - `lib/features/safety/models/blocked_person.dart`
@@ -181,33 +210,41 @@ Sign-up with email confirmation, password reset, administrator codes, property a
 - `lib/features/safety/widgets/report_sheet.dart`
 - `test/core/api/policy_agreement_test.dart`
 - `test/core/failed_section_test.dart`
+- `test/core/providers/app_features_provider_test.dart`
 - `test/core/widgets/system_navigation_inset_test.dart`
 - `test/features/admin/content_reports_test.dart`
 - `test/features/auth/password_reset_test.dart`
 - `test/features/profile/delete_account_test.dart`
 - `test/features/safety/safety_test.dart`
+- `test/release/android_release_test.dart`
 - `tool/live_server_flow.dart`
 - `tool/run_live_server_flow.sh`
 
 </details>
 
-<details><summary>Changed: 51</summary>
+<details><summary>Changed: 69</summary>
 
 - `android/.gitignore`
+- `android/app/build.gradle.kts`
 - `android/app/src/main/AndroidManifest.xml`
+- `ios/Runner/Info.plist`
 - `lib/app/router.dart`
 - `lib/app/routes.dart`
 - `lib/core/api/dio_client.dart`
 - `lib/core/auth/auth_repository.dart`
 - `lib/core/config/app_config.dart`
+- `lib/core/maps/map_support.dart`
 - `lib/core/notifications/firebase_push_messaging.dart`
 - `lib/core/notifications/notification_service.dart`
 - `lib/core/providers/app_providers.dart`
 - `lib/core/storage/storage_service.dart`
 - `lib/core/widgets/country_code_picker.dart`
 - `lib/core/widgets/listing_detail_gallery.dart`
+- `lib/core/widgets/listing_wizard_steps.dart`
+- `lib/core/widgets/location_picker_screen.dart`
 - `lib/features/admin/data/admin_repository.dart`
 - `lib/features/admin/screens/admin_dashboard_screen.dart`
+- `lib/features/auctions/screens/auction_detail_screen.dart`
 - `lib/features/auth/providers/auth_provider.dart`
 - `lib/features/auth/screens/email_verification_screen.dart`
 - `lib/features/auth/screens/login_screen.dart`
@@ -223,25 +260,37 @@ Sign-up with email confirmation, password reset, administrator codes, property a
 - `lib/features/lodgings/widgets/lodging_detail_sections.dart`
 - `lib/features/marketplace/screens/billing_history_screen.dart`
 - `lib/features/marketplace/screens/marketplace_catalog_screen.dart`
+- `lib/features/marketplace/screens/owner_dashboard_screen.dart`
+- `lib/features/marketplace/screens/promotion_packages_screen.dart`
+- `lib/features/marketplace/screens/subscriptions_screen.dart`
 - `lib/features/notifications/models/activity_route.dart`
 - `lib/features/notifications/providers/push_notifications_provider.dart`
 - `lib/features/profile/screens/profile_screen.dart`
 - `lib/features/properties/providers/property_detail_controller.dart`
 - `lib/features/properties/providers/property_discovery_providers.dart`
 - `lib/features/properties/screens/manage_rooms_screen.dart`
+- `lib/features/properties/screens/owner_property_list_screen.dart`
 - `lib/features/properties/screens/property_detail_screen.dart`
 - `lib/features/properties/widgets/property_filters_sheet.dart`
 - `lib/features/properties/widgets/property_inquiry_sheets.dart`
 - `lib/features/splash/screens/splash_screen.dart`
 - `lib/main.dart`
+- `pubspec.lock`
 - `pubspec.yaml`
 - `test/core/config/app_config_test.dart`
 - `test/core/notifications/notification_service_test.dart`
+- `test/core/widgets/map_refinement_test.dart`
+- `test/core/widgets/maps_test.dart`
+- `test/features/auctions/auction_refinement_test.dart`
 - `test/features/auth/auth_submit_buttons_test.dart`
 - `test/features/auth/registration_email_test.dart`
 - `test/features/details/premium_detail_test.dart`
 - `test/features/inquiries/messaging_screen_test.dart`
+- `test/features/marketplace/owner_management_test.dart`
+- `test/features/marketplace/property_boost_test.dart`
+- `test/features/marketplace/subscriptions_test.dart`
 - `test/features/profile/profile_screen_test.dart`
+- `test/features/properties/property_decimal_parsing_test.dart`
 - `test/features/properties/property_detail_controller_test.dart`
 - `test/support/profile_app_flows.dart`
 
@@ -255,7 +304,7 @@ Sign-up with email confirmation, password reset, administrator codes, property a
 
 ### Website (`web_app/`)
 
-<details><summary>New: 13</summary>
+<details><summary>New: 16</summary>
 
 - `src/api/safety.ts`
 - `src/components/safety/BlockButton.tsx`
@@ -266,25 +315,35 @@ Sign-up with email confirmation, password reset, administrator codes, property a
 - `src/features/admin/AdminReports.tsx`
 - `src/features/profile/BlockedPeoplePage.tsx`
 - `src/features/profile/DeleteAccountPage.tsx`
+- `src/lib/apiAddress.ts`
+- `src/lib/features.ts`
 - `src/lib/policyPrompt.ts`
 - `src/lib/reporting.ts`
 - `tests/policyPrompt.test.mjs`
+- `tests/releaseClaims.test.mjs`
 - `tests/reporting.test.mjs`
 
 </details>
 
-<details><summary>Changed: 13</summary>
+<details><summary>Changed: 20</summary>
 
+- `.env.example`
 - `nginx.conf`
+- `src/api/auth.ts`
 - `src/api/lodgings.ts`
 - `src/components/layout/Footer.tsx`
 - `src/features/admin/AdminDashboard.tsx`
 - `src/features/admin/AdminVerifications.tsx`
+- `src/features/auctions/AuctionDetailPage.tsx`
+- `src/features/auth/LoginPage.tsx`
 - `src/features/auth/RegisterPage.tsx`
+- `src/features/bookings/BookingDetailPage.tsx`
 - `src/features/inquiries/ChatPage.tsx`
 - `src/features/lodgings/LodgingDetailPage.tsx`
 - `src/features/profile/ProfilePage.tsx`
+- `src/features/properties/OwnerPropertyPage.tsx`
 - `src/features/properties/PropertyDetailPage.tsx`
+- `src/features/properties/PropertyPromotionPage.tsx`
 - `src/lib/axios.ts`
 - `src/routes/index.tsx`
 - `src/types/index.ts`
@@ -299,8 +358,16 @@ Sign-up with email confirmation, password reset, administrator codes, property a
 
 ### Documents and settings
 
-<details><summary>New: 15</summary>
+<details><summary>New: 23</summary>
 
+- `deploy/backup.sh`
+- `deploy/production/dabroker-production-queue.service`
+- `deploy/production/dabroker-production.cron`
+- `deploy/production/env.example`
+- `deploy/production/nginx-http.conf.template`
+- `deploy/production/nginx-https.conf.template`
+- `deploy/production/render-nginx.sh`
+- `deploy/restore-test.sh`
 - `docs/google-play/AUDIT.md`
 - `docs/google-play/CLOSED_TESTING.md`
 - `docs/google-play/DATA_SAFETY.md`
@@ -319,9 +386,10 @@ Sign-up with email confirmation, password reset, administrator codes, property a
 
 </details>
 
-<details><summary>Changed: 3</summary>
+<details><summary>Changed: 4</summary>
 
 - `.gitignore`
+- `deploy/README.md`
 - `docs/env_reference.md`
 - `docs/security_threat_model.md`
 
@@ -345,6 +413,7 @@ All under `/api/v1`. No address was removed.
 | `GET /policies`, `POST /policies/accept` | Current version; agree to it |
 | `GET /account/deletion`, `POST /account/deletion` | Can it be deleted; delete it |
 | `GET`, `POST /blocks`, `DELETE /blocks/{user}` | Blocked people |
+| `GET /features` | What is switched on: `online_payments`, `digital_purchases` |
 | `POST /reports` | Report anything |
 | `GET /admin/moderation/reports`, `PATCH …/{id}` | Staff queue |
 
@@ -352,7 +421,7 @@ All under `/api/v1`. No address was removed.
 
 **Web pages:** `/privacy-policy`, `/terms-and-conditions`, `/community-guidelines`, `/refund-policy`, `/support`, `/delete-account`. `/privacy` and `/terms` lead to the new addresses.
 
-**Daily job:** `privacy:maintain`.
+**Commands:** `privacy:maintain` runs daily. `account:erase` deletes an account for someone who cannot sign in. `production:check` checks a server.
 
 ## 7. Security and speed
 
@@ -368,12 +437,12 @@ All under `/api/v1`. No address was removed.
 
 | Suite | Tools | Database | Result |
 |---|---|---|---|
-| Server | PHPUnit | SQLite in memory, thrown away | 596 tests on this computer: 595 passed and one, which needs MySQL, was skipped here. One failed at first because parts running side by side share a folder; it passed alone. GitHub runs them all again on each push |
-| Server, database-specific tests | PHPUnit | MySQL 8.4 test database on GitHub | Passed, same commit |
-| Phone app | `flutter test` | None | 991 passed, then 4 new password-reset tests passed |
+| Server | PHPUnit | SQLite in memory, thrown away | 622 passed, 1 skipped, in three parts. One photo test failed when two parts shared a folder, and passed alone |
+| Server, database-specific tests | PHPUnit | MySQL 8.4 test database on GitHub | Runs on GitHub for each push |
+| Phone app | `flutter test` | None | 1,006 passed. Two of them failed in the full run, were corrected (one relied on timing, one counted requests) and passed on their own |
 | Phone app | `flutter analyze`, `tool/check_architecture.dart` | – | No errors or warnings; architecture passed |
-| Website | Node's test runner, TypeScript, Vite | – | Passed on GitHub, same commit |
-| App and server together | `tool/run_live_server_flow.sh` | A new SQLite file, deleted afterwards | Passed: the whole journey, in one run |
+| Website | Node's test runner, TypeScript, Vite | – | 58 passed; types and production build clean |
+| App and server together | `tool/run_live_server_flow.sh` | A new SQLite file, deleted afterwards | Passed on 30 December |
 
 The last one is new. It runs the app's own networking code against a real server on this computer, with nothing imitated: public pages, sign-up and emailed codes, administrator code, property with photo, approval, search, accommodation, booking, messages, reports, removal by staff, blocking, password reset and account deletion. It refuses to run against any other server.
 
@@ -388,7 +457,9 @@ The last one is new. It runs the app's own networking code against a real server
 | Accommodation | `Lodging/`, `HostLodgingEditTest` | `features/lodgings/` |
 | Search and filters | `Property/PropertySearchTest`, `PremiumBrowseTest` | `features/browse/`, `core/widgets/marketplace_search_test` |
 | Image upload | `ListingPhotoWorkflowTest`, `ListingPhotoCompressionTest`, `Property/PropertyMediaTest` | `core/widgets/listing_photo_editor_test`, `features/properties/property_photo_save_test` |
-| Location permission | – | `core/providers/location_provider_test` |
+| Location | – | `core/providers/location_provider_test`, `core/widgets/maps_test`, `release/android_release_test` |
+| Payments, plans and promotions switched off | `BookingPaymentTest`, `DigitalPurchasesTest` | `features/marketplace/property_boost_test`, `owner_management_test` |
+| Server errors reach staff | `Security/ErrorMonitorTest` | – |
 | Reporting, blocking, moderators | `Safety/ContentSafetyTest` | `features/safety/`, `features/admin/content_reports_test` |
 | Account deletion | `Account/` | `features/profile/delete_account_test` |
 | Policy and support links | `Safety/PolicyPagesTest` | `core/api/policy_agreement_test`, `features/profile/profile_screen_test` |
@@ -399,6 +470,8 @@ The last one is new. It runs the app's own networking code against a real server
 
 - The public pages were viewed at the width of a phone.
 - Read-only requests were sent to the staging server. No test ran against it.
+- The production layout ran on this computer with Nginx, PHP and a self-signed certificate: redirects, public pages, refused files, and signing in from the website's address to the API's.
+- A backup was made, checked and restored in a throwaway database, including emoji.
 - The release bundle's contents, permissions, version, signature and libraries were inspected.
 
 ### Not tested
@@ -408,7 +481,8 @@ The last one is new. It runs the app's own networking code against a real server
 | The new screens on a real phone | The Galaxy A10s was connected, but in use and then locked |
 | Android 7 to 9, and 11 to 16 | No such phones here, and too little free memory and disk for an emulator |
 | A phone with 16 KB pages | None here. The libraries' alignment was checked instead |
-| Installing the signed bundle | It points at the staging server |
+| Installing the signed bundle | It holds a placeholder address |
+| The production files on Linux, with a real domain and certificate | Needs the domain and the server |
 | Delivery of real emails and notifications on the new version | Needs the live server |
 | Flutterwave payments | Needs test keys |
 | The live server's setup, storage and backups | Needs the owner to run `production:check` |
@@ -425,33 +499,28 @@ cd web_app && npm test && npm run build
 
 ## 9. Build
 
-A signed bundle was built at `mobile_app/broker_app/build/app/outputs/bundle/release/app-release.aab` (67.6 MB; `com.dabroker.app`, 1.0.0 (1), target 36, minimum 24). It uses the existing key. **Do not upload it:** it points at the staging server. Details are in [RELEASE.md](RELEASE.md).
+A signed bundle was built at `mobile_app/broker_app/build/app/outputs/bundle/release/app-release.aab` (67.6 MB; `com.dabroker.app`, 1.0.0 (1), target 36, minimum 24). It uses the existing key. **Do not upload it:** it holds a placeholder address, `api.example.com`, because the domain is not known. Details are in [RELEASE.md](RELEASE.md).
 
 ## 10. Remaining compliance issues
 
 The five blockers above, and:
 
 - Nobody is named to check reports every day.
-- Listings marked "DEMO:" are live. The website shows a made-up service fee and invented user counts.
-- The precise-location declaration is not made.
+- Listings marked "DEMO:" are on the staging server. Do not copy them to production.
 - Money records are not erased automatically after 5 years.
-- Deletion that staff carry out for someone only suspends and hides the account. People can delete their own.
-- Auctions have no report button of their own. The property behind one has.
-- There is no backup job, and nobody is told about ordinary server errors.
+- Backups, error alerts and the outside watch on `/ready` are written or described, but not installed on a server.
 - A lawyer has not read the policies.
 
 ## 11. Decisions for the owner
 
 | Decision | Suggestion |
 |---|---|
-| Production domain | One you own, not a free subdomain |
-| Business name, address and service companies | As registered |
+| Which production domain | A dedicated one, as decided |
+| Service companies | Those that host the server, store files and send email |
+| Postal address on the policy pages | Optional. Leave out a home address you do not want public |
 | Support email | One read daily |
 | Approve the policy text | After a lawyer reads it |
-| Precise location | Remove it, unless exact map pins matter more than an extra declaration |
-| Website's service fee and user counts | Remove both |
 | The icon on the phone | Match it to the store icon |
-| Payments at launch | Leave off until tested |
 | Merge this branch into `main` | Yes, before updating the server |
 
 ## 12. Deployment and going back
@@ -460,4 +529,4 @@ The five blockers above, and:
 
 ## 13. Only in Play Console
 
-Developer account and identity check; app signing; Data safety; app access; content rating; target audience; ads; privacy and deletion links; location declaration; store listing; closed test and application for production; pre-launch report; staged release.
+Developer account and identity check; app signing; Data safety; app access; content rating; target audience; ads; privacy and deletion links; store listing; closed test and application for production; pre-launch report; staged release.

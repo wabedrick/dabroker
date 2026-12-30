@@ -34,12 +34,16 @@ keytool -genkeypair -v -storetype PKCS12 -keystore dabroker-release.p12 -alias d
    export BROKER_ANDROID_KEY_PASSWORD="$BROKER_ANDROID_STORE_PASSWORD"
 
    flutter pub get && flutter analyze && flutter test
-   flutter build appbundle --release --dart-define=APP_ENV=production --dart-define=API_BASE_URL=https://YOUR-DOMAIN/api/v1
+   flutter build appbundle --release --dart-define=APP_ENV=production --dart-define=API_BASE_URL=https://api.YOUR-DOMAIN/api/v1 --dart-define=WEB_BASE_URL=https://YOUR-DOMAIN
    ```
 
 3. The result is `build/app/outputs/bundle/release/app-release.aab`.
 
-The address can instead go in `assets/config/production.json` as `{"apiBaseUrl": "https://YOUR-DOMAIN/api/v1"}`. Then `--dart-define=APP_ENV=production` is enough. That file is inside the app and readable by anyone, so never put a secret in it. It is empty today because the address has not been chosen. Do not pass it to `--dart-define-from-file`: that option needs the name `API_BASE_URL`, and the app would ignore it.
+`WEB_BASE_URL` is where the policy and support links open. Without it they open at the API's address, which shows the same pages.
+
+The release holds only the address file of its own `APP_ENV`. The build removes the developers' files and the other server's.
+
+The address can instead go in `assets/config/production.json` as `{"apiBaseUrl": "https://api.YOUR-DOMAIN/api/v1"}`. Then only `APP_ENV` and `WEB_BASE_URL` are needed. That file is inside the app and readable by anyone, so never put a secret in it. It is empty today because the address has not been chosen. Do not pass it to `--dart-define-from-file`: that option needs the name `API_BASE_URL`, and the app would ignore it.
 
 "Release app bundle failed to strip debug symbols" at the end of the build is a false alarm here: the bundle's contents show that they were stripped.
 
@@ -49,21 +53,25 @@ The address can instead go in `assets/config/production.json` as `{"apiBaseUrl":
 |---|---|
 | Signed by the right key | `jarsigner -verify app-release.aab`, and `keytool -printcert -jarfile app-release.aab` shows the same fingerprint as before |
 | Version, target, permissions | Play Console shows them after upload. Compare with [PERMISSIONS.md](PERMISSIONS.md) |
+| No developer settings | `unzip -l app-release.aab \| grep assets/config` lists one file, `production.json` |
 | Address | Install from internal testing and sign in |
 | 16 KB pages | Play Console, App bundle explorer, "Memory page size" |
 
 ## Last build checked
 
-Built on 29 December 2026 with `flutter build appbundle --release`. **It is not the one to upload:** it points at the staging server, because the production address has not been chosen.
+Built on 30 December 2026 with `APP_ENV=production` and the placeholder address `api.example.com`, to check what a production release contains. **Do not upload or share it:** it cannot reach any server.
 
 | | |
 |---|---|
 | File | `mobile_app/broker_app/build/app/outputs/bundle/release/app-release.aab`, 67.6 MB. Phones download only their own part |
 | App | `com.dabroker.app`, version 1.0.0 (1), Android 7 (24) and later, target 36, not debuggable |
 | Signature | Valid. Same certificate as the existing key: SHA-256 `86:E0:27:1C:31:55:B5:9F:61:4A:61:AB:B6:51:DC:53:26:CD:82:8B:A3:5A:10:BE:F0:BC:37:8D:F8:9A:78:66`. This fingerprint is public, not a secret |
-| Permissions | As listed in [PERMISSIONS.md](PERMISSIONS.md) |
+| Permissions | As listed in [PERMISSIONS.md](PERMISSIONS.md). No precise or background location |
+| Address files | Only `production.json` |
+| Searched for and not found | The staging address, demo passwords, Flutterwave keys, test-checkout buttons |
+| Found and harmless | `10.0.2.2` and similar: the app replaces such addresses in photo links with its own server's. The words "PRIVATE KEY" in Flutter's own library: a label it can read, not a key |
 | Processors | 32-bit ARM, 64-bit ARM, 64-bit Intel |
-| 16 KB pages | Every 64-bit library is aligned to 16 KB or more |
-| Before it | `flutter analyze`: no errors or warnings. `flutter test`: 991 passed |
+| 16 KB pages | Checked on the 29 December build: every 64-bit library is aligned to 16 KB or more. No package with native code was added since |
+| Before it | `flutter analyze`: no errors or warnings. App tests: [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md) |
 
 Not done: installing this bundle on a phone, or uploading it to Play.
