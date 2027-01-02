@@ -6,9 +6,16 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { listingSchema as schema, PROPERTY_TYPES, ASSET_TYPES, listingFields, cleanMetadata, assetType, label, appendFormValue } from './propertyListingForm';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Loader2, Upload, X } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Loader2 } from 'lucide-react';
 import { propertiesApi } from '@/api/properties';
+import LocationPicker, { type Point } from '@/components/forms/LocationPicker';
+import OrganizationChoice from '@/components/forms/OrganizationChoice';
+import PhotoEditor from '@/components/forms/PhotoEditor';
+import PageHeader, { useGoBack } from '@/components/ui/PageHeader';
+import { ErrorState, RowsLoading } from '@/components/ui/States';
+import { savePhotos, type FormPhoto } from '@/lib/listingPhotos';
+import { mapPoint } from '@/lib/mapCoordinates';
 import { extractApiError } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
@@ -17,18 +24,26 @@ type FormInput = z.input<typeof schema>;
 
 const CURRENCIES = ['USD', 'UGX', 'KES', 'EUR', 'GBP'];
 
+const optionalNumber = (value: unknown) => (value === '' || value == null ? null : Number(value));
+
 export default function AddPropertyPage() {
   const { id } = useParams<{ id?: string }>();
   const navigate = useNavigate();
   const isEdit = Boolean(id);
-  const [files, setFiles] = React.useState<File[]>([]);
+  const back = useGoBack('/owner/properties');
+  const queryClient = useQueryClient();
+  const [photos, setPhotos] = React.useState<FormPhoto[]>([]);
+  const [point, setPoint] = React.useState<Point | null>(null);
+  const [organization, setOrganization] = React.useState('');
+  // Kept so that a retry after a failed photo neither lists the property twice nor sends photos again.
+  const progress = React.useRef({ requestId: crypto.randomUUID() as string, id, sent: new Map<string, string>() });
   const [amenities, setAmenities] = React.useState<string[]>([]);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  const { data: existing } = useQuery({
+  const { data: existing, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['property', id],
-    queryFn: () => propertiesApi.show(id!).then((r) => r.data),
+    queryFn: () => propertiesApi.show(id!),
     enabled: isEdit,
+    refetchOnWindowFocus: false,
   });
 
   const { register, handleSubmit, formState: { errors }, reset, watch, setValue } = useForm<FormInput, unknown, FormValues>({
@@ -41,7 +56,7 @@ export default function AddPropertyPage() {
       reset({
         title: existing.title,
         description: existing.description,
-        price: existing.category === 'rent' && ['weekly', 'yearly'].includes(String(existing.metadata?.rent_period)) ? undefined : existing.price ?? undefined,
+        price: existing.category === 'rent' && ['weekly', 'yearly'].includes(String(existing.metadata?.rent_period)) || existing.price == null ? undefined : Number(existing.price),
         currency: existing.currency ?? 'UGX',
         category: (existing.category as 'rent' | 'sale') ?? 'rent',
         type: existing.type ?? 'house',
@@ -49,11 +64,15 @@ export default function AddPropertyPage() {
         city: existing.city,
         state: existing.state,
         country: existing.country,
+        house_age: existing.house_age == null ? undefined : Number(existing.house_age),
+        available_from: existing.available_from?.slice(0, 10),
         size: existing.size == null ? undefined : Number(existing.size),
         size_unit: (existing.size_unit as FormValues['size_unit']) ?? 'sqm',
         metadata: { ...existing.metadata, ...(existing.category === 'rent' ? { rent_period: 'monthly' } : {}) },
       });
       setAmenities(existing.amenities ?? []);
+      setPoint(mapPoint(existing.latitude, existing.longitude));
+      setPhotos((existing.gallery ?? []).map((photo) => ({ key: String(photo.id), url: photo.url })));
     }
   }, [existing, reset]);
 
@@ -69,29 +88,35 @@ export default function AddPropertyPage() {
   }, [type, setValue]);
 
   const { mutate, isPending } = useMutation({
-    mutationFn: (data: FormValues) => {
+    mutationFn: async (data: FormValues) => {
       const form = new FormData();
-      const payload = { ...data, metadata: cleanMetadata(data.type, data.category, data.metadata), ...(data.category === 'sale' ? { available_from: null } : {}), ...(assetType(data.type, data.metadata) === 'land' ? { house_age: null } : {}) };
+      const land = assetType(data.type, data.metadata) === 'land';
+      const payload = {
+        ...data, metadata: cleanMetadata(data.type, data.category, data.metadata), latitude: point?.lat, longitude: point?.lng,
+        available_from: data.category === 'sale' ? null : data.available_from, house_age: land ? null : data.house_age,
+        ...(isEdit ? {} : { client_request_id: progress.current.requestId, organization }),
+      };
       Object.entries(payload).forEach(([k, v]) => appendFormValue(form, k, v));
       const selectedAmenities = cleanAmenities(assetType(data.type, data.metadata), amenities);
       if (selectedAmenities.length) selectedAmenities.forEach((a) => form.append('amenities[]', a));
       else form.append('amenities', ''); // Clear old selections on update.
-      files.forEach((f) => form.append('gallery[]', f));
-      return isEdit
-        ? propertiesApi.update(id!, form).then((r) => r.data)
-        : propertiesApi.create(form).then((r) => r.data);
+      const saved = await propertiesApi.save(progress.current.id, form);
+      progress.current.id = saved.id;
+      await savePhotos({
+        remove: (photo) => propertiesApi.deleteMedia(saved.id, photo),
+        upload: (file, key) => propertiesApi.addMedia(saved.id, file, key),
+        order: (ids) => propertiesApi.orderMedia(saved.id, ids),
+      }, (existing?.gallery ?? []).map((photo) => String(photo.id)), photos, progress.current.sent);
+      // Apartments and rentals are let by the room, as in the phone app.
+      return { id: saved.id, rooms: !isEdit && !land && (data.type === 'apartment' || data.category === 'rent') };
     },
-    onSuccess: (p) => {
-      toast.success(isEdit ? 'Property updated!' : 'Property listed!');
-      navigate(`/properties/${p.id}`);
+    onSuccess: ({ id: savedId, rooms }) => {
+      toast.success(isEdit ? 'Property updated.' : rooms ? 'Property listed. Add its rooms or units next.' : 'Property listed.');
+      navigate(rooms ? `/owner/properties/${savedId}/rooms` : `/properties/${savedId}`, { replace: true });
     },
-    onError: (err) => toast.error(extractApiError(err)),
+    onSettled: () => { void queryClient.invalidateQueries({ queryKey: ['property', progress.current.id] }); void queryClient.invalidateQueries({ queryKey: ['owner-properties'] }); },
+    onError: (err) => toast.error(`${extractApiError(err)}${progress.current.id && !isEdit ? ' Your property is saved. Try again to finish its photos.' : ''}`),
   });
-
-  function handleFiles(incoming: FileList | null) {
-    if (!incoming) return;
-    setFiles((prev) => [...prev, ...Array.from(incoming)]);
-  }
 
   function toggleAmenity(a: string) {
     setAmenities((prev) => prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]);
@@ -99,19 +124,17 @@ export default function AddPropertyPage() {
 
   return (
     <div className="page-content page-enter">
-      <div className="container" style={{ maxWidth: 720 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '24px 0 20px' }}>
-          <button className="icon-btn" onClick={() => navigate(-1)}><ArrowLeft size={18} /></button>
-          <h1 style={{ fontSize: '1.5rem' }}>{isEdit ? 'Edit Property' : 'List a Property'}</h1>
-        </div>
-
-        <form onSubmit={handleSubmit((d) => mutate(d))} noValidate>
+      <div className="container narrow">
+        <PageHeader back="/owner/properties" title={isEdit ? 'Edit property' : 'List a property'} />
+        {isLoading ? <RowsLoading /> : isEdit && !existing ? <ErrorState title="We could not load this property" error={loadError} retry={() => void refetch()} /> :
+        <form onSubmit={handleSubmit((d) => mutate(d), () => { toast.error('Some details are missing or wrong. Check the marked fields.'); })} noValidate>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
 
             {/* Basic Info */}
-            <div className="card" style={{ padding: 24 }}>
-              <h3 style={{ marginBottom: 18, fontSize: '1rem' }}>Basic Information</h3>
+            <div className="card pad">
+              <h2 className="form-title">Basic information</h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {!isEdit && <OrganizationChoice value={organization} onChange={setOrganization} />}
                 <div className="form-group">
                   <label className="form-label" htmlFor="prop-title">Title *</label>
                   <input id="prop-title" className={`form-control${errors.title ? ' error' : ''}`} placeholder="e.g. 3-Bedroom House in Ntinda" {...register('title')} />
@@ -123,16 +146,16 @@ export default function AddPropertyPage() {
                   <textarea id="prop-desc" className="form-control" rows={4} placeholder="Describe the property…" style={{ resize: 'vertical' }} {...register('description')} />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div className="field-grid">
                   <div className="form-group">
-                    <label className="form-label">Listing Type *</label>
+                    <label className="form-label" htmlFor="prop-category">For sale or rent *</label>
                     <select className={`form-control${errors.category ? ' error' : ''}`} id="prop-category" disabled={['bank_property', 'rental'].includes(type)} {...register('category')}>
-                      {type !== 'bank_property' && <option value="rent">For Rent</option>}
-                      {type !== 'rental' && <option value="sale">For Sale</option>}
+                      {type !== 'bank_property' && <option value="rent">For rent</option>}
+                      {type !== 'rental' && <option value="sale">For sale</option>}
                     </select>
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Property Type *</label>
+                    <label className="form-label" htmlFor="prop-type">Property type *</label>
                     <select className={`form-control${errors.type ? ' error' : ''}`} id="prop-type" {...register('type')}>
                       {PROPERTY_TYPES.map((t) => <option key={t} value={t} style={{ textTransform: 'capitalize' }}>{label(t)}</option>)}
                     </select>
@@ -148,14 +171,14 @@ export default function AddPropertyPage() {
                   {errors.metadata?.asset_type?.message && <span className="form-error">{String(errors.metadata.asset_type.message)}</span>}
                 </div>}
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px', gap: 14 }}>
+                <div className="field-grid">
                   <div className="form-group">
                     <label className="form-label" htmlFor="prop-price">{category === 'rent' ? 'Rent per month' : type === 'bank_property' && metadata.sale_method === 'auction' ? 'Reserve price' : 'Asking price'} *</label>
                     <input id="prop-price" type="number" step="any" className={`form-control${errors.price ? ' error' : ''}`} placeholder="0" {...register('price', { valueAsNumber: true })} />
                     {errors.price && <span className="form-error">{errors.price.message}</span>}
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Currency</label>
+                    <label className="form-label" htmlFor="prop-currency">Currency</label>
                     <select className="form-control" id="prop-currency" {...register('currency')}>
                       {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
@@ -164,13 +187,13 @@ export default function AddPropertyPage() {
               </div>
             </div>
 
-            <div className="card" style={{ padding: 24 }}>
-              <h3 style={{ marginBottom: 18, fontSize: '1rem' }}>{label(type)} details &amp; {category === 'rent' ? 'rental' : 'sale'} terms</h3>
+            <div className="card pad">
+              <h2 className="form-title">{label(type)} details &amp; {category === 'rent' ? 'rental' : 'sale'} terms</h2>
               <p style={{ marginBottom: 16 }}>Fields marked * are required. {type === 'bank_property' ? 'Describe the bank-owned asset and how it will be sold.' : 'Enter details that apply to this property.'}</p>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+              <div className="field-grid">
                 <div className="form-group">
                   <label className="form-label" htmlFor="prop-size">{assetType(type, metadata) === 'land' ? 'Plot area *' : 'Floor area (optional)'}</label>
-                  <input id="prop-size" className="form-control" type="number" step="any" min={minimumAreaApplies ? minimumLandArea(areaUnit) : 0} {...register('size', { setValueAs: value => value === '' ? null : Number(value) })} />
+                  <input id="prop-size" className="form-control" type="number" step="any" min={minimumAreaApplies ? minimumLandArea(areaUnit) : 0} {...register('size', { setValueAs: optionalNumber })} />
                   {minimumAreaApplies && <p style={{ marginTop: 8, fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>{landAreaGuidance(areaUnit)}</p>}
                   {errors.size && <span className="form-error">{errors.size.message}</span>}
                 </div>
@@ -180,6 +203,15 @@ export default function AddPropertyPage() {
                     {['sqm', 'sqft', 'acres', 'hectares'].map(unit => <option key={unit} value={unit}>{unit}</option>)}
                   </select>
                 </div>
+                {assetType(type, metadata) !== 'land' && <div className="form-group">
+                  <label className="form-label" htmlFor="prop-age">Building age in years (optional)</label>
+                  <input id="prop-age" className="form-control" type="number" min={0} max={200} step={1} {...register('house_age', { setValueAs: optionalNumber })} />
+                  {errors.house_age && <span className="form-error">{errors.house_age.message}</span>}
+                </div>}
+                {category === 'rent' && <div className="form-group">
+                  <label className="form-label" htmlFor="prop-available">Available from (optional)</label>
+                  <input id="prop-available" className="form-control" type="date" {...register('available_from')} />
+                </div>}
                 {fields.filter(field => field.key !== 'asset_type').map(field => {
                   const path = `metadata.${field.key}` as const;
                   const message = errors.metadata?.[field.key]?.message;
@@ -196,79 +228,58 @@ export default function AddPropertyPage() {
             </div>
 
             {/* Location */}
-            <div className="card" style={{ padding: 24 }}>
-              <h3 style={{ marginBottom: 18, fontSize: '1rem' }}>Location</h3>
+            <div className="card pad">
+              <h2 className="form-title">Location</h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div className="form-group">
-                  <label className="form-label">Address</label>
-                  <input className="form-control" placeholder="Street address" {...register('address')} />
+                  <label className="form-label" htmlFor="prop-address">Address</label>
+                  <input id="prop-address" className="form-control" placeholder="Street address" {...register('address')} />
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div className="field-grid">
                   <div className="form-group">
-                    <label className="form-label">City *</label>
-                    <input className="form-control" placeholder="e.g. Kampala" {...register('city')} />
+                    <label className="form-label" htmlFor="prop-city">City *</label>
+                    <input id="prop-city" className="form-control" placeholder="e.g. Kampala" {...register('city')} />
                     {errors.city && <span className="form-error">{errors.city.message}</span>}
                   </div>
                   <div className="form-group">
-                    <label className="form-label">State / Region</label>
-                    <input className="form-control" placeholder="e.g. Central" {...register('state')} />
+                    <label className="form-label" htmlFor="prop-state">State / region</label>
+                    <input id="prop-state" className="form-control" placeholder="e.g. Central" {...register('state')} />
                   </div>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Country *</label>
-                  <input className="form-control" placeholder="e.g. Uganda" {...register('country')} />
+                  <label className="form-label" htmlFor="prop-country">Country *</label>
+                  <input id="prop-country" className="form-control" placeholder="e.g. Uganda" {...register('country')} />
                   {errors.country && <span className="form-error">{errors.country.message}</span>}
                 </div>
+                <LocationPicker value={point} onChange={setPoint} />
               </div>
             </div>
 
             {/* Amenities */}
-            <div className="card" style={{ padding: 24 }}>
-              <h3 style={{ marginBottom: 16, fontSize: '1rem' }}>Amenities</h3>
+            <div className="card pad">
+              <h2 className="form-title">Amenities</h2>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {amenityOptions(assetType(type, metadata)).map((a) => (
-                  <button key={a} type="button" className={`chip${amenities.includes(a) ? ' active' : ''}`} onClick={() => toggleAmenity(a)}>{a}</button>
+                  <button key={a} type="button" className={`chip${amenities.includes(a) ? ' active' : ''}`} aria-pressed={amenities.includes(a)} onClick={() => toggleAmenity(a)}>{a}</button>
                 ))}
               </div>
             </div>
 
             {/* Media */}
-            <div className="card" style={{ padding: 24 }}>
-              <h3 style={{ marginBottom: 16, fontSize: '1rem' }}>Photos</h3>
-              <div
-                style={{ border: '2px dashed var(--color-border)', borderRadius: 12, padding: 32, textAlign: 'center', cursor: 'pointer', transition: 'border-color 0.2s' }}
-                onClick={() => fileInputRef.current?.click()}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => { e.preventDefault(); handleFiles(e.dataTransfer.files); }}
-              >
-                <Upload size={32} style={{ color: 'var(--color-text-faint)', margin: '0 auto 12px' }} />
-                <p style={{ fontWeight: 500, marginBottom: 4 }}>Drop photos here or click to upload</p>
-                <p style={{ fontSize: '0.82rem', color: 'var(--color-text-faint)' }}>JPG, PNG, WebP up to 10MB each</p>
-                <input ref={fileInputRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={(e) => handleFiles(e.target.files)} id="photo-upload" />
-              </div>
-              {files.length > 0 && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: 10, marginTop: 14 }}>
-                  {files.map((f, i) => (
-                    <div key={i} style={{ position: 'relative', aspectRatio: '1', borderRadius: 8, overflow: 'hidden', background: 'var(--color-surface-2)' }}>
-                      <img src={URL.createObjectURL(f)} alt={f.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      <button type="button" style={{ position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: '50%', background: 'rgba(0,0,0,0.6)', border: 'none', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}>
-                        <X size={12} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div className="card pad">
+              <h2 className="form-title">Photos</h2>
+              <PhotoEditor photos={photos} onChange={setPhotos} />
             </div>
 
             {/* Submit */}
             <div style={{ display: 'flex', gap: 10, paddingBottom: 32 }}>
-              <button type="button" className="btn btn-ghost" onClick={() => navigate(-1)}>Cancel</button>
+              <button type="button" className="btn btn-ghost" onClick={back}>Cancel</button>
               <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={isPending} id="submit-property">
-                {isPending ? <><Loader2 size={16} style={{ animation: 'spin 0.7s linear infinite' }} /> {isEdit ? 'Updating…' : 'Listing…'}</> : isEdit ? 'Update Property' : 'List Property'}
+                {isPending ? <><Loader2 size={16} style={{ animation: 'spin 0.7s linear infinite' }} /> Saving…</> : isEdit ? 'Save changes' : 'List property'}
               </button>
             </div>
           </div>
-        </form>
+        </form>}
       </div>
     </div>
   );

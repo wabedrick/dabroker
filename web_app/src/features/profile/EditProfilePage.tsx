@@ -1,9 +1,10 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useMutation } from '@tanstack/react-query';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { authApi } from '@/api/auth';
+import PageHeader from '@/components/ui/PageHeader';
 import { extractApiError } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import type { ProfileUpdate } from '@/types';
@@ -45,17 +46,14 @@ export default function EditProfilePage() {
 
   return (
     <div className="page-content page-enter">
-      <div className="container" style={{ maxWidth: 560 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '24px 0 20px' }}>
-          <button className="icon-btn" onClick={() => navigate(-1)}><ArrowLeft size={18} /></button>
-          <h1 style={{ fontSize: '1.5rem' }}>Edit Profile</h1>
-        </div>
+      <div className="container narrow">
+        <PageHeader back="/profile" title="Edit profile" />
 
-        <div className="card" style={{ padding: 28 }}>
+        <div className="card pad">
           <form onSubmit={handleSubmit(save)} noValidate>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <div className="form-group">
-                <label className="form-label" htmlFor="ep-name">Full Name</label>
+                <label className="form-label" htmlFor="ep-name">Full name</label>
                 <input id="ep-name" className={`form-control${errors.name ? ' error' : ''}`} aria-invalid={!!errors.name} {...register('name')} />
                 {errors.name && <span className="form-error">{errors.name.message}</span>}
               </div>
@@ -80,7 +78,7 @@ export default function EditProfilePage() {
               <div style={{ display: 'flex', gap: 10, paddingTop: 4 }}>
                 <button type="button" className="btn btn-ghost" onClick={() => navigate('/profile')}>Cancel</button>
                 <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={isPending || !isDirty} id="save-profile">
-                  {isPending ? <><Loader2 size={16} style={{ animation: 'spin 0.7s linear infinite' }} /> Saving…</> : 'Save Changes'}
+                  {isPending ? <><Loader2 size={16} style={{ animation: 'spin 0.7s linear infinite' }} /> Saving…</> : 'Save changes'}
                 </button>
               </div>
             </div>

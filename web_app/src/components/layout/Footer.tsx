@@ -1,9 +1,11 @@
 import { NavLink } from 'react-router-dom';
 import { Mail } from 'lucide-react';
+import { useAuthStore } from '@/store/authStore';
 import PolicyLinks, { usePolicies } from '@/components/safety/PolicyLinks';
 
 export default function Footer() {
   const { data: policies } = usePolicies();
+  const signedIn = useAuthStore((state) => state.user !== null);
   return (
     <footer className="footer-container">
       <div className="footer-top">
@@ -12,32 +14,28 @@ export default function Footer() {
             Da<span>Broker</span>
           </div>
           <p className="footer-desc">
-            Your premium gateway to exceptional properties and seamless lodgings.
-            Experience real estate and hospitality at its finest with our
-            innovative platform.
+            Homes, land and places to stay, from the people who own them.
           </p>
         </div>
 
         <div className="footer-links">
-          <h4 className="footer-title">Explore</h4>
-          <NavLink to="/">Properties</NavLink>
-          <NavLink to="/lodgings">Lodgings</NavLink>
+          <h2 className="footer-title">Explore</h2>
+          <NavLink to="/properties">Properties</NavLink>
+          <NavLink to="/lodgings">Places to stay</NavLink>
           <NavLink to="/auctions">Auctions</NavLink>
-          <NavLink to="/auth/login">Sign In</NavLink>
+          {!signedIn && <NavLink to="/auth/login">Sign in</NavLink>}
         </div>
 
-        <div className="footer-links">
-          <h4 className="footer-title">Policies</h4>
+        {policies && <div className="footer-links">
+          <h2 className="footer-title">Policies</h2>
           <PolicyLinks />
-          {policies && <>
             <a href={policies.links.refunds} target="_blank" rel="noopener noreferrer">Refund Policy</a>
             <a href={policies.links.delete_account} target="_blank" rel="noopener noreferrer">Delete your account</a>
             <a href={policies.links.support} target="_blank" rel="noopener noreferrer">Help and support</a>
-          </>}
-        </div>
+        </div>}
 
         {policies?.support_email && <div className="footer-contact">
-          <h4 className="footer-title">Contact</h4>
+          <h2 className="footer-title">Contact</h2>
           <div className="contact-item">
             <Mail size={16} />
             <a href={`mailto:${policies.support_email}`} style={{ color: 'inherit' }}>{policies.support_email}</a>
@@ -55,14 +53,14 @@ export default function Footer() {
         .footer-container {
           background-color: var(--color-surface);
           border-top: 1px solid var(--color-border);
-          padding: 60px 20px 20px;
-          margin-top: 60px;
-          color: var(--color-text);
+          padding: 48px 0 20px;
+          margin-top: 48px;
         }
 
         .footer-top {
-          max-width: 1200px;
+          max-width: var(--content-max);
           margin: 0 auto;
+          padding-inline: var(--gutter);
           display: grid;
           grid-template-columns: 2fr 1fr 1fr 1.5fr;
           gap: 40px;
@@ -78,9 +76,8 @@ export default function Footer() {
         .footer-logo {
           font-family: var(--font-heading);
           font-size: 1.8rem;
-          font-weight: 700;
+          font-weight: 400;
           color: var(--color-text);
-          letter-spacing: -0.03em;
         }
         .footer-logo span {
           color: var(--color-primary);
@@ -88,7 +85,7 @@ export default function Footer() {
 
         .footer-desc {
           line-height: 1.6;
-          opacity: 0.8;
+          color: var(--color-text-muted);
           max-width: 90%;
           font-size: 0.95rem;
         }
@@ -102,14 +99,13 @@ export default function Footer() {
         .footer-title {
           font-family: var(--font-heading);
           font-size: 1.1rem;
-          font-weight: 600;
+          font-weight: 400;
           color: var(--color-text);
-          margin-bottom: 8px;
+          margin-bottom: 4px;
         }
 
         .footer-links a {
-          color: var(--color-text);
-          opacity: 0.8;
+          color: var(--color-text-muted);
           text-decoration: none;
           font-size: 0.95rem;
           transition: color 0.2s, opacity 0.2s;
@@ -131,7 +127,7 @@ export default function Footer() {
           display: flex;
           align-items: center;
           gap: 12px;
-          opacity: 0.8;
+          color: var(--color-text-muted);
           font-size: 0.95rem;
         }
 
@@ -140,15 +136,15 @@ export default function Footer() {
         }
 
         .footer-bottom {
-          max-width: 1200px;
+          max-width: var(--content-max);
           margin: 0 auto;
+          padding-inline: var(--gutter);
           display: flex;
           justify-content: space-between;
           align-items: center;
           padding-top: 24px;
-          border-top: 1px solid var(--color-border);
           font-size: 0.85rem;
-          opacity: 0.7;
+          color: var(--color-text-muted);
         }
 
         @media (max-width: 992px) {

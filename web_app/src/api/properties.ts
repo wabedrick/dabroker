@@ -1,5 +1,5 @@
 import api from '@/lib/axios';
-import type { Property, PaginatedResponse, PropertyQueryParams } from '@/types';
+import type { InterestedBuyer, Property, PaginatedResponse, PropertyQueryParams } from '@/types';
 import { propertyQuery } from './propertyQuery';
 
 export const propertiesApi = {
@@ -13,7 +13,8 @@ export const propertiesApi = {
   },
 
   show: (publicId: string) =>
-    api.get<Property>(`/properties/${publicId}`),
+    api.get<{ data: Property; similar_properties?: Property[] }>(`/properties/${publicId}`)
+      .then(({ data }): Property => ({ ...data.data, similar_properties: data.similar_properties })),
 
   aiSearch: (prompt: string) =>
     api.post<PaginatedResponse<Property>>('/properties/ai-search', { prompt }),
@@ -23,46 +24,32 @@ export const propertiesApi = {
     api.get<PaginatedResponse<Property>>('/owner/properties', { params }),
 
   interestedBuyers: (params?: { page?: number }) =>
-    api.get<PaginatedResponse<any>>('/owner/interested-buyers', { params }),
+    api.get<PaginatedResponse<InterestedBuyer>>('/owner/interested-buyers', { params }),
 
-  create: (data: FormData) =>
-    api.post<Property>('/owner/properties', data, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }),
-
-  update: (publicId: string, data: FormData) =>
-    api.post<Property>(`/owner/properties/${publicId}`, data, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      params: { _method: 'PUT' },
-    }),
+  save: (publicId: string | undefined, data: FormData) =>
+    api.post<{ data: Property }>(publicId ? `/owner/properties/${publicId}` : '/owner/properties', data, {
+      headers: { 'Content-Type': 'multipart/form-data' }, params: publicId ? { _method: 'PUT' } : undefined,
+    }).then((r) => r.data.data),
 
   delete: (publicId: string) =>
     api.delete(`/owner/properties/${publicId}`),
 
-  addMedia: (publicId: string, data: FormData) =>
-    api.post(`/owner/properties/${publicId}/media`, data, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }),
+  /** The upload id makes a repeated upload return the photo already saved. */
+  addMedia: (publicId: string, file: File, uploadId: string) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('upload_id', uploadId);
+    return api.post<{ data: { id: string } }>(`/owner/properties/${publicId}/media`, form, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data.data.id);
+  },
 
-  deleteMedia: (publicId: string, mediaId: number) =>
+  deleteMedia: (publicId: string, mediaId: string) =>
     api.delete(`/owner/properties/${publicId}/media/${mediaId}`),
 
-  // Rooms
-  listRooms: (publicId: string) =>
-    api.get(`/owner/properties/${publicId}/rooms`),
-
-  createRoom: (publicId: string, data: object) =>
-    api.post(`/owner/properties/${publicId}/rooms`, data),
-
-  updateRoom: (publicId: string, roomId: string, data: object) =>
-    api.put(`/owner/properties/${publicId}/rooms/${roomId}`, data),
-
-  deleteRoom: (publicId: string, roomId: string) =>
-    api.delete(`/owner/properties/${publicId}/rooms/${roomId}`),
+  orderMedia: (publicId: string, ids: string[]) => api.put(`/owner/properties/${publicId}/media/order`, { ids }),
 
   // Favorites
-  favoritesList: () =>
-    api.get<PaginatedResponse<Property>>('/favorites/properties'),
+  favoritesList: (page: number) =>
+    api.get<PaginatedResponse<Property>>('/favorites/properties', { params: { page } }).then((r) => r.data),
 
   addFavorite: (publicId: string) =>
     api.post(`/favorites/properties/${publicId}`),
@@ -71,6 +58,6 @@ export const propertiesApi = {
     api.delete(`/favorites/properties/${publicId}`),
 
   // Inquiries
-  contact: (publicId: string, data: { subject?: string; message: string }) =>
-    api.post(`/properties/${publicId}/contact`, data),
+  contact: (publicId: string, data: { message: string }) =>
+    api.post<{ data?: { public_id?: string } }>(`/properties/${publicId}/contact`, data),
 };

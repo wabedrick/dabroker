@@ -1,7 +1,7 @@
 import React from 'react';
 import DeletionRequestButton from './DeletionRequestButton';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle, XCircle, MapPin } from 'lucide-react';
+import { CheckCircle, XCircle, MapPin, Hotel } from 'lucide-react';
 import { adminApi } from '@/api/admin';
 import { formatPrice, formatLocation, getLodgingTypeLabel } from '@/lib/utils';
 import toast from 'react-hot-toast';
@@ -66,7 +66,7 @@ export default function AdminLodgings() {
               return (
                 <div key={lodging.slug} className="card" style={{ padding: 16, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
                   <div style={{ width: 72, height: 72, borderRadius: 10, overflow: 'hidden', background: 'var(--color-surface-2)', flexShrink: 0 }}>
-                    {thumb ? <img src={thumb} alt={lodging.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.8rem' }}>🏨</div>}
+                    {thumb ? <img src={thumb} alt={lodging.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-faint)' }}><Hotel size={26} /></div>}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 600, marginBottom: 3 }}>{lodging.title}</div>
@@ -83,7 +83,7 @@ export default function AdminLodgings() {
                   <DeletionRequestButton kind="lodging" targetKey={String(lodging.id)} label={lodging.title} />
                   {(lodging.status === 'pending' || !lodging.status) && (
                     <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                      <button className="btn btn-sm" style={{ background: 'var(--color-success)', color: '#fff' }} onClick={() => approve(String(lodging.id))} id={`approve-lodge-${lodging.slug}`}>
+                      <button className="btn btn-primary btn-sm" onClick={() => approve(String(lodging.id))} id={`approve-lodge-${lodging.slug}`}>
                         <CheckCircle size={14} /> Approve
                       </button>
                       <button className="btn btn-danger btn-sm" onClick={() => { if (confirm('Reject?')) reject(String(lodging.id)); }} id={`reject-lodge-${lodging.slug}`}>

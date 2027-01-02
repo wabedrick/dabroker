@@ -1,17 +1,26 @@
 import React from 'react';
-import { createBrowserRouter, RouterProvider, Navigate, Outlet } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, Navigate, Outlet, ScrollRestoration, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import BottomNav from '@/components/layout/BottomNav';
 import PolicyAgreement from '@/components/safety/PolicyAgreement';
 import { Toaster } from 'react-hot-toast';
+import ErrorPage from '@/features/ErrorPage';
+import { returnPath, signInPath } from '@/lib/returnPath';
 
 // Lazy-loaded pages
+const HomePage            = React.lazy(() => import('@/features/home/HomePage'));
 const PropertyListPage    = React.lazy(() => import('@/features/properties/PropertyListPage'));
 const PropertyDetailPage  = React.lazy(() => import('@/features/properties/PropertyDetailPage'));
 const AddPropertyPage     = React.lazy(() => import('@/features/properties/AddPropertyPage'));
 const OwnerPropertyPage   = React.lazy(() => import('@/features/properties/OwnerPropertyPage'));
+const ScheduleAuctionPage = React.lazy(() => import('@/features/auctions/ScheduleAuctionPage'));
+const RoomsPage           = React.lazy(() => import('@/features/rooms/RoomsPage'));
+const OwnerDashboardPage  = React.lazy(() => import('@/features/owner/OwnerDashboardPage'));
+const PayoutAccountPage   = React.lazy(() => import('@/features/owner/PayoutAccountPage'));
+const OrganizationsPage   = React.lazy(() => import('@/features/owner/OrganizationsPage'));
+const OrganizationPage    = React.lazy(() => import('@/features/owner/OrganizationPage'));
 const PropertyPromotionPage = React.lazy(() => import('@/features/properties/PropertyPromotionPage'));
 const ComparePropertiesPage = React.lazy(() => import('@/features/properties/ComparePropertiesPage'));
 
@@ -40,6 +49,7 @@ const NotifPrefsPage      = React.lazy(() => import('@/features/notifications/No
 const AuctionListPage     = React.lazy(() => import('@/features/auctions/AuctionListPage'));
 const AuctionDetailPage   = React.lazy(() => import('@/features/auctions/AuctionDetailPage'));
 
+const AdminNav            = React.lazy(() => import('@/features/admin/AdminNav'));
 const AdminDashboard      = React.lazy(() => import('@/features/admin/AdminDashboard'));
 const AdminDeletionRequests = React.lazy(() => import('@/features/admin/AdminDeletionRequests'));
 const AdminUsers          = React.lazy(() => import('@/features/admin/AdminUsers'));
@@ -65,7 +75,8 @@ const NotFoundPage        = React.lazy(() => import('@/features/NotFoundPage'));
 // ─── Guards ────────────────────────────────────────────────────────
 function RequireAuth() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)();
-  if (!isAuthenticated) return <Navigate to="/auth/login" replace />;
+  const { pathname, search } = useLocation();
+  if (!isAuthenticated) return <Navigate to={signInPath(pathname + search)} replace />;
   return <Outlet />;
 }
 
@@ -77,36 +88,42 @@ function RequireAdmin() {
 
 function RequireGuest() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)();
-  if (isAuthenticated) return <Navigate to="/" replace />;
+  const [search] = useSearchParams();
+  if (isAuthenticated) return <Navigate to={returnPath(search.get('from'))} replace />;
   return <Outlet />;
 }
 
 // ─── Root layout ───────────────────────────────────────────────────
+/** Pages with their own way out and their own controls at the bottom of the screen. */
+const focusedPages = /^\/(auth\/|inquiries\/[^/]+|host\/lodgings\/(new|[^/]+\/edit)$)/;
+
 function RootLayout() {
+  const { pathname } = useLocation();
+  const focused = focusedPages.test(pathname);
   return (
-    <>
+    <div className={`app-shell${focused ? ' no-tabs' : ''}`}>
+      <a className="skip-link" href="#content">Skip to content</a>
       <Navbar />
-      <main>
+      <main id="content" tabIndex={-1}>
         <React.Suspense fallback={<PageLoader />}>
           <Outlet />
         </React.Suspense>
       </main>
       <Toaster
-        position="top-right"
+        position="top-center"
         toastOptions={{
           style: {
             background: 'var(--color-surface)',
             color: 'var(--color-text)',
             border: '1px solid var(--color-border)',
-            borderRadius: '12px',
-            fontSize: '0.9rem',
+            borderRadius: '14px',
           },
         }}
       />
       <PolicyAgreement />
-      <Footer />
-      <BottomNav />
-    </>
+      {!focused && <><Footer /><BottomNav /></>}
+      <ScrollRestoration />
+    </div>
   );
 }
 
@@ -130,9 +147,11 @@ function PageLoader() {
 const router = createBrowserRouter([
   {
     element: <RootLayout />,
+    errorElement: <ErrorPage />,
     children: [
       // Public routes
-      { index: true,                          element: <PropertyListPage /> },
+      { index: true,                          element: <HomePage /> },
+      { path: 'properties',                   element: <PropertyListPage /> },
       { path: 'properties/compare',           element: <ComparePropertiesPage /> },
       { path: 'properties/:id',               element: <PropertyDetailPage /> },
       { path: 'lodgings',                     element: <LodgingListPage /> },
@@ -167,19 +186,26 @@ const router = createBrowserRouter([
 
           { path: 'bookings',                element: <BookingListPage /> },
           { path: 'bookings/:id',            element: <BookingDetailPage /> },
-          { path: 'bookings/host',           element: <HostBookingPage /> },
+          { path: 'bookings/host',           element: <Navigate to="/host/bookings" replace /> },
 
           { path: 'inquiries',               element: <InquiryListPage /> },
           { path: 'inquiries/:id',           element: <ChatPage /> },
 
           { path: 'properties/new',          element: <AddPropertyPage /> },
           { path: 'properties/:id/edit',     element: <AddPropertyPage /> },
+          { path: 'owner',                   element: <OwnerDashboardPage /> },
+          { path: 'owner/payout-account',    element: <PayoutAccountPage /> },
           { path: 'owner/properties',        element: <OwnerPropertyPage /> },
+          { path: 'owner/properties/:id/rooms', element: <RoomsPage kind="property" /> },
+          { path: 'owner/properties/:id/auction', element: <ScheduleAuctionPage /> },
+          { path: 'organizations',           element: <OrganizationsPage /> },
+          { path: 'organizations/:id',       element: <OrganizationPage /> },
           { path: 'owner/properties/:id/promote', element: <PropertyPromotionPage /> },
 
           { path: 'host/lodgings',           element: <HostLodgingPage /> },
           { path: 'host/lodgings/new',       element: <AddLodgingPage /> },
           { path: 'host/lodgings/:id/edit',  element: <AddLodgingPage /> },
+          { path: 'host/lodgings/:id/rooms', element: <RoomsPage kind="lodging" /> },
           { path: 'host/bookings',           element: <HostBookingPage /> },
         ],
       },
@@ -188,7 +214,7 @@ const router = createBrowserRouter([
       {
         path: 'admin',
         element: <RequireAdmin />,
-        children: [
+        children: [{ element: <AdminNav />, children: [
           { index: true,                     element: <AdminDashboard /> },
           { path: 'users',                   element: <AdminUsers /> },
           { path: 'properties',              element: <AdminProperties /> },
@@ -202,7 +228,7 @@ const router = createBrowserRouter([
           { path: 'reports', element: <AdminReports /> },
           { path: 'property-reports', element: <Navigate to="/admin/reports" replace /> },
           { path: 'logs',                    element: <AdminLogs /> },
-        ],
+        ] }],
       },
 
       // 404

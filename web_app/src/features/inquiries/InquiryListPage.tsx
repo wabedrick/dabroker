@@ -1,99 +1,52 @@
 import React from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
-import { MessageSquare, ChevronRight } from 'lucide-react';
+import { MessageSquare } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { inquiriesApi } from '@/api/inquiries';
-import { useAuthStore } from '@/store/authStore';
+import Avatar from '@/components/ui/Avatar';
+import LoadMore from '@/components/ui/LoadMore';
+import PageHeader from '@/components/ui/PageHeader';
+import { EmptyState, ErrorState, RowsLoading } from '@/components/ui/States';
+import { isUnread, lastMessage } from '@/lib/conversation';
+import { otherPerson } from '@/lib/reporting';
+import { useInfiniteList } from '@/lib/useInfiniteList';
 import { formatTimeAgo } from '@/lib/utils';
+import { useAuthStore } from '@/store/authStore';
+import type { Inquiry } from '@/types';
+
+const sides = { all: 'All', sent: 'Sent', received: 'Received' };
+type Side = keyof typeof sides;
 
 export default function InquiryListPage() {
-  const navigate = useNavigate();
-  const { isOwner } = useAuthStore();
-  const [tab, setTab] = React.useState<'buyer' | 'owner'>('buyer');
-
-  const { data: buyerData, isLoading: buyerLoading } = useInfiniteQuery({
-    queryKey: ['inquiries-buyer'],
-    queryFn: ({ pageParam = 1 }) => inquiriesApi.list({ page: pageParam as number }).then((r) => r.data),
-    getNextPageParam: (last) => last.meta.current_page < last.meta.last_page ? last.meta.current_page + 1 : undefined,
-    initialPageParam: 1,
-    enabled: tab === 'buyer',
-  });
-
-  const { data: ownerData, isLoading: ownerLoading } = useInfiniteQuery({
-    queryKey: ['inquiries-owner'],
-    queryFn: ({ pageParam = 1 }) => inquiriesApi.ownerList({ page: pageParam as number }).then((r) => r.data),
-    getNextPageParam: (last) => last.meta.current_page < last.meta.last_page ? last.meta.current_page + 1 : undefined,
-    initialPageParam: 1,
-    enabled: tab === 'owner',
-  });
-
-  const items = tab === 'buyer'
-    ? (buyerData?.pages.flatMap((p) => p.data) ?? [])
-    : (ownerData?.pages.flatMap((p) => p.data) ?? []);
-  const loading = tab === 'buyer' ? buyerLoading : ownerLoading;
-
+  const me = useAuthStore((state) => state.user?.id);
+  const isOwner = useAuthStore((state) => state.isOwner)();
+  const [side, setSide] = React.useState<Side>('all');
+  const list = useInfiniteList<Inquiry>(['inquiries'], (page) => inquiriesApi.list({ page }).then((r) => r.data), { refetchInterval: 30_000 });
+  const shown = list.items.filter((inquiry) => side === 'all' || (inquiry.owner?.id === me) === (side === 'received'));
   return (
-    <div className="page-content page-enter">
-      <div className="container" style={{ maxWidth: 700 }}>
-        <div style={{ padding: '24px 0 20px' }}>
-          <h1 style={{ fontSize: '1.8rem' }}>Messages</h1>
-        </div>
-
-        {isOwner() && (
-          <div className="tabs" style={{ marginBottom: 24 }}>
-            <button className={`tab-btn${tab === 'buyer' ? ' active' : ''}`} onClick={() => setTab('buyer')}>As Buyer</button>
-            <button className={`tab-btn${tab === 'owner' ? ' active' : ''}`} onClick={() => setTab('owner')}>As Owner</button>
-          </div>
-        )}
-
-        {loading ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {Array.from({ length: 5 }).map((_, i) => <div key={i} className="skeleton" style={{ height: 80, borderRadius: 12 }} />)}
-          </div>
-        ) : items.length === 0 ? (
-          <div className="empty-state">
-            <div className="empty-state-icon"><MessageSquare size={32} /></div>
-            <h3>No messages yet</h3>
-            <p>Inquiries about properties will appear here.</p>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {items.map((inquiry) => {
-              const last = inquiry.last_message;
-              const hasUnread = (inquiry.unread_count ?? 0) > 0;
+    <div className="page-content page-enter"><div className="container narrow">
+      <PageHeader title="Messages" />
+      {isOwner && <div className="segments" role="group" aria-label="Which messages" style={{ marginBottom: 20 }}>
+        {(Object.keys(sides) as Side[]).map((key) => <button key={key} type="button" aria-pressed={side === key} onClick={() => setSide(key)}>{sides[key]}</button>)}
+      </div>}
+      {list.isLoading ? <RowsLoading height={84} />
+        : list.isError && list.items.length === 0 ? <ErrorState title="We could not load your messages" error={list.error} retry={() => void list.refetch()} />
+          : shown.length === 0 && !list.hasNextPage ? <EmptyState icon={MessageSquare} title="No messages yet" text="Write to an owner from a property page, or to a host from your booking." />
+            : <div className="stack-sm">{shown.map((inquiry) => {
+              const other = otherPerson([inquiry.sender, inquiry.owner], me);
+              const last = lastMessage(inquiry);
+              const unread = isUnread(inquiry, me);
               return (
-                <div
-                  key={inquiry.public_id}
-                  className="card"
-                  style={{ padding: 16, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 14, transition: 'var(--transition-fast)' }}
-                  onClick={() => navigate(`/inquiries/${inquiry.public_id}`)}
-                >
-                  <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'var(--color-primary-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-primary)', flexShrink: 0 }}>
-                    <MessageSquare size={20} />
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
-                      <div style={{ fontWeight: hasUnread ? 700 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {inquiry.property?.title ?? inquiry.subject ?? 'Inquiry'}
-                      </div>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--color-text-faint)', flexShrink: 0 }}>{formatTimeAgo(inquiry.updated_at)}</span>
-                    </div>
-                    <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {last?.message ?? 'No messages yet'}
-                    </div>
-                  </div>
-                  {hasUnread && (
-                    <span style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--color-primary)', color: '#fff', fontSize: '0.7rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      {inquiry.unread_count}
-                    </span>
-                  )}
-                  <ChevronRight size={16} style={{ color: 'var(--color-text-faint)', flexShrink: 0 }} />
-                </div>
+                <Link key={inquiry.public_id} className={`record${unread ? ' unread' : ''}`} style={{ flexWrap: 'nowrap' }} to={`/inquiries/${inquiry.public_id}`}>
+                  <Avatar name={other?.name} />
+                  <span className="record-main">
+                    <span className="row spread" style={{ flexWrap: 'nowrap' }}><strong className="one-line">{other?.name ?? 'Conversation'}</strong><span className="small muted" style={{ whiteSpace: 'nowrap' }}>{formatTimeAgo(last.at)}</span></span>
+                    <span className="small one-line">{inquiry.conversation_title ?? inquiry.property?.title}</span>
+                    <span className="small muted one-line">{last.sender === me && 'You: '}{last.text}{unread && <span className="sr-only"> (unread)</span>}</span>
+                  </span>
+                </Link>
               );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
+            })}</div>}
+      <LoadMore list={list} />
+    </div></div>
   );
 }

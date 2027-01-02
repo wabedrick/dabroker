@@ -1,8 +1,8 @@
 import api from '@/lib/axios';
-import type { Inquiry, PaginatedResponse, NotificationCounters, NotificationPreferences } from '@/types';
+import type { AppNotification, Inquiry, PaginatedResponse, NotificationCounters, NotificationPreferences } from '@/types';
 
 export const inquiriesApi = {
-  // Buyer
+  /** Every conversation this account takes part in, as buyer or as owner. */
   list: (params?: { page?: number }) =>
     api.get<PaginatedResponse<Inquiry>>('/inquiries', { params }),
 
@@ -14,27 +14,22 @@ export const inquiriesApi = {
 
   markRead: (publicId: string) =>
     api.post(`/inquiries/${publicId}/read`),
-
-  // Owner
-  ownerList: (params?: { page?: number }) =>
-    api.get<PaginatedResponse<Inquiry>>('/owner/inquiries', { params }),
-
-  ownerShow: (publicId: string) =>
-    api.get<Inquiry>(`/owner/inquiries/${publicId}`),
-
-  ownerMarkRead: (publicId: string) =>
-    api.post(`/owner/inquiries/${publicId}/read`),
 };
 
 export const notificationsApi = {
+  list: (page: number) =>
+    api.get<PaginatedResponse<AppNotification>>('/notifications', { params: { page } }).then((r) => r.data),
+  read: (id: string) => api.post(`/notifications/${id}/read`),
+  readAll: () => api.post('/notifications/read-all'),
+
   getCounters: () =>
-    api.get<NotificationCounters>('/notifications/counters'),
+    api.get<{ data: NotificationCounters }>('/notifications/counters').then((r) => r.data.data),
 
   getPreferences: () =>
-    api.get<NotificationPreferences>('/notifications/preferences'),
+    api.get<{ data: NotificationPreferences }>('/notifications/preferences').then((r) => r.data.data),
 
   updatePreferences: (data: Partial<NotificationPreferences>) =>
-    api.put<NotificationPreferences>('/notifications/preferences', data),
+    api.put<{ data: NotificationPreferences }>('/notifications/preferences', data).then((r) => r.data.data),
 
   acknowledgeFavorites: () =>
     api.post('/notifications/favorites/acknowledge'),

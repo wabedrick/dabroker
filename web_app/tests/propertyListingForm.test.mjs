@@ -73,3 +73,7 @@ test('land and bank-owned land require plot area while other assets do not', () 
   assert.equal(listingSchema.safeParse({ ...data, size: 450 }).success, true);
   assert.equal(listingSchema.safeParse({ ...data, type: 'bank_property', metadata: { ...data.metadata, asset_type: 'land', bank_name: 'Demo', bank_reference: 'D-1', sale_method: 'direct_sale' } }).success, false);
 });
+test('a saved property with no address, region, description or date can be edited again', () => {
+  const data = { ...common, type: 'house', category: 'rent', description: null, address: null, state: null, available_from: null, metadata: { ...rent, bedrooms: 3, bathrooms: 2 } };
+  assert.equal(listingSchema.safeParse(data).success, true);
+});

@@ -2,14 +2,16 @@ import React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Phone, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { authApi } from '@/api/auth';
 import { useAuthStore } from '@/store/authStore';
 import { needsLoginCode } from '@/lib/loginCode';
+import { returnPath } from '@/lib/returnPath';
 import { extractApiError } from '@/lib/utils';
 import OtpPage from './OtpPage';
+import AuthLayout from './AuthLayout';
 import toast from 'react-hot-toast';
 
 const schema = z.object({
@@ -21,6 +23,8 @@ type FormData = z.infer<typeof schema>;
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const from = returnPath(search.get('from'));
   const setAuth = useAuthStore((s) => s.setAuth);
   const [showPwd, setShowPwd] = React.useState(false);
   // Kept in memory only: router state would write the password to browser history.
@@ -35,7 +39,7 @@ export default function LoginPage() {
     onSuccess: (data) => {
       setAuth(data.user);
       toast.success(`Welcome back, ${data.user.name.split(' ')[0]}!`);
-      navigate('/');
+      navigate(from, { replace: true });
     },
     onError: (err, submitted) => {
       const msg = extractApiError(err);
@@ -45,7 +49,7 @@ export default function LoginPage() {
       }
       if (msg.includes('OTP_VERIFICATION_REQUIRED')) {
         navigate('/auth/otp', {
-          state: { identifier: submitted.identifier, purpose: 'registration' },
+          state: { identifier: submitted.identifier, purpose: 'registration', from },
         });
         return;
       }
@@ -56,20 +60,14 @@ export default function LoginPage() {
   if (awaitingCode) return <OtpPage credentials={awaitingCode} onBack={() => setAwaitingCode(null)} />;
 
   return (
-    <div className="auth-layout">
-      {/* Left — form */}
-      <div className="auth-panel">
-        <div className="auth-card page-enter">
-          <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 40, fontSize: '1.3rem', fontWeight: 800, letterSpacing: '-0.04em', color: 'var(--color-text)' }}>
-            Da<span style={{ color: 'var(--color-primary)' }}>Broker</span>
-          </Link>
+    <AuthLayout title="Find a place that feels right" text="Property for sale and rent, and places to stay, all in one place.">
 
-          <h1 style={{ fontSize: '1.8rem', marginBottom: 6 }}>Welcome back</h1>
+          <h1 style={{ fontSize: '2.2rem', marginBottom: 6 }}>Welcome back</h1>
           <p style={{ marginBottom: 36 }}>Sign in to continue to DaBroker</p>
 
           <form onSubmit={handleSubmit((d) => login(d))} noValidate>
             <div className="form-group" style={{ marginBottom: 18 }}>
-              <label className="form-label" htmlFor="identifier">Email or Phone</label>
+              <label className="form-label" htmlFor="identifier">Email or phone</label>
               <div className="input-wrapper">
                 <Mail className="input-icon" size={17} />
                 <input
@@ -91,7 +89,7 @@ export default function LoginPage() {
                   id="password"
                   type={showPwd ? 'text' : 'password'}
                   className={`form-control${errors.password ? ' error' : ''}`}
-                  style={{ paddingRight: 44 }}
+                 
                   placeholder="Your password"
                   autoComplete="current-password"
                   {...register('password')}
@@ -100,8 +98,7 @@ export default function LoginPage() {
                   type="button"
                   className="input-icon input-icon-right"
                   onClick={() => setShowPwd((v) => !v)}
-                  tabIndex={-1}
-                  aria-label="Toggle password visibility"
+                  aria-label={showPwd ? 'Hide password' : 'Show password'}
                 >
                   {showPwd ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
@@ -124,7 +121,7 @@ export default function LoginPage() {
               disabled={isPending}
               id="login-submit"
             >
-              {isPending ? <><Loader2 size={18} style={{ animation: 'spin 0.7s linear infinite' }} /> Signing in…</> : 'Sign In'}
+              {isPending ? <><Loader2 size={18} style={{ animation: 'spin 0.7s linear infinite' }} /> Signing in…</> : 'Sign in'}
             </button>
           </form>
 
@@ -136,25 +133,10 @@ export default function LoginPage() {
 
           <p style={{ textAlign: 'center', fontSize: '0.9rem' }}>
             Don't have an account?{' '}
-            <Link to="/auth/register" style={{ color: 'var(--color-primary)', fontWeight: 600 }}>
+            <Link to={from === '/' ? '/auth/register' : `/auth/register?${new URLSearchParams({ from })}`} style={{ color: 'var(--color-primary)', fontWeight: 600 }}>
               Sign up free
             </Link>
           </p>
-        </div>
-      </div>
-
-      {/* Right — hero */}
-      <div className="auth-hero">
-        <div style={{ position: 'relative', zIndex: 1, textAlign: 'center', color: '#fff' }}>
-          <div style={{ fontSize: '4rem', marginBottom: 16 }}>🏡</div>
-          <h2 style={{ fontSize: '2.2rem', fontWeight: 800, letterSpacing: '-0.04em', marginBottom: 16, color: '#fff' }}>
-            Find Your Perfect Space
-          </h2>
-          <p style={{ fontSize: '1.1rem', opacity: 0.8, maxWidth: 360, margin: '0 auto', lineHeight: 1.7, color: '#fff' }}>
-            Browse property for sale and rent, and places to stay, all in one place.
-          </p>
-        </div>
-      </div>
-    </div>
+    </AuthLayout>
   );
 }

@@ -1,7 +1,7 @@
 import React from 'react';
 import DeletionRequestButton from './DeletionRequestButton';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle, XCircle, MapPin } from 'lucide-react';
+import { CheckCircle, XCircle, MapPin, Home } from 'lucide-react';
 import { adminApi } from '@/api/admin';
 import { formatPrice, formatLocation, getPropertyTypeLabel } from '@/lib/utils';
 import toast from 'react-hot-toast';
@@ -66,7 +66,7 @@ export default function AdminProperties() {
               return (
                 <div key={property.id} className="card" style={{ padding: 16, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
                   <div style={{ width: 72, height: 72, borderRadius: 10, overflow: 'hidden', background: 'var(--color-surface-2)', flexShrink: 0 }}>
-                    {thumb ? <img src={thumb} alt={property.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.8rem' }}>🏠</div>}
+                    {thumb ? <img src={thumb} alt={property.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-faint)' }}><Home size={26} /></div>}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 600, marginBottom: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{property.title}</div>
@@ -83,7 +83,7 @@ export default function AdminProperties() {
                   <DeletionRequestButton kind="property" targetKey={String(property.id)} label={property.title} />
                   {(property.status === 'pending' || !property.status) && (
                     <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                      <button className="btn btn-sm" style={{ background: 'var(--color-success)', color: '#fff' }} onClick={() => approve(property.id)} id={`approve-prop-${property.id}`}>
+                      <button className="btn btn-primary btn-sm" onClick={() => approve(property.id)} id={`approve-prop-${property.id}`}>
                         <CheckCircle size={14} /> Approve
                       </button>
                       <button className="btn btn-danger btn-sm" onClick={() => { if (confirm('Reject?')) reject(property.id); }} id={`reject-prop-${property.id}`}>

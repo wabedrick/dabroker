@@ -1,7 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { BarChart2, Users, Home, Hotel, FileText, TrendingUp, Activity } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Users, Home, Hotel, Activity } from 'lucide-react';
 import { adminApi } from '@/api/admin';
 import { formatNumber } from '@/lib/utils';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
@@ -29,36 +29,13 @@ export default function AdminDashboard() {
   return (
     <div className="page-content page-enter">
       <div className="container">
-        {/* Admin nav */}
-        <div style={{ borderBottom: '1px solid var(--color-border)', marginBottom: 28, paddingTop: 16 }}>
-          <h1 style={{ fontSize: '1.8rem', marginBottom: 12 }}>Admin Panel</h1>
-          <div className="tabs">
-            {[
-              { to: '/admin', label: 'Dashboard', end: true },
-              { to: '/admin/users', label: 'Users' },
-              { to: '/admin/properties', label: 'Properties' },
-              { to: '/admin/lodgings', label: 'Lodgings' },
-              { to: '/admin/marketplace-rollout', label: 'Marketplace Rollout' },
-              { to: '/admin/marketplace-catalog', label: 'Marketplace Catalog' },
-              { to: '/admin/billing', label: 'Billing records' },
-              { to: '/admin/settlements', label: 'Payouts and refunds' },
-              { to: '/admin/verifications', label: 'Owner verification' },
-              { to: '/admin/reports', label: 'Reports' },
-              { to: '/admin/deletion-requests', label: 'Deletion requests' },
-              { to: '/admin/logs', label: 'Moderation Logs' },
-            ].map(({ to, label, end }) => (
-              <NavLink key={to} to={to} end={end} className={({ isActive }) => `tab-btn${isActive ? ' active' : ''}`}>{label}</NavLink>
-            ))}
-          </div>
-        </div>
-
         {/* Stat cards */}
         <div className="stats-grid" style={{ marginBottom: 28 }}>
           {statsLoading
             ? Array.from({ length: 4 }).map((_, i) => <div key={i} className="skeleton" style={{ height: 110, borderRadius: 14 }} />)
             : statCards.map((card) => (
               <div key={card.label} className="stat-card">
-                <div className="stat-card-icon" style={{ background: `${card.color}15`, color: card.color }}>{card.icon}</div>
+                <div className="stat-card-icon" style={{ background: `color-mix(in srgb, ${card.color} 10%, transparent)`, color: card.color }}>{card.icon}</div>
                 <div className="stat-card-value">{formatNumber(card.value)}</div>
                 <div className="stat-card-label">{card.label}</div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--color-text-faint)', marginTop: 2 }}>{card.sub}</div>

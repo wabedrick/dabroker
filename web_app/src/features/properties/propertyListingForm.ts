@@ -56,17 +56,19 @@ export function cleanMetadata(type: string, category: string, values: Record<str
 }
 export const listingSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(150),
-  description: z.string().optional(),
+  description: z.string().nullish(),
   price: z.number({ error: 'Enter a positive amount' }).positive('Enter a positive amount'),
   currency: z.string().length(3).default('UGX'),
   category: z.enum(['rent', 'sale']),
   type: z.string().refine(t => PROPERTY_TYPES.includes(t), 'Select a property type'),
-  address: z.string().optional(),
+  address: z.string().nullish(),
   city: z.string().trim().min(1, 'City is required').max(120),
-  state: z.string().optional(),
+  state: z.string().nullish(),
   country: z.string().trim().min(1, 'Country is required').max(120),
   size: z.number({ error: 'Enter a positive area' }).positive('Enter a positive area').nullable().optional(),
   size_unit: z.enum(['sqm', 'sqft', 'acres', 'hectares']).nullable().optional(),
+  house_age: z.number({ error: 'Enter 0 to 200 years' }).int('Enter whole years').min(0, 'Enter 0 to 200 years').max(200, 'Enter 0 to 200 years').nullable().optional(),
+  available_from: z.string().nullish(),
   metadata: z.record(z.string(), z.unknown()).default({}),
 }).superRefine((data, ctx) => {
   if (assetType(data.type, data.metadata) === 'land' && data.size == null) ctx.addIssue({ code: 'custom', path: ['size'], message: 'Plot area is required for land' });

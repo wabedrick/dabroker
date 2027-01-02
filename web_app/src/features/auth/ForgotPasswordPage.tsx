@@ -4,6 +4,7 @@ import { Mail, Loader2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { authApi } from '@/api/auth';
 import { extractApiError } from '@/lib/utils';
+import AuthLayout from './AuthLayout';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/store/authStore';
 
@@ -24,14 +25,8 @@ export default function ForgotPasswordPage() {
   });
 
   return (
-    <div className="auth-layout">
-      <div className="auth-panel">
-        <div className="auth-card page-enter">
-          <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 40, fontSize: '1.3rem', fontWeight: 800, color: 'var(--color-text)' }}>
-            Da<span style={{ color: 'var(--color-primary)' }}>Broker</span>
-          </Link>
-          <div style={{ fontSize: '3rem', marginBottom: 12, textAlign: 'center' }}>🔑</div>
-          <h1 style={{ fontSize: '1.8rem', marginBottom: 8 }}>Forgot password?</h1>
+    <AuthLayout title="Back into your account" text="We send a code to your account email so only you can change the password.">
+          <h1 style={{ fontSize: '2.2rem', marginBottom: 8 }}>Forgot password?</h1>
           <p style={{ marginBottom: 36 }}>Enter your email or phone and we'll send a reset code.</p>
 
           <form onSubmit={handleSubmit((d) => mutate(d))} noValidate>
@@ -58,17 +53,6 @@ export default function ForgotPasswordPage() {
               {user ? '← Back to profile' : '← Back to sign in'}
             </Link>
           </p>
-        </div>
-      </div>
-      <div className="auth-hero">
-        <div style={{ position: 'relative', zIndex: 1, textAlign: 'center', color: '#fff' }}>
-          <div style={{ fontSize: '4rem', marginBottom: 16 }}>📧</div>
-          <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>Password Recovery</h2>
-          <p style={{ opacity: 0.8, maxWidth: 300, margin: '16px auto 0', lineHeight: 1.7, color: '#fff' }}>
-            We'll send a verification code to your account email to reset your password securely.
-          </p>
-        </div>
-      </div>
-    </div>
+    </AuthLayout>
   );
 }

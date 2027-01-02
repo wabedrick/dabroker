@@ -7,8 +7,9 @@ import { useThemeStore } from '@/store/themeStore';
 import { authApi } from '@/api/auth';
 import { useAuthStore } from '@/store/authStore';
 import AppRouter from '@/routes';
-import '@/styles/globals.css';
 import 'leaflet/dist/leaflet.css';
+import '@/styles/globals.css';
+import '@/styles/components.css';
 
 // Apply the saved appearance when the app mounts.
 function ThemeInitializer() {

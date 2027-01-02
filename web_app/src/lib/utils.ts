@@ -128,7 +128,7 @@ export function getPropertyTypeLabel(type?: string | null): string {
 export function getBookingStatusColor(status?: string): string {
   const map: Record<string, string> = {
     pending: 'badge-warning',
-    approved: 'badge-success',
+    confirmed: 'badge-success',
     rejected: 'badge-danger',
     cancelled: 'badge-muted',
     completed: 'badge-info',
@@ -145,7 +145,9 @@ export function extractApiError(error: unknown): string {
       return Object.values(data.errors).flat().join('. ');
     }
     if (data?.message) return data.message;
+    if (response) return 'DaBroker is not answering properly. Please try again in a moment.';
   }
+  if (error && typeof error === 'object' && 'isAxiosError' in error) return 'Could not reach DaBroker. Check your internet connection and try again.';
   if (error instanceof Error) return error.message;
   return 'An unexpected error occurred';
 }

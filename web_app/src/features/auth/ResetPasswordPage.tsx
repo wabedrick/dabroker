@@ -1,10 +1,11 @@
 import React from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { authApi } from '@/api/auth';
 import { extractApiError } from '@/lib/utils';
+import AuthLayout from './AuthLayout';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/store/authStore';
 
@@ -32,13 +33,8 @@ export default function ResetPasswordPage() {
   if (!identifier) return <Navigate to="/auth/forgot-password" replace />;
 
   return (
-    <div className="auth-layout">
-      <div className="auth-panel">
-        <div className="auth-card page-enter">
-          <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 40, fontSize: '1.3rem', fontWeight: 800, color: 'var(--color-text)' }}>
-            Da<span style={{ color: 'var(--color-primary)' }}>Broker</span>
-          </Link>
-          <h1 style={{ fontSize: '1.8rem', marginBottom: 8 }}>Reset Password</h1>
+    <AuthLayout title="Almost there" text="Choose a password you do not use anywhere else.">
+          <h1 style={{ fontSize: '2.2rem', marginBottom: 8 }}>Reset Password</h1>
           <p style={{ marginBottom: 32 }}>Enter the code we sent and your new password.</p>
 
           <form onSubmit={handleSubmit((d) => mutate(d))} noValidate>
@@ -52,8 +48,8 @@ export default function ResetPasswordPage() {
               <label className="form-label" htmlFor="rp-pwd">New Password</label>
               <div className="input-wrapper">
                 <Lock className="input-icon" size={17} />
-                <input id="rp-pwd" type={showPwd ? 'text' : 'password'} className={`form-control${errors.password ? ' error' : ''}`} style={{ paddingRight: 44 }} placeholder="Min 10 characters" autoComplete="new-password" {...register('password', { required: 'Required', minLength: { value: 10, message: 'Min 10 characters' } })} />
-                <button type="button" className="input-icon input-icon-right" onClick={() => setShowPwd((v) => !v)} tabIndex={-1}>
+                <input id="rp-pwd" type={showPwd ? 'text' : 'password'} className={`form-control${errors.password ? ' error' : ''}`} placeholder="Min 10 characters" autoComplete="new-password" {...register('password', { required: 'Required', minLength: { value: 10, message: 'Min 10 characters' } })} />
+                <button type="button" className="input-icon input-icon-right" onClick={() => setShowPwd((v) => !v)} aria-label={showPwd ? 'Hide password' : 'Show password'}>
                   {showPwd ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
               </div>
@@ -73,17 +69,6 @@ export default function ResetPasswordPage() {
               {isPending ? <><Loader2 size={18} style={{ animation: 'spin 0.7s linear infinite' }} /> Resetting…</> : 'Reset Password'}
             </button>
           </form>
-        </div>
-      </div>
-      <div className="auth-hero">
-        <div style={{ position: 'relative', zIndex: 1, textAlign: 'center', color: '#fff' }}>
-          <div style={{ fontSize: '4rem', marginBottom: 16 }}>🔐</div>
-          <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>New Password</h2>
-          <p style={{ opacity: 0.8, maxWidth: 300, margin: '16px auto 0', lineHeight: 1.7, color: '#fff' }}>
-            Choose a strong password to keep your account secure.
-          </p>
-        </div>
-      </div>
-    </div>
+    </AuthLayout>
   );
 }

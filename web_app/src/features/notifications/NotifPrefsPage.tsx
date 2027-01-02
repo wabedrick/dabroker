@@ -1,74 +1,41 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { notificationsApi } from '@/api/inquiries';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { notificationsApi } from '@/api/inquiries';
+import PageHeader from '@/components/ui/PageHeader';
+import { ErrorState, RowsLoading } from '@/components/ui/States';
+import { extractApiError } from '@/lib/utils';
 import type { NotificationPreferences } from '@/types';
 
-const PREF_LABELS: Record<keyof NotificationPreferences, string> = {
-  new_inquiry: 'New inquiry on my property',
-  new_message: 'New message in a conversation',
-  booking_approved: 'Booking approved',
-  booking_rejected: 'Booking rejected',
-  new_favorite: 'Someone favorites my property',
-  price_change: 'Price changes on saved properties',
+const groups: Record<keyof NotificationPreferences, { title: string; text: string }> = {
+  inquiries: { title: 'Messages', text: 'When someone writes to you.' },
+  favorites: { title: 'Saved listings', text: 'When someone saves one of your properties.' },
 };
+const channels = { push: 'On your phone', email: 'By email' } as const;
 
 export default function NotifPrefsPage() {
-  const navigate = useNavigate();
-  const qc = useQueryClient();
-
-  const { data: prefs, isLoading } = useQuery({
-    queryKey: ['notif-prefs'],
-    queryFn: () => notificationsApi.getPreferences().then((r) => r.data),
-  });
-
-  const { mutate: update } = useMutation({
-    mutationFn: (data: Partial<NotificationPreferences>) =>
-      notificationsApi.updatePreferences(data).then((r) => r.data),
-    onSuccess: (updated) => {
-      qc.setQueryData(['notif-prefs'], updated);
-      toast.success('Preferences saved');
+  const queryClient = useQueryClient();
+  const key = ['notif-prefs'];
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: key, queryFn: notificationsApi.getPreferences });
+  const update = useMutation({
+    mutationFn: notificationsApi.updatePreferences,
+    onMutate: (change) => {
+      const before = queryClient.getQueryData<NotificationPreferences>(key);
+      if (before) queryClient.setQueryData(key, { ...before, ...change });
+      return before;
     },
-    onError: () => toast.error('Failed to update'),
+    onSuccess: (saved) => queryClient.setQueryData(key, saved),
+    onError: (failure, _change, before) => { queryClient.setQueryData(key, before); toast.error(extractApiError(failure)); },
   });
-
-  function toggle(key: keyof NotificationPreferences) {
-    if (!prefs) return;
-    update({ [key]: !prefs[key] });
-  }
-
   return (
-    <div className="page-content page-enter">
-      <div className="container" style={{ maxWidth: 560 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '24px 0 20px' }}>
-          <button className="icon-btn" onClick={() => navigate(-1)}><ArrowLeft size={18} /></button>
-          <h1 style={{ fontSize: '1.5rem' }}>Notification Settings</h1>
-        </div>
-
-        <div className="card" style={{ overflow: 'hidden' }}>
-          {isLoading ? (
-            Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} style={{ display: 'flex', alignItems: 'center', padding: '16px 20px', gap: 14, borderBottom: i < 5 ? '1px solid var(--color-border-subtle)' : 'none' }}>
-                <div className="skeleton" style={{ height: 14, flex: 1 }} />
-                <div className="skeleton" style={{ width: 44, height: 24, borderRadius: 12 }} />
-              </div>
-            ))
-          ) : prefs ? (
-            (Object.keys(PREF_LABELS) as (keyof NotificationPreferences)[]).map((key, i, arr) => (
-              <div key={key} style={{ display: 'flex', alignItems: 'center', padding: '16px 20px', gap: 14, borderBottom: i < arr.length - 1 ? '1px solid var(--color-border-subtle)' : 'none' }}>
-                <span style={{ flex: 1, fontWeight: 500, fontSize: '0.9rem' }}>{PREF_LABELS[key]}</span>
-                <label style={{ position: 'relative', display: 'inline-block', width: 44, height: 24, cursor: 'pointer' }}>
-                  <input type="checkbox" checked={prefs[key]} onChange={() => toggle(key)} style={{ opacity: 0, width: 0, height: 0 }} id={`notif-${key}`} />
-                  <span style={{ position: 'absolute', cursor: 'pointer', inset: 0, background: prefs[key] ? 'var(--color-primary)' : 'var(--color-surface-3)', borderRadius: 12, transition: 'background 0.25s ease' }}>
-                    <span style={{ position: 'absolute', height: 18, width: 18, left: prefs[key] ? 22 : 4, bottom: 3, background: '#fff', borderRadius: '50%', transition: 'left 0.25s ease' }} />
-                  </span>
-                </label>
-              </div>
-            ))
-          ) : null}
-        </div>
-      </div>
-    </div>
+    <div className="page-content page-enter"><div className="container narrow">
+      <PageHeader back="/notifications" title="Notification settings" subtitle="Updates about your bookings are always sent." />
+      {isLoading ? <RowsLoading rows={2} /> : !data ? <ErrorState title="We could not load your settings" error={error} retry={() => void refetch()} />
+        : (Object.keys(groups) as (keyof NotificationPreferences)[]).map((group) => (
+          <section key={group} className="menu-group"><h2>{groups[group].title}</h2><p className="muted small" style={{ marginBottom: 10 }}>{groups[group].text}</p>
+            <div className="menu-card">{(Object.keys(channels) as (keyof typeof channels)[]).map((channel) => (
+              <label key={channel} className="menu-link"><span>{channels[channel]}</span>
+                <span className="switch"><input type="checkbox" checked={data[group][channel]} disabled={update.isPending} onChange={(event) => update.mutate({ [group]: { ...data[group], [channel]: event.target.checked } })} /><span className="slider" /></span>
+              </label>))}</div></section>))}
+    </div></div>
   );
 }

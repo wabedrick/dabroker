@@ -53,7 +53,7 @@ export interface OtpVerifyRequest {
 
 // ─── Properties ──────────────────────────────────────────────────
 export interface PropertyMedia {
-  id: number;
+  id: number | string;
   uuid?: string;
   url?: string;
   thumb_url?: string;       // legacy alias (not sent by API)
@@ -73,19 +73,23 @@ export interface PropertyOwner {
   preferred_role?: string;
 }
 
+/** A room as the server sends it, for lodgings and for properties alike. */
 export interface Room {
-  id: number;
-  public_id: string;
+  /** Public id. */
+  id: string;
   name: string;
-  price?: number;
+  price?: number | string;
   currency?: string;
-  bedrooms?: number;
-  bathrooms?: number;
-  size?: number;
-  size_unit?: string;
-  description?: string;
-  status?: string;
+  room_type?: string | null;
+  bed_type?: string | null;
+  capacity?: number | null;
+  quantity?: number | null;
+  description?: string | null;
+  features?: string[] | null;
+  is_available?: boolean;
+  /** Lodging rooms send `media`, property rooms send `gallery`. */
   media?: PropertyMedia[];
+  gallery?: PropertyMedia[];
 }
 
 export interface PriceHistoryEntry {
@@ -152,25 +156,14 @@ export interface PropertyQueryParams {
 }
 
 // ─── Lodgings ─────────────────────────────────────────────────────
-export interface LodgingRoom {
-  id: number;
-  public_id: string;
-  name: string;
-  type?: string;
-  price_per_night?: number;
-  currency?: string;
-  capacity?: number;
-  description?: string;
-  amenities?: string[];
-  media?: PropertyMedia[];
-  status?: string;
-}
+export type LodgingRoom = Room;
 
 export interface Lodging {
   status?: string;
   identity_checks?: Property['identity_checks'];
   ownership_evidence_reviewed?: boolean;
-  id: number;
+  /** Public id. */
+  id: string;
   slug: string;
   title: string;
   description?: string;
@@ -189,7 +182,14 @@ export interface Lodging {
   amenities?: string[];
   media?: PropertyMedia[];
   rooms?: LodgingRoom[];
-  host?: PropertyOwner;
+  host?: PropertyOwner & { is_superhost?: boolean };
+  max_guests?: number;
+  total_rooms?: number;
+  rules?: string[] | null;
+  is_favorited?: boolean;
+  distance?: number;
+  /** The price of the whole stay, sent when dates were searched. */
+  stay_quote?: { total: number | string; currency: string; nights: number } | null;
   is_available?: boolean;
   verified_at?: string;
   created_at?: string;
@@ -212,33 +212,49 @@ export interface LodgingQueryParams {
   check_in?: string;
   check_out?: string;
   guests?: number;
+  rooms_count?: number;
+  amenities?: string[];
+  sort_by?: string;
   page?: number;
-  per_page?: number;
 }
 
-
 // ─── Bookings ─────────────────────────────────────────────────────
-export type BookingStatus = 'confirmed' | 'pending' | 'approved' | 'rejected' | 'cancelled' | 'completed';
+export type BookingStatus = 'confirmed' | 'pending' | 'rejected' | 'cancelled' | 'completed';
+
+export interface BookingPayment {
+  status: string;
+  can_pay?: boolean;
+  /** A practice payment: no money moves. */
+  test?: boolean;
+  paid_at?: string | null;
+  due_at?: string | null;
+  rules?: string[];
+  cancel_note?: string | null;
+  message?: string | null;
+  can_confirm_arrival?: boolean;
+  can_report_problem?: boolean;
+  needs_payout_details?: boolean;
+}
 
 export interface Booking {
   id: number;
   public_id: string;
   lodging?: Lodging;
-  room?: LodgingRoom;
-  guest?: User;
+  lodging_room?: LodgingRoom | null;
+  user?: User;
   check_in: string;
   /** Local time as "HH:MM". */
   check_in_time?: string;
   check_out: string;
-  nights?: number;
-  guests?: number;
-  total_price?: number;
-  currency?: string;
+  guests_count?: number;
+  rooms_count?: number;
+  total_price?: number | string;
+  price_currency?: string;
   status: BookingStatus;
   cancellation_reason?: string | null;
   /** Present on a single booking. The sentences come from the server. */
-  payment?: { status: string; due_at?: string | null; rules?: string[]; cancel_note?: string | null; message?: string | null };
-  notes?: string;
+  payment?: BookingPayment;
+  notes?: string | null;
   created_at?: string;
 }
 
@@ -259,30 +275,69 @@ export interface Inquiry {
   property?: Property;
   sender?: Pick<User, 'id' | 'name'>;
   owner?: Pick<User, 'id' | 'name'>;
-  subject?: string;
+  message?: string;
   status?: string;
+  /** When the owner, and the person who wrote, last opened the conversation. */
+  read_at?: string | null;
+  buyer_read_at?: string | null;
   messages?: InquiryMessage[];
-  unread_count?: number;
-  last_message?: InquiryMessage;
   created_at?: string;
-  updated_at?: string;
 }
 
 // ─── Notifications ────────────────────────────────────────────────
 export interface NotificationCounters {
-  inquiries: number;
-  favorites: number;
-  bookings: number;
-  total: number;
+  unread_inquiries: number;
+  buyer_unread_inquiries: number;
+  unread_favorites: number;
+  saved_favorites: number;
+  pending_reservations: number;
+  confirmed_bookings: number;
+  unread_notifications: number;
+}
+
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  target?: { kind: string; id: string } | null;
+  read_at?: string | null;
+  created_at: string;
 }
 
 export interface NotificationPreferences {
-  new_inquiry: boolean;
-  new_message: boolean;
-  booking_approved: boolean;
-  booking_rejected: boolean;
-  new_favorite: boolean;
-  price_change: boolean;
+  inquiries: { push: boolean; email: boolean };
+  favorites: { push: boolean; email: boolean };
+}
+
+/** Somebody who saved one of the owner's properties. */
+export interface InterestedBuyer {
+  id: number | string;
+  favorited_at?: string;
+  owner_read_at?: string | null;
+  property?: { id: string; title: string; status?: string };
+  buyer?: { id: number; name: string };
+}
+
+export interface OwnerDashboard {
+  counts: { total: number; pending: number; approved: number; rejected: number };
+  notifications?: Partial<NotificationCounters>;
+  recent_interested_buyers?: InterestedBuyer[];
+}
+
+export interface PayoutAccount {
+  method: 'mobile_money' | 'bank';
+  provider: string;
+  account_name: string;
+  /** Hidden except for the last digits when read back. */
+  account_number: string;
+}
+
+export interface Organization {
+  id: string;
+  legal_name: string;
+  is_representative?: boolean;
+  can_list?: boolean;
 }
 
 // ─── Ratings ──────────────────────────────────────────────────────
@@ -347,6 +402,8 @@ export interface Auction {
   viewer_identity_verified?: boolean;
   bid_increment?: number | string;
   status?: string;
+  /** Where the signed-in person stands in this auction. */
+  viewer_bid_status?: string;
   bids?: AuctionBid[];
   bid_count?: number;
   created_at?: string;

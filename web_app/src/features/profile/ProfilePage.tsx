@@ -1,156 +1,109 @@
-import { useNavigate } from 'react-router-dom';
+import React from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Ban, Edit, LogOut, Trash2, Home, Hotel, BookOpen, MessageSquare, Shield, Sun, Moon, ChevronRight, User } from 'lucide-react';
-import { useThemeStore } from '@/store/themeStore';
-import { useAuthStore } from '@/store/authStore';
-import { authApi } from '@/api/auth';
-import { extractApiError, getInitials } from '@/lib/utils';
+import { Link } from 'react-router-dom';
+import {
+  Ban, Bell, CalendarDays, Camera, ClipboardList, Edit, FileText, Gavel, Heart, Home, Hotel, LayoutDashboard, LifeBuoy, LogOut,
+  MessageSquare, Moon, Plus, Shield, ShieldCheck, Trash2, Users, Wallet,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
+import { authApi } from '@/api/auth';
+import { usePolicies } from '@/components/safety/PolicyLinks';
+import Avatar from '@/components/ui/Avatar';
+import { MenuButton, MenuGroup, MenuLink } from '@/components/ui/Menu';
+import { useCounters, useSignOut } from '@/lib/session';
+import { capitalize, extractApiError } from '@/lib/utils';
+import { useAuthStore } from '@/store/authStore';
+import { useThemeStore } from '@/store/themeStore';
+
+const roleNames: Record<string, string> = { buyer: 'Buyer', seller: 'Property owner', host: 'Accommodation owner', professional: 'Professional', admin: 'Administrator', super_admin: 'Main administrator' };
 
 export default function ProfilePage() {
-  const navigate = useNavigate();
+  const { user, isAdmin, isOwner, isHost, setUser } = useAuthStore();
   const { theme, setTheme } = useThemeStore();
-  const { user, logout, isAdmin, isOwner, isHost, setUser } = useAuthStore();
+  const { data: policies } = usePolicies();
+  const counters = useCounters();
+  const signOut = useSignOut();
+  const photo = React.useRef<HTMLInputElement>(null);
 
-  // Refresh user data on mount
-  const profile = useQuery({
-    queryKey: ['me'],
-    queryFn: () => authApi.me().then((r) => { setUser(r.data); return r.data; }),
-  });
-  const addCapability = useMutation({
-    mutationFn: authApi.addCapability,
-    onSuccess: async () => { await profile.refetch(); },
-    onError: (error) => toast.error(extractApiError(error)),
-  });
-
-  async function handleLogout() {
-    try {
-      await authApi.logout();
-    } catch {
-      toast.error('Could not sign out. Please try again.');
-      return;
-    }
-    logout();
-    navigate('/auth/login');
-    toast.success('Signed out successfully');
-  }
-
+  const profile = useQuery({ queryKey: ['me'], queryFn: () => authApi.me().then(({ data }) => { setUser(data); return data; }) });
+  const failed = { onError: (error: unknown) => { toast.error(extractApiError(error)); } };
+  const addRole = useMutation({ mutationFn: authApi.addCapability, onSuccess: () => profile.refetch(), ...failed });
+  const upload = useMutation({ mutationFn: authApi.updatePhoto, onSuccess: () => { toast.success('Profile photo updated.'); void profile.refetch(); }, ...failed });
+  const removePhoto = useMutation({ mutationFn: authApi.removePhoto, onSuccess: () => { toast.success('Profile photo removed.'); void profile.refetch(); }, ...failed });
   if (!user) return null;
 
-  const menuItems = [
-    { icon: <Shield size={18} />, label: 'My owner verification', path: '/profile/verification' },
-    ...(isOwner() ? [{ icon: <Home size={18} />, label: 'My Properties', path: '/owner/properties' }] : []),
-    ...(isHost() ? [{ icon: <Hotel size={18} />, label: 'My Lodgings', path: '/host/lodgings' }] : []),
-    ...(isHost() ? [{ icon: <BookOpen size={18} />, label: 'Host Reservations', path: '/host/bookings' }] : []),
-    { icon: <BookOpen size={18} />, label: 'My Bookings', path: '/bookings' },
-    { icon: <MessageSquare size={18} />, label: 'Messages & Inquiries', path: '/inquiries' },
-    { icon: <Ban size={18} />, label: 'Blocked people', path: '/profile/blocked' },
-    ...(isAdmin() ? [{ icon: <Shield size={18} />, label: 'Admin Panel', path: '/admin' }] : []),
-  ];
+  const staff = isAdmin();
+  const has = (role: string) => user.roles.includes(role);
+  const messages = (counters?.unread_inquiries ?? 0) + (counters?.buyer_unread_inquiries ?? 0);
+
+  function choosePhoto(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { toast.error('Choose a JPG, PNG or WebP photo.'); return; }
+    upload.mutate(file);
+  }
 
   return (
-    <div className="page-content page-enter">
-      <div className="container" style={{ maxWidth: 640 }}>
-        {/* Profile header */}
-        <div className="card" style={{ padding: 28, marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginBottom: 20 }}>
-            <div className="avatar avatar-xl">
-              {user.avatar
-                ? <img src={user.avatar} alt={user.name} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
-                : getInitials(user.name)}
-            </div>
-            <div style={{ flex: 1 }}>
-              <h2 style={{ fontSize: '1.4rem', marginBottom: 4 }}>{user.name}</h2>
-              <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>{user.email ?? user.phone}</p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                {user.roles.map((r) => (
-                  <span key={r} className="badge badge-primary" style={{ textTransform: 'capitalize' }}>{r.replace('_', ' ')}</span>
-                ))}
-              </div>
-            </div>
-            <button className="btn btn-ghost btn-sm" onClick={() => navigate('/profile/edit')} id="edit-profile">
-              <Edit size={15} /> Edit
-            </button>
-          </div>
+    <div className="page-content page-enter"><div className="container medium">
+      <section className="card pad person profile-head" style={{ marginBottom: 28, flexWrap: 'wrap' }}>
+        <div className="profile-photo">
+          <Avatar name={user.name} src={user.avatar} size="xl" />
+          <button type="button" className="icon-btn" aria-label="Change profile photo" disabled={upload.isPending} onClick={() => photo.current?.click()}><Camera size={17} /></button>
+          <input ref={photo} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={choosePhoto} />
         </div>
-
-        {/* Menu */}
-        {!isAdmin() && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-          {(['seller', 'host', 'professional'] as const).filter((role) => !user.roles.includes(role)).map((role) => (
-            <button key={role} className="btn btn-secondary" disabled={addCapability.isPending}
-              onClick={() => addCapability.mutate(role)}>
-              {{ seller: 'List my own property', host: 'List my accommodation', professional: 'Add professional service provider role' }[role]}
-            </button>
-          ))}
-        </div>}
-        <div className="card" style={{ overflow: 'hidden', marginBottom: 16 }}>
-          {menuItems.map((item, idx) => (
-            <button
-              key={item.path}
-              onClick={() => navigate(item.path)}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px',
-                width: '100%', border: 'none', background: 'none', cursor: 'pointer',
-                color: 'var(--color-text)', fontWeight: 500, fontSize: '0.95rem',
-                transition: 'background 0.15s ease', textAlign: 'left',
-                borderBottom: idx < menuItems.length - 1 ? '1px solid var(--color-border-subtle)' : 'none',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--color-surface-2)')}
-              onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
-              id={`profile-${item.label.toLowerCase().replace(/\s/g, '-')}`}
-            >
-              <span style={{ color: 'var(--color-primary)' }}>{item.icon}</span>
-              <span style={{ flex: 1 }}>{item.label}</span>
-              <ChevronRight size={16} style={{ color: 'var(--color-text-faint)' }} />
-            </button>
-          ))}
+        <div>
+          <h1 style={{ fontSize: '1.9rem' }}>{user.name}</h1>
+          <p className="muted" style={{ overflowWrap: 'anywhere' }}>{user.email ?? user.phone}</p>
+          <div className="row" style={{ gap: 6, marginTop: 8 }}>{user.roles.map((role) => <span key={role} className="badge badge-primary">{roleNames[role] ?? capitalize(role)}</span>)}</div>
         </div>
-
-        {/* Preferences */}
-        <div className="card" style={{ overflow: 'hidden', marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', borderBottom: '1px solid var(--color-border-subtle)' }}>
-            {theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}
-            <label htmlFor="appearance-theme" style={{ flex: 1, fontWeight: 500 }}>Appearance</label>
-            <select id="appearance-theme" value={theme} onChange={(event) => setTheme(event.target.value === 'dark' ? 'dark' : 'light')}
-              style={{ padding: '6px 10px', color: 'var(--color-text)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 8 }}>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
-          </div>
-
-          {/* Notification prefs */}
-          <button
-            onClick={() => navigate('/notifications')}
-            style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', width: '100%', border: 'none', background: 'none', cursor: 'pointer', color: 'var(--color-text)', fontWeight: 500, fontSize: '0.95rem' }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--color-surface-2)')}
-            onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
-          >
-            <span style={{ color: 'var(--color-primary)' }}>🔔</span>
-            <span style={{ flex: 1 }}>Notification Settings</span>
-            <ChevronRight size={16} style={{ color: 'var(--color-text-faint)' }} />
-          </button>
+        <div className="row" style={{ flex: 'none' }}>
+          <Link to="/profile/edit" id="edit-profile" className="btn btn-secondary btn-sm"><Edit size={16} /> Edit profile</Link>
+          {user.avatar && <button type="button" className="btn btn-ghost btn-sm" disabled={removePhoto.isPending} onClick={() => { if (confirm('Remove your profile photo?')) removePhoto.mutate(); }}>Remove photo</button>}
         </div>
+      </section>
 
-        {/* Logout */}
-        <div className="card" style={{ overflow: 'hidden' }}>
-          <button
-            onClick={handleLogout}
-            id="logout-btn"
-            style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', width: '100%', border: 'none', background: 'none', cursor: 'pointer', color: 'var(--color-danger)', fontWeight: 600, fontSize: '0.95rem' }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--color-danger-light)')}
-            onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
-          >
-            <LogOut size={18} /> Sign Out
-          </button>
-          <button
-            onClick={() => navigate('/profile/delete')}
-            id="delete-account"
-            style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', width: '100%', border: 'none', borderTop: '1px solid var(--color-border-subtle)', background: 'none', cursor: 'pointer', color: 'var(--color-danger)', fontWeight: 600, fontSize: '0.95rem' }}
-          >
-            <Trash2 size={18} /> Delete account
-          </button>
-        </div>
+      <div className="menu-columns">
+        {staff && <MenuGroup title="Administration"><MenuLink icon={Shield} label="Administration" note="Listings, people, reports and payouts" to="/admin" /></MenuGroup>}
+        <MenuGroup title="Activity">
+          <MenuLink icon={CalendarDays} label="My bookings" to="/bookings" />
+          <MenuLink icon={MessageSquare} label="Messages" to="/inquiries" count={messages} />
+          <MenuLink icon={Bell} label="Notifications" to="/notifications" count={counters?.unread_notifications} />
+          <MenuLink icon={Heart} label="Saved listings" to="/favorites" />
+          <MenuLink icon={Gavel} label="Auctions" to="/auctions" />
+        </MenuGroup>
+        <MenuGroup title="Hosting">
+          {isOwner() && <>
+            <MenuLink icon={LayoutDashboard} label="Owner dashboard" to="/owner" />
+            <MenuLink icon={Home} label="My properties" to="/owner/properties" />
+          </>}
+          {isHost() && <>
+            <MenuLink icon={Hotel} label="My lodgings" to="/host/lodgings" />
+            <MenuLink icon={ClipboardList} label="Guest reservations" to="/host/bookings" count={counters?.pending_reservations} />
+            <MenuLink icon={Wallet} label="Payout details" to="/owner/payout-account" />
+          </>}
+          <MenuLink icon={ShieldCheck} label="My owner verification" to="/profile/verification" />
+          <MenuLink icon={Users} label="Property-owning organizations" to="/organizations" />
+          {!staff && !has('seller') && <MenuButton icon={Plus} label="List my own property" disabled={addRole.isPending} onClick={() => addRole.mutate('seller')} />}
+          {!staff && !has('host') && <MenuButton icon={Plus} label="List my accommodation" disabled={addRole.isPending} onClick={() => addRole.mutate('host')} />}
+          {!staff && !has('professional') && <MenuButton icon={Plus} label="Add professional service provider role" disabled={addRole.isPending} onClick={() => addRole.mutate('professional')} />}
+        </MenuGroup>
+        {policies && <MenuGroup title="Help and policies">
+          <MenuLink icon={LifeBuoy} label="Help and support" href={policies.links.support} />
+          <MenuLink icon={FileText} label="Terms of Service" href={policies.links.terms} />
+          <MenuLink icon={FileText} label="Community Guidelines" href={policies.links.guidelines} />
+          <MenuLink icon={FileText} label="Privacy Policy" href={policies.links.privacy} />
+          <MenuLink icon={FileText} label="Refund Policy" href={policies.links.refunds} />
+        </MenuGroup>}
+        <MenuGroup title="Settings">
+          <label className="menu-link"><Moon size={21} aria-hidden="true" /><span>Dark theme</span>
+            <span className="switch"><input id="appearance-theme" type="checkbox" checked={theme === 'dark'} onChange={(event) => setTheme(event.target.checked ? 'dark' : 'light')} /><span className="slider" /></span></label>
+          <MenuLink icon={Bell} label="Notification settings" to="/notifications/preferences" />
+          <MenuLink icon={Ban} label="Blocked people" to="/profile/blocked" />
+          <MenuButton icon={LogOut} label="Log out" onClick={() => void signOut()} />
+          <Link id="delete-account" className="menu-link danger" to="/profile/delete"><Trash2 size={21} aria-hidden="true" /><span>Delete account</span></Link>
+        </MenuGroup>
       </div>
-    </div>
+    </div></div>
   );
 }

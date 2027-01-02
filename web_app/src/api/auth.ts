@@ -33,6 +33,13 @@ export const authApi = {
 
   me: () => api.get<{ data: User }>('/profile').then(({ data }) => ({ data: data.data })),
 
+  updatePhoto: (file: File) => {
+    const data = new FormData();
+    data.append('file', file);
+    return api.post<{ data: User }>('/profile/photo', data, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data.data);
+  },
+  removePhoto: () => api.delete<{ data: User }>('/profile/photo').then((r) => r.data.data),
+
   updateProfile: (data: ProfileUpdate) =>
     api.put<{ data: User }>('/profile', data).then(({ data: body }) => ({ data: body.data })),
 };

@@ -2,6 +2,8 @@ import React from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import PageHeader from '@/components/ui/PageHeader';
+import { RowsLoading } from '@/components/ui/States';
 import { safetyApi } from '@/api/safety';
 import { extractApiError } from '@/lib/utils';
 import { useAuthStore } from '@/store/authStore';
@@ -29,9 +31,9 @@ export default function DeleteAccountPage() {
   }
 
   return (
-    <div className="page-content container" style={{ maxWidth: 640 }}>
-      <h1>Delete account</h1>
-      {status.isPending && <p>Loading…</p>}
+    <div className="page-content page-enter"><div className="container narrow prose">
+      <PageHeader back="/profile" title="Delete account" />
+      {status.isPending && <RowsLoading rows={2} />}
       {status.isError && <button className="btn btn-secondary" onClick={() => void status.refetch()}>Could not check your account. Retry</button>}
       {status.data && <>
         <h2>What is deleted</h2>
@@ -70,6 +72,6 @@ export default function DeleteAccountPage() {
           </div>
         )}
       </>}
-    </div>
+    </div></div>
   );
 }

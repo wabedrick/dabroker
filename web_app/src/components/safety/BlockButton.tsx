@@ -9,7 +9,7 @@ import { useAuthStore } from '@/store/authStore';
 import Dialog from './Dialog';
 
 /** Blocks someone after a confirmation, then leaves their page. */
-export default function BlockButton({ userId, name }: { userId: number; name: string }) {
+export default function BlockButton({ userId, name, iconOnly = false }: { userId: number; name: string; iconOnly?: boolean }) {
   const navigate = useNavigate();
   const signedIn = useAuthStore((state) => state.user !== null);
   const [open, setOpen] = React.useState(false);
@@ -31,8 +31,8 @@ export default function BlockButton({ userId, name }: { userId: number; name: st
 
   return (
     <>
-      <button type="button" className="btn btn-ghost btn-sm" onClick={() => (signedIn ? setOpen(true) : navigate('/auth/login'))}>
-        <Ban size={14} /> Block {name}
+      <button type="button" className={iconOnly ? 'icon-btn' : 'btn btn-ghost btn-sm'} aria-label={`Block ${name}`} title={`Block ${name}`} onClick={() => (signedIn ? setOpen(true) : navigate('/auth/login'))}>
+        <Ban size={iconOnly ? 16 : 14} />{!iconOnly && ` Block ${name}`}
       </button>
       {open && (
         <Dialog title={`Block ${name}?`} busy={busy} onClose={() => setOpen(false)}>

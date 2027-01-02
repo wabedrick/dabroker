@@ -1,54 +1,26 @@
-import { NavLink, useNavigate } from 'react-router-dom';
-import { Home, Hotel, Heart, CalendarDays, User } from 'lucide-react';
-import { useAuthStore } from '@/store/authStore';
+import { NavLink, useLocation } from 'react-router-dom';
+import { CalendarDays, Heart, Home, Search, User } from 'lucide-react';
 
+const tabs = [
+  { to: '/', label: 'Home', icon: Home, under: [] },
+  { to: '/properties', label: 'Explore', icon: Search, under: ['/lodgings', '/auctions'] },
+  { to: '/favorites', label: 'Saved', icon: Heart, under: [] },
+  { to: '/bookings', label: 'Bookings', icon: CalendarDays, under: [] },
+  { to: '/profile', label: 'Profile', icon: User, under: [] },
+];
+
+/** The same five tabs as the phone app, on small screens only. */
 export default function BottomNav() {
-  const { isAuthenticated } = useAuthStore();
-  const navigate = useNavigate();
-
+  const { pathname } = useLocation();
   return (
-    <nav className="bottom-nav" aria-label="Mobile navigation">
+    <nav className="bottom-nav" aria-label="Tabs">
       <div className="bottom-nav-inner">
-        <NavLink to="/" end className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`}>
-          <span className="bottom-nav-item-icon"><Home size={22} /></span>
-          Explore
-        </NavLink>
-
-        <NavLink to="/lodgings" className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`}>
-          <span className="bottom-nav-item-icon"><Hotel size={22} /></span>
-          Lodgings
-        </NavLink>
-
-        {isAuthenticated() ? (
-          <>
-            <NavLink to="/favorites" className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`}>
-              <span className="bottom-nav-item-icon"><Heart size={22} /></span>
-              Wishlists
-            </NavLink>
-
-            <NavLink to="/bookings" className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`}>
-              <span className="bottom-nav-item-icon"><CalendarDays size={22} /></span>
-              Trips
-            </NavLink>
-
-            <NavLink to="/profile" className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`}>
-              <span className="bottom-nav-item-icon"><User size={22} /></span>
-              Profile
-            </NavLink>
-          </>
-        ) : (
-          <>
-            <NavLink to="/favorites" className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`}>
-              <span className="bottom-nav-item-icon"><Heart size={22} /></span>
-              Wishlists
-            </NavLink>
-
-            <button className="bottom-nav-item" onClick={() => navigate('/auth/login')}>
-              <span className="bottom-nav-item-icon"><User size={22} /></span>
-              Sign in
-            </button>
-          </>
-        )}
+        {tabs.map(({ to, label, icon: Icon, under }) => (
+          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) =>
+            `bottom-nav-item${isActive || under.some((path) => pathname.startsWith(path)) ? ' active' : ''}`}>
+            <span className="bottom-nav-item-icon"><Icon size={22} /></span>{label}
+          </NavLink>
+        ))}
       </div>
     </nav>
   );
