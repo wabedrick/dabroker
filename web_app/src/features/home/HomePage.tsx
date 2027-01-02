@@ -34,7 +34,7 @@ export default function HomePage() {
   const rated = (stays.data ?? []).filter((lodging) => lodging.average_rating != null && lodging.ratings_count);
   rated.sort((a, b) => b.average_rating! - a.average_rating!);
   // A few rated stays do not fill the row, so the others follow them.
-  const topRated = rated.length >= 6;
+  const topRated = rated.length >= 4;
   const shownStays = (topRated ? rated : [...rated, ...(stays.data ?? []).filter((lodging) => !rated.includes(lodging))]).slice(0, 8);
   const firstName = user?.name.trim().split(/\s+/)[0];
   const failed = [stays, latest].every((query) => query.isError);

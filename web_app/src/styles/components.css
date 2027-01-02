@@ -91,8 +91,9 @@
 /* Home keeps the search, a row of stays and the first properties on one screen. */
 .home-search .segments button { min-height: 44px; }
 .home-section-title { margin-bottom: 10px; }
-.home-row .shelf { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
-.home-row .listing-card-photo { aspect-ratio: 3 / 2; }
+.home-row .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.home-search + .home-section { margin-top: clamp(32px, 3.4vw, 48px); }
+.home-row .listing-card-photo { aspect-ratio: 16 / 9; }
 .home-row .listing-card-body { padding: 8px 12px 10px; gap: 1px; }
 .home-row .listing-card-title { -webkit-line-clamp: 1; line-clamp: 1; }
 .home-row .listing-card-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -102,15 +103,15 @@
   .home-hero { padding: 16px 0 48px; }
   .home-hero .container { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; gap: 24px; }
   .home-section { margin-top: 20px; }
-  .home-row .shelf > :nth-child(n + 7) { display: none; }
+  .home-row .shelf > :nth-child(n + 5) { display: none; }
   .home-search { display: flex; align-items: center; gap: 8px; }
   .home-search .segments { flex: 0 0 250px; }
   .home-search .search-fields { flex: 1; min-width: 0; margin-top: 0; }
   .home-search .search-field { padding-block: 4px; }
 }
 @media (min-width: 901px) and (max-width: 1100px) {
-  .home-row .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .home-row .shelf > :nth-child(n + 5) { display: none; }
+  .home-row .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .home-row .shelf > :nth-child(n + 4) { display: none; }
   .home-search.stay { display: block; }
 }
 /* Dates need their full width, so their labels stand without icons here. */
@@ -121,7 +122,7 @@
   .home-search.stay .search-field:last-of-type { flex-basis: 116px; }
 }
 @media (max-width: 360px) { .home-search.stay input[type="date"] { font-size: 0.875rem; } }
-@media (max-width: 900px) { .home-row .shelf > * { flex-basis: clamp(184px, 30vw, 240px); } }
+@media (max-width: 900px) { .home-row .shelf > * { flex-basis: clamp(232px, 36vw, 300px); } }
 
 /* ─── Listing cards ──────────────────────────────────────────── */
 .listing-card { position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: 20px; background: var(--color-surface); border: 1px solid var(--color-border); box-shadow: var(--shadow-md); transition: box-shadow 0.2s ease, border-color 0.2s ease; }
