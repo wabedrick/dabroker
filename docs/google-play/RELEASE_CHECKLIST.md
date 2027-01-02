@@ -7,8 +7,8 @@
 ### Owner's decisions
 
 - [x] Production domain: `dabroker.app`
-- [ ] The companies that host the server, store files and send email
-- [ ] Support email address that someone reads
+- [x] The companies that host the server, store files and send email: DigitalOcean, Porkbun, Brevo
+- [x] Support email address: `support@dabroker.app`
 - [x] Policy text, version `2026-12-30`, approved by the owner for now
 - [ ] Policy text read by a lawyer (advised)
 - [ ] Registration with Uganda's Personal Data Protection Office checked
@@ -18,7 +18,7 @@
 
 - [x] DNS and certificate for `dabroker.app`, `www` and `api`
 - [x] Production set up beside staging with its own folder, database and settings; `https://api.dabroker.app/ready` answers
-- [ ] Policy, support and deletion pages open on `dabroker.app`, not only on `api.dabroker.app`
+- [x] Policy, support and deletion pages open on `dabroker.app`
 - [ ] Nightly backup set up, copied elsewhere, and restored once as a test
 - [ ] An outside service watches `/ready`
 - [ ] `php artisan production:check` shows no `FAIL`

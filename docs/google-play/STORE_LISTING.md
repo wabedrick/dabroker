@@ -78,15 +78,15 @@ Left out on purpose:
 | Category | House and Home. Google's description of it includes apartment search and real estate. Travel and Local is the alternative if accommodation becomes the main business |
 | Tags, up to five | Choose from Play Console's list. Look for real estate, property rental, accommodation and hotel booking. The list was not visible to us, so the exact names may differ |
 | Developer name | Wabwiire Edrick, an independent developer. Do not name a company |
-| Contact email | **Owner to supply.** The same as `SUPPORT_EMAIL` on the server |
-| Website | **Owner to supply** |
-| Privacy policy | `https://<production address>/privacy-policy` |
-| Account deletion | `https://<production address>/delete-account` |
-| Support page | `https://<production address>/support` |
+| Contact email | `support@dabroker.app` |
+| Website | `https://dabroker.app` |
+| Privacy policy | `https://dabroker.app/privacy-policy` |
+| Account deletion | `https://dabroker.app/delete-account` |
+| Support page | `https://dabroker.app/support` |
 | Contains ads | No |
 | Target age | 18 and over |
 
-Google rejects links that do not open. The privacy policy page shows its text only after the owner approves it ([DEPLOYMENT.md](DEPLOYMENT.md)).
+Google rejects links that do not open. All three opened on 2 January 2027.
 
 ## Graphics
 

@@ -8,7 +8,7 @@ For the person filling in Play Console. Based on the code of the Android app and
 |---|---|
 | Does the app collect or share any of the required data types? | Yes |
 | Is all of it encrypted in transit? | Yes. Release builds refuse addresses without HTTPS ([app_config.dart](../../mobile_app/broker_app/lib/core/config/app_config.dart)) |
-| Can people ask for their data to be deleted? | Yes: `https://<production address>/delete-account`, or Profile, Delete account |
+| Can people ask for their data to be deleted? | Yes: `https://dabroker.app/delete-account`, or Profile, Delete account |
 | Used for advertising, analytics or marketing, or sold? | No |
 
 ## Answers for each data type
