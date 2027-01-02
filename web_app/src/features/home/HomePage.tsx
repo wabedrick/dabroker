@@ -32,7 +32,10 @@ export default function HomePage() {
   const latest = useQuery({ queryKey: ['home', 'latest'], queryFn: () => propertiesApi.list({ per_page: 8 }).then((r) => r.data.data) });
 
   const rated = (stays.data ?? []).filter((lodging) => lodging.average_rating != null && lodging.ratings_count);
-  const shownStays = (rated.length ? rated.sort((a, b) => b.average_rating! - a.average_rating!) : stays.data ?? []).slice(0, 8);
+  rated.sort((a, b) => b.average_rating! - a.average_rating!);
+  // A few rated stays do not fill the row, so the others follow them.
+  const topRated = rated.length >= 6;
+  const shownStays = (topRated ? rated : [...rated, ...(stays.data ?? []).filter((lodging) => !rated.includes(lodging))]).slice(0, 8);
   const firstName = user?.name.trim().split(/\s+/)[0];
   const failed = [stays, latest].every((query) => query.isError);
 
@@ -51,15 +54,15 @@ export default function HomePage() {
         {failed && <ErrorState title="We could not load the listings" error={latest.error} retry={() => { void latest.refetch(); void stays.refetch(); }} />}
         {!!featured.data?.length && <Row title="Featured properties" note="Promoted by their owners" three>{featured.data.map((item) => <PropertyCard key={item.id} property={item} />)}</Row>}
         {(stays.isLoading || shownStays.length > 0) && (
-          <Row title={rated.length ? 'Top-rated stays' : 'Places to stay'} to="/lodgings" loading={stays.isLoading}>
+          <Row title={topRated ? 'Top-rated stays' : 'Places to stay'} to="/lodgings" loading={stays.isLoading}>
             {shownStays.map((item) => <LodgingCard key={item.id} lodging={item} />)}
           </Row>
         )}
-        {!!auctions.data?.length && (
-          <Row title="Live auctions" to="/auctions">{auctions.data.slice(0, 8).map((item) => <AuctionCard key={item.public_id} auction={item} now={now} />)}</Row>
-        )}
         {(latest.isLoading || !!latest.data?.length) && (
           <Row title="Latest properties" to="/properties" loading={latest.isLoading}>{latest.data?.map((item) => <PropertyCard key={item.id} property={item} />)}</Row>
+        )}
+        {!!auctions.data?.length && (
+          <Row title="Live auctions" to="/auctions">{auctions.data.slice(0, 8).map((item) => <AuctionCard key={item.public_id} auction={item} now={now} />)}</Row>
         )}
       </div>
     </div>
@@ -70,10 +73,10 @@ function Row({ title, to, note, loading, three, children }: {
   title: string; to?: string; note?: string; loading?: boolean; three?: boolean; children: React.ReactNode;
 }) {
   return (
-    <section className="home-section">
+    <section className="home-section home-row">
       <div className="home-section-title"><h2>{title}</h2>{to ? <Link to={to} aria-label={`See all: ${title}`}>See all</Link> : note && <span className="small muted">{note}</span>}</div>
       <div className={`shelf${three ? ' three' : ''}`}>
-        {loading ? Array.from({ length: 4 }, (_, index) => <div key={index} className="skeleton" style={{ aspectRatio: '1', borderRadius: 20 }} />) : children}
+        {loading ? Array.from({ length: 4 }, (_, index) => <div key={index} className="skeleton" style={{ height: 210, borderRadius: 20 }} />) : children}
       </div>
     </section>
   );
@@ -89,7 +92,7 @@ function HomeSearch() {
     navigate(`${mode === 'stay' ? '/lodgings' : '/properties'}?${query}`);
   }
   return (
-    <form className="home-search" role="search" onSubmit={submit}>
+    <form className={`home-search${mode === 'stay' ? ' stay' : ''}`} role="search" onSubmit={submit}>
       <div className="segments" role="group" aria-label="What do you need?">
         {(Object.keys(modes) as Mode[]).map((key) => (
           <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>{modes[key]}</button>
@@ -98,8 +101,8 @@ function HomeSearch() {
       <div className="search-fields">
         <div className="search-field wide">
           <MapPin size={22} aria-hidden="true" />
-          <label>{{ sale: 'Homes, land and business space', rent: 'Homes and rooms by the month', stay: 'Hotels, lodges and guesthouses' }[mode]}
-            <input name="q" type="search" maxLength={100} placeholder={mode === 'stay' ? 'Where would you like to stay?' : 'Where are you looking?'} />
+          <label><span className="hint">{{ sale: 'Homes, land and business space', rent: 'Homes and rooms by the month', stay: 'Hotels, lodges and guesthouses' }[mode]}</span>
+            <input name="q" type="search" maxLength={100} placeholder="City or area" />
           </label>
         </div>
         {mode === 'stay' && <StayFields />}
