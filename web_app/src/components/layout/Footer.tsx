@@ -54,7 +54,7 @@ export default function Footer() {
           background-color: var(--color-surface);
           border-top: 1px solid var(--color-border);
           padding: 48px 0 20px;
-          margin-top: 48px;
+          margin-top: clamp(72px, 8vw, 120px);
         }
 
         .footer-top {
